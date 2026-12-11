@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # The signing secrets of the GitHub environment "release", from this Mac's login keychain and profiles, straight into
-# GitHub's encrypted store (docs/releasing.md, "Where the secrets live"). Run it once to create them and again to rotate
+# GitHub's encrypted store. Run it once to create them and again to rotate
 # any: each run replaces what it sets.
 #
 #   tools/release_secrets.sh             all of them
@@ -46,7 +46,7 @@ profile() {  # $1: the profile's name, $2: the secret's name
   put "$2" "$(base64 -i "$found")"
 }
 
-gh api "repos/$REPO/environments/$ENVIRONMENT" >/dev/null 2>&1 || die "the environment $ENVIRONMENT does not exist (docs/releasing.md says how to make it)"
+gh api "repos/$REPO/environments/$ENVIRONMENT" >/dev/null 2>&1 || die "the environment $ENVIRONMENT does not exist (a repository admin makes it, in Settings, Environments)"
 want="${1:-all}"
 case "$want" in all|mac|ios|asc|profiles) ;; *) die "no group $want: mac, ios, asc or profiles" ;; esac
 if [ "$want" = all ] || [ "$want" = mac ]; then

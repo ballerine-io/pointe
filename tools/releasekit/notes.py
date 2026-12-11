@@ -1,5 +1,5 @@
 """What a release would carry: the commits since the last release, grouped by what a person uses, and a notes draft in
-the order docs/releasing.md asks for (what Pointe is, what changed, install and update, limits)."""
+this order (what Pointe is, what changed, install and update, limits)."""
 
 from __future__ import annotations
 

@@ -1,4 +1,4 @@
-"""The release, step by step (docs/releasing.md). Each step: what `cut`/`resume` does, and what `--dry-run` does instead
+"""The release, step by step (docs/releases.md says what a release carries). Each step: what `cut`/`resume` does, and what `--dry-run` does instead
 (every check, nothing published: no push, no tag, no release, no upload, no deploy)."""
 
 from __future__ import annotations
@@ -637,7 +637,7 @@ def dry_promote(ctx: Ctx) -> str:
 
 
 def _mac_size(n: int) -> str:
-    return f"{n / 1_000_000:.1f} MB"  # decimal megabytes, as Finder and browsers show them (docs/releasing.md)
+    return f"{n / 1_000_000:.1f} MB"  # decimal megabytes, as Finder and browsers show them
 
 
 def apps_json(ctx: Ctx) -> str:
@@ -701,7 +701,7 @@ def site_baseline(ctx: Ctx) -> str | None:
 def site_changes(ctx: Ctx, since: str | None) -> list[str]:
     """The site's files a person wrote that changed since production was last deployed (site_baseline), beyond what the
     tools write (the docs pages, the roadmap, the app cards, the version spans). Those need a maintainer to see a preview
-    first (docs/releasing.md). With no known baseline, they are taken as changed: in doubt, a maintainer looks."""
+    first. With no known baseline, they are taken as changed: in doubt, a maintainer looks."""
     if not since or sh(["git", "cat-file", "-e", f"{since}^{{commit}}"], cwd=ctx.tree, check=False).returncode != 0:
         return [NO_SITE_RECORD]
     changed = [f for f in sh(["git", "diff", "--name-only", f"{since}..HEAD", "--", "site/"], cwd=ctx.tree).stdout.split() if f]

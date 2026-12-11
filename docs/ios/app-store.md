@@ -10,7 +10,7 @@ shows: change it here first, then in App Store Connect, so the two stay the same
 export straight to App Store Connect; without it the `.ipa` lands in `apps/ios/build/export/` for Transporter. Every upload
 needs a build number higher than the last one for that version. A release does this through `tools/release`: the
 `release` workflow runs `apps/ios/release.sh --manual` (Apple Distribution signing, no Xcode account) and uploads with
-the App Store Connect API key ([releasing.md](../releasing.md)). The steps above are the manual fallback.
+the App Store Connect API key ([the workflow](../../.github/workflows/release.yml)). The steps above are the manual fallback.
 
 Export needs a team in the paid Apple Developer Program, with an App Store distribution certificate and an App Store
 Connect record for the bundle ID `io.ballerine.pointe`. A personal team archives but cannot export: "does not have

@@ -118,7 +118,7 @@ How the parts fit together: [docs/architecture.md](docs/architecture.md). How a 
    [CI tiers](#ci-tiers)). Start the next change while it runs, then read the result.
 3. **If `main` goes red, everyone stops and fixes it first.** Nothing else lands on a red `main`.
 4. **A release runs the full gate**: every test with `--runslow`, `test` and `apps` green on the version commit, and the tag's `ui` run before it is promoted, at most
-   once a day ([docs/releasing.md](docs/releasing.md)).
+   once a day (`tools/release`).
 
 Which jobs a push to `main` starts (`tests/test_ci_triggers.py` holds the filters to the Swift tests' reads):
 
@@ -363,7 +363,7 @@ to anything a user runs (the Python, `bin/`, `hooks/`, `plugin/`, the page, the 
 version, because Claude Code installs the plugin from `main` and keeps one copy per version. Docs, tests, `bench/` and
 the site's copy alone need none. Ask in your pull request whether it needs one; a maintainer cuts it. The version
 commit moves the plugin manifest, `pyproject.toml` and `uv.lock`, both apps' projects, the changelog and the site
-together, and `tests/test_version.py` fails when they disagree. The whole process: [docs/releasing.md](docs/releasing.md).
+together, and `tests/test_version.py` fails when they disagree. What a release carries: [docs/releases.md](docs/releases.md).
 
 ## Security reviews
 

@@ -1,4 +1,4 @@
-"""The release tarball that install.sh and `pointe update` install, and the pin in install.sh (docs/releasing.md, step 4).
+"""The release tarball that install.sh and `pointe update` install, and the pin in install.sh (docs/releases.md).
 
     python3 tools/release_tarball.py build vX.Y.Z      dist/pointe-X.Y.Z.tar.gz and its .sha256, from the tag
     python3 tools/release_tarball.py pin vX.Y.Z        install.sh installs that release: its version and SHA-256,

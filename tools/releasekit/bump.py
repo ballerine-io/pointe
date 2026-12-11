@@ -1,4 +1,4 @@
-"""The version commit: every place that carries the version, moved together (docs/releasing.md, step 1)."""
+"""The version commit: every place that carries the version, moved together (the first step of tools/release)."""
 
 from __future__ import annotations
 

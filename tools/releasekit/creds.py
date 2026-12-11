@@ -158,7 +158,7 @@ def ci_signing() -> Probe:
     ok = not lacking and ci.protected()
     detail = (f"CI signing: environment {ci.ENVIRONMENT} holds all {len(names)} secrets, deployments from tags {ci.TAG_RULE} only" if ok
               else f"CI signing: environment {ci.ENVIRONMENT} " + (f"lacks {', '.join(lacking)}" if lacking else f"admits more than tags {ci.TAG_RULE}"))
-    return Probe("ci-signing", ok, detail, "tools/release_secrets.sh on the maintainer's Mac (docs/releasing.md, \"Where the secrets live\"); "
+    return Probe("ci-signing", ok, detail, "tools/release_secrets.sh on the maintainer's Mac; "
                  "until then this Mac signs")
 
 

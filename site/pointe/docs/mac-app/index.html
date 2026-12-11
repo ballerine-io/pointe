@@ -122,7 +122,7 @@
 <p class="dx-nav-h">Contributing</p>
 <ul>
 <li><a href="../contributing/">Contributing</a></li>
-<li><a href="../releasing/">Releasing</a></li>
+<li><a href="../releases/">How releases are made</a></li>
 <li><a href="../security/">Security</a></li>
 <li><a href="../security/bypasses/">38 ways to trick a spoken yes</a></li>
 </ul>
@@ -338,7 +338,8 @@ is in <code>build.log</code> in the build folder.</p>
 Developer ID signing from the keychain, notarized with <code>notarytool</code>, stapled (<code>--xcode-account</code> keeps the old way, through
 Xcode's account); a disk image with an Applications
 link and the brand's background (<code>tools/dmg_background.swift</code>), itself signed, notarized and stapled. The steps around
-it, and the GitHub Actions job that does the same with secrets: <a href="../releasing/#4-the-github-release">releasing.md</a>.</p>
+it, and the GitHub Actions job that does the same with secrets: <code>tools/release</code> and
+<a href="https://github.com/ballerine-io/pointe/blob/main/.github/workflows/release.yml">the release workflow</a>.</p>
 </article>
 <p class="pg-small dx-source">This page is <a href="https://github.com/ballerine-io/pointe/blob/main/docs/mac-app.md">docs/mac-app.md</a> in the repository.</p>
 <nav class="dx-pager" aria-label="Previous and next"><a class="dx-prev" href="../install/"><span class="pg-small">Previous</span>Install Pointe</a><a class="dx-next" href="../linux/"><span class="pg-small">Next</span>A Linux hub</a></nav>

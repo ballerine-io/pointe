@@ -1,4 +1,4 @@
-"""tools/release (docs/releasing.md): the rules each release-time failure taught, held in code. Nothing here reaches
+"""tools/release: the rules each release-time failure taught, held in code. Nothing here reaches
 GitHub, Apple or the site: those calls are replaced at the seam (releasekit.github, releasekit.core.sh)."""
 
 import json
@@ -344,7 +344,7 @@ def test_a_tag_someone_else_pushed_elsewhere_is_never_moved(tmp_path, monkeypatc
 def test_an_approval_the_release_waits_for_is_asked_of_a_maintainer():
     """What the release tool and the release and contributing docs wait for is a maintainer's yes: each place that asks
     for one says so, and none says "the owner's yes"."""
-    asks = {"tools/release": 1, "tools/releasekit/steps.py": 3, "tools/releasekit/asc.py": 1, "docs/releasing.md": 2,
+    asks = {"tools/release": 1, "tools/releasekit/steps.py": 3, "tools/releasekit/asc.py": 1, "docs/releases.md": 0,
             "CONTRIBUTING.md": 1, "CLAUDE.md": 1, "docs/security/supply-chain.md": 1,
             "docs/security/dependencies-allowlist.txt": 1}
     for name, n in asks.items():
@@ -358,7 +358,7 @@ def test_an_approval_the_release_waits_for_is_asked_of_a_maintainer():
 def test_the_release_material_names_who_acts_as_a_maintainer():
     """Every instruction the release tool prints, and the release doc, says a maintainer does it, on the maintainer's
     Mac or iPhone: the word "owner" is not in them."""
-    files = [ROOT / "tools" / "release", ROOT / "tools" / "release_secrets.sh", ROOT / "docs" / "releasing.md",
+    files = [ROOT / "tools" / "release", ROOT / "tools" / "release_secrets.sh", ROOT / "docs" / "releases.md",
              *sorted((ROOT / "tools" / "releasekit").glob("*.py"))]
     said = [f"{p.relative_to(ROOT)}:{n}" for p in files for n, line in enumerate(p.read_text().splitlines(), 1)
             if re.search(r"\bowner", line, re.I)]
@@ -534,7 +534,7 @@ def test_an_iphone_left_out_of_a_run_is_pending_not_done(tmp_path):
 # ---------- the order of the steps ----------
 
 def test_nothing_is_published_before_every_check_and_a_dry_run_publishes_nothing():
-    """docs/releasing.md: the version commit waits for every preflight check; Latest waits for the downloads checked
+    """The version commit waits for every preflight check; Latest waits for the downloads checked
     anonymously, the disk image's notarization, both installs and the tag's ui run; and from the push on, every step
     has a dry version (a step without one runs its real action in a dry run, core.Step.dry). Only the checks and the
     local version commit run as themselves."""
@@ -580,7 +580,7 @@ def _published(monkeypatch, digests: dict[str, str], listed: dict[str, str] | No
     ("listed", "GitHub lists"),
 ])
 def test_the_anonymous_download_check_refuses_any_file_that_is_not_the_one_built(tmp_path, monkeypatch, case, why):
-    """docs/releasing.md, verify.assets: the tarball a stranger downloads is the one the tag builds and install.sh pins,
+    """verify.assets: the tarball a stranger downloads is the one the tag builds and install.sh pins,
     Pointe.dmg is the versioned image, and each file matches what GitHub lists for it. 0.8.2's Pointe.dmg held the
     previous app."""
     ctx = ctx_for(tmp_path)
