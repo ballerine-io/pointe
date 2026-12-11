@@ -75,8 +75,8 @@ COPY = {
              "{section_he} מלאה. מה יוצא? {a}, או {b}. או להגיד לא משנה."),
     "readback": ("Keep this: {text}? Say yes to keep it.", "לשמור את זה: {text}? אפשר להגיד כן כדי לשמור."),
     "not_kept": ("Not kept.", "לא נשמר."),
-    "card": ("It is on your screen to confirm. Or hold push-to-talk and say it again.",
-             "זה מחכה לאישור במסך. או להחזיק את לחצן הדיבור ולהגיד את זה שוב."),
+    "card": ("To confirm it, open Settings, then Memory, on Pointe's page. Or hold push-to-talk and say it again.",
+             "לאישור: הגדרות, ואז זיכרון, בעמוד של Pointe. או להחזיק את לחצן הדיבור ולהגיד את זה שוב."),
     "proposed": ("Proposed. Confirm it on a Pointe screen.", "הוצע. אפשר לאשר את זה במסך של Pointe."),
     "guest": ("I keep memory only when it is just you on the call.", "זיכרון נשמר רק כשאין אף אחד נוסף בשיחה."),
     "nothing_changed": ("Nothing changed.", "שום דבר לא השתנה."),
@@ -91,8 +91,8 @@ COPY = {
                        "שום דבר לא השתנה. כדי להחליף, אפשר להחזיק את לחצן הדיבור ולהגיד את זה שוב."),
     "erased": ("Erased. Your words may also be in that call's record and Pointe's log.",
                "נמחק. ייתכן שהמילים שלך נמצאות גם ברשומת השיחה וביומן של Pointe."),
-    "approval_card": ("This is about approvals, so it waits on your screen. " + _NOTE[0], "זה נוגע לאישורים, אז זה מחכה "
-                      "במסך. " + _NOTE[1]),
+    "approval_card": ("This is about approvals, so it waits in Settings, Memory, on Pointe's page. " + _NOTE[0], "זה נוגע לאישורים, אז זה מחכה "
+                      "בהגדרות, זיכרון, בעמוד של Pointe. " + _NOTE[1]),
     "kept_preference": ("Kept: {text}. " + _NOTE[0], "נשמר: {text}. " + _NOTE[1]),
     "proposed_preference": ("Proposed. Confirm it on a Pointe screen. " + _NOTE[0],
                             "הוצע. אפשר לאשר את זה במסך של Pointe. " + _NOTE[1]),

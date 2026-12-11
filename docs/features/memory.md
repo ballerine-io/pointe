@@ -60,7 +60,7 @@ second" or "never mind". A line that says mostly what one already there says is 
 |---|---|
 | Your voiceprint matched, or you held push-to-talk on the phone, the Mac app or the page, or you typed it on a screen | Kept at once. "Kept: ... Say undo to drop it." |
 | None of those, and Soniox ears (they have the echo guard) | Read back: "Keep this: ...? Say yes to keep it." Kept on that yes within a minute |
-| None of those, and other ears | It waits on your screen to confirm. "Or hold push-to-talk and say it again." |
+| None of those, and other ears | It waits in Settings, Memory, on the page. "Or hold push-to-talk and say it again." |
 | A press through `pointe talk` (the system-wide shortcut route) | Never counts as proof: treated as the rows above without a signal |
 | Words heard while Pointe was speaking or a second after | Nothing: no keep, no card, no read-back |
 | A meeting, someone else on the call, or memory paused | Nothing is kept or proposed |

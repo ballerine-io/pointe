@@ -73,7 +73,7 @@ def test_a_device_press_keeps_a_line_at_once(m):
 def test_with_no_signal_and_no_guard_it_is_a_card(m):
     asyncio.run(m.d.on_user_utterance(REMEMBER))
     assert lines(m) == []
-    assert m.said == ["It is on your screen to confirm. Or hold push-to-talk and say it again."]
+    assert m.said == ["To confirm it, open Settings, then Memory, on Pointe's page. Or hold push-to-talk and say it again."]
 
 
 def test_a_device_press_that_cuts_pointe_off_is_asked_again(m):

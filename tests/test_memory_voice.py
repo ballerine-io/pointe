@@ -133,7 +133,7 @@ def test_a_no_drops_the_read_back(store):
 
 def test_without_a_signal_or_a_guard_it_becomes_a_card(store):
     reply = store.on_turn(turn("remember that release notes go last"), now=WED)
-    assert reply.say == "It is on your screen to confirm. Or hold push-to-talk and say it again."
+    assert reply.say == "To confirm it, open Settings, then Memory, on Pointe's page. Or hold push-to-talk and say it again."
     assert texts(store) == []
     assert [p["text"] for p in store.view(WED)["waiting"]] == ["release notes go last"]
     assert store.view(WED)["waiting"][0]["from"] == "voice"
