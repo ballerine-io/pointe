@@ -141,6 +141,48 @@ def test_a_proposal_arms_only_with_its_code():
     assert got["posts"] == [{"id": "p-1", "code": "code-one-time"}]
 
 
+ON_CALL = """(() => [...document.querySelectorAll('#attention .ho-proposal')].filter(c => c.offsetParent !== null).map(c => ({
+  name: c.querySelector('.ib-head .nm').textContent, state: c.querySelector('.ib-head .state').textContent,
+  buttons: [...c.querySelectorAll('button')].map(b => b.textContent)})))()"""
+
+
+def _on_a_call(stub):
+    stub.status["connected"] = True
+    stub.handoffs["proposals"][0]["by"] = "voice"
+
+
+def test_a_watch_asked_for_on_a_call_is_confirmed_on_the_call_screen():
+    """"I will watch docs once you confirm it on Pointe's page" was said on a call, and the page showed nothing to
+    confirm: the proposal's card was drawn on the home only, which a call hides."""
+    async def act(page, stub):
+        await until(page, "!!document.querySelector('#attention .ho-proposal')")
+        shown = await page.eval(ON_CALL)
+        await page.eval("[...document.querySelectorAll('#attention .ho-proposal button')].find(b => b.textContent === 'Watch it').click(); true")
+        posts = await stub.posted("/voice/handoffs/confirm", 1)
+        stub.handoffs["proposals"] = []
+        await page.eval("hoFetch().then(() => true)")
+        return {"shown": shown, "posts": posts, "after": await page.eval(ON_CALL)}
+
+    got = asyncio.run(_home(stub_setup=_on_a_call, ready=0, act=act, shot="on-a-call"))
+    assert got["shown"] == [{"name": "A voice on the call", "state": "asks Pointe to watch docs", "buttons": ["Watch it", "No"]}]
+    assert got["posts"] == [{"id": "p-1", "code": "code-one-time"}]
+    assert got["after"] == []
+
+
+def test_a_proposal_that_comes_during_a_call_shows_without_leaving_it():
+    def setup(stub):
+        _on_a_call(stub)
+        stub.late, stub.handoffs["proposals"] = stub.handoffs["proposals"], []
+
+    async def act(page, stub):
+        await until(page, "document.body.classList.contains('inboxhome') === false && hoData && hoData.proposals.length === 0")
+        stub.handoffs["proposals"] = stub.late
+        await until(page, "!!document.querySelector('#attention .ho-proposal')", 9)
+        return {"shown": await page.eval(ON_CALL)}
+
+    assert len(asyncio.run(_home(stub_setup=setup, ready=0, act=act))["shown"]) == 1
+
+
 HEADS = "[...document.querySelectorAll('#inbox section h3')].map(h => h.firstChild.textContent)"
 ROWS = """[...document.querySelectorAll('#inbox .ib-rows li')].map(li => ({cls: li.className, text: li.innerText.replace(/\\s+/g, ' '),
   buttons: [...li.querySelectorAll('button')].map(b => [b.id, b.textContent])}))"""

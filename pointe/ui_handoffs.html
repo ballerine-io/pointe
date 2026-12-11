@@ -41,7 +41,7 @@
     state: {done: 'Finished', failed: 'Stopped with an error', stuck: 'Stuck', not_done: 'Not done yet', asked: 'Asked you something',
             expired: 'Stopped watching', unsure: 'Not sure', left: 'Left', canceled_outside: 'Watch stopped', set_aside: 'Set aside'},
     hidden: n => `This reply had hidden characters; Pointe removed ${n}.`, pointe: 'Pointe', aSession: 'A session',
-    commandLine: 'A command line', asksToWatch: 'asks Pointe to watch',
+    commandLine: 'A command line', aVoice: 'A voice on the call', asksToWatch: 'asks Pointe to watch',
     proposalLine: n => `If you say yes, Pointe tells you when "${n}" finishes, stops with an error, or gets stuck. Nothing is watched yet.`,
     watchIt: 'Watch it', no: 'No', sendThis: n => [`Send `, n, `'s reply to…`], sendTo: 'Send to:', send: 'Send', dontSend: "Don't send",
     replyOf: n => `${n}'s last reply, as it would go. It is that agent's words, not yours or Pointe's.`,
@@ -225,7 +225,7 @@
   function hoProposalCard(item) {
     const p = item.p, card = el('article', 'ib-card reported ho-proposal');
     card.dataset.trust = 'proposal'; card.dataset.proposal = p.id;
-    const head = hoHead(item, `${HANDOFFS_COPY.asksToWatch} ${p.name}`, HANDOFFS_COPY.commandLine);
+    const head = hoHead(item, `${HANDOFFS_COPY.asksToWatch} ${p.name}`, p.by === 'voice' ? HANDOFFS_COPY.aVoice : HANDOFFS_COPY.commandLine);
     card.setAttribute('aria-labelledby', head.id);
     card.append(head, el('div', 'ho-said', HANDOFFS_COPY.proposalLine(p.name)));
     if (hoNote && hoNote.id === p.id) card.append(el('div', 'ib-line err', hoNote.text));
@@ -300,6 +300,12 @@
     }));
     return inboxSection(HANDOFFS_COPY.watching, rest.length, [list]);
   }
+  // On a call, where the home is hidden: the proposals' cards above the bar, so a watch asked for on the call is
+  // confirmed on it. Their own keys, so no id is in the page twice.
+  const hoOnCall = s => s.connected ? hoItems() : [];
+  function hoCallKey(s) { return hoOnCall(s).length ? JSON.stringify([hoOnCall(s).map(i => i.key), [...hoBusy], hoNote]) : ''; }
+  function hoCallCards(s) { return hoOnCall(s).map(i => hoProposalCard({...i, key: 'c' + i.key})); }
+  function hoFollow(s) { if (s && s.connected && monoMs() - hoAt > 5000) hoFetch(); }
   const hoKey = () => [hoData, Object.keys(hoCodes), hoOpen && [hoOpen.item, !!hoOpen.card, hoOpen.target, hoOpen.note, hoOpen.why],
                        [...hoBusy], hoNote];
 </script>

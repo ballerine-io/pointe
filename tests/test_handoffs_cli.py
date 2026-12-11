@@ -20,7 +20,7 @@ def asked(monkeypatch):
     def ask(route, body=None):
         calls.append((route, body))
         if route == "/voice/handoffs/tell":
-            return {"kind": "proposed", "say": 'A command line asked me to watch "billing". Confirm it on a Pointe screen.',
+            return {"kind": "proposed", "say": 'A command line asked me to watch "billing". Confirm it on Pointe\'s page.',
                     "id": "p-1"}, ""
         if route == "/voice/handoffs/cancel":
             return {"kind": "canceled", "say": 'I stopped watching "billing".'}, ""
@@ -47,7 +47,7 @@ def test_from_a_terminal_it_proposes_and_says_where_to_confirm(asked, monkeypatc
     assert handoffs_cli.main(["when", "billing", "codex", "--tell-me"]) == 0
     assert asked == [("/voice/handoffs/tell", {"session": "billing codex"})]
     out = capsys.readouterr().out
-    assert "Confirm it on a Pointe screen" in out
+    assert "Confirm it on Pointe's page" in out
 
 
 @pytest.mark.parametrize("argv", [["when"], ["when", "--tell-me"], ["when", "billing", "--send", "docs"], ["watch", "stop"],
@@ -98,7 +98,7 @@ def test_watch_proposes_and_says_where_to_confirm(asked, monkeypatch, capsys):
     assert handoffs_cli.main(["watch", "billing", "codex"]) == 0
     assert asked == [("/voice/handoffs/tell", {"session": "billing codex"})]
     said = capsys.readouterr()
-    assert "Confirm it on a Pointe screen" in said.out and said.err == ""
+    assert "Confirm it on Pointe's page" in said.out and said.err == ""
 
 
 def test_watch_list_says_what_each_part_is_and_never_armed(asked, capsys):

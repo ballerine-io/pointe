@@ -2311,6 +2311,7 @@
     showMemPaused(status);
     showFocusHeld(status);
     showVoiceLines(status);
+    if (window.hoFollow) hoFollow(status);  // a watch asked for on a call (ui_handoffs.html)
     if (window.showInbox) showInbox(status);  // the home while no call is up (ui_inbox.html)
     if (!status || renaming) return;  // never redraw the list under an open rename box
     const s = status;
@@ -2331,12 +2332,12 @@
                          + ((s.direct || {}).agent || '') + !!first.scope_allowed  // in a conversation the card is worded Pointe's way
                          + '|' + (first.request || '') + '|' + (actionDigest(first).action_digest || '') : '')  // a changed action redraws it
                 + answered.map(x => `|${x.name}|${x.resolved_by.name}|${x.resolved_by.verdict}|${x.resolved_by.at}`).join('')
-                + again.map(([x, v]) => `|${x.name}|${v.id}|${v.uses}`).join('');
+                + again.map(([x, v]) => `|${x.name}|${v.id}|${v.uses}`).join('') + (window.hoCallKey ? hoCallKey(s) : '');
     if (armed.id === undefined) armed = {id: first ? cardArm(first) : null, until: 0};
     if (key !== attentionShown) {
       attentionShown = key;
       $('attention').replaceChildren(...(first ? [approvalCard(first, s, waiting.length - 1)] : []), ...answered.map(x => answeredLine(x, s)),
-                                     ...again.map(([x, v]) => scopedLine(x, v, s)));
+                                     ...again.map(([x, v]) => scopedLine(x, v, s)), ...(window.hoCallCards ? hoCallCards(s) : []));
     }
     const blocked = s.sessions.filter(needsYou);
     const counted = window.inboxCount ? inboxCount(s) : blocked.length;  // items, as the inbox counts them (ui_inbox.html)
