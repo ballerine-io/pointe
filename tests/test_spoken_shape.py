@@ -41,8 +41,7 @@ def test_a_question_that_needs_an_answer_stays(said):
     ("Great question! Billing has three failing tests.", "Billing has three failing tests."),
     ("Good question. The flag defaults to off.", "The flag defaults to off."),
     ("Great question, billing is still running.", "billing is still running."),
-    ("Absolutely! I sent it to billing.", "I sent it to billing."),
-    ("You're absolutely right! The docs build passed.", "The docs build passed."),
+    ("That's an excellent point! The docs build passed.", "The docs build passed."),
     ("Good catch. Docs left the link out.", "Docs left the link out."),
     ("Billing finished. Happy to help!", "Billing finished."),
     ("Billing finished. Hope that helps!", "Billing finished."),
@@ -53,6 +52,8 @@ def test_flattery_at_either_end_of_a_reply_is_not_said(said, kept):
 
 
 @pytest.mark.parametrize("said", ["Absolutely.", "Good question for the docs session: it owns that page.",
+                                  "Absolutely. The tests pass.", "Of course, it is on the branch.", "Certainly! Merged.",
+                                  "You're right. The flag was on.", "Good idea! I sent it.",
                                   "Absolutely not: it would drop the table.", "The test is right: it caught a real bug.",
                                   "It said great question in its reply, and nothing else."])
 def test_words_that_carry_the_answer_stay(said):

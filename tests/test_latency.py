@@ -155,6 +155,15 @@ def test_a_reply_of_one_sentence_is_said_whole_as_before(monkeypatch):
     assert events == ["model done", ("speak", "Canberra.")]
 
 
+@pytest.mark.parametrize("opener", ["What a great question!", "That's a good point."])
+def test_a_first_sentence_that_is_only_flattery_is_not_said_ahead_and_the_answer_is(monkeypatch, opener):
+    """Said ahead, it was the whole of what was heard: the reply cut of its flattery no longer began with it."""
+    reply = f"{opener} Postgres is stricter and has the richer feature set."
+    b, events, _ = _streaming_brain(monkeypatch, [reply])
+    asyncio.run(b.turn("Postgres or MySQL for a small team?"))
+    assert events == ["model done", ("speak", "Postgres is stricter and has the richer feature set.")], events
+
+
 LONG = ("Use a queue when work can wait. It lets the web request return at once, it smooths bursts of traffic, it lets "
         "workers retry a failed job without the user waiting, and it keeps one slow consumer from blocking the others. "
         "It also adds a moving part to run. Want an example?")

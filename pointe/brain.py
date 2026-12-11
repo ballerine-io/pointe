@@ -231,12 +231,14 @@ _PROMISE_CLOSER = re.compile(
     r"(?:אני )?(?:אעדכן|אודיע|אקריא|אחזור אליך)[^.!?]*|(?:אני )?(?:מחכה|ממתין) ל[^.!?]*)[.!…]*\s*$", re.I)
 
 
-# Flattery that opens or closes a reply: a colleague on a call does not grade the question. Only a whole phrase that
-# ends in its own punctuation, with more of the reply around it: "Absolutely." alone, or "absolutely not", is an answer.
-_FLATTERY_OPENER = re.compile(
-    r"^\s*(?:(?:what an? |that's an? |such an? )?(?:great|good|excellent|fantastic|wonderful) (?:question|point|catch|idea)|"
-    r"absolutely|of course|certainly|sure thing|happy to help|you(?:'re| are) (?:absolutely |so |totally )?right|"
-    r"שאלה (?:מצוינת|טובה|מעולה)|נקודה (?:מצוינת|טובה))\s*[!.,]+\s+(?=\S)", re.I)
+# Praise that opens a reply: a colleague on a call does not grade the question. Only praise of the question or the
+# point, as a whole phrase ending in its own punctuation: a yes ("Absolutely.", "Of course,", "You're right.") may be
+# the answer to a yes-or-no question, so it stays.
+_FLATTERY = (r"(?:what an? |that's an? |that is an? |such an? )?(?:great|good|excellent|fantastic|wonderful) "
+             r"(?:question|point|catch)|שאלה (?:מצוינת|טובה|מעולה)|נקודה (?:מצוינת|טובה)")
+_FLATTERY_OPENER = re.compile(rf"^\s*(?:{_FLATTERY})\s*[!.,]+\s+(?=\S)", re.I)
+_FLATTERY_ALONE = re.compile(rf"^\s*(?:{_FLATTERY})\s*[!.,…]*\s*$", re.I)
+# And the offer of help that closes it: "Happy to help!", "Hope that helps."
 _FLATTERY_CLOSER = re.compile(r"(?<=[.!?…])\s+(?:(?:i'm |i am )?(?:happy|glad) to help|hope (?:that|this) helps|"
                               r"שמח לעזור|מקווה שזה עוזר)[.!…]*\s*$", re.I)
 
@@ -1070,6 +1072,7 @@ class Brain:
         recent = [x for t, x in self._recent_spoken if now - t < REPEAT_WINDOW_SECS]
         whole = self._resuming or (not self._answered_user and status_intent(asked)) or self.repeat_asked(asked)
         if (self.speech_problem(first, sent, refused) or self.news_ahead(first, asked) or without_closer(first) != first
+                or _FLATTERY_ALONE.match(first)  # cut from the whole reply, so the reply would not start with it
                 or conversation.trim(first, limit) != first
                 or not (whole or without_recent_repeats(first, recent, asked, self.session_words()) == first)):
             logger.info("first sentence not said ahead: it waits for the whole reply's checks")
