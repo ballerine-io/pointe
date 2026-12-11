@@ -239,6 +239,27 @@ def test_a_watch_card_stays_beside_an_approval_nobody_here_can_answer():
     assert asyncio.run(_home(stub_setup=setup, ready=0, act=act))["buttons"] == 0
 
 
+def test_an_approval_that_becomes_answerable_over_a_watch_card_approves_nothing_by_mistake():
+    """A request the page loaded with skipped Approve's wait: when it became answerable here, Approve came at once where
+    Watch it had been."""
+    def setup(stub):
+        _on_a_call(stub)
+        stub.status["sessions"][1].update(waiting=True, request_id="r1", request='Bash\n{"command": "make"}',
+                                          voice_can_approve=True, can_answer=False)
+
+    async def act(page, stub):
+        await until(page, "!!document.querySelector('#attention .ho-proposal')")
+        await page.eval("window.__first = null; new MutationObserver(() => { const b = document.querySelectorAll('#attention .ask .answer button');"
+                        " if (b.length && !window.__first) window.__first = [...b].map(x => x.disabled); })"
+                        ".observe(document.getElementById('attention'), {childList: true, subtree: true}); true")
+        stub.status["sessions"][1].update(can_answer=True)
+        first = await until(page, "window.__first")
+        await until(page, "[...document.querySelectorAll('#attention .ask .answer button')].every(b => !b.disabled)")
+        return {"first": first}
+
+    assert asyncio.run(_home(stub_setup=setup, ready=0, act=act))["first"] == [True, True]
+
+
 HEADS = "[...document.querySelectorAll('#inbox section h3')].map(h => h.firstChild.textContent)"
 ROWS = """[...document.querySelectorAll('#inbox .ib-rows li')].map(li => ({cls: li.className, text: li.innerText.replace(/\\s+/g, ' '),
   buttons: [...li.querySelectorAll('button')].map(b => [b.id, b.textContent])}))"""

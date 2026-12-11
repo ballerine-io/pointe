@@ -2340,10 +2340,9 @@
       const watched = !!document.querySelector('#attention .ho-proposal');
       $('attention').replaceChildren(...(first ? [approvalCard(first, s, waiting.length - 1)] : []), ...answered.map(x => answeredLine(x, s)),
                                      ...again.map(([x, v]) => scopedLine(x, v, s)), ...(window.hoCallCards ? hoCallCards(s, answerable) : []));
-      const deny = watched && document.querySelector('#attention .ask button.deny');
-      if (deny) {  // it stands where a watch card's buttons were: a tap meant for them is not a no
-        deny.disabled = true;
-        setTimeout(() => { if (!deny.parentElement.dataset.answering) deny.disabled = false; }, ARM_MS);
+      if (watched) for (const b of document.querySelectorAll('#attention .ask .answer button')) {
+        b.disabled = true;  // it stands where a watch card's buttons were: a tap meant for them answers nothing
+        setTimeout(() => { if (!b.parentElement.dataset.answering) b.disabled = false; }, ARM_MS);
       }
     }
     const blocked = s.sessions.filter(needsYou);
