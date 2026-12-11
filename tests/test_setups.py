@@ -113,7 +113,8 @@ def test_pointe_setup_lists_the_table_and_switches(state, capsys):
     assert setups.WHY_KEYS in out and all(s.name in out for s in setups.SETUPS) and "Recommended to start: pointe setup free" in out
     assert setups.main(["two"]) == 0
     out = capsys.readouterr().out
-    assert "Setup: Two keys." in out and "pointe key soniox opens the key page" in out and "pointe restart" in out
+    asks = "opens the key page" if sys.platform == "darwin" else "asks for it in the terminal"  # Linux has no Mac window
+    assert "Setup: Two keys." in out and f"pointe key soniox {asks}" in out and "pointe restart" in out
     assert setups.main(["best"]) == 2
 
 

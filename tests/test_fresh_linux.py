@@ -151,3 +151,20 @@ def test_pointe_uninstall_on_linux_names_this_computer_not_a_mac(monkeypatch, ca
     assert uninstall.main(["--dry-run"]) == 0
     said = capsys.readouterr().out
     assert said.startswith("Pointe added these to this computer:") and "Mac" not in said
+
+
+@linux_proc
+def test_pointe_setup_free_with_no_key_says_the_key_is_not_saved_yet(tmp_path):
+    """bin/pointe runs setups.py with `python -I`, which puts no script folder on sys.path: its `import vendors` failed,
+    so it could never tell a key was missing, and a fresh machine was told to restart instead of to save the key. Linux
+    only: on a Mac the lookup would read the real Keychain. secret-tool here answers "no such item"."""
+    fake = tmp_path / "fake"
+    fake.mkdir()
+    (fake / "secret-tool").write_text("#!/bin/sh\nexit 1\n")
+    (fake / "secret-tool").chmod(0o755)
+    env = {k: v for k, v in os.environ.items() if not k.endswith("_API_KEY") and not k.startswith("CLAUDE_VOICE")}
+    env.update(PATH=f"{fake}:{os.environ['PATH']}", CLAUDE_VOICE_STATE=str(tmp_path / "state"), HOME=str(tmp_path))
+    got = subprocess.run([sys.executable, "-I", str(ROOT / "pointe" / "setups.py"), "free"], env=env, capture_output=True,
+                         text=True, timeout=60)
+    assert got.returncode == 0 and "Not saved yet: the Gemini key" in got.stdout, got.stdout + got.stderr
+    assert "a Mac window" not in got.stdout and "hidden typing" in got.stdout

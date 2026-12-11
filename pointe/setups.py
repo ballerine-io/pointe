@@ -258,7 +258,9 @@ def main(argv: list[str]) -> int:
     print(f"Setup: {s.name}. Pointe now uses {_keys(s) if s.keys else 'no key'}"
           f"{' and the models on this Mac' if s.local else ''}, and no other vendor.")
     for vendor in s.keys:
-        print(f"  Its {NAMES[vendor]} key: pointe key {vendor} opens the key page and a Mac window, and checks the key.")
+        print(f"  Its {NAMES[vendor]} key: pointe key {vendor} "
+              + ("opens the key page and a Mac window, and checks the key." if sys.platform == "darwin" else
+                 "asks for it in the terminal with hidden typing, and checks the key."))
     missing = _missing_keys(s)
     if missing:
         print(f"Not saved yet: the {' and the '.join(NAMES[v] for v in missing)} key. Save "
@@ -353,4 +355,5 @@ def _missing_keys(s: Setup) -> list[str]:
 
 
 if __name__ == "__main__":
+    sys.path.insert(0, str(Path(__file__).resolve().parent))  # run as a script in isolated mode (-I): vendors is beside it
     sys.exit(main(sys.argv[1:]))
