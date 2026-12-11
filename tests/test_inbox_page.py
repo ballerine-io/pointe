@@ -626,7 +626,7 @@ def test_a_held_card_says_why_it_takes_a_tap_secret_or_change_not_shown():
     s = status()
     s["sessions"][1].update(voice_can_approve=False)
     got = run(unshown, s)
-    assert any(line.startswith("Has a secret") for line in got) and TAP_ONLY not in got, got
+    assert any(line.startswith("Can't be read out in full, or holds a secret") for line in got) and TAP_ONLY not in got, got
 
 
 class LateInbox(InboxMac):
