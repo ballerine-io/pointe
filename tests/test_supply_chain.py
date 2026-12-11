@@ -141,6 +141,29 @@ def test_ci_runs_the_supply_chain_gate_with_pinned_tools():
         assert "@" in tool, f"uvx {tool}: name the version"
 
 
+def test_ci_scans_the_tree_for_secrets_with_a_pinned_gitleaks():
+    """The secret scan runs on every push with the repository's allowlist (.gitleaks.toml), from a release binary of one
+    version checked against its SHA-256 (gitleaks-action needs a license for an organisation)."""
+    job = yaml.safe_load((ROOT / ".github" / "workflows" / "test.yml").read_text())["jobs"]["hygiene"]
+    step = next(s for s in job["steps"] if "gitleaks" in s.get("run", ""))
+    assert re.fullmatch(r"\d+\.\d+\.\d+", str(step["env"]["GITLEAKS_VERSION"]))
+    assert re.fullmatch(r"[0-9a-f]{64}", step["env"]["GITLEAKS_SHA256"])
+    assert "sha256sum -c" in step["run"] and "gitleaks\" dir . --config .gitleaks.toml" in step["run"]
+
+
+def test_every_download_in_a_workflow_is_checked_against_a_sha256():
+    seen = 0
+    for wf in WORKFLOWS:
+        for name, job in yaml.safe_load(wf.read_text())["jobs"].items():
+            for step in job.get("steps", []):
+                run = step.get("run", "")
+                for line in run.splitlines():
+                    if re.search(r"\b(curl|wget)\b", line) and re.search(r"https://(?!127\.0\.0\.1|localhost)", line):
+                        seen += 1
+                        assert "sha256sum -c" in run, f"{wf.name}: job {name} downloads without a SHA-256: {line.strip()[:90]}"
+    assert seen >= 1
+
+
 def test_dependabot_watches_every_ecosystem_weekly_in_groups():
     doc = yaml.safe_load((ROOT / ".github" / "dependabot.yml").read_text())
     updates = {u["package-ecosystem"]: u for u in doc["updates"]}
