@@ -30,7 +30,9 @@ struct TapHold: Equatable {
 struct HeldTaps: ViewModifier {
     @State private var hold = TapHold()
     @State private var live = false
+    #if os(iOS)
     @Environment(\.scenePhase) private var scene
+    #endif
 
     func body(content: Content) -> some View {
         content
@@ -40,10 +42,18 @@ struct HeldTaps: ViewModifier {
                 live = hold.ready(Date())
             }
             .onAppear { hold.back(now: Date()) }
+            #if os(iOS)
             .onChange(of: scene) { _, now in
                 if now == .background { hold.left() } else { hold.back(now: Date()) }
                 live = hold.ready(Date())
             }
+            #else  // a window of AppKit's, whose scene phase says nothing sure: the app brought to the front
+            .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+                hold.left()
+                hold.back(now: Date())
+                live = false
+            }
+            #endif
             .task(id: hold.until) {
                 guard let until = hold.until else { return live = false }
                 live = hold.ready(Date())

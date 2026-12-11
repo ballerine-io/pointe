@@ -158,6 +158,7 @@
   const inboxBusy = new Set();       // request ids and item ids an answer is on its way for
   const inboxNotes = new Map();      // session -> {text, until}: why the last answer did not land, kept through redraws
   const inboxRead = new Set();       // arm keys of long requests read to the end of their box
+  let inboxKeyed = {arm: '', at: 0};   // the first held request, which the keys answer, and since when it is first
   let inboxDrawn = new Map();        // arm key -> the item its card was drawn from: what a key answers
   // "Done since": the time this tab was last left. Leaving it (hidden, closed) writes the time; coming back reads it.
   const inboxStored = () => Number(localStorage.getItem(INBOX_SEEN)) || 0;
@@ -433,7 +434,9 @@
     document.body.classList.toggle('inboxhome', home);
     if (!home) { inboxShown = ''; return; }
     if (monoMs() - inboxDoneAt > 5000) inboxFetchDone();
-    const items = inboxItems(s), top = inboxTopHeld(s), badges = (s.sessions || []).some(x => (x.harness || 'claude-code') !== 'claude-code');
+    const items = inboxItems(s), top = inboxTopHeld(s);
+    if (inboxKeyed.arm !== (top ? top.arm : '')) inboxKeyed = {arm: top ? top.arm : '', at: monoMs()};
+    const badges = (s.sessions || []).some(x => (x.harness || 'claude-code') !== 'claude-code');
     const names = new Set(items.map(i => i.x.name));
     const rest = (s.sessions || []).filter(x => !names.has(x.name));
     const working = rest.filter(x => x.working && x.online !== false), idle = rest.filter(x => !x.working && x.online !== false);
@@ -555,7 +558,7 @@
     if (!inCard) { const top = inboxTopHeld(status); if (!top || top.arm !== item.arm) return; }
     const allow = e.key === 'Enter', b = card.querySelector(allow ? 'button.allow' : 'button.deny');
     if (!b || (allow && !item.digest)) return;
-    if (b.disabled) {  // its wait, or a long request not read to its end: say why nothing happened
+    if (b.disabled || !inCard && monoMs() - inboxKeyed.at < ARM_MS) {  // its wait, or a long request not read to its end: say why nothing happened
       if (allow && !inboxBusy.has(item.x.request_id)) { inboxNotes.set(item.x.name, {text: INBOX_COPY.readFirst, until: monoMs() + 4000}); inboxShown = ''; render(); }
       return;
     }
