@@ -301,6 +301,10 @@ struct CallView: View {
             }
         }
         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { stageHeight = $0 }  // less the keyboard, when it is up
+        .onChange(of: keysAnswer, initial: true) { _, now in
+            keysHold.left()
+            if now != nil { keysHold.back(now: Date()) }
+        }
         .motion(.smooth(duration: 0.3), value: dumping)
         .motion(.smooth(duration: 0.3), value: driving)
         .motion(.smooth(duration: 0.3), value: challengeShown?.id)
@@ -930,10 +934,6 @@ struct CallView: View {
         .padding(.bottom, 4)
         .brandDock()
         .motion(.snappy, value: waiting.first?.request_id)
-        .onChange(of: keysAnswer, initial: true) { _, now in
-            keysHold.left()
-            if now != nil { keysHold.back(now: Date()) }
-        }
         .motion(.snappy, value: toast))
     }
 
