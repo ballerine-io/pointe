@@ -50,6 +50,21 @@ def test_the_session_start_hook_runs_its_own_python_when_it_has_one(tmp_path):
     assert set(ran.read_text().split()) == {"venv"}
 
 
+@pytest.mark.parametrize("venv", [True, False], ids=["a hub's Python too", "a node's alone"])
+def test_a_node_runs_its_sessions_on_its_own_python(tmp_path, venv):
+    """A node has no .venv: its Python is the state folder's node-env (bin/voice-node). A bare Linux machine has no
+    python3, and there every session failed to join: "pointe-python: exec: python3: not found"."""
+    root, env, ran = _copy(tmp_path, venv)
+    own = Path(env["CLAUDE_VOICE_STATE"]) / "node-env" / "bin" / "python"
+    own.parent.mkdir(parents=True)
+    own.write_text(f'#!/bin/sh\necho node >> "{ran}"\nexec "{sys.executable}" "$@"\n')
+    own.chmod(0o755)
+    event = json.dumps({"session_id": "sess-1", "transcript_path": "/tmp/none.jsonl"})
+    subprocess.run([str(root / "bin" / "register-session"), "--quiet"], env=env, input=event, capture_output=True,
+                   text=True, timeout=60)
+    assert set(ran.read_text().split()) == ({"venv"} if venv else {"node"})
+
+
 def _stub(root: Path, *names: str, body: str = "exit 0") -> None:
     for name in names:
         (root / "bin" / name).write_text(f"#!/bin/sh\n{body}\n")
