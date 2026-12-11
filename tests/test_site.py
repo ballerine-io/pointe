@@ -128,8 +128,15 @@ def test_the_landing_says_what_free_means_and_who_pays_whom():
         assert said in cost, said
     for said in ("Pointe is free and MIT.", "You pay the model vendors you choose, on your own keys.",
                  "Ballerine receives no money and no data.", "List prices read in November 2026.",
-                 "Google has announced higher Gemini prices from 2027-01-01."):
+                 "Google's pricing page says Gemini 3.8 Flash, Flash TTS and Flash-Lite TTS double in price on "
+                 "2027-01-01."):
         assert said in page, said
+    assert "higher Gemini prices" not in page, "the rise covers three models, not every Gemini price"
+    bench = " ".join((ROOT / "docs" / "benchmarks.md").read_text().split())
+    assert "`gemini-3.8-flash` and `gemini-3.8-flash-lite-tts` double on 2027-01-01" in bench
+    voices = (ROOT / "docs" / "features" / "voices.md").read_text()
+    tts = [line for line in voices.splitlines() if line.startswith("| Gemini Flash")]
+    assert len(tts) == 2 and all("Google doubles the price on 2027-01-01" in line for line in tts), tts
 
 
 def test_the_landing_says_the_install_paths_can_differ():
