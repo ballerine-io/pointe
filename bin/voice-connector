@@ -37,7 +37,15 @@ NAME="$(cat "$STATE/twingate-connector.name")"
 # The context the container is started in, beside its name: pointe footprint and uninstall look for it there, not in
 # whichever context is current by then (a Mac may have several: Docker Desktop, Colima).
 docker context show >"$STATE/twingate-connector.context" 2>/dev/null || rm -f "$STATE/twingate-connector.context"
-docker rm -f "$NAME" >/dev/null 2>&1 || true
+# Only the container this script started is replaced: Pointe's label and the name, as pointe uninstall finds it. One of
+# another program's that has the name the console chose is never removed.
+NAMED="name=^/${NAME//./\\.}\$"
+OURS="$(docker ps -aq --filter label=io.ballerine.pointe=voice-connector --filter "$NAMED" 2>/dev/null || true)"
+if [ -z "$OURS" ] && [ -n "$(docker ps -aq --filter "$NAMED" 2>/dev/null || true)" ]; then
+  echo "A Docker container named $NAME is there, and Pointe did not start it (it has no io.ballerine.pointe label): nothing was changed. If it is a Twingate connector you started yourself, remove it (docker rm -f $NAME) and run this again; otherwise name the connector differently in the Twingate console." >&2
+  exit 1
+fi
+[ -z "$OURS" ] || docker rm -f $OURS >/dev/null 2>&1 || true
 docker run -d ${NETWORK[@]+"${NETWORK[@]}"} --sysctl net.ipv4.ping_group_range="0 2147483647" --env-file "$ENVF" \
   --env TWINGATE_LABEL_HOSTNAME="$(hostname)" --name "$NAME" --label io.ballerine.pointe=voice-connector \
   --restart=unless-stopped --pull=always \

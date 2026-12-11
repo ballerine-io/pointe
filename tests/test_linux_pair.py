@@ -182,3 +182,46 @@ def test_voice_connector_reads_the_command_without_pbpaste_and_shares_the_host_n
     assert "--network host" in run and "synthetic-access" not in run and "synthetic-refresh" not in run
     assert "address 127.0.0.1" in got.stdout and "synthetic" not in got.stdout + got.stderr
     assert (tmp_path / "state" / "twingate-connector.env").stat().st_mode & 0o077 == 0
+
+
+def _connector_with(tmp_path, labelled: bool):
+    """bin/voice-connector beside a fake docker that already has a container named twingate-test-cobra: Pointe's (its
+    label) or another program's. Every docker call is written down."""
+    import subprocess
+
+    fake = tmp_path / "fakebin"
+    fake.mkdir()
+    log = tmp_path / "docker.log"
+    ours = "echo 0f1e2d" if labelled else ":"
+    scripts = {"uname": "echo Linux", "hostname": "echo avibox",
+               "docker": f"""printf "%s\\n" "$*" >> {log}
+case "$1 $2" in
+  "ps -aq") case "$*" in
+              *"label=io.ballerine.pointe=voice-connector"*"name=^/twingate-test-cobra$"*) {ours} ;;
+              *"name=^/twingate-test-cobra$"*) echo 9a8b7c ;;
+            esac ;;
+esac"""}
+    for name, body in scripts.items():
+        (fake / name).write_text(f"#!/bin/sh\n{body}\n")
+        (fake / name).chmod(0o755)
+    (tmp_path / "state").mkdir()
+    env = {"PATH": f"{fake}:/usr/bin:/bin", "HOME": str(tmp_path), "CLAUDE_VOICE_STATE": str(tmp_path / "state")}
+    got = subprocess.run([str(ROOT / "bin" / "voice-connector")], env=env, capture_output=True, text=True, timeout=30,
+                         input=TWINGATE_COMMAND)
+    return got, log.read_text().splitlines()
+
+
+def test_voice_connector_never_removes_a_container_of_that_name_that_pointe_did_not_start(tmp_path):
+    """It ran `docker rm -f <name>` before each start: a container of another program that had the name the Twingate
+    console chose was removed with it. Only the one with Pointe's label is replaced."""
+    got, calls = _connector_with(tmp_path, labelled=False)
+    assert got.returncode != 0 and not [c for c in calls if c.startswith(("rm", "run"))], calls
+    assert "twingate-test-cobra" in got.stderr and "docker rm -f twingate-test-cobra" in got.stderr, got.stderr
+    assert "synthetic" not in got.stdout + got.stderr
+
+
+def test_voice_connector_replaces_its_own_container_by_its_id(tmp_path):
+    got, calls = _connector_with(tmp_path, labelled=True)
+    assert got.returncode == 0, got.stderr
+    assert "rm -f 0f1e2d" in calls and "rm -f twingate-test-cobra" not in calls, calls
+    assert [c for c in calls if c.startswith("run")], calls
