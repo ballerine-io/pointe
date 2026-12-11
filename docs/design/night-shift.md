@@ -4,10 +4,10 @@ Decided 2026-11-22, for 1.19.0. In the evening the user gives Pointe tasks for t
 back, starts on a yes, keeps the sessions moving while the user sleeps, and the morning briefing leads with what was
 decided without them and what waits on them.
 
-It is built on the owner's own night-shift practice: keep going on any front that is not blocked; park what is blocked
-and jump to something else; never stop for a question (record it with the assumption taken); keep a ledger with Done,
-In flight, Blocked and Decided / asked; and leave a morning report that leads with the decisions made and the questions
-waiting. The safety rails of that practice are absolute, and here they are code.
+It follows one rule: keep going on any front that is not blocked; park what is blocked and jump to something else;
+never stop for a question (record it with the assumption taken); keep a ledger with Done, In flight, Blocked and
+Decided / asked; and leave a morning report that leads with the decisions made and the questions waiting. Its safety
+rails are absolute, and here they are code.
 
 This widens what Pointe does more than any feature before it: it sends to sessions while nobody is listening. So the
 rules come first, each one in code with a test (`nightshift.py`, `daemon.py`, `tests/test_night_shift.py`).
