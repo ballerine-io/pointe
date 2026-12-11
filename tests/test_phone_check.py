@@ -435,6 +435,17 @@ def test_a_linux_hub_is_a_computer_in_the_phones_words_as_on_the_page():
     assert (phone_check.STATES["asleep"], "Computer asleep") in app_pairs
 
 
+def test_on_a_linux_hub_how_to_fix_says_what_doctor_says_there():
+    """With a Linux hub the phone's How to fix said the Mac's name hint and "run `colima start`", which `pointe doctor`
+    on Linux leaves out. The app's Linux hint is doctor's, naming the hub "the computer" where doctor, on it, says "this
+    computer"; the Colima line is a Mac's only."""
+    app = _swift("RouteCopy")
+    assert app["linuxNameHint"] == phone_check.LINUX_NAME_HINT.replace("on this computer", "on the computer")
+    assert "Mac" not in app["linuxNameHint"] and "colima" not in app["linuxNameHint"].lower()
+    swift = (ROOT / "apps" / "PointeKit" / "Sources" / "PointeUI" / "ConnectionProblem.swift").read_text()
+    assert "func more(_ hub: HubKind) -> String? { hub == .computer ? nil : more }" in swift
+
+
 def test_each_routes_guide_link_is_a_page_and_a_section_in_the_repository():
     for kind, link in phone_check.HELP.items():
         path, anchor = link.removeprefix("https://github.com/ballerine-io/pointe/blob/main/").split("#")
