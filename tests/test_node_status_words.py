@@ -69,3 +69,12 @@ def test_a_link_up_through_the_relay_names_the_relay_not_the_direct_address(tmp_
     node_cli.status(tmp_path, 1)
     out = capsys.readouterr().out
     assert "at studio.example.internal:7443" in out.splitlines()[0] and "relay" not in out, out
+
+
+def test_an_ipv6_address_is_written_with_brackets(tmp_path, monkeypatch, capsys):
+    hub = {"id": "h1", "name": "studio", "host": "fd7a:115c:a1e0::1", "port": 7443}
+    monkeypatch.setattr(node_cli, "pairing", lambda state: ({"name": "devbox", "hub": hub}, "ab" * 32))
+    monkeypatch.setattr(node_cli.nodelink, "fingerprint", lambda key: "fp")
+    monkeypatch.setattr(node_cli, "_local", lambda *a: None)
+    node_cli.status(tmp_path, 1)
+    assert "at [fd7a:115c:a1e0::1]:7443," in capsys.readouterr().out
