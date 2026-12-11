@@ -135,16 +135,16 @@ def test_the_page_never_says_listening_over_a_refused_key():
     assert 'id="fixkey"' in PAGE and "Fix the key" in PAGE
 
 
-def test_the_key_check_at_start_stops_the_tab_from_opening_on_a_refused_key(d, monkeypatch, capsys):
+def test_the_key_check_at_start_says_a_refused_key_and_stops_nothing(d, monkeypatch, capsys):
     import doctor
     import keys
 
-    monkeypatch.setattr(doctor.vendors, "resolve", lambda front: d.vendors.Setup(brain="gemini:b", reader="gemini:r",
+    monkeypatch.setattr(doctor.vendors, "resolve", lambda front="brain": d.vendors.Setup(brain="gemini:b", reader="gemini:r",
                                                                                 checker="gemini:c", ears="gemini",
                                                                                 mouth="gemini:m"))
     monkeypatch.delenv("CLAUDE_VOICE_SKIP_KEY_CHECK", raising=False)
     monkeypatch.setattr(keys, "check", lambda vendor, secret=None: (False, d.vendors.refused_help(vendor)))
-    assert doctor.preflight() == 1
+    assert doctor.preflight() == 0, "the page, the inbox and approvals need no key (tests/test_refused_key_start.py)"
     out = capsys.readouterr().out
     assert "The Gemini key was refused" in out and "pointe key gemini" in out
     monkeypatch.setattr(keys, "check", lambda vendor, secret=None: (None, "could not be checked: no connection"))

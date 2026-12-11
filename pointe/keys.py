@@ -227,9 +227,11 @@ def check(vendor: str, secret: str | None = None) -> tuple[bool | None, str]:
 
     env = KEYS[vendor][0]
     before = os.environ.get(env)
+    # Each check runs on an event loop of its own, and a client keeps the loop it first ran on: a second check with the
+    # first one's client failed on "Event loop is closed", which read as "could not be checked".
+    client = vendors._clients.pop(vendor, None)
     if secret is not None:
         os.environ[env] = secret  # this process only: the vendor's client reads its key from here
-        vendors._clients.pop(vendor, None)
     try:
         ok, said = _check(vendor, asyncio, urllib)
         if secret is None:  # the saved key: a refusal is remembered until a new one is saved (vendors.refused)
@@ -239,8 +241,10 @@ def check(vendor: str, secret: str | None = None) -> tuple[bool | None, str]:
                 vendors.note_refused(vendor)
         return ok, said
     finally:
+        vendors._clients.pop(vendor, None)
+        if client is not None and secret is None:
+            vendors._clients[vendor] = client
         if secret is not None:
-            vendors._clients.pop(vendor, None)
             if before is None:
                 os.environ.pop(env, None)
             else:

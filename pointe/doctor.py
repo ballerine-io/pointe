@@ -127,7 +127,8 @@ def preflight(restart: bool = False) -> int:
     """Run before the daemon starts. A missing key is a step, said here in words: Pointe starts without a voice, and the
     page, the inbox, holds and alerts work; only a call waits for the key. `restart`: a running Pointe is to be replaced
     (`pointe restart`), and a setup that cannot talk would replace a working voice with none, so a missing key fails.
-    A refused key, or a setting that cannot run, fails either way."""
+    A refused key is the same: a start says it and goes on, and only a restart that would leave no voice fails. A
+    setting that cannot run fails either way."""
     if vendors.local_only() and not local.answering():
         print(f"Fully local mode is on, but the local text model does not answer at "
               f"{vendors.config().get('local_url') or local.url()}. Start it: pointe local start (or run pointe local).")
@@ -140,7 +141,7 @@ def preflight(restart: bool = False) -> int:
         resolved = vendors.resolve(os.environ.get("CLAUDE_VOICE_FRONT", "brain"))
         for note in resolved.notes:
             print(note)
-        return check_keys(resolved)
+        return check_keys(resolved, restart)
     except vendors.MissingKey as e:
         missing = e  # a first run: a step, below
     except vendors.KeyUnreadable as e:
@@ -189,9 +190,10 @@ def recheck_refused() -> None:
             list(pool.map(keys.check, gone))
 
 
-def check_keys(resolved) -> int:
-    """One tiny live call per key the call will use, at once. Only a refusal stops the start: offline, or a vendor that
-    does not answer, may still be a working call. CLAUDE_VOICE_SKIP_KEY_CHECK=1 skips it."""
+def check_keys(resolved, restart: bool = False) -> int:
+    """One tiny live call per key the call will use, at once. A refused key is said here and remembered (keys.check), and
+    Pointe starts all the same: another key stands in for it, or the page and the apps say it with Fix the key
+    (daemon.key_refused). 1 only for a `restart` with none to stand in. CLAUDE_VOICE_SKIP_KEY_CHECK=1 skips it."""
     if os.environ.get("CLAUDE_VOICE_SKIP_KEY_CHECK") == "1":
         return 0
     from concurrent.futures import ThreadPoolExecutor
@@ -205,9 +207,13 @@ def check_keys(resolved) -> int:
     with ThreadPoolExecutor(len(used)) as pool:
         results = dict(zip(used, pool.map(keys.check, used)))
     refused = [v for v, (ok, _) in results.items() if ok is False]
-    for vendor in refused:
+    now = vendors.resolve() if refused else resolved  # what the start will use, now that the refusals are remembered
+    needed = [v for v in refused if any(c.split(":")[0] == v for c in (now.brain, now.reader, now.checker, now.ears, now.mouth) if c)]
+    for vendor in needed:
         print(f"{results[vendor][1]}\n  Fix it: pointe key {vendor} ({key_how(vendor)}), or /pointe:setup in Claude Code.")
-    return 1 if refused else 0
+    if instead := vendors.passed_over_line(now):
+        print(instead)
+    return 1 if needed and restart else 0
 
 
 def harnesses_here() -> list[str]:

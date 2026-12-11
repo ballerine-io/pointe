@@ -321,7 +321,7 @@ def test_a_refusal_of_a_key_not_in_use_is_checked_again_at_restart(keyring, monk
     """Anthropic was passed over for OpenAI, so no start checked it again: a misread refusal lasted for ever."""
     doctor, checked = _recheck(keyring, monkeypatch, works=True)
     vendors.note_refused("anthropic")
-    monkeypatch.setattr(doctor, "check_keys", lambda resolved: 0)
+    monkeypatch.setattr(doctor, "check_keys", lambda resolved, restart=False: 0)
     assert doctor.preflight(restart=True) == 0
     assert checked == ["anthropic"] and vendors.refused() == {}
     assert vendors.resolve().brain.startswith("anthropic:"), "the working key is used again"
@@ -330,7 +330,7 @@ def test_a_refusal_of_a_key_not_in_use_is_checked_again_at_restart(keyring, monk
 def test_a_key_still_refused_stays_remembered_after_the_check(keyring, monkeypatch):
     doctor, checked = _recheck(keyring, monkeypatch, works=False)
     vendors.note_refused("anthropic")
-    monkeypatch.setattr(doctor, "check_keys", lambda resolved: 0)
+    monkeypatch.setattr(doctor, "check_keys", lambda resolved, restart=False: 0)
     doctor.preflight(restart=True)
     assert checked == ["anthropic"] and set(vendors.refused()) == {"anthropic"}
 

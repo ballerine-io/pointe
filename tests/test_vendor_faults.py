@@ -235,7 +235,7 @@ def test_a_fault_or_a_refused_key_shown_with_no_setup_still_answers_the_status(m
     assert daemon.key_refused() == {"vendor": "gemini", "ears": False}
 
 
-def test_a_refused_ears_key_is_still_said_ten_minutes_on_until_the_call_ends(d, monkeypatch, tmp_path):
+def test_a_refused_ears_key_is_still_said_ten_minutes_on_and_after_the_call(d, monkeypatch, tmp_path):
     """The line lasted 90 s; then the page went back to Listening over ears that could not hear, and no later error
     renewed it (a refusal brings no reconnect)."""
     monkeypatch.setenv("CLAUDE_VOICE_STATE", str(tmp_path))
@@ -246,7 +246,9 @@ def test_a_refused_ears_key_is_still_said_ten_minutes_on_until_the_call_ends(d, 
     monkeypatch.setattr(d, "_problem", (d._problem[0] - 600, d._problem[1]))  # ten minutes later
     assert d.key_refused() == {"vendor": "soniox", "ears": True}
     assert d.current_problem() == vendors.refused_help("soniox")
-    d._call_ended()
+    d._call_ended()  # the next call would be as deaf: said until the key is saved again (tests/test_refused_key_start.py)
+    assert d.key_refused() == {"vendor": "soniox", "ears": True} and d.current_problem() == vendors.refused_help("soniox")
+    vendors.clear_refused("soniox")
     assert d.key_refused() is None and d.current_problem() is None
 
 
