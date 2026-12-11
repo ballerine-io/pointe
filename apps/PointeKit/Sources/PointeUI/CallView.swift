@@ -311,11 +311,11 @@ struct CallView: View {
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             if keysAnswer != nil { keysHold.again(now: Date()) }
         }
-        .onReceive(NotificationCenter.default.publisher(for: NSWindow.didBecomeKeyNotification)) { _ in  // reopened, or its sheet gone
-            if keysAnswer != nil { keysHold.again(now: Date()) }
+        .onReceive(NotificationCenter.default.publisher(for: NSWindow.didBecomeKeyNotification)) { note in  // reopened, or its sheet gone
+            if keysProbe.isIn(note.object), keysAnswer != nil { keysHold.again(now: Date()) }
         }
-        .onReceive(NotificationCenter.default.publisher(for: NSWindow.didChangeOcclusionStateNotification)) { _ in
-            if keysAnswer != nil { keysHold.again(now: Date()) }
+        .onReceive(NotificationCenter.default.publisher(for: NSWindow.didChangeOcclusionStateNotification)) { note in
+            if keysProbe.isIn(note.object), keysAnswer != nil { keysHold.again(now: Date()) }
         }
         #endif
         .motion(.smooth(duration: 0.3), value: dumping)

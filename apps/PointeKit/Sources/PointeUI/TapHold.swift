@@ -59,7 +59,8 @@ struct HeldTaps: ViewModifier {
                 hold.again(now: Date())
                 live = false
             }
-            .onReceive(NotificationCenter.default.publisher(for: NSWindow.didBecomeKeyNotification)) { _ in  // another over it gone
+            .onReceive(NotificationCenter.default.publisher(for: NSWindow.didBecomeKeyNotification)) { note in  // another over it gone
+                guard probe.isIn(note.object) else { return }
                 hold.again(now: Date())
                 live = false
             }
@@ -98,6 +99,9 @@ struct HeldTaps: ViewModifier {
     }
     #else
     weak var view: NSView?
+
+    /// Its own window's notice: a menu's window, as the menu opens, posts them too.
+    func isIn(_ window: Any?) -> Bool { view?.window.map { $0 === window as AnyObject? } ?? false }
 
     var shown: Bool {
         guard let window = view?.window else { return false }
