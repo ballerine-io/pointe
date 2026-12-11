@@ -351,6 +351,8 @@ final class InboxTests: XCTestCase {
         let body = menu[answer.lowerBound...]
         let wait = try XCTUnwrap(body.range(of: "inboxArming.refusal(item")), asks = try XCTUnwrap(body.range(of: "if allow {"))
         XCTAssertLessThan(wait.lowerBound, asks.lowerBound, "before either answer, not Approve's alone")
+        let looks = try XCTUnwrap(body.range(of: "inboxArming.saw(inbox, now: Date())"))
+        XCTAssertLessThan(looks.lowerBound, wait.lowerBound, "at the list as it is now, not at the last status check")
     }
 
     func testApproveFromTheMenuWaitsAMomentAfterARequestAppearsOrBecomesFirst() {

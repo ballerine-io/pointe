@@ -52,4 +52,30 @@ final class TapHoldTests: XCTestCase {
         let screen = try XCTUnwrap(call.range(of: "private var screen: some View {")), after = try XCTUnwrap(call.range(of: "onChange(of: keysAnswer"))
         XCTAssertFalse(call[screen.upperBound..<after.lowerBound].contains("private var "), "on every screen: a meeting's card has them too")
     }
+
+    func testComeBackToItWaitsAgainThoughItWasOnScreenAllAlong() {
+        var hold = TapHold()
+        hold.seen(at: CGPoint(x: 20, y: 600), now: t0)
+        hold.again(now: at(60))
+        XCTAssertFalse(hold.ready(at(60.6)))
+        XCTAssertTrue(hold.ready(at(60.8)))
+    }
+
+    func testTheCardAndItsKeysWaitAgainWhenTheAppIsComeBackTo() throws {
+        let hold = try Repo.source("TapHold.swift"), call = try Repo.source("CallView.swift")
+        XCTAssertTrue(hold.contains("guard now == .active else { return }\n                hold.again(now: Date())"), "the iPhone: unlocked, or the app opened")
+        XCTAssertTrue(hold.contains("didBecomeActiveNotification)) { _ in\n                hold.again(now: Date())"), "the Mac: the app in front")
+        XCTAssertTrue(call.contains("didBecomeActiveNotification)) { _ in\n            if keysAnswer != nil { keysHold.again(now: Date()) }"), "and the Call menu's keys")
+    }
+
+    func testTheKeysAnswerTheCardAMeetingShows() throws {
+        let call = try Repo.source("CallView.swift")
+        let shown = try XCTUnwrap(call.range(of: "private var shownRequest: API.Session? {"))
+        XCTAssertTrue(call[shown.lowerBound...].prefix(200).contains("if let meeting, meeting.isOn { return waiting.first }"))
+    }
+
+    func testAnActionOnANotificationThatHasOnlyJustComeAnswersNothing() {
+        XCTAssertTrue(AlertAnswer.tooSoon(posted: t0, now: at(0.3)))
+        XCTAssertFalse(AlertAnswer.tooSoon(posted: t0, now: at(0.8)))
+    }
 }
