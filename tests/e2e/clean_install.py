@@ -5,7 +5,8 @@ vendor call. The workflow runs install.sh itself, exactly as a user would; this 
 1. `pointe version` says the version installed.
 2. `pointe setup` with no terminal and no key lists the setups and says which to start with, and `pointe start` with
    no Claude Code says it needs it and that `pointe open` starts Pointe, and starts nothing.
-3. `pointe open` starts Pointe and opens the page. The system's opener (`open` on a Mac, `xdg-open` on Linux) is a
+3. `pointe open` starts Pointe and opens the page. On Linux, `pointe open` with no browser to open (none installed, or
+   no desktop) exits 0 and says where the page is, without printing its key. The system's opener (`open` on a Mac, `xdg-open` on Linux) is a
    stand-in that writes down the address, so no window opens; the page goes to the browsers below instead.
 4. The page, in headless Chrome (and Firefox through geckodriver on Linux, where it is often the default browser): the
    address `pointe open` gave reaches the page (the page key's cookie), it shows the first-run screen ("Add a voice"),
@@ -313,6 +314,21 @@ def main() -> int:
           next((l for l in told.splitlines() if "VIRTUAL_ENV" in l), ""))
     status = run([str(POINTE), "status"]).stdout
     check(status.startswith("running"), "pointe status: running", status)
+    if not MAC:
+        # A box with no browser to open: none installed (the bare Debian image), else an xdg-open that finds no desktop.
+        headless = os.environ.copy()
+        if shutil.which("xdg-open"):
+            failing = a.out / "no-desktop"
+            failing.mkdir(exist_ok=True)
+            (failing / "xdg-open").write_text("#!/bin/sh\necho 'xdg-open: no method available' >&2\nexit 3\n")
+            (failing / "xdg-open").chmod(0o755)
+            headless["PATH"] = f"{failing}:{headless['PATH']}"
+        again = run([str(POINTE), "open"], env=headless, timeout=180)
+        (a.out / "pointe-open-headless.log").write_text(again.stdout + again.stderr)
+        key = (HOME / ".claude-voice" / "page_key").read_text().strip()
+        check(again.returncode == 0 and "voice?key=$(cat " in again.stdout and key not in again.stdout + again.stderr,
+              "pointe open with no browser to open says where the page is, without printing its key, and exits 0",
+              (again.stdout + again.stderr)[-400:])
 
     if address:
         for name in [b for b in a.browsers.split(",") if b]:

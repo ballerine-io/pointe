@@ -303,11 +303,16 @@ def test_pointe_open_says_add_a_voice_while_pointe_has_none(tmp_path):
 
 
 @pytest.mark.parametrize("opener", ["failing", "missing"])
-def test_a_hub_with_no_browser_still_says_add_a_voice(tmp_path, opener):
-    """A Linux hub has no desktop to open the page on: the line still comes first, before the opener fails or is missed."""
+def test_a_hub_with_no_browser_says_add_a_voice_and_the_page_address_and_is_not_an_error(tmp_path, opener):
+    """A Linux hub with no desktop (xdg-open fails there, or is not installed) is not a failed start: Pointe runs, and
+    pointe open says where the page is, with the key read from its file, never printed (it would stay in the scrollback
+    and in a log)."""
     got = _voice_open(tmp_path, vendors.add_voice_command("gemini"), opener=opener)
-    assert got.returncode != 0 and "Add a voice: pointe key gemini" in got.stdout, got.stdout + got.stderr
-    assert ("no browser opener" if opener == "missing" else "no method available") in got.stderr, got.stderr
+    assert got.returncode == 0 and "Add a voice: pointe key gemini" in got.stdout, got.stdout + got.stderr
+    state = tmp_path / "state"
+    assert f'http://localhost:7999/voice?key=$(cat {state / "page_key"})' in got.stdout, got.stdout
+    assert "pointe pair link" in got.stdout and "synthetic-page-key" not in got.stdout + got.stderr
+    assert "voice-open:" not in got.stdout + got.stderr
 
 
 def test_pointe_open_says_the_keychain_line_as_it_is(tmp_path):
