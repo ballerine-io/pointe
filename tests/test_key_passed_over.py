@@ -100,10 +100,11 @@ def test_no_setup_yet_shows_no_line(d, keys, monkeypatch):
 
 def test_the_page_and_both_apps_show_the_daemons_line_as_it_is():
     """Parity: one sentence, written once in vendors.py. The page puts status.problem under the state; the Mac app and
-    the iPhone app share CallView, which shows status.problem as the Mac's line on each of its two screens."""
+    the iPhone app share CallView, which shows status.problem as the Mac's line on each of its two screens, and on the
+    iPhone's inbox home (its line and the action beside it)."""
     page = (ROOT / "pointe" / "ui.html").read_text()
     assert re.search(r"text\('problem',[^;]*s\.problem", page)
     call = (ROOT / "apps" / "PointeKit" / "Sources" / "PointeUI" / "CallView.swift").read_text()
-    assert len(re.findall(r"shownProblem\(screen: problem, call: [^)]*mac: status\?\.problem\)", call)) == 2
+    assert len(re.findall(r"shownProblem\(screen: problem, call: [^)]*mac: status\?\.problem\)", call)) == 4
     api = (ROOT / "apps" / "PointeKit" / "Sources" / "PointeUI" / "API.swift").read_text()
     assert re.search(r"var problem: String\?", api)
