@@ -1,7 +1,7 @@
-"""After the switch-over the arbiter orders speech by its kind, set by the code that builds the text (arbiter.Speech,
-dev/patches/arbiter.patch), never by the words. A producer that forgets its mark is plain news: a permission would wait
-behind reports. Each test runs one real producer and checks the kind the arbiter is handed. Skipped before the
-switch-over. Names are invented.
+"""The arbiter orders speech by its kind, set by the code that builds the text (arbiter.Speech; the daemon marks it
+where the text is made, daemon._arbiter_item), never by the words. A producer that forgets its mark is plain news: a
+permission would wait behind reports. Each test runs one real producer and checks the kind the arbiter is handed. Names
+are invented.
 
 uv run pytest -q tests/test_arbiter_marks.py
 """
@@ -24,8 +24,6 @@ from test_orchestrator import add, d, fake_conn  # noqa: E402,F401  (d is the da
 
 @pytest.fixture
 def switched(d):  # noqa: F811
-    if not hasattr(d, "_arbiter_item"):
-        pytest.skip("the switch-over patch is not applied to this tree (dev/patches/arbiter.patch)")
     d.state.conn = fake_conn()
     return d
 
