@@ -153,10 +153,12 @@ def _pointe_setup(tmp_path, *args: str, tty: bool) -> str:
 
 @pytest.mark.parametrize("args,tty,runs", [
     (("--yes",), True, "terminal_setup.py --yes"),
-    (("--yes", "--no-open"), True, "terminal_setup.py --yes --no-open"),
     (("--yes",), False, "setups.py --yes"),  # Claude's Bash tool, a script: the list, never a window or a question
-    (("--yes", "free"), True, "setups.py --yes free"),
+    (("--yes", "--no-open"), False, "terminal_setup.py --no-open --yes"),  # --no-open opens nothing, asks nothing
+    (("--no-open", "--yes"), False, "terminal_setup.py --no-open --yes"),
+    (("--yes", "free"), True, "setups.py free --yes"),
     (("free", "--yes"), True, "setups.py free --yes"),
+    (("--yes", "codex"), True, "terminal_setup.py codex --yes"),
 ])
 def test_bin_pointe_setup_yes_runs_the_guided_setup_only_at_a_terminal(tmp_path, args, tty, runs):
     """`pointe setup --yes` was a usage error."""

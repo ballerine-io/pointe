@@ -55,7 +55,7 @@ def say(text: str = "") -> None:
     print(text, flush=True)
 
 
-YES = False  # --yes: each question takes its default, said beside it, and nothing is read from the terminal
+YES = False  # --yes: each question takes its default (no to a startup-file edit), said beside it
 
 
 def ask(question: str, default: bool = False, startup_file: bool = False) -> bool:
