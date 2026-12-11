@@ -53,6 +53,11 @@ def test_ids_are_unique():
     assert dupes == []
 
 
+def test_the_dock_button_has_one_name():
+    """The brain dump's button is dumpButton. Nothing calls the older toggleListen, so the page does not keep it."""
+    assert "toggleListen" not in PAGE and "function dumpButton()" in PAGE
+
+
 def test_hidden_attribute_always_hides():
     """`el.hidden = true` must beat an id rule with its own display (the enrol panel showed with `hidden` set)."""
     assert re.search(r"\[hidden\]\s*\{\s*display:\s*none\s*!important;?\s*\}", PAGE)
