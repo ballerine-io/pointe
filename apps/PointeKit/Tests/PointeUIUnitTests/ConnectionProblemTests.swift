@@ -379,7 +379,7 @@ final class HubKindTests: XCTestCase {
             ConnectionProblem(cause: cause, host: host, port: 7443, hub: .computer)
         }
         XCTAssertEqual(line(.nameNotFound).title, "Can't find your computer")
-        XCTAssertEqual(line(.nameNotFound).fix, "Is your VPN app on, on both devices? Is the connector on the computer running?")
+        XCTAssertEqual(line(.nameNotFound).fix, RouteCopy.linuxNameHint)
         XCTAssertEqual(line(.wrongNetwork, "192.168.1.20").title, "Not on your computer's Wi-Fi")
         XCTAssertEqual(line(.wrongNetwork, "192.168.1.20").detail, "Your computer is at 192.168.1.20 on its Wi-Fi, and this phone is not on that network.")
         XCTAssertEqual(line(.certificateChanged).title, "Your computer's certificate changed")
@@ -399,6 +399,32 @@ final class HubKindTests: XCTestCase {
         XCTAssertEqual(HubKind.computer.says("Pointe on this Mac is not running. Start it again: /pointe:voice in a Claude Code session, or open the Pointe app."),
                        "Pointe on this Mac is not running. Start it again: /pointe:voice in a Claude Code session, or pointe open.",
                        "this Mac is the device itself in the apps: only the page, served by the hub, makes it the computer")
+    }
+
+    /// How to fix on a Linux hub says what `pointe doctor` says there: the Linux connector's hint, and no Colima line,
+    /// which is a Mac's. On a Mac both are as before.
+    func testOnLinuxANameRoutesHintIsTheLinuxConnectorsAndColimaIsNotSaid() {
+        XCTAssertEqual(RouteCopy.linuxNameHint, "Is your VPN app on, on both devices? Is the connector on the computer running? "
+                       + "`docker ps` lists it; if not, run `docker start <its name>`, or `sudo systemctl start twingate-connector` "
+                       + "with Twingate's Linux package.")
+        let linux = ConnectionProblem(cause: .nameNotFound, host: "pointe.example.internal", port: 7443, hub: .computer)
+        XCTAssertEqual(linux.hint, RouteCopy.linuxNameHint)
+        XCTAssertEqual(linux.fix, RouteCopy.linuxNameHint)
+        XCTAssertNil(linux.more)
+        let asleep = ConnectionProblem(cause: .timedOut, host: "pointe.example.internal", port: 7443, hub: .computer)
+        XCTAssertEqual(asleep.fix, "Wake your computer (open the lid, or press a key), then try again. Still nothing? \(RouteCopy.linuxNameHint)")
+        let mac = ConnectionProblem(cause: .nameNotFound, host: "pointe.example.internal", port: 7443)
+        XCTAssertEqual(mac.hint, RouteCopy.nameHint)
+        XCTAssertEqual(mac.fix, RouteCopy.nameHint)
+        XCTAssertEqual(mac.more, RouteCopy.nameMore)
+        for host in hosts {
+            for cause in causes {
+                let p = ConnectionProblem(cause: cause, host: host, port: 7443, hub: .computer)
+                XCTAssertNil(p.more, "\(cause)")
+                XCTAssertFalse((p.fix + p.hint).lowercased().contains("colima"), "\(cause)")
+                XCTAssertEqual(ConnectionProblem(cause: cause, host: host, port: 7443).more, PhoneRoute(host: host).more, "\(cause)")
+            }
+        }
     }
 
     /// The call screen's lines: its title, the reason under Connect and the line under the title say computer too.

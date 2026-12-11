@@ -102,7 +102,7 @@ struct ConnectionHelpSheet: View {
                             Text(ProblemCard.rich(problem.hint)).fixedSize(horizontal: false, vertical: true)
                                 .accessibilityIdentifier("helpRouteHint")
                         }
-                        if let more = problem.route.more {
+                        if let more = problem.more {
                             Text(ProblemCard.rich(more)).fixedSize(horizontal: false, vertical: true)
                                 .accessibilityIdentifier("helpRouteMore")
                         }

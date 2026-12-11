@@ -40,6 +40,13 @@ enum PhoneRoute: String, Equatable, Sendable {
         }
     }
 
+    /// The hint as it names the hub. A name route to a Linux hub gets that connector's own, as `pointe doctor` says it
+    /// there (phone_check.py LINUX_NAME_HINT).
+    func hint(_ hub: HubKind) -> String { hub == .computer && self == .name ? RouteCopy.linuxNameHint : hub.says(hint) }
+
+    /// The further fix for this hub: Colima is a Mac's.
+    func more(_ hub: HubKind) -> String? { hub == .computer ? nil : more }
+
     var help: URL {
         let link: String = switch self {
         case .wifi: RouteCopy.wifiHelp
@@ -58,6 +65,8 @@ enum RouteCopy {
     static let nameLabel = "a name you route yourself (Twingate, a VPN or a tunnel)"
     static let nameHint = "Is your VPN app on, on both devices? Is the connector on the Mac running?"
     static let nameMore = "With Docker or Colima the connector stops after a restart: run `colima start`."
+    /// `pointe doctor`'s on Linux, where it says "this computer" on the hub itself.
+    static let linuxNameHint = "Is your VPN app on, on both devices? Is the connector on the computer running? `docker ps` lists it; if not, run `docker start <its name>`, or `sudo systemctl start twingate-connector` with Twingate's Linux package."
     static let tailscaleHint = "Is Tailscale connected on both?"
     static let wifiHint = "Both must be on the same Wi-Fi. Away from that Wi-Fi, use Tailscale on both."
     static let wifiHelp = "https://github.com/ballerine-io/pointe/blob/main/docs/phone/wifi.md#when-it-stops-working"
@@ -314,14 +323,15 @@ struct ConnectionProblem: Equatable, Sendable, Error {
     /// What to do: the route's own hint for a road that did not get through, the one fix for the rest.
     var fix: String { hub.says(macFix) }
 
-    /// The route's own hint, as it names this hub (How to fix).
-    var hint: String { hub.says(route.hint) }
+    /// The route's own hint and its further fix, for this hub (How to fix).
+    var hint: String { route.hint(hub) }
+    var more: String? { route.more(hub) }
 
     private var macFix: String {
         switch cause {
-        case .timedOut: ProblemCopy.wake(route.hint)
+        case .timedOut: ProblemCopy.wake(hint)
         case .waitingForAllow: ProblemCopy.allowOnTheMac
-        case .nameNotFound, .wrongNetwork, .other: route.hint
+        case .nameNotFound, .wrongNetwork, .other: hint
         case .tailnetOff: ProblemCopy.turnOnTailscale
         case .refused: ProblemCopy.startPointe
         case .offline: ProblemCopy.goOnline
