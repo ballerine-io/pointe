@@ -546,7 +546,7 @@ def test_fix_the_key_shows_only_beside_the_refused_key():
     mine, elsewhere, dead = _run([(1440, LIVE, probe), (1440, "call.state = 'off'; render();", probe), (1440, down, probe)], refused)
     assert mine[0] is True, mine
     assert elsewhere[0] is False, elsewhere
-    assert dead[0] is False and "not answering" in dead[1] and dead[2] not in dead[1], dead
+    assert dead[0] is False and "not running" in dead[1] and dead[2] not in dead[1], dead
 
 
 def test_a_gone_artifact_is_named_not_led_by_a_colon():
@@ -843,7 +843,7 @@ def test_a_mac_that_stopped_answering_leaves_no_stale_sessions_line_and_an_empty
     got = _run([(1280, "showBriefings([]);", "document.getElementById('brf-list-h').hidden"),
                 (1280, down, "[document.getElementById('state').textContent, document.getElementById('sub').textContent]")], status)
     assert got[0] is True, got
-    assert got[1][0] == "Pointe is not answering" and "session" not in got[1][1], got
+    assert got[1][0] == "Pointe stopped" and "session" not in got[1][1], got
 
 
 def test_hang_up_is_the_apps_quiet_disc_with_a_red_glyph():

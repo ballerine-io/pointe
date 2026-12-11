@@ -25,7 +25,7 @@
     unreachable: 'Your Mac may be asleep (a closed lid sleeps it), or this phone is on another network. Wake the Mac; away from its Wi-Fi, Tailscale must be on.',
   };
   // A page opened on the phone whose Mac stopped answering (ui.html showState): the two likely reasons and the fixes.
-  const phoneLinkWhy = () => PHONE_LINK_COPY.unreachable;
+  const phoneLinkWhy = () => onHub(PHONE_LINK_COPY.unreachable);
   // The answer is the consent (phone_pairing.py `beside`): only "Anywhere" adds a Tailscale listener beside the route.
   let phoneWhere = null;
   const phoneBesideAsk = () => phoneWhere === 'anywhere' && phonePick && phonePick.kind !== 'tailscale' ? {beside: 'tailscale'} : {};

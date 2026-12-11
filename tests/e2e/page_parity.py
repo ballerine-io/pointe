@@ -41,7 +41,7 @@ SHOTS = Path(os.environ["POINTE_SHOTS"])
 # The Connect control's words, as apps/PointeKit/Tests/PointeUIUnitTests/ParityTests.swift (ConnectCopyTests) holds them for the app: the same
 # label on both surfaces, the same sentence for each reason where the surface allows.
 CONNECT_WORDS = {"connect": "Connect", "tryAgain": "Try again", "hangUp": "Hang up", "cancel": "Cancel", "connectFirst": "Connect first",
-                 "notConnected": "Not connected", "notPairedTitle": "Not paired", "elsewhere": "On a call elsewhere",
+                 "notConnected": "Not connected", "elsewhere": "On a call elsewhere",
                  "busy": "A call is already up on another page or phone. Hang up there first.",
                  "noListener": "Your phone cannot reach this Mac yet: Settings → Phone → Connect your phone."}
 

@@ -436,11 +436,11 @@ def test_a_mac_that_stops_answering_is_said_once_with_one_button(width):
                                                                        "deviceScaleFactor": 1, "mobile": False})
                 await until(page, "!!status")
                 await page.eval("window.fetch = () => Promise.reject(new TypeError('Failed to fetch')); true")
-                await until(page, "fails >= 3 && document.getElementById('connect-why').textContent.includes('not answering')", timeout=20)
+                await until(page, "fails >= 3 && document.getElementById('connect-why').textContent.includes('not running')", timeout=20)
                 await until(page, "document.getElementById('connectbtn-label').textContent === 'Try again'")
                 return await page.eval(ONCE)
         finally:
             await stub.stop()
     got = asyncio.run(run())
-    assert got["stage"].startswith("Pointe on this Mac is not answering.") and got["bar"] == "", got
+    assert got["stage"].startswith("Pointe on this Mac is not running.") and got["bar"] == "", got
     assert got["buttons"] == ["Try again"], got
