@@ -96,6 +96,7 @@ final class DirectUITests: XCTestCase {
             XCTAssertTrue(any("directPointe.r2").exists, "Pointe's own line is drawn as Pointe's")
             shot("iphone-direct-working-\(dark ? "dark" : "light")")
             if !dark {
+                XCTAssertTrue(app.buttons["requestDeny"].wait(for: \.isEnabled, toEqual: true, timeout: 5), "it takes a tap a moment after it shows (TapHold)")
                 app.buttons["requestDeny"].tap()  // a no needs nobody's face
                 XCTAssertTrue(any("requestCommand").waitForNonExistence(timeout: 5), "answered: the card goes")
             }

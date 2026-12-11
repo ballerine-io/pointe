@@ -62,6 +62,7 @@ final class PointeMacUITests: XCTestCase {
         let deny = app.buttons.matching(identifier: "requestDeny").firstMatch
         XCTAssertTrue(deny.exists && app.buttons.matching(identifier: "requestApprove").firstMatch.exists)
         shot("02-request")
+        XCTAssertTrue(deny.wait(for: \.isEnabled, toEqual: true, timeout: 5), "it takes a tap a moment after it shows (TapHold)")
         // A coordinate inside the button: click() first scrolls the element into view, and that step asks the card's
         // scroll view for a hit point it does not have ("Unable to find hit point for ScrollView", every CI run).
         deny.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).click()  // Deny needs no one: the card goes

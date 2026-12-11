@@ -157,12 +157,6 @@
   let inboxShown = '', inboxSumShown = '', inboxDone = null, inboxDoneAt = -Infinity, inboxDoneBusy = false;
   const inboxBusy = new Set();       // request ids and item ids an answer is on its way for
   const inboxNotes = new Map();      // session -> {text, until}: why the last answer did not land, kept through redraws
-  // Approve waits ARM_MS after the request it answers was first drawn, and again after its card became the first one:
-  // a click or a key meant for the card before it must not approve a request nobody read. By request and action, so a
-  // request changed under the same id is armed again.
-  const inboxArmed = new Map();      // arm key -> when it was first drawn
-  let inboxTopAt = {key: '', at: 0}; // the first held request's arm key, and since when it is first
-  let inboxEver = false;             // drawn at least once
   const inboxRead = new Set();       // arm keys of long requests read to the end of their box
   let inboxDrawn = new Map();        // arm key -> the item its card was drawn from: what a key answers
   // "Done since": the time this tab was last left. Leaving it (hidden, closed) writes the time; coming back reads it.
@@ -276,18 +270,10 @@
     if (n && monoMs() < n.until) { const line = el('div', 'ib-line err', n.text); line.setAttribute('role', 'alert'); card.append(line); }
   }
 
-  // When Approve on this card may be used: ARM_MS after it was first drawn, and after it became the first card.
-  function inboxArmedAt(item, top) {
-    if (!inboxArmed.has(item.arm)) inboxArmed.set(item.arm, monoMs());
-    return Math.max(inboxArmed.get(item.arm), top && inboxTopAt.key === item.arm ? inboxTopAt.at : 0) + ARM_MS;
-  }
-  // Approve's state from what holds it back: an answer on its way, a long request not read to its end, arming.
+  // A button's state from what holds it back: an answer on its way, a long request not read to its end, its wait
+  // (holdTaps in ui.html: by request and action, so a request changed under the same id waits again).
   function inboxSync(b) {
-    if (!b.isConnected) return;
-    const wait = Number(b.dataset.armed) - monoMs();
-    b.disabled = inboxBusy.has(b.dataset.request) || b.dataset.unread === '1' || wait > 0;
-    clearTimeout(b._arm);
-    if (wait > 0) b._arm = setTimeout(() => inboxSync(b), wait);
+    if (b.isConnected) b.disabled = inboxBusy.has(b.dataset.request) || b.dataset.unread === '1' || !!b.dataset.held;
   }
 
   // A held request: the tool and where it runs, all of what runs, the agent's note, and Deny and Approve. Only what the
@@ -332,7 +318,7 @@
       b.setAttribute('aria-label', `${label}: ${x.name}`);
       if (keys) b.setAttribute('aria-keyshortcuts', decision === 'allow' ? 'Meta+Enter Control+Enter' : 'Meta+Backspace Control+Backspace');
       b.dataset.request = x.request_id;
-      b.dataset.armed = decision === 'allow' ? inboxArmedAt(item, top) : 0;
+      b.dataset.tap = `${decision} ${item.arm}`; b.ready = () => inboxSync(b);
       b.onclick = () => inboxAnswer(item, decision);
       row.append(b);
     }
@@ -354,8 +340,7 @@
         const cue = card.querySelector('.ib-more'); if (cue) cue.remove();
       });
     }
-    if (allow) inboxSync(allow);
-    for (const b of card.querySelectorAll('button.deny')) b.disabled = inboxBusy.has(b.dataset.request);
+    for (const b of card.querySelectorAll('button[data-tap]')) inboxSync(b);
   }
 
   // What an agent told us: its words, quoted as its own, and words back or out of view. No Approve, ever.
@@ -449,8 +434,6 @@
     if (!home) { inboxShown = ''; return; }
     if (monoMs() - inboxDoneAt > 5000) inboxFetchDone();
     const items = inboxItems(s), top = inboxTopHeld(s), badges = (s.sessions || []).some(x => (x.harness || 'claude-code') !== 'claude-code');
-    if (top && inboxTopAt.key !== top.arm) inboxTopAt = {key: top.arm, at: inboxEver ? monoMs() : 0};  // not on the first paint: nothing was under a hand yet
-    if (!top) inboxTopAt = {key: '', at: 0};
     const names = new Set(items.map(i => i.x.name));
     const rest = (s.sessions || []).filter(x => !names.has(x.name));
     const working = rest.filter(x => x.working && x.online !== false), idle = rest.filter(x => !x.working && x.online !== false);
@@ -508,7 +491,6 @@
     const focused = inboxBox.contains(document.activeElement) ? document.activeElement.id : '';
     const scrolled = new Map([...inboxBody.querySelectorAll('.ib-card.held')].map(c => [c.dataset.arm, c.querySelector('.ib-exact').scrollTop]));
     inboxBody.replaceChildren(...parts);
-    inboxEver = true;
     inboxDrawn = new Map(drawn.filter(d => d[0].trust === 'held').map(d => [d[0].arm, d[0]]));
     for (const [i, card] of drawn) {
       if (i.trust !== 'held') continue;
@@ -559,7 +541,7 @@
   }
 
   // ⌘↩ approves, ⌘⌫ denies (Ctrl on other systems): the card focus is in, or with focus on no card the first held
-  // request. Only what is on screen as the status has it now: a key held down (repeat), a card not yet armed, a long
+  // request. Only what is on screen as the status has it now: a key held down (repeat), a card in its wait, a long
   // request not read to its end, or one with no digest (an older Mac) approves nothing. Esc never answers: it closes.
   document.addEventListener('keydown', e => {
     if (!(e.metaKey || e.ctrlKey) || e.altKey || e.shiftKey || !['Enter', 'Backspace'].includes(e.key)) return;
@@ -573,7 +555,7 @@
     if (!inCard) { const top = inboxTopHeld(status); if (!top || top.arm !== item.arm) return; }
     const allow = e.key === 'Enter', b = card.querySelector(allow ? 'button.allow' : 'button.deny');
     if (!b || (allow && !item.digest)) return;
-    if (b.disabled) {  // not armed yet, or a long request not read to its end: say why nothing happened
+    if (b.disabled) {  // its wait, or a long request not read to its end: say why nothing happened
       if (allow && !inboxBusy.has(item.x.request_id)) { inboxNotes.set(item.x.name, {text: INBOX_COPY.readFirst, until: monoMs() + 4000}); inboxShown = ''; render(); }
       return;
     }

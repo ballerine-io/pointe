@@ -22,6 +22,7 @@ final class PointeUITests: XCTestCase {
         XCTAssertTrue(deny.waitForExistence(timeout: 90), "the pending request shows, with Deny")
         XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "touch phone-check.txt")).firstMatch.exists,
                       "the exact command is on screen")
+        XCTAssertTrue(deny.wait(for: \.isEnabled, toEqual: true, timeout: 5), "it takes a tap a moment after it shows (TapHold)")
         deny.tap()
         XCTAssertTrue(deny.waitForNonExistence(timeout: 15), "the request is answered")
         app.buttons["hangUp"].tap()
