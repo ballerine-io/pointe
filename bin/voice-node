@@ -107,7 +107,7 @@ fi
 
 command -v uv >/dev/null 2>&1 || { echo "voice-node: uv is missing. Install it: https://docs.astral.sh/uv/" >&2; exit 1; }
 [ -d "$ENV_DIR" ] || echo "voice-node: first run, downloading about 35 MB..." >&2
-UV_PROJECT_ENVIRONMENT="$ENV_DIR" uv sync --locked --quiet --only-group node --project "$ROOT"
+UV_PROJECT_ENVIRONMENT="$ENV_DIR" "$ROOT/bin/uv-sync" --quiet --only-group node --project "$ROOT"  # offline first
 PY="$ENV_DIR/bin/python"
 
 # Written whole or not at all, as bin/voice-daemon does: an empty token reads as set up.

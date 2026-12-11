@@ -49,7 +49,9 @@ def _service_env() -> dict:
 def unit_text() -> str:
     env = "".join(f'Environment="{k}={v}"\n' for k, v in sorted(_service_env().items()))
     return ("[Unit]\nDescription=Pointe node: this machine's sessions on your Pointe hub\nAfter=network-online.target\n\n"
-            f"[Service]\nExecStart={command()} node run\n{env}Restart=on-failure\nRestartSec=5\n\n"
+            f"[Service]\nExecStart={command()} node run\n{env}Restart=on-failure\n"
+            # a plain kill is a clean end to systemd; a stop asked of systemd is never started again
+            "RestartForceExitStatus=SIGTERM\nRestartSec=5\n\n"
             "[Install]\nWantedBy=default.target\n")
 
 

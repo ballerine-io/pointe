@@ -103,6 +103,7 @@ def join(invite: str, name: str | None, state: Path = STATE, port: int = PORT, s
                 "fp": invited["fp"]},
         # The door's routes (door.py) beside the hub, never inside its object: the scripts' sed reads that one.
         **({"routes": invited["routes"]} if invited["routes"] else {})}) + "\n")  # one line: bin/voice-node and bin/voice-open read it with sed
+    (state / nodelink.REVOKED_FILE).unlink(missing_ok=True)
     vendors = ", ".join(got.get("vendors") or []) or "none (fully local)"
     if start and service:
         import node_service
@@ -182,6 +183,9 @@ def _checked(got, name: str) -> dict:
 
 def status(state: Path = STATE, port: int = PORT) -> None:
     paired = pairing(state)
+    if paired is None and (revoked := nodelink.revoked_line(state)):
+        print(f"{revoked} To pair it again: pointe add computer there, then here: pointe node join '<line>' --service")
+        return
     if paired is None:
         print("This machine is not paired with a hub. Pair it: pointe node join '<invite from pointe hub invite>'")
         return

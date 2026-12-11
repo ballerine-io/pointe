@@ -4,4 +4,6 @@
 # /usr/bin/python3 is Apple's placeholder, which opens an install dialog instead of running.
 OWN="$(dirname "$0")/../.venv/bin/python"
 [ -x "$OWN" ] && exec "$OWN" "$@"
+NODE="${CLAUDE_VOICE_STATE:-$HOME/.claude-voice}/node-env/bin/python"  # a node's (bin/voice-node): it has no .venv
+[ -x "$NODE" ] && exec "$NODE" "$@"
 exec python3 "$@"

@@ -372,6 +372,11 @@ def node_lines() -> list[str] | None:
             unpaired = (state_dir() / "role").read_text().strip() == "node"
         except OSError:
             unpaired = False
+        import nodelink
+
+        if unpaired and (revoked := nodelink.revoked_line(state_dir())):
+            return [f"{revoked} This machine is a node, not paired with a hub.",
+                    "Fix: on the hub, pointe add computer; then here, pointe node join '<line>' --service"]
         return ["This machine is a node, not paired with a hub yet: it needs no keys and no models.",
                 "Fix: on the hub, pointe hub invite; then here, pointe node join '<the line it prints>'"] if unpaired else None
     name = hub.get("name") or hub["host"]

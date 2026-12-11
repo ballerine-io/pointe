@@ -13,6 +13,7 @@ import pytest
 sys.path[0:0] = [str(Path(__file__).resolve().parents[1] / "pointe"), str(Path(__file__).resolve().parents[1])]
 import doctor  # noqa: E402
 import keys  # noqa: E402
+import nodelink  # noqa: E402
 import vendors  # noqa: E402
 
 
@@ -106,6 +107,10 @@ def test_a_node_not_yet_paired_says_how_to_pair_not_which_key_it_lacks(state, mo
     assert doctor.main() == 1
     out = capsys.readouterr().out
     assert out.startswith("This machine is a node, not paired with a hub yet") and "pointe node join" in out
+    nodelink.note_revoked(state, "studio")
+    assert doctor.main() == 1
+    out = capsys.readouterr().out
+    assert out.startswith("studio revoked this machine (") and "yet" not in out and "pointe add computer" in out
 
 
 @pytest.mark.parametrize("ours", [True, False])
