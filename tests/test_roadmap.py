@@ -118,3 +118,14 @@ def test_the_same_answer_writes_the_same_files(built, tmp_path, monkeypatch):
     monkeypatch.setattr(sys, "argv", ["roadmap.py", "--from", str(FIXTURE), "--date", "2031-02-03", "--out", str(out)])
     roadmap.main()
     assert ((out / "ROADMAP.md").read_text(), (out / "site" / "pointe" / "roadmap" / "index.html").read_text()) == built
+
+
+def test_the_roadmap_does_not_plan_what_the_readme_says_ships():
+    """The README says the iPhone app is on the App Store and Linux can hold the call: the roadmap may list those only
+    as Done. Close the issue as completed and regenerate (python3 tools/roadmap.py)."""
+    text = (ROOT / "ROADMAP.md").read_text()
+    readme = " ".join((ROOT / "README.md").read_text().split())
+    assert "App Store" in readme and "Linux as a hub" in readme
+    planned = text[text.index("## Now"):text.index("## Done")]
+    for item in ("iPhone app on TestFlight, then the App Store", "Linux hub: hold the call on a Linux machine"):
+        assert item not in planned, f"{item!r} is shipped by the README's word, so only Done may list it"

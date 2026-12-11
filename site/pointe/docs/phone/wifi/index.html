@@ -132,8 +132,8 @@
 <article class="dx-doc">
 <h1 id="connect-over-wi-fi">Connect over Wi-Fi</h1>
 <p>The phone reaches the computer's address on the network they share. You install nothing. It works only while both devices
-stay on that network, and until the Mac's address changes. Pointe runs no relay, so for a route that works away from
-home, use <a href="../tailscale/">Tailscale</a>.</p>
+stay on that network, and until the Mac's address changes. For a route that works away from home, use
+<a href="../tailscale/">Tailscale</a>, or a <a href="../../relay/">relay you run yourself</a> (experimental).</p>
 <p><code>pointe pair wifi</code> (and <strong>At home, on this Wi-Fi</strong> on the page) adds a Wi-Fi listener only: a listener on a network you
 did not choose is never added. For the same pairing to work away from home too, choose <strong>Anywhere</strong> on the page, or run
 <code>pointe pair tailscale --add</code> on a computer signed in to Tailscale. That adds the computer's Tailscale route beside the Wi-Fi,

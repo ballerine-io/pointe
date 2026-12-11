@@ -70,5 +70,10 @@ fi
 if [ -z "$CHROMIUM" ] && { [ "$SYSTEM" = Darwin ] || [ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ]; }; then
   echo "Pointe's page is tested in Google Chrome, which is not installed: $NAME is not checked."
 fi
-if command -v "$OPENER" >/dev/null 2>&1; then "$OPENER" "$URL"
-else echo "voice-open: no browser opener found; open http://localhost:$PORT/voice?key= followed by the contents of $STATE/page_key" >&2; exit 1; fi
+# No browser to open (a server, a container): Pointe runs, and that is said with where the page is. The key is read
+# from its file by the reader's own shell, never printed: it would stay in the scrollback and in a log.
+if ! { command -v "$OPENER" >/dev/null 2>&1 && "$OPENER" "$URL" 2>/dev/null; }; then
+  echo "Pointe runs. No browser here to open its page: in a browser on this machine, open"
+  echo "  http://localhost:$PORT/voice?key=\$(cat $STATE/page_key)"
+  echo "Or talk from your phone or another machine: pointe pair link."
+fi

@@ -484,7 +484,9 @@ def status_lines() -> list[str]:
             size = cached_bytes(repo)
             lines.append(f"  {label:6} {repo}: {gb(size) + ' on disk' if size else 'not downloaded (pointe local voice)'}")
         return lines
-    if not on() and (platform.system() != "Darwin" or platform.machine() != "arm64"):  # supported(): not offered here
+    if not on() and platform.system() != "Darwin":  # the setups list says it once, as Mac only (setups.text_table)
+        return []
+    if not on() and platform.machine() != "arm64":  # supported(): not offered on this Mac
         return ["Fully local mode: needs an Apple-silicon Mac (docs/features/local.md)"]
     lines = [f"Fully local mode: {'on' if on() else 'off'}" + ("" if on() else " (turn it on: pointe local)")]
     for label, size in (("ears", cached_bytes(EARS_MODEL)), ("mouth", kokoro_bytes()), ("text", cached_bytes(text_model))):

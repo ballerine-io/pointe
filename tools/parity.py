@@ -733,8 +733,8 @@ LINUX_BRANCHES: dict[str, Branch] = {
     "local.py:supported_voice": B("limit", "Voice stays local needs an Apple-silicon Mac (MLX); on Linux ears and mouth are "
                                   "set to local by hand", "local-mode"),
     "vendors.py:_local_ears": B("path", "local ears are faster-whisper instead of MLX Whisper", "local-mode"),
-    "local.py:status_lines": B("limit", "pointe doctor says the one-step local mode needs an Apple-silicon Mac, and offers no "
-                               "`pointe local`", "local-mode"),
+    "local.py:status_lines": B("limit", "pointe doctor offers no `pointe local` and adds no line about it: the setups list "
+                               "names it once, as Mac only", "local-mode"),
     "doctor.py:key_how": B("path", "doctor's Fix lines say `pointe key` asks in the terminal with hidden typing and keeps the "
                            "key in the login keyring, not a Mac window and the Keychain", "keys.status"),
     "doctor.py:no_key": B("path", "with no key, `pointe open` and doctor say the terminal and the login keyring, not a Mac "
@@ -768,7 +768,13 @@ LINUX_BRANCHES: dict[str, Branch] = {
                            "Mac, launchd's view of the Mac app's agent", "mac.keep"),
     "service.py:uninstall": B("path", "`pointe service uninstall` stops and removes the unit; on a Mac it points to the Mac "
                               "app's switch", "mac.keep"),
-    "uninstall.py:main": B("path", SETUP_ONLY + "; no Mac app, so no login items to unregister and no System Settings step"),
+    "uninstall.py:main": B("path", SETUP_ONLY + "; no Mac app, so no login items to unregister and no System Settings step, "
+                           "and its list is of what Pointe added to \"this computer\""),
+    "setups.py:text_table": B("limit", "`pointe setup` and the doctor name the two local setups once, as Mac only, and "
+                              "never recommend them", "local-mode"),
+    "doctor.py:no_key_about": B("limit", "no \"no key at all: pointe local\" line: the local mode is Mac only", "local-mode"),
+    "setups.py:main": B("path", SETUP_ONLY + "; `pointe setup <id>` says pointe key asks in the terminal with hidden typing, "
+                        "not that it opens a Mac window"),
 }
 
 

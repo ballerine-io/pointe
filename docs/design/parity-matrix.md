@@ -419,6 +419,7 @@ way; a limit leaves part of the features out on Linux; a bound feature carries i
 | `daemon.py:add_sessions_options` | limit | `sessions.add` | a Linux hub joins its open sessions and its machines' sessions, and does not offer to reopen its own recent ones (reopen_here is false) |
 | `doctor.py:key_how` | path | `keys.status` | doctor's Fix lines say `pointe key` asks in the terminal with hidden typing and keeps the key in the login keyring, not a Mac window and the Keychain |
 | `doctor.py:no_key` | path | `keys.status` | with no key, `pointe open` and doctor say the terminal and the login keyring, not a Mac window and the Keychain |
+| `doctor.py:no_key_about` | limit | `local-mode` | no "no key at all: pointe local" line: the local mode is Mac only |
 | `follow.py:_began` | path | none | a Claude Code process's start time is read from /proc/<pid>/stat and the boot time in /proc/stat, not from proc_pidinfo |
 | `footprint.py:_in_keychain` | path | none | not a feature row: the terminal setup and uninstall, run once; keys are looked up in the login keyring |
 | `footprint.py:key_items` | path | none | not a feature row: the terminal setup and uninstall, run once; they are called keyring items |
@@ -433,7 +434,7 @@ way; a limit leaves part of the features out on Linux; a bound feature carries i
 | `harnesses/claude_code.py:opens_where` | path | `sessions.new`, `sessions.add` | a started session opens in a tmux window (tmux attach -t pointe) |
 | `harnesses/openclaw.py:<module>` | path | `agents.list` | the words for approving an OpenClaw device say "this computer", not "this Mac" |
 | `keys.py:on_a_mac` | path | `keys.status` | `pointe key` asks in the terminal with hidden typing and saves the key in the login keyring (Secret Service), not the Keychain |
-| `local.py:status_lines` | limit | `local-mode` | pointe doctor says the one-step local mode needs an Apple-silicon Mac, and offers no `pointe local` |
+| `local.py:status_lines` | limit | `local-mode` | pointe doctor offers no `pointe local` and adds no line about it: the setups list names it once, as Mac only |
 | `local.py:supported` | limit | `local-mode` | the one-step local mode needs an Apple-silicon Mac; on Linux each role is set to local by hand (docs/features/local.md), and the page's line shows it |
 | `local.py:supported_voice` | limit | `local-mode` | Voice stays local needs an Apple-silicon Mac (MLX); on Linux ears and mouth are set to local by hand |
 | `mac.py:<module>` | path | none | a call from another device keeps the machine awake through `systemd-inhibit` (when installed), on mains power or with no battery, read from /sys/class/power_supply |
@@ -448,6 +449,8 @@ way; a limit leaves part of the features out on Linux; a bound feature carries i
 | `service.py:install` | path | `mac.keep` | `pointe service install` writes and enables a systemd user unit that runs `pointe serve`; on a Mac it points to the Mac app's switch |
 | `service.py:status` | path | `mac.keep` | `pointe service status` reads systemd's view of the unit, lingering and the key file; on a Mac, launchd's view of the Mac app's agent |
 | `service.py:uninstall` | path | `mac.keep` | `pointe service uninstall` stops and removes the unit; on a Mac it points to the Mac app's switch |
+| `setups.py:main` | path | none | not a feature row: the terminal setup and uninstall, run once; `pointe setup <id>` says pointe key asks in the terminal with hidden typing, not that it opens a Mac window |
+| `setups.py:text_table` | limit | `local-mode` | `pointe setup` and the doctor name the two local setups once, as Mac only, and never recommend them |
 | `sinks.py:Keychain.forget` | path | none | a sink's secret taken off is deleted from the Secret Service (secret-tool), not the Keychain |
 | `sinks.py:Sinks.view` | limit | `alerts.sinks` | a Linux hub cannot read its idle time, so it sends even while you are at it, and the card says so; secrets are in the login keyring |
 | `sinks.py:_lookup` | path | none | a sink's secret is read with secret-tool; a failure with nothing on stderr is "not there", any other failure is tried again |
@@ -455,7 +458,7 @@ way; a limit leaves part of the features out on Linux; a bound feature carries i
 | `terminal_setup.py:first_setup` | path | none | not a feature row: the terminal setup and uninstall, run once; it says "this machine" and does not require Chrome first |
 | `terminal_setup.py:here` | path | none | not a feature row: the terminal setup and uninstall, run once; codex and opencode setup say "this machine", not "this Mac" |
 | `uninstall.py:_store` | path | none | not a feature row: the terminal setup and uninstall, run once; the keys are in the login keyring, and the words say so |
-| `uninstall.py:main` | path | none | not a feature row: the terminal setup and uninstall, run once; no Mac app, so no login items to unregister and no System Settings step |
+| `uninstall.py:main` | path | none | not a feature row: the terminal setup and uninstall, run once; no Mac app, so no login items to unregister and no System Settings step, and its list is of what Pointe added to "this computer" |
 | `uninstall.py:remove` | path | none | not a feature row: the terminal setup and uninstall, run once; keyring items are removed with secret-tool |
 | `vendors.py:_local_ears` | path | `local-mode` | local ears are faster-whisper instead of MLX Whisper |
 | `vendors.py:_stored` | path | `keys.status` | only Pointe's own key names are read: the pre-release names are a Mac Keychain history |

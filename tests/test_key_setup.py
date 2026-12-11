@@ -570,6 +570,17 @@ def test_what_you_need_names_soniox_with_an_openai_brain():
     assert "Soniox + OpenAI API keys" in vendors.WHAT_YOU_NEED
 
 
+def test_off_a_mac_the_doctor_names_the_local_setups_once_as_mac_only(keys, capsys, monkeypatch):
+    """A Linux hub's doctor listed both local setups, then "Or no key at all: `pointe local` runs every model on an
+    Apple-silicon Mac", then "Fully local mode: needs an Apple-silicon Mac": three offers of what cannot run there."""
+    keys()
+    monkeypatch.setattr(sys, "platform", "linux")
+    for out in (_doctor(capsys, monkeypatch), doctor.no_key()):
+        assert out.count("Mac only") == 1 and out.count("Voice stays on your Mac") == 1, out
+        assert "pointe local" not in out and "32 GB Mac" not in out and out.count("Apple-silicon") == 1, \
+            [line for line in out.splitlines() if "local" in line or "Apple" in line]
+
+
 @pytest.mark.parametrize("platform", ["linux", "darwin"])
 def test_the_no_key_line_names_where_pointe_key_puts_the_key_on_this_system(monkeypatch, tmp_path, platform):
     """The daemon's log said "it goes to the Keychain item pointe.gemini-api-key" on a Linux hub, which keeps keys in

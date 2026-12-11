@@ -211,7 +211,7 @@ def test_the_lid_page_says_what_keep_awake_does_and_does_not_do():
 
     text = " ".join((ROOT / "docs" / "lid-and-home.md").read_text().split())
     assert '"-i"' in Path(mac.__file__).read_text() and "caffeinate -i" in text
-    for fact in ("closed lid sleeps", "never on battery", "Pointe runs no relay", "always-on", "linux.md", "multi-machine.md"):
+    for fact in ("closed lid sleeps", "never on battery", "nothing answers for it while it sleeps", "relay.md", "always-on", "linux.md", "multi-machine.md"):
         assert fact in text, fact
     assert "docs/lid-and-home.md" in phone_check.ASLEEP
     for name in phone_check.STATES.values():
@@ -231,11 +231,11 @@ def test_the_phone_docs_lead_with_wifi_and_tailscale_and_say_there_is_no_relay()
     phone = " ".join((ROOT / "docs" / "phone.md").read_text().split())
     pick = phone[phone.index("## Which should I pick?"):]
     assert pick.index("Wi-Fi") < pick.index("Tailscale") < pick.index("Twingate")
-    assert "no relay" in pick[:1500] and "Tailscale (or your own VPN)" in pick[:1500]
+    assert "no relay or server" in pick[:1500] and "Tailscale (or your own VPN)" in pick[:1500] and "relay.md" in pick[:1500]
     wifi = " ".join((ROOT / "docs" / "phone" / "wifi.md").read_text().split())
     assert "pointe pair tailscale --add" in wifi, "pair.add_tailnet, said where the Wi-Fi reader looks"
     readme = " ".join((ROOT / "README.md").read_text().split())
-    assert "no relay, so away from home you need Tailscale (or your own VPN)" in readme
+    assert "no relay or server for it, so away from home you need Tailscale (or your own VPN)" in readme
 
 
 def test_the_linux_page_says_a_hub_is_kept_awake_during_a_call():
@@ -270,3 +270,12 @@ def test_install_says_where_the_plugin_and_the_python_of_a_standalone_install_li
     assert "~/.pointe/.claude-marketplace" in text and "~/.pointe/.venvs/<version>" in text
     assert "Claude Code needs git for it" not in text
     assert "The plugin updates through Claude Code: `claude plugin marketplace update pointe`" not in text
+
+
+def test_the_install_page_names_the_image_the_readme_links_and_sends_linux_readers_on():
+    """Every release carries `Pointe.dmg` (docs/releasing.md), the name the README and the site link; the README sends
+    Linux readers here, so the page names Linux and links its page."""
+    install = _flat("docs/install.md")
+    assert "releases/latest/download/Pointe.dmg" in (ROOT / "README.md").read_text()
+    assert "Download `Pointe.dmg`" in install and "Pointe-<version>.dmg" not in install
+    assert "(linux.md)" in (ROOT / "docs" / "install.md").read_text() and "Linux" in install

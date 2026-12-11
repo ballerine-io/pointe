@@ -17,9 +17,12 @@
 
 <p align="center"><b>One voice for all your coding agents.</b></p> <!-- fact: F50 -->
 
-Talk out loud to your Claude Code, Codex and OpenCode sessions, and hear back what each one did. They ask you in one
-place, and on a call Pointe reads you the exact command before a yes counts. No account, no server, no telemetry: run
-`pointe footprint` to check. <!-- fact: F2 F83 F51 F60 F56 F79 F52 -->
+Pointe is a voice call with your coding agents. Talk out loud to your Claude Code, Codex and OpenCode sessions and hear
+what each one did. When one asks for permission, Pointe reads you the exact command before a yes counts. No account,
+no server of ours, no telemetry: run `pointe footprint` to check. <!-- fact: F2 F83 F51 F60 F56 F79 F52 -->
+
+Beta. The first word comes a median of 1.9 s after you stop speaking, measured on 0.8.5 with synthetic speech:
+[benchmarks, and where Pointe loses](docs/benchmarks/README.md). <!-- fact: F85 F86 -->
 
 <p align="center">
   <picture>
@@ -36,11 +39,18 @@ Pointe:  Billing wants to run: pytest -q tests/test_retry.py. Should it?
 You:     Yes.
 ```
 
+A yes counts only right after that read-out. Said earlier, said to another session's request, or said by Pointe's own
+voice through the speaker, it approves nothing. <!-- fact: F60 F87 F88 F89 -->
+
 ## Install
 
-Paste this into a terminal, then run `/pointe:setup` in a new Claude Code session. Or paste
-[this prompt](docs/install.md#or-let-claude-do-the-install-too) into Claude Code, and it does the install, asking
-before each step. <!-- fact: F11 F61 -->
+**You need:** a Mac on macOS 15 or newer (a Linux machine can hold the call instead: [how](docs/linux.md)); Claude
+Code 2.1.224 or newer, Codex 0.160 or newer, or OpenCode v2; Google Chrome (the only browser the page is tested in);
+headphones (only one of the speech vendors has an echo guard); one model key. A free Google key is enough to start.
+<!-- fact: F64 F5 F2 F65 F90 F91 -->
+
+**With Claude Code** (macOS): paste this into a terminal, then open a new Claude Code session and run `/pointe:setup`.
+<!-- fact: F11 -->
 
 ```
 claude plugin marketplace add https://github.com/ballerine-io/pointe.git && claude plugin install pointe@pointe
@@ -50,48 +60,47 @@ claude plugin marketplace add https://github.com/ballerine-io/pointe.git && clau
   Applications and open it. It installs the rest and adds Pointe to Claude Code. <!-- fact: F53 -->
 - **iPhone.** [Pointe on the App Store](https://apps.apple.com/app/id6838678047), then `/pointe:setup phone` on your
   computer. You can also build it from source with `pointe apps ios`. <!-- fact: F62 F82 -->
-- **Codex or OpenCode only, or Linux:** the [standalone install](docs/install.md#the-standalone-install), then
+- **Codex or OpenCode, no Claude Code:** the [standalone install](docs/install.md#the-standalone-install), then
   `pointe join codex` or `pointe join opencode` in the session's folder. <!-- fact: F63 -->
+- **Linux (as a hub, tested in containers):** [docs/linux.md](docs/linux.md). <!-- fact: F5 -->
+- **Let Claude Code do it:** paste [this prompt](docs/install.md#or-let-claude-do-the-install-too) into Claude Code,
+  and it does the install, asking before each step. <!-- fact: F61 -->
 
-**Requirements:** macOS 15 or newer for the Mac app, or Linux as a hub; Claude Code 2.1.224 or newer, Codex 0.160 or
-newer, or OpenCode v2; Google Chrome; headphones; one model key (a free Google key is enough to start).
-<!-- fact: F64 F5 F2 F65 -->
+## What a spoken yes can do
 
-## Why you can trust a spoken yes
-
-- **Every closed way we know to trick it is a test.** [38 ways to trick a spoken yes](docs/security/bypasses.md), among them
-  4,910 adversarial trials with no false approval. <!-- fact: F55 F66 -->
+- **One default to know.** A new Claude Code session that Pointe starts for you skips permission prompts, so in it
+  there is nothing to approve. Settings, Permissions for new sessions changes that. Sessions you join keep their own
+  prompts. <!-- fact: F34 F68 F92 -->
+- **38 ways to trick a spoken yes, each closed one a test.** [The list](docs/security/bypasses.md). The approval code is
+  also fuzzed: 4,910 adversarial trials from a fixed seed, none approved. The ways that still work are
+  [on the same page](docs/security/bypasses.md#known-and-not-closed). <!-- fact: F55 F66 -->
 - **What needs you waits in one place.** With no call up, the inbox on the page, in the Mac menu bar and in
-  `pointe inbox` lists it. A request of Claude Code in a terminal, a plain Codex command, or an OpenCode request that is
-  not an edit or a shell command waits there while one of your screens is live. <!-- fact: F51 F57 F84 -->
+  `pointe inbox` lists it. Not every request can be held there yet: [which ones](docs/features/inbox.md#hold-without-a-call).
+  <!-- fact: F51 F57 F84 -->
 - **One command shows what Pointe touched.** `pointe footprint` lists every file and hook it placed outside its folder
   and every host the daemon reached; `pointe uninstall` removes that list. <!-- fact: F52 F67 -->
 
 **What it does not defend against.** Pointe decides in code what a yes may do, and it does not defend against code
-that already runs as you: such code could approve a prompt. New Claude Code sessions that Pointe starts skip permission
-prompts by default; Settings, Permissions for new sessions changes that. <!-- fact: F58 F34 F68 -->
+that already runs as you: such code could approve a prompt. <!-- fact: F58 -->
 
 ## Four limits
 
 - **The phone reaches your computer only over a network you set up**: the same Wi-Fi, Tailscale, Twingate or a
-  Cloudflare tunnel. Pointe runs no relay, so away from home you need Tailscale (or your own VPN), and a sleeping
-  computer is out of reach. <!-- fact: F69 F81 -->
-- **macOS, or Linux as a hub.** No Windows, and no Android app. <!-- fact: F5 F70 -->
-- **You bring the model keys.** A Claude subscription cannot run Pointe's own models: a free Google key to start, a
-  paid key for about $1 a busy hour, or fully local mode on a 32 GB Mac. <!-- fact: F71 F72 -->
+  Cloudflare tunnel. We run no relay or server for it, so away from home you need Tailscale (or your own VPN), or a
+  [relay you run yourself](docs/relay.md) (experimental: not yet tested on real networks). A sleeping computer is out
+  of reach. <!-- fact: F69 F81 -->
+- **macOS, or Linux as a hub.** The Linux hub is tested in Ubuntu containers with stand-in vendors; a real spoken call
+  there was not tested. No Windows, and no Android app. <!-- fact: F5 F70 F93 -->
+- **You bring the model keys.** A Claude subscription cannot run Pointe's own models. Start on a free Google key (small
+  quota, and Google may review what you send on the free tier), pay about $1 for a busy hour of talk
+  ([how that is counted](docs/benchmarks.md#cost-arithmetic)), or run fully local on a 32 GB Apple-silicon Mac, where
+  replies take 6 to 12 s. <!-- fact: F71 F72 F94 F95 F96 -->
 - **Outside a call, some requests wait only at their own prompt.** A Claude Code in an IDE or the desktop app, a Codex
   file change, an OpenCode edit or shell command, and a session on another machine wait there until you call.
   <!-- fact: F73 F84 -->
 
 Everything else: [docs/limits.md](docs/limits.md). Similar tools, and where each is ahead:
 [docs/comparison.md](docs/comparison.md). <!-- fact: F78 -->
-
-## Your personal assistant too
-
-Pointe talks to agents built on agent frameworks, such as OpenClaw and Hermes Agent, in the same call as your coding
-sessions. "Ask openclaw to check my calendar for Friday" is one request; "talk to hermes" is a conversation. The agent
-keeps its own memory, tools and approval rules. Connect one in Settings, Agents ([agents](docs/agents.md)).
-<!-- fact: F3 F74 F75 -->
 
 Built with Claude Code: most commits carry its co-author trailer, and the security reviews run in Claude Code too
 ([how](CONTRIBUTING.md#how-pointe-is-built)). <!-- fact: F76 F77 -->
@@ -107,20 +116,27 @@ Built with Claude Code: most commits carry its co-author trailer, and the securi
 - **Side questions.** "By the way, why did billing drop the queue idea?" is answered from a read-only copy of the
   session, so the session is not interrupted.
 - **Three harnesses in one call.** Claude Code, Codex CLI and OpenCode v2, and
-  [sessions on your other machines, and on a machine somebody shares with you](docs/multi-machine.md).
+  [sessions on your other machines, and on a machine somebody shares with you](docs/multi-machine.md) (experimental:
+  not yet tested on real networks).
 - **Start or join sessions by voice.** "Start a Codex session in shop", "connect to the session about the pentest".
   Pointe reads back what it found and waits for your yes.
-- **Three clients.** A browser page, a Mac menu bar app and an iPhone app, each with a live transcript and Approve and
+- **Three clients.** A browser page (Chrome), a Mac menu bar app and an iPhone app, each with a live transcript and Approve and
   Deny on the exact request.
 - **Your models.** Choose the vendor for each role with your own keys, or run `pointe local`: every model on your Mac,
   no keys, nothing sent out.
 
 Night shift, briefings, push to talk, voice lock and the rest: [all features](docs/features/README.md).
 
+## Other agents in the same call
+
+Pointe talks to agents built on agent frameworks, such as OpenClaw and Hermes Agent, in the same call as your coding
+sessions. "Ask openclaw to check my calendar for Friday" is one request; "talk to hermes" is a conversation. The agent
+keeps its own memory, tools and approval rules. Connect one in Settings, Agents ([agents](docs/agents.md)).
+
 ## How it works
 
-- One daemon on your Mac (Python, on [Pipecat](https://github.com/pipecat-ai/pipecat)) listens on `127.0.0.1`. The
-  page, the Mac app and the iPhone app each hold one WebSocket to it.
+- One daemon on your Mac (Python, on [Pipecat](https://github.com/pipecat-ai/pipecat)) listens on `127.0.0.1` (and on
+  port 7443 for your phone, only after you pair one). The page, the Mac app and the iPhone app each hold one WebSocket to it.
 - A call is speech to text, a model that answers you and routes your requests, then text to speech. Each is a vendor
   you chose, or a local model.
 - One adapter per session reads its transcript, types your requests into it and holds its permission prompts. In Claude
@@ -131,11 +147,12 @@ More: [docs/architecture.md](docs/architecture.md) and [docs/how-it-works.md](do
 
 ## Privacy and security
 
-Pointe runs on your Mac. It has no server, no account and no telemetry, and your keys stay in the macOS Keychain. Your
-speech and your sessions' text go only to the model vendors you chose, under your keys; with `pointe local` they go
-nowhere. The threat model, including what Pointe does not defend against, is in [SECURITY.md](SECURITY.md); the
-[security reviews](docs/security/reviews/README.md) are published with each finding's status. What leaves the Mac,
-row by row: [SECURITY.md](SECURITY.md#what-leaves-your-machine).
+Pointe runs on your own computer. It has no server of ours, no account and no telemetry. Your keys stay in the macOS
+Keychain (the login keyring on Linux). Your speech and your sessions' text go only to the model vendors you chose,
+under your keys; with `pointe local` they go nowhere. The [security reviews](docs/security/reviews/README.md) are
+published with each finding's status. What leaves the machine, row by row:
+[SECURITY.md](SECURITY.md#what-leaves-your-machine); what Pointe does not defend against:
+[Known limits](SECURITY.md#known-limits).
 
 ## Support
 

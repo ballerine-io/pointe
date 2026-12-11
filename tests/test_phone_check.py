@@ -268,9 +268,9 @@ def test_each_problem_the_mac_finds_is_one_of_the_link_states(state, monkeypatch
     assert set(phone_check.STATES) >= {"connected", "asleep", "wrong_network", "needs_pairing"}
 
 
-def test_the_wifi_fix_says_there_is_no_relay_and_how_to_reach_it_from_anywhere():
+def test_the_wifi_fix_says_how_to_reach_it_from_anywhere():
     hint = phone_check.HINTS["wifi"]
-    assert "same Wi-Fi" in hint and "Tailscale" in hint and "no relay" in hint
+    assert "same Wi-Fi" in hint and "Tailscale" in hint and "no relay" not in hint, "a relay the person runs exists"
     assert "pointe pair" not in hint, "the phone shows these words, and a phone has no terminal"
 
 

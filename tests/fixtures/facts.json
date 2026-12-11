@@ -89,7 +89,7 @@
  },
  "F69": {
   "source": "docs/phone.md",
-  "says": "Pointe runs no relay, so away from home you need Tailscale (or your own VPN)."
+  "says": "We run no relay or server for it, so away from home you need Tailscale (or your own VPN), or a"
  },
  "F70": {
   "source": "ROADMAP.md",
@@ -137,7 +137,7 @@
  },
  "F81": {
   "source": "docs/lid-and-home.md",
-  "says": "Pointe runs no relay, so nothing answers for it while it sleeps."
+  "says": "which only passes bytes on: nothing answers for it while it sleeps."
  },
  "F82": {
   "source": "docs/limits.md",
@@ -150,5 +150,53 @@
  "F84": {
   "source": "docs/features/inbox.md",
   "says": "the card could not show what a yes grants: a Codex file change, a Codex command whose request grants more than it runs, an OpenCode edit, or an OpenCode shell command"
+ },
+ "F85": {
+  "source": "docs/limits.md",
+  "says": "Beta. Pointe works and is used every day"
+ },
+ "F86": {
+  "source": "docs/benchmarks/README.md",
+  "says": "| First word after you stop speaking, median | 1.9 s (p90 4.5 s) | not comparable (see Baseline) | synthetic |"
+ },
+ "F87": {
+  "source": "docs/security/bypasses.md",
+  "says": "Say yes before the request is read out, while it is read, or too soon after"
+ },
+ "F88": {
+  "source": "docs/security/bypasses.md",
+  "says": "With two sessions waiting, say yes to the one that was not read out last"
+ },
+ "F89": {
+  "source": "docs/security/bypasses.md",
+  "says": "Let Pointe's own voice come back through the microphone with a yes in it"
+ },
+ "F90": {
+  "source": "docs/models.md",
+  "says": "Only Soniox ears have the echo guard, which lets you use laptop speakers. With any other ears, use headphones."
+ },
+ "F91": {
+  "source": "docs/install.md",
+  "says": "Pointe's page is tested in Google Chrome only."
+ },
+ "F92": {
+  "source": "docs/features/new-session.md",
+  "says": "Joining or reopening a session never changes its permission mode."
+ },
+ "F93": {
+  "source": "docs/limits.md",
+  "says": "A whole spoken call with a vendor, a real phone and Twingate were not tested on Linux"
+ },
+ "F94": {
+  "source": "docs/install.md",
+  "says": "The quota is small and Google does not publish it."
+ },
+ "F95": {
+  "source": "docs/install.md",
+  "says": "10 of 19 one-session checks; replies take 6 to 12 s"
+ },
+ "F96": {
+  "source": "docs/install.md",
+  "says": "human reviewers may read, annotate, and process your API input and output"
  }
 }

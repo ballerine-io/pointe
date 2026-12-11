@@ -10,7 +10,8 @@ phone needs a private way to reach that port.
 - **[Tailscale](phone/tailscale.md):** the easiest for personal use. Works anywhere both have internet.
 - **[Twingate](phone/twingate.md):** if your company already uses it.
 
-Pointe runs no relay, so away from home you need Tailscale (or your own VPN). The page asks "Where will you use your
+We run no relay or server for it, so away from home you need Tailscale (or your own VPN), or a
+[relay you run yourself](relay.md) (experimental: not yet tested on real networks). The page asks "Where will you use your
 phone?" before it shows the code, and gives the steps for your answer. **At home, on this Wi-Fi** pairs over the Wi-Fi
 only. **Anywhere** pairs over the Wi-Fi and adds your computer's Tailscale route beside it (the computer signed in to
 Tailscale), so the phone tries the Wi-Fi first and Tailscale when the Wi-Fi does not answer (app 0.11 or newer). The app trusts the
@@ -253,7 +254,7 @@ route before they show the code, and `pointe doctor` checks the route paired now
 | "Can't find your Mac": "This phone can't look up &lt;name&gt;." | The name does not resolve on the phone. With Twingate, its client is off, or the connector on the Mac is down | Is your VPN app on, on both devices? Is the connector on the Mac running? With Docker or Colima it stops after a restart: run `colima start` |
 | "Your Mac did not answer": "Nothing answered at &lt;name&gt;:7443." | The Mac sleeps (a closed lid sleeps it), or no path to the Mac's port 7443 | Wake the Mac. If it is awake, the route's own check: Tailscale connected on both; the connector running; the same Wi-Fi |
 | "Pointe is not answering": "&lt;name&gt; answered, but nothing listens on port 7443." | Pointe is not running on the Mac, or its phone listener is off | Start Pointe: `/pointe:voice` in a Claude Code session, then Try again |
-| "Not on your Mac's Wi-Fi" | A Wi-Fi route, and the phone is on another network | Both must be on the same Wi-Fi. Pointe runs no relay: away from that Wi-Fi, use Tailscale on both (`pointe pair tailscale --add` on the Mac) |
+| "Not on your Mac's Wi-Fi" | A Wi-Fi route, and the phone is on another network | Both must be on the same Wi-Fi. Away from that Wi-Fi, use Tailscale on both (`pointe pair tailscale --add` on the Mac) |
 | "Tailscale is off on this phone" | A Tailscale route, and the phone has no Tailscale address now | Open the Tailscale app on the phone and connect, then Try again |
 | "This phone is offline" | No network on the phone | Turn off Airplane Mode or join a network |
 | "Your Mac's certificate changed" | `pointe pair rotate`, or another route was chosen | Pair again: Settings → Phone → Connect your phone |

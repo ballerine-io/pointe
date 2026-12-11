@@ -15,7 +15,8 @@ live() {
   local at="" pid=""
   read -r at pid _ <"$1" 2>/dev/null  # no final newline: read fails, and the words are still set
   case "$pid" in ''|*[!0-9]*) return 1 ;; esac
-  kill -0 "$pid" 2>/dev/null && ps -o command= -p "$pid" 2>/dev/null | grep -q 'pointe/daemon\.py'
+  kill -0 "$pid" 2>/dev/null && { ps -o command= -p "$pid" 2>/dev/null || tr '\0' ' ' </proc/"$pid"/cmdline 2>/dev/null; } |
+    grep -q 'pointe/daemon\.py'
 }
 for STOP in "$STATE"/stop/*; do live "$STOP" || rm -f "$STOP"; done
 set -- "$STATE"/stop/*

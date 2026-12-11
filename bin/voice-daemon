@@ -35,6 +35,9 @@ fi
 LISTENERS="$ROOT/bin/voice-listeners"  # lsof, else ss, else /proc: a Linux box often lacks lsof
 
 running() { [ -f "$PIDFILE" ] && kill -0 "$(cat "$PIDFILE")" 2>/dev/null; }
+# A process's children, one pid a line. Without procps (Debian's container images) from /proc, every thread's list:
+# uv starts Python from a thread of its own.
+children() { pgrep -P "$1" 2>/dev/null || cat /proc/"$1"/task/*/children 2>/dev/null | tr ' ' '\n' | grep -x '[0-9][0-9]*'; }
 
 case "$MODE" in
   status) running && echo "running (pid $(cat "$PIDFILE")) $URL/voice" || echo "stopped"; exit 0 ;;
@@ -42,7 +45,7 @@ case "$MODE" in
     if running; then
       : >"$STOPPED"
       PID="$(cat "$PIDFILE")"
-      KIDS="$(pgrep -P "$PID" 2>/dev/null || true)"
+      KIDS="$(children "$PID" || true)"
       kill $KIDS "$PID" 2>/dev/null || true
       # uvicorn shuts down gracefully: an open voice call keeps the old process (and its old code and
       # state) alive after the port is free. Wait for the processes themselves, then force them.
@@ -75,7 +78,7 @@ ours() {
   local pid pids kids rc=0; pid="$(cat "$PIDFILE")"
   pids="$("$LISTENERS" pids "$PORT")" || rc=$?
   [ "$rc" -eq 3 ] && return 0  # nothing here can tell who listens
-  kids="$(pgrep -P "$pid" | paste -sd'|' - || true)"
+  kids="$(children "$pid" | paste -sd'|' - || true)"
   [ -n "$pids" ] && grep -qxE "$pid${kids:+|$kids}" <<<"$pids"  # never "pid|": BSD grep refuses an empty branch
 }
 healthy() { curl --noproxy '*' -sf -m 2 -o /dev/null "$URL/voice/health" && ours; }
@@ -164,7 +167,7 @@ if running; then
 fi
 rm -f "$PIDFILE"
 if "$LISTENERS" taken "$PORT"; then
-  echo "voice-daemon: port $PORT is taken by another process ($("$LISTENERS" pids "$PORT" | head -1 | xargs ps -o comm= -p 2>/dev/null)). Use another: CLAUDE_VOICE_DAEMON_PORT=7870" >&2; exit 1
+  echo "voice-daemon: port $PORT is taken by another process ($(squatter="$("$LISTENERS" pids "$PORT" | head -1)"; ps -o comm= -p "$squatter" 2>/dev/null || cat /proc/"$squatter"/comm 2>/dev/null)). Use another: CLAUDE_VOICE_DAEMON_PORT=7870" >&2; exit 1
 fi
 
 "$ROOT/bin/link-pointe" --at-start || true  # ~/.local/bin/pointe follows the plugin after an update

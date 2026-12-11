@@ -11,7 +11,7 @@ What may come next in Pointe, and how you can move it. Also on the site: https:/
 - **No dates.** Pointe is community-supported, on a best-effort basis ([Support](README.md#support)).
 - **Build one.** Items open to contributors say *good first issue* or *help wanted*. Start with [CONTRIBUTING.md](CONTRIBUTING.md), and comment on the issue before you start something large.
 
-Votes as of 2026-12-01.
+Votes as of 2026-12-11.
 
 ## Now
 
@@ -19,14 +19,12 @@ Being worked on, or ready to pick up now.
 
 - 👍 0 · [Fully local mode: speak with Kokoro on MLX instead of kokoro-onnx](https://github.com/ballerine-io/pointe/issues/4) (#4) · area/daemon · good first issue, help wanted
 - 👍 0 · [Check the call page in Safari and Firefox](https://github.com/ballerine-io/pointe/issues/8) (#8) · area/web · good first issue, help wanted
-- 👍 0 · [Linux hub: hold the call on a Linux machine, not only on a Mac](https://github.com/ballerine-io/pointe/issues/9) (#9) · area/daemon, platform/linux · help wanted
 - 👍 0 · [Show "at the Mac" and "keeping your Mac awake" on both clients](https://github.com/ballerine-io/pointe/issues/10) (#10) · area/ios, area/web · good first issue, help wanted
 
 ## Next
 
 After what is in Now. The approach is clear.
 
-- 👍 0 · [iPhone app on TestFlight, then the App Store](https://github.com/ballerine-io/pointe/issues/11) (#11) · area/ios
 - 👍 0 · [Live Activity and Dynamic Island during a call](https://github.com/ballerine-io/pointe/issues/12) (#12) · area/ios · help wanted
 - 👍 0 · [Pi harness adapter](https://github.com/ballerine-io/pointe/issues/13) (#13) · area/harness · help wanted
 - 👍 0 · [Sessions on other machines: show their files and diffs, fork their side questions](https://github.com/ballerine-io/pointe/issues/14) (#14) · area/daemon
@@ -51,4 +49,5 @@ Needs a design, a maintainer decision, or something outside Pointe first.
 
 Shipped. Closed as completed.
 
-Nothing here yet.
+- 👍 0 · [Linux hub: hold the call on a Linux machine, not only on a Mac](https://github.com/ballerine-io/pointe/issues/9) (#9) · area/daemon, platform/linux · help wanted
+- 👍 0 · [iPhone app on TestFlight, then the App Store](https://github.com/ballerine-io/pointe/issues/11) (#11) · area/ios

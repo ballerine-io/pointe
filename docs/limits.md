@@ -5,8 +5,9 @@ What does not work yet, and what was not measured. Each feature page lists its o
 - **Beta.** Pointe works and is used every day; expect rough edges, and please
   [report them](https://github.com/ballerine-io/pointe/issues).
 - **The phone reaches your computer only over a network you set up**: the same Wi-Fi, Tailscale, Twingate or a
-  Cloudflare tunnel ([Connect your phone](phone.md)). Pointe runs no relay, so away from home you need Tailscale (or
-  your own VPN). A sleeping computer is out of reach too: a Mac with its lid closed sleeps
+  Cloudflare tunnel ([Connect your phone](phone.md)). We run no relay or server for it, so away from home you need
+  Tailscale (or your own VPN), or a [relay you run yourself](relay.md), which is experimental: not yet tested on real
+  networks. A sleeping computer is out of reach too: a Mac with its lid closed sleeps
   ([Lid closed, and a Mac at home](lid-and-home.md)).
 - **Outside a call, some requests wait only at their own prompt.** With no call up, a request of Claude Code in a
   terminal, a plain Codex command, or an OpenCode request that is not an edit or a shell command waits in the inbox

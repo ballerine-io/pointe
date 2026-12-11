@@ -134,29 +134,43 @@
 <p>Pointe is a voice layer for your coding agents. On a Mac, install it the way any Mac app installs: download
 <code>Pointe.dmg</code>, drag Pointe to Applications, open it. The other ways in, for a person who works in Claude Code, Codex or
 OpenCode, follow under <a href="#other-ways">Other ways</a>. To work on Pointe itself, see <a href="../contributing/">CONTRIBUTING.md</a>.</p>
+<div class="dx-table"><table>
+<thead>
+<tr>
+<th>You</th>
+<th>Start here</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Use Claude Code on a Mac</td>
+<td><a href="#claude-code">Claude Code</a></td>
+</tr>
+<tr>
+<td>Want a Mac app</td>
+<td><a href="#mac-download-pointedmg-drag-to-applications-open">Mac</a></td>
+</tr>
+<tr>
+<td>Use Codex or OpenCode</td>
+<td><a href="#codex">Codex</a>, <a href="#opencode">OpenCode</a></td>
+</tr>
+<tr>
+<td>Use Linux</td>
+<td><a href="../linux/">A Linux hub</a></td>
+</tr>
+</tbody>
+</table></div>
 <h2 id="mac-download-pointedmg-drag-to-applications-open">Mac: download Pointe.dmg, drag to Applications, open</h2>
 <ol>
-<li>Download <code>Pointe-&lt;version&gt;.dmg</code> from the <a href="https://github.com/ballerine-io/pointe/releases/latest">newest release</a>.</li>
+<li>Download <code>Pointe.dmg</code> from the <a href="https://github.com/ballerine-io/pointe/releases/latest">newest release</a>.</li>
 <li>Open it and drag Pointe to Applications.</li>
 <li>Open Pointe from Applications.</li>
 </ol>
-<p>The app sets up the rest, in one window with a progress bar, in about five minutes:</p>
+<p>The app sets up the rest, in one window with a progress bar, in about five minutes on a fast connection (not yet timed
+on a fresh Mac account):</p>
 <ol>
-<li>
-<p><strong>Pointe.</strong> Press Install Pointe. The app runs the same installer as the terminal way, <code>install.sh</code>, from a copy
-   inside the app that it checks against a SHA-256 built into it. That installer downloads the release of the app's own
-   version, checks it against the SHA-256 pinned in it, installs uv the checked way and Pointe's Python (about 180 MB),
-   and makes <code>pointe</code> a command. No Terminal and no password. It installs nothing when Pointe is here already: an
-   existing plugin or standalone install is found and used, and the newer of the two runs, as below.
-   With Claude Code on the Mac, it also adds Pointe to Claude Code (the box "Also add Pointe to Claude Code", ticked by
-   default), from the installed folder: <code>claude plugin marketplace add ~/.pointe/.claude-marketplace</code>, then
-   <code>claude plugin install pointe@pointe</code>. That gives each Claude Code session <code>/pointe:voice</code>, the join at session start
-   and voice approvals. Untick the box to leave Claude Code alone; the setup window then offers <strong>Add to Claude Code</strong>
-   later. No git and no network: the plugin is the version installed.</p>
-</li>
-<li>
-<p><strong>Your setup.</strong> One question: Start with Free start, or choose another setup from the menu.</p>
-</li>
+<li><strong>Pointe.</strong> Press Install Pointe. No Terminal and no password; what it does is below the list.</li>
+<li><strong>Your setup.</strong> One question: Start with Free start, or choose another setup from the menu.</li>
 <li>
 <p><strong>Your key.</strong> Add… opens the vendor's key page in your browser and a small Mac window for the key, which goes
    straight to your Keychain; Pointe tries it with one tiny call.</p>
@@ -166,24 +180,39 @@ OpenCode, follow under <a href="#other-ways">Other ways</a>. To work on Pointe i
    and say hello: Pointe answers that it hears you.</p>
 </li>
 </ol>
+<p>What Install Pointe does:</p>
+<ul>
+<li>
+<p><strong>Downloads and checks.</strong> The app runs the same installer as the terminal way, <code>install.sh</code>, from a copy inside the
+  app that it checks against a SHA-256 built into it. That installer downloads the release of the app's own version,
+  checks it against the SHA-256 pinned in it, installs uv the checked way and Pointe's Python (about 180 MB), and makes
+  <code>pointe</code> a command.</p>
+</li>
+<li>
+<p><strong>Pointe here already.</strong> It installs nothing: an existing plugin or standalone install is found and used, and the
+  newer of the two runs, as below.</p>
+</li>
+<li>
+<p><strong>Claude Code.</strong> With Claude Code on the Mac, it also adds Pointe to Claude Code (the box "Also add Pointe to Claude
+  Code", ticked by default), from the installed folder: <code>claude plugin marketplace add ~/.pointe/.claude-marketplace</code>,
+  then <code>claude plugin install pointe@pointe</code>. That gives each Claude Code session <code>/pointe:voice</code>, the join at session
+  start and voice approvals. From then on every Claude Code session joins Pointe when it starts (Settings, New
+  sessions, <strong>Join every Claude Code session</strong> turns this off). Untick the box to leave Claude Code alone; the setup
+  window then offers <strong>Add to Claude Code</strong> later. No git and no network: the plugin is the version installed.</p>
+</li>
+</ul>
 <p>The disk image and the app are signed by Ballerine with Developer ID and notarized by Apple: macOS opens them without
 a warning.
 <code>Pointe.dmg</code> has its SHA-256 beside it on the release page.</p>
-<p><strong>Updates.</strong> When Pointe in your home folder is older than the app, the app shows Update Pointe to <version> at the top
-of its window: it installs the app's version beside the old one, checked, restarts Pointe on it (a call in progress
-ends), and removes the old one. <code>pointe update</code> in a terminal does the same. A Claude Code plugin install updates
-through Claude Code, as below: the app never installs a second copy beside it. The app itself: download the new
-<code>Pointe.dmg</code> and drag it to Applications again. A page already open in your browser says "Pointe was updated" with a Reload button once
-Pointe runs a new version; it does not reload by itself, so a call or words you were typing stay until you choose.
-After an update, the page, the Mac app and the iPhone app each say once "Pointe was updated to 0.13.0:" and that
-version's line from <a href="https://github.com/ballerine-io/pointe/blob/main/CHANGELOG.md">the changelog</a>, with What's new and Dismiss; nothing is said on a first install. An
-iPhone app older than Pointe on your computer says "Update the Pointe app", and the Mac app's version line links to the
-release page.</p>
+<p><strong>Updates.</strong> The app has no updater of its own; how each install updates is in <a href="#updating">Updating</a>.</p>
 <p><strong>Uninstall.</strong> In the app, Pointe → Uninstall Pointe… lists what Pointe added to this Mac, asks once (your keys only if
 you tick their box), removes it, the app included, and quits. <code>pointe uninstall</code> in a terminal does the same.</p>
 <p>Codex and OpenCode sessions join from a terminal, <code>pointe join codex</code> or <code>pointe join opencode</code> (below); a Claude Code
 session joins by itself, or with <code>/pointe:voice</code>, once the plugin is added (step 1).</p>
-<p><strong>Browser.</strong> Pointe's page is tested in Google Chrome, and setup asks for it. Safari and Firefox are not checked. The page opens in your default browser when that is Chrome or another Chromium browser (Brave, Edge, Arc, Vivaldi, Opera); otherwise Pointe opens it in Chrome and says so. With no Chrome, it opens in your default browser with a line that it is not checked.</p>
+<p><strong>Browser.</strong> Pointe's page is tested in Google Chrome only. Setup asks for Chrome. Another Chromium browser (Brave,
+Edge, Arc, Vivaldi, Opera) opens the page when it is your default. Safari and Firefox are not checked: Pointe opens the
+page in Chrome instead and says so; with no Chrome, it opens in your default browser with a line that it is not
+checked.</p>
 <h2 id="other-ways">Other ways</h2>
 <p>Install it the way that fits the agent you use: the Claude Code plugin, or the standalone install, which needs no
 Claude Code and is the way in for Codex and OpenCode. Both can be on the same Mac: one Pointe runs, the newer one
@@ -192,20 +221,25 @@ Claude Code and is the way in for Codex and OpenCode. Both can be on the same Ma
 <p><strong>One command</strong> in Terminal (or, in the Claude desktop app's Code tab, type the two <code>/plugin</code> commands below):</p>
 <div class="dx-code"><pre><code>claude plugin marketplace add https://github.com/ballerine-io/pointe.git &amp;&amp; claude plugin install pointe@pointe</code></pre><button class="dx-copy" type="button" hidden>Copy</button></div>
 <p>Desktop app: <code>/plugin marketplace add https://github.com/ballerine-io/pointe.git</code>, then <code>/plugin install pointe@pointe</code>.</p>
-<p>Then open a new Claude Code session and run <code>/pointe:setup</code>: about 5 minutes, free with one Google key. The session
+<p>This installs the repository's current <code>main</code>, not a release. <code>pointe version</code> says which build you have.</p>
+<p>Then open a new Claude Code session and run <code>/pointe:setup</code>: about 5 minutes; one free Google key is enough to try it
+(<a href="#try-it-for-free-or-cheap">what the free tier costs you</a>). The session
 says "Pointe is installed. Run /pointe:setup to finish." Claude checks your Mac and installs what is missing, asks one
 question ("Start with Free start?"; the other setups only if you ask), opens the vendor's key page and a Mac window for
 the key so it goes straight to your Keychain, checks the key with one tiny call, and starts your first call. Say
 "hello": Pointe answers that it hears you, and setup says "Pointe heard you. You're set up." Your phone, the Mac app and
 faster setups come after, as optional extras.</p>
 <h3 id="codex">Codex</h3>
+<p>Pointe's tests drive the Codex adapter against a stand-in Codex app-server; holds for Codex were read in Codex's
+source and are not yet checked live (<a href="../limits/">Limits</a>).</p>
 <div class="dx-code"><pre><code>curl -fsSLO https://eng.ballerine.com/pointe/install.sh
 bash install.sh
 pointe setup</code></pre><button class="dx-copy" type="button" hidden>Copy</button></div>
 <p><code>install.sh</code> says what it will do and asks first (<a href="#the-standalone-install">The standalone install</a>). <code>pointe setup</code> is
 the same one-question flow as <code>/pointe:setup</code>, in the terminal: it checks your Mac, asks "Start with Free start?", opens
 the key page and the Mac window for the key, and starts your first call; the page opens, and you say hello. Then, if
-Codex is on the Mac, it sets Codex up for the voice:</p>
+Codex is on the Mac, it sets Codex up for the voice. Pointe needs Codex to run through its shared app-server, so setup
+offers to add one alias to your shell's startup file; it asks first, and <code>pointe uninstall</code> removes it:</p>
 <ul>
 <li>
 <p>It starts Codex's shared app-server (<code>codex app-server daemon start</code>). Pointe joins a Codex session through it: a
@@ -224,13 +258,10 @@ that folder, in another terminal:</p>
 <p><code>pointe setup codex</code> does the Codex part again on its own. <a href="../harnesses/#codex-cli-pointeharnessescodexpy">Harnesses</a> has how
 the join works.</p>
 <h3 id="opencode">OpenCode</h3>
-<div class="dx-code"><pre><code>curl -fsSLO https://eng.ballerine.com/pointe/install.sh
-bash install.sh
-pointe setup</code></pre><button class="dx-copy" type="button" hidden>Copy</button></div>
-<p>The same first setup as for Codex. Then, if OpenCode is on the Mac, it adds a <code>/voice</code> command to OpenCode
-(<code>pointe join opencode --install-command</code>). Restart OpenCode, and type <code>/voice</code> in a session to join it. The command has
-not yet been run in a real OpenCode; <code>pointe join opencode</code>, in the session's folder, joins it the tested way.
-<code>pointe setup opencode</code> does the OpenCode part again on its own.</p>
+<p>The same install as for <a href="#codex">Codex</a>. <code>pointe join opencode</code>, in the session's folder, is the tested way to join.
+Setup also adds a <code>/voice</code> command to OpenCode (<code>pointe join opencode --install-command</code>), which has not yet been run in
+a real OpenCode: restart OpenCode, and type <code>/voice</code> in a session to join it. <code>pointe setup opencode</code> does the OpenCode
+part again on its own.</p>
 <h3 id="the-standalone-install">The standalone install</h3>
 <p><code>install.sh</code> is served at <code>https://eng.ballerine.com/pointe/install.sh</code> and is
 <a href="https://github.com/ballerine-io/pointe/blob/main/install.sh"><code>install.sh</code> in the repository</a>. Download it to a file, read it if you like, and run it with <code>bash</code>:
@@ -246,9 +277,9 @@ nothing is piped into a shell. It runs as you, with no <code>sudo</code>, shows 
 <p>Unpacks it into <code>~/.pointe/&lt;version&gt;</code>.</p>
 </li>
 <li>
-<p>Installs uv into <code>~/.local/bin</code> if it is missing, the same checked way the plugin does (<code>bin/install-uv</code>). Then it
-   starts your login shell once, as a new terminal would (its startup files run; stopped after 20 seconds), to read
-   its PATH. When that lacks <code>~/.local/bin</code>, it runs <code>uv tool update-shell</code>, uv's own command, which adds uv's own line
+<p>Installs uv into <code>~/.local/bin</code> if it is missing, the same checked way the plugin does (<code>bin/install-uv</code>). To find
+   out whether a new terminal will have <code>~/.local/bin</code> on its PATH, it starts your login shell once and reads the PATH
+   (your startup files run, as in any new terminal; it stops after 20 seconds). When that lacks <code>~/.local/bin</code>, it runs <code>uv tool update-shell</code>, uv's own command, which adds uv's own line
    to <code>.zshenv</code> (zsh), <code>.bashrc</code> and <code>.bash_profile</code> (bash) or fish's <code>config.fish</code>. <code>pointe uninstall</code> keeps that
    line: uv, <code>claude</code> and other tools live in <code>~/.local/bin</code> too.</p>
 </li>
@@ -264,20 +295,42 @@ nothing is piped into a shell. It runs as you, with no <code>sudo</code>, shows 
    <code>--no-claude-plugin</code> leaves Claude Code alone; an update never adds it. A <code>pointe</code> marketplace you added yourself
    (GitHub, a clone) is left as it is.</li>
 </ol>
-<p><strong>Updates.</strong> <code>pointe update</code> finds the newest release, checks it against the SHA-256 published with it, installs it
-beside the old one, restarts Pointe on it if Pointe ran from the old one, and then removes the old one. It asks first;
-<code>--yes</code> for a script. A restart ends a call, so during one it changes nothing and says so; <code>--during-call</code> ends the
-call. <code>bash install.sh</code> run again during a call installs, and Pointe runs on from the old folder, which stays, until
-<code>pointe restart</code>. It moves <code>~/.pointe/.claude-marketplace</code> to the new version before the old
-one goes, and updates the Claude Code plugin added from it. A plugin from your own marketplace (GitHub, a clone)
-updates through Claude Code: <code>claude plugin marketplace update pointe</code>, then <code>claude plugin update pointe@pointe</code>, then
-<code>pointe restart</code>.</p>
 <p><strong>Both on one Mac.</strong> The plugin and the standalone install can both be here. There is still one daemon and one
 <code>~/.local/bin/pointe</code>: both go to the newer version (the standalone install on a tie), and a start from the other one
 hands over to it. <code>pointe doctor</code> lists both under "Installed" and says which one runs.</p>
 <p><strong>Not as a Python tool.</strong> <code>uvx</code> and <code>uv tool install</code> from the git tag do not work cleanly, so they are not offered:
 Pointe is not a Python package (it runs from its folder: shell scripts, the page, the hooks), and <code>uv tool install</code>
 resolves the dependencies again instead of installing the hashes in <code>uv.lock</code>.</p>
+<h2 id="updating">Updating</h2>
+<ul>
+<li>
+<p><strong>The Mac app</strong> has no updater: download the new <code>Pointe.dmg</code> and drag it to Applications again. When Pointe in your
+  home folder is older than the app, the app shows Update Pointe to <version> at the top of its window: it installs the
+  app's version beside the old one, checked, restarts Pointe on it (a call in progress ends), and removes the old one.</p>
+</li>
+<li>
+<p><strong>The standalone install</strong> (<code>install.sh</code>, or the one the Mac app made): <code>pointe update</code> finds the newest release,
+  checks it against the SHA-256 published with it, installs it beside the old one, restarts Pointe on it if Pointe ran
+  from the old one, and then removes the old one. It asks first; <code>--yes</code> for a script. A restart ends a call, so during
+  one it changes nothing and says so; <code>--during-call</code> ends the call. <code>bash install.sh</code> run again during a call
+  installs, and Pointe runs on from the old folder, which stays, until <code>pointe restart</code>.</p>
+</li>
+<li>
+<p><strong>The plugin added by the installer or the Mac app</strong> follows the standalone install: <code>pointe update</code> moves
+  <code>~/.pointe/.claude-marketplace</code> to the new version before the old one goes, and updates the Claude Code plugin added
+  from it. The app never installs a second copy beside a plugin.</p>
+</li>
+<li>
+<p><strong>The plugin from your own marketplace</strong> (GitHub, a clone) updates through Claude Code: <code>claude plugin marketplace
+  update pointe</code>, then <code>claude plugin update pointe@pointe</code>, then <code>pointe restart</code>.</p>
+</li>
+</ul>
+<p>A page already open in your browser says "Pointe was updated" with a Reload button once Pointe runs a new version; it
+does not reload by itself, so a call or words you were typing stay until you choose.
+After an update, the page, the Mac app and the iPhone app each say once "Pointe was updated to 0.13.0:" and that
+version's line from <a href="https://github.com/ballerine-io/pointe/blob/main/CHANGELOG.md">the changelog</a>, with What's new and Dismiss; nothing is said on a first install. An
+iPhone app older than Pointe on your computer says "Update the Pointe app", and the Mac app's version line links to the
+release page.</p>
 <h2 id="which-keys">Which keys</h2>
 <p><strong>What do I need?</strong> Any one of these is enough to start: (a) one Gemini key (free tier; about $0.70 to $0.95 a busy
 hour with billing on), (b) one OpenAI key (about $0.95 a busy hour), (c) Soniox + Anthropic API keys (about $1.20),
@@ -289,7 +342,7 @@ per use: about $1 for a busy hour of talk.</p>
 <p>The setups side by side, what each key does in them, what each measured and where your words go:
 <a href="../setups/">setups.md</a>. <code>/pointe:setup</code> and <code>pointe setup</code> start you on Free start unless you ask for another, then ask
 only for its keys; <a href="#try-it-for-free-or-cheap">Try it for free or cheap</a> has the free and cheap ways in.</p>
-<h2 id="what-this-does-to-your-mac">What this does to your Mac</h2>
+<h2 id="what-this-does-to-your-computer">What this does to your computer</h2>
 <ul>
 <li>
 <p><strong>Installs</strong> the plugin into Claude Code's plugin folder, or, with <code>install.sh</code> or the Mac app, a checked release into
@@ -298,12 +351,9 @@ only for its keys; <a href="#try-it-for-free-or-cheap">Try it for free or cheap<
   the first run (about 530 MB on disk); and <code>~/.local/bin/pointe</code>, so <code>pointe</code> is a command in your terminal.</p>
 </li>
 <li>
-<p><strong>Adds four Claude Code hooks</strong> (the plugin only), active in every session: <code>PermissionRequest</code> (while Pointe runs, it holds the
-  permission prompts of the sessions you joined so you can answer them by voice; with Pointe stopped it exits at once),
-  <code>PreToolUse</code> and <code>PostToolUse</code> (<code>voice-stop-hook</code>: ends a joined session's turn at its next tool step after you say
-  "stop") and <code>SessionStart</code>, which runs two scripts: one file check, to suggest <code>/pointe:setup</code> until it is done, and
-  <code>voice-auto-join</code>, which joins the session to Pointe while Join every Claude Code session is on (the default; with Pointe stopped it exits
-  at once, and it never starts Pointe).</p>
+<p><strong>Adds four Claude Code hooks</strong> (the plugin only), active in every session: <code>PermissionRequest</code>, <code>PreToolUse</code>,
+  <code>PostToolUse</code> and <code>SessionStart</code>, in the table below. <code>SessionStart</code> joins every Claude Code session to Pointe by
+  default; Settings, New sessions, <strong>Join every Claude Code session</strong> turns it off.</p>
 </li>
 <li>
 <p><strong>Runs</strong> one daemon on <code>127.0.0.1:7860</code>, started by <code>/pointe:voice</code> or <code>pointe open</code>, until <code>/pointe:stop</code> or a restart of the Mac.
@@ -311,8 +361,13 @@ only for its keys; <a href="#try-it-for-free-or-cheap">Try it for free or cheap<
   runs <code>caffeinate -i</code> so the Mac does not sleep under the call. After you pair a phone it also listens on port 7443.</p>
 </li>
 <li>
-<p><strong>Stores</strong> your keys in the macOS Keychain only, as <code>pointe.&lt;vendor&gt;-api-key</code> (an agent's as <code>pointe.agent.&lt;name&gt;</code>; the Mac app's pairings with other machines as <code>io.ballerine.pointe.pairing</code>, each opening a microphone into that machine's sessions); settings, logs and a journal of each
-  call in <code>~/.claude-voice</code> (the journal rotates at 20 MB).</p>
+<p><strong>Stores</strong> your keys in the macOS Keychain only, as <code>pointe.&lt;vendor&gt;-api-key</code> (an agent's as <code>pointe.agent.&lt;name&gt;</code>;
+  the Mac app's pairings with other machines as <code>io.ballerine.pointe.pairing</code>, each opening a microphone into that
+  machine's sessions).</p>
+</li>
+<li>
+<p><strong>Keeps</strong> settings, logs and a journal of each call in <code>~/.claude-voice</code> (the journal rotates at 20 MB; the folder
+  keeps the project's earlier name).</p>
 </li>
 <li>
 <p><strong>Sends</strong> your speech and your sessions' text to the vendors of the setup you choose, with your keys; and sends
@@ -324,13 +379,46 @@ only for its keys; <a href="#try-it-for-free-or-cheap">Try it for free or cheap<
   started (<a href="https://github.com/ballerine-io/pointe/blob/main/docs/security/footprint.md">how it knows</a>). <a href="#what-it-installs">What it installs</a> has the sizes and folders.</p>
 </li>
 </ul>
+<div class="dx-table"><table>
+<thead>
+<tr>
+<th>Hook</th>
+<th>When it runs</th>
+<th>What it does</th>
+<th>With Pointe stopped</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>PermissionRequest</code></td>
+<td>A session asks for permission</td>
+<td>Holds the prompt of a session you joined, so you can answer it by voice</td>
+<td>Exits at once</td>
+</tr>
+<tr>
+<td><code>PreToolUse</code>, <code>PostToolUse</code></td>
+<td>Before and after each tool step</td>
+<td><code>voice-stop-hook</code>: ends a joined session's turn at its next tool step after you say "stop"</td>
+<td>Exits at once unless a "stop" is waiting (a shell test, no Python)</td>
+</tr>
+<tr>
+<td><code>SessionStart</code></td>
+<td>A session starts</td>
+<td>One file check, to suggest <code>/pointe:setup</code> until it is done, and <code>voice-auto-join</code>, which joins the session while <strong>Join every Claude Code session</strong> is on (the default)</td>
+<td>Exits at once, and never starts Pointe</td>
+</tr>
+</tbody>
+</table></div>
+<p>On Linux the standalone install uses the same folders, keys are in the login keyring, and nothing runs <code>caffeinate</code>
+(<a href="../linux/">Linux</a>).</p>
 <p>If macOS asks to install the command line developer tools, press Install, wait for it to finish, and run the command
 again: Claude Code needs <code>git</code> to fetch the plugin. The standalone install needs no <code>git</code>.</p>
 <p>If git cannot fetch the repository (a proxy or a firewall in the way), download it as a zip from
 <a href="https://github.com/ballerine-io/pointe">its GitHub page</a> (Code, then Download ZIP) and use the prompt below, which
 also installs from a folder.</p>
 <h2 id="or-let-claude-do-the-install-too">Or let Claude do the install too</h2>
-<p>Open Claude Code (the desktop app's Code tab, or the terminal) in any folder, paste the block below, and send it.
+<p>For somebody who does not use a terminal: open Claude Code (the desktop app's Code tab, or the terminal) in any folder,
+paste the block below, and send it.
 Claude Code does the rest and asks before each step. You need a Mac, Chrome (setup asks for it; Safari is not checked), and headphones.</p>
 <div class="dx-code"><pre><code>Install Pointe, an open-source voice tool for Claude Code, on this Mac. I am not a developer: explain each step in
 one plain sentence, do the work yourself, and never ask me to paste a key into this chat.
@@ -348,8 +436,9 @@ one plain sentence, do the work yourself, and never ask me to paste a key into t
    straight to my Keychain, starts my first voice call, and can set up my phone.</code></pre><button class="dx-copy" type="button" hidden>Copy</button></div>
 <p>After setup: run <code>/pointe:voice</code> in any session you want to talk to, allow the microphone in the tab that opens,
 press Connect, and say hello. If setup has not run yet, <code>/pointe:voice</code> says to run <code>/pointe:setup</code> first.</p>
-<p>The last time this path was followed word for word on a clean environment, with timings and what it did not cover:
-<a href="https://github.com/ballerine-io/pointe/blob/main/docs/install-verification.md">install-verification.md</a>.</p>
+<p>The last recorded run of this path by hand, word for word on a clean environment, is 0.9.0, with timings and what it
+did not cover: <a href="https://github.com/ballerine-io/pointe/blob/main/docs/install-verification.md">install-verification.md</a>. CI repeats the standalone install on macOS and
+Ubuntu every night and on each change to the install path (<code>.github/workflows/clean-install.yml</code>).</p>
 <h2 id="try-it-for-free-or-cheap">Try it for free or cheap</h2>
 <p>Prices and free allowances here were read on each vendor's own page on 2026-11-19. They change: check the page. A "busy
 hour" is 60 spoken replies, 10 session reports and the call open for the whole hour; it is arithmetic from the
@@ -360,7 +449,7 @@ benchmarks and list prices, not a metered bill (<a href="../benchmarks/#cost-ari
 <th>Start</th>
 <th>You need</th>
 <th>A busy hour</th>
-<th>Measured</th>
+<th>Measured (audio checks passed, synthetic speech, 2026-11-13)</th>
 </tr>
 </thead>
 <tbody>
@@ -421,7 +510,7 @@ sends of 234 against 16 (<a href="https://github.com/ballerine-io/pointe/blob/ma
 <a href="../features/voice-stays-local/">Voice stays on your Mac</a> (<code>pointe local voice</code>): Whisper and Kokoro run on the Mac, no
 text model does, so no audio leaves it and one text key pays for the brain only. It was measured on one M5 Pro with
 64 GB, not on a 16 GB Mac.</p>
-<p><strong>Other free allowances</strong>, for a better voice or ears on top of the one key: ElevenLabs' free plan includes 20,000
+<p><strong>Other free allowances</strong> (read 2026-11-19), for a better voice or ears on top of the one key: ElevenLabs' free plan includes 20,000
 characters a month on its Turbo models, about two busy hours of speech, and 2 hours 30 minutes of realtime
 transcription (<a href="https://elevenlabs.io/pricing/api">elevenlabs.io/pricing/api</a>). Anthropic says "New users receive free
 credits to test the API" and names no amount (<a href="https://platform.claude.com/docs/en/about-claude/pricing">pricing</a>).
@@ -493,6 +582,20 @@ and asks before it removes anything, in three groups, each with its own question
 </ul>
 <p><code>pointe uninstall --dry-run</code> only lists them. uv stays, as other tools use it: if setup installed it, <code>uv cache clean</code>,
 then delete <code>~/.local/bin/uv</code>, <code>~/.local/bin/uvx</code> and <code>~/.local/share/uv</code>.</p>
+<h2 id="if-the-first-call-does-not-hear-you">If the first call does not hear you</h2>
+<ul>
+<li>
+<p><strong>The microphone.</strong> macOS asks for it the first time. If you said no, allow it in System Settings, Privacy &amp;
+  Security, Microphone (for Chrome, or for the Pointe app), then press Connect again.</p>
+</li>
+<li>
+<p><strong><code>pointe doctor</code></strong> checks the install, the keys and the vendors, and says what to fix. A key its vendor refused
+  shows as refused there and in Settings, Model keys.</p>
+</li>
+<li>
+<p><strong><code>pointe version</code></strong> says which build runs: put it in a bug report.</p>
+</li>
+</ul>
 </article>
 <p class="pg-small dx-source">This page is <a href="https://github.com/ballerine-io/pointe/blob/main/docs/install.md">docs/install.md</a> in the repository.</p>
 <nav class="dx-pager" aria-label="Previous and next"><a class="dx-prev" href="../getting-started/"><span class="pg-small">Previous</span>Getting started</a><a class="dx-next" href="../mac-app/"><span class="pg-small">Next</span>The Mac app</a></nav>
@@ -506,11 +609,13 @@ then delete <code>~/.local/bin/uv</code>, <code>~/.local/bin/uvx</code> and <cod
 <li class="dx-l3"><a href="#codex">Codex</a></li>
 <li class="dx-l3"><a href="#opencode">OpenCode</a></li>
 <li class="dx-l3"><a href="#the-standalone-install">The standalone install</a></li>
+<li class="dx-l2"><a href="#updating">Updating</a></li>
 <li class="dx-l2"><a href="#which-keys">Which keys</a></li>
-<li class="dx-l2"><a href="#what-this-does-to-your-mac">What this does to your Mac</a></li>
+<li class="dx-l2"><a href="#what-this-does-to-your-computer">What this does to your computer</a></li>
 <li class="dx-l2"><a href="#or-let-claude-do-the-install-too">Or let Claude do the install too</a></li>
 <li class="dx-l2"><a href="#try-it-for-free-or-cheap">Try it for free or cheap</a></li>
 <li class="dx-l2"><a href="#what-it-installs">What it installs</a></li>
+<li class="dx-l2"><a href="#if-the-first-call-does-not-hear-you">If the first call does not hear you</a></li>
 </ul>
 </details>
 </aside>

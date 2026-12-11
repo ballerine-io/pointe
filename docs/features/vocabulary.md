@@ -58,7 +58,7 @@ session, never stored), and folder names, up to 400 terms. The echo stream gets 
 `[names the user uses, spell them this way in anything you send]`, so a request sent to a session carries the right
 spelling.
 
-These hints go to the ears vendor. See [Privacy](../../README.md#privacy).
+These hints go to the ears vendor. See [Privacy](../../README.md#privacy-and-security).
 
 ## Measured
 

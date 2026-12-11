@@ -113,7 +113,8 @@ def test_pointe_setup_lists_the_table_and_switches(state, capsys):
     assert setups.WHY_KEYS in out and all(s.name in out for s in setups.SETUPS) and "Recommended to start: pointe setup free" in out
     assert setups.main(["two"]) == 0
     out = capsys.readouterr().out
-    assert "Setup: Two keys." in out and "pointe key soniox opens the key page" in out and "pointe restart" in out
+    asks = "opens the key page" if sys.platform == "darwin" else "asks for it in the terminal"  # Linux has no Mac window
+    assert "Setup: Two keys." in out and f"pointe key soniox {asks}" in out and "pointe restart" in out
     assert setups.main(["best"]) == 2
 
 
@@ -264,9 +265,10 @@ def test_pointe_voice_sends_a_first_run_to_setup(tmp_path):
     assert run() == "done\n", "the voice ran here before"
 
 
-def test_every_best_for_line_reads_as_a_sentence():
+def test_every_best_for_line_reads_as_a_sentence(monkeypatch):
     """The onboarding review: "For you already pay for OpenAI.", "For nothing may leave the Mac; no budget with a 32 GB
     Mac." and "Fully local: none. $0 a busy hour." in the doctor, `pointe setup` and the page."""
+    monkeypatch.setattr(setups.sys, "platform", "darwin")  # every row: off a Mac the local ones are one line
     table = setups.text_table()
     for s in setups.SETUPS:
         assert f"Best for {s.pick_for}." in table and not s.pick_for.startswith(("you ", "nothing ", "just "))
@@ -427,3 +429,22 @@ def test_a_switch_refused_before_the_stop_keeps_pointe_running_as_it_was(state, 
     monkeypatch.setattr(setups, "_start", lambda: pytest.fail("Pointe still runs: nothing to start"))
     assert setups.main(["two", "--restart"]) == 1
     assert "Not switched: Pointe keeps running as it was" in capsys.readouterr().out
+
+
+def test_off_a_mac_the_local_setups_are_one_mac_only_line_and_never_recommended(monkeypatch):
+    """A Linux hub was offered "Voice stays on your Mac" and "Fully local ... on a 32 GB Mac" in `pointe setup` and the
+    doctor: both need an Apple-silicon Mac. Off a Mac they are named once, as Mac only."""
+    import itertools
+
+    monkeypatch.setattr(setups.sys, "platform", "linux")
+    table = setups.text_table()
+    local = [s for s in setups.SETUPS if s.local]
+    assert local and all(f"  {s.id:12} {s.name}:" not in table for s in local)
+    mac_only = [line for line in table.splitlines() if "Mac only" in line]
+    assert len(mac_only) == 1 and all(s.id in mac_only[0] for s in local), mac_only
+    assert all(f"  {s.id:12} {s.name}:" in table for s in setups.SETUPS if not s.local)
+    for n in range(len(setups.NAMES) + 1):
+        for saved in itertools.combinations(setups.NAMES, n):
+            assert not setups.BY_ID[setups.recommended(set(saved))].local, saved
+    monkeypatch.setattr(setups.sys, "platform", "darwin")
+    assert all(f"  {s.id:12} {s.name}:" in setups.text_table() for s in setups.SETUPS) and "Mac only" not in setups.text_table()

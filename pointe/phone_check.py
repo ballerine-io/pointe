@@ -25,7 +25,7 @@ LABELS = {"wifi": "Wi-Fi", "tailscale": "Tailscale", "name": "a name you route y
 HINTS = {
     "name": "Is your VPN app on, on both devices? Is the connector on the Mac running?",
     "tailscale": "Is Tailscale connected on both?",
-    "wifi": "Both must be on the same Wi-Fi. Pointe runs no relay: away from that Wi-Fi, use Tailscale on both.",
+    "wifi": "Both must be on the same Wi-Fi. Away from that Wi-Fi, use Tailscale on both.",
 }
 # A route's further fix, for those it fits: How to fix on the iPhone (RouteCopy.nameMore) and `pointe doctor` on a Mac.
 MORE = {"name": "With Docker or Colima the connector stops after a restart: run `colima start`."}

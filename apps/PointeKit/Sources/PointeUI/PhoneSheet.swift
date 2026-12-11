@@ -16,7 +16,7 @@ enum PhoneCopy {
     static let rule = "Each phone has its own key. Connecting another phone keeps the ones already paired; Unpair signs out only that phone."
     static let how = "How should your phone reach this Mac?"
     /// The page asks "Where will you use your phone?" (ui_phone_link.html); the sheet says its line.
-    static let whereLine = "Pointe runs no relay: on the same Wi-Fi your phone reaches this Mac at home; to use it anywhere, both need Tailscale."
+    static let whereLine = "On the same Wi-Fi your phone reaches this Mac at home; away from home, use Tailscale on both."
     static let looking = "Looking for ways your phone can reach this Mac…"
     static let hostHint = "Or a name you set up (Twingate, a VPN)"
     static let check = "Check"

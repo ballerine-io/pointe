@@ -152,7 +152,7 @@ The app uses Apple's frameworks only, with no third-party Swift packages.
 ## Vendor APIs
 
 Pointe calls these services with your own keys, for the roles you configure. Their terms, pricing and data retention
-apply to what you send them; see [Privacy](README.md#privacy) for what each receives.
+apply to what you send them; see [Privacy](README.md#privacy-and-security) for what each receives.
 
 | Vendor | Used for |
 |---|---|
