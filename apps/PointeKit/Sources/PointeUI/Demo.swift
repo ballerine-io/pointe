@@ -84,7 +84,7 @@ struct Demo {
         if status.quick == nil { status.quick = .demo }  // and with quick settings
         if screen == .memoryPaused { status.memory_paused = "call" }  // the chip under the call's state (Memory.swift)
         let watches = screen == .armed ? try? JSONDecoder().decode(API.Handoffs.self, from: Data(armedJSON.utf8)) : nil
-        if let watches { status.armed = watches.armed.count }  // what /voice/status says beside them: the phone's count
+        if let watches { status.watching = watches.watching.count }  // what /voice/status says beside them: the phone's count
         let notes = (try? JSONDecoder().decode([API.Note].self, from: Data(notesJSON.utf8))) ?? []
         var demo = Demo(screen: screen, status: status, notes: [.meeting, .meetingHand, .meetingEnd].contains(screen) ? notes : [])
         demo.handoffs = watches
@@ -98,8 +98,8 @@ struct Demo {
 
     /// Two watches, named as the Mac names them (Pointe's own name, quoted), never by a title.
     static let armedJSON = #"""
-    {"armed": [{"id": "demo-h1", "source": "demo-shop", "name": "shop", "harness": "claude_code", "armed_at": 1000, "armed_how": "page", "expires_at": 44200, "said": "\"shop\""},
-               {"id": "demo-h2", "source": "demo-billing", "name": "billing/main", "harness": "codex", "armed_at": 1100, "armed_how": "voice", "expires_at": 44300, "said": "\"billing\""}],
+    {"watching": [{"id": "demo-h1", "source": "demo-shop", "name": "shop", "harness": "claude_code", "since": 1000, "how": "page", "expires_at": 44200, "said": "\"shop\""},
+                  {"id": "demo-h2", "source": "demo-billing", "name": "billing/main", "harness": "codex", "since": 1100, "how": "voice", "expires_at": 44300, "said": "\"billing\""}],
      "proposals": [], "outcomes": [], "changed_outside": false}
     """#
 
@@ -187,7 +187,7 @@ struct Demo {
     static func inboxJSON(now: Double = Date().timeIntervalSince1970) -> String {
         let request = #"Bash in /work/other-repo\n{\"command\": \"git push --force-with-lease origin retry-fix\"}"#
         return """
-        {"active": null, "connected": false, "mode": "orchestrator", "polish": false, "hearing": "", "talk": [], "armed": 2,
+        {"active": null, "connected": false, "mode": "orchestrator", "polish": false, "hearing": "", "talk": [], "watching": 2,
          "sessions": [
           {"name": "api", "working": true, "waiting": true, "request": "\(request)", "request_id": "ab12cd34", "voice_can_approve": true},
           {"name": "docs", "working": false, "waiting": false, "needs": "Should the changelog list the retry fix under Fixes or under Changes?"},
