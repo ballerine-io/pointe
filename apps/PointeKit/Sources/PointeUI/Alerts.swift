@@ -435,10 +435,11 @@ final class AlertCenter: NSObject, UNUserNotificationCenterDelegate {
         let clicked = response.actionIdentifier == UNNotificationDefaultActionIdentifier
         let reply = AlertOpen.agentReply(action: response.actionIdentifier, userInfo: content.userInfo)
         let replyMachine = content.userInfo["machine"] as? String
+        nonisolated(unsafe) let request = response.notification.request
         let tooSoon = AlertAnswer.tooSoon(posted: response.notification.date, now: Date())
         Task { @MainActor in
             if let decision {
-                if tooSoon { self.posted = self.posted.filter { AlertPlan.id(ofKey: $0) != id } }  // shown again on the next check
+                if tooSoon { try? await self.center.add(request) }  // the action took it away: shown again, and its wait anew
                 else { await self.answer(decision, id: id, title: title) }
             }
             if clicked { self.opened() }

@@ -33,6 +33,7 @@ struct TapHold: Equatable {
 struct HeldTaps: ViewModifier {
     @State private var hold = TapHold()
     @State private var live = false
+    @State private var probe = ShownProbe()
     #if os(iOS)
     @Environment(\.scenePhase) private var scene
     #endif
@@ -40,6 +41,7 @@ struct HeldTaps: ViewModifier {
     func body(content: Content) -> some View {
         content
             .disabled(!live)
+            .background(ShownProbeView(probe: probe).accessibilityHidden(true).allowsHitTesting(false))
             .onGeometryChange(for: CGPoint.self) { $0.frame(in: .global).origin } action: { place in
                 hold.seen(at: place, now: Date())
                 live = hold.ready(Date())
@@ -57,6 +59,12 @@ struct HeldTaps: ViewModifier {
                 live = false
             }
             #endif
+            .task {  // under a sheet, or in a window nobody sees, they are not on screen
+                while !Task.isCancelled {
+                    if probe.shown { hold.back(now: Date()) } else { hold.left() }
+                    try? await Task.sleep(for: .milliseconds(150))
+                }
+            }
             .task(id: hold.until) {
                 guard let until = hold.until else { return live = false }
                 live = hold.ready(Date())
@@ -65,3 +73,54 @@ struct HeldTaps: ViewModifier {
             }
     }
 }
+
+/// Whether a view can be seen: its window is, and no sheet is over it.
+@MainActor final class ShownProbe {
+    #if os(iOS)
+    weak var view: UIView?
+
+    var shown: Bool {
+        guard let view, view.window != nil else { return false }
+        var next = view.next
+        while let responder = next {
+            if let screen = responder as? UIViewController { return screen.presentedViewController == nil }
+            next = responder.next
+        }
+        return true
+    }
+    #else
+    weak var view: NSView?
+
+    var shown: Bool {
+        guard let window = view?.window else { return false }
+        return window.occlusionState.contains(.visible) && window.attachedSheet == nil
+    }
+    #endif
+}
+
+#if os(iOS)
+private struct ShownProbeView: UIViewRepresentable {
+    let probe: ShownProbe
+
+    func makeUIView(context: Context) -> UIView {
+        let view = UIView()
+        view.isUserInteractionEnabled = false
+        probe.view = view
+        return view
+    }
+
+    func updateUIView(_ view: UIView, context: Context) { probe.view = view }
+}
+#else
+private struct ShownProbeView: NSViewRepresentable {
+    let probe: ShownProbe
+
+    func makeNSView(context: Context) -> NSView {
+        let view = NSView()
+        probe.view = view
+        return view
+    }
+
+    func updateNSView(_ view: NSView, context: Context) { probe.view = view }
+}
+#endif

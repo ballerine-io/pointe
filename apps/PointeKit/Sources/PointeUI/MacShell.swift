@@ -50,7 +50,9 @@ public final class MacSession: CallShell {
     // The inbox in the menu (InboxMenu.swift): what finished since the menu last closed, why the last answer from it
     // did not land, and what was answered from it and is not yet gone from the status.
     var inboxDone: [InboxDone] = []
-    var inboxProblem: InboxProblem?
+    var inboxProblem: InboxProblem? {  // a line over the menu's list: the list moves as it comes and goes
+        didSet { if (oldValue == nil) != (inboxProblem == nil) { inboxArming.again(now: Date()) } }
+    }
     var inboxHidden: Set<String> = []
     var inboxSince: Double = InboxLook.stored()
     var inboxFirstLook = InboxLook.isFirst()
