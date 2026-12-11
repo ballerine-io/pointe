@@ -345,6 +345,15 @@ final class InboxTests: XCTestCase {
         XCTAssertTrue(arming.ready(both.needsYou[1], now: t0.addingTimeInterval(5.8)))
     }
 
+    func testAListThatMovedWithNothingInItChangedWaitsAMoment() {
+        var arming = InboxArming()
+        let t0 = Date(timeIntervalSince1970: 1000), one = InboxModel.make(status(), forMenu: true)
+        arming.saw(one, now: t0)
+        arming.again(now: t0.addingTimeInterval(5))
+        XCTAssertFalse(arming.ready(one.needsYou[0], now: t0.addingTimeInterval(5.3)))
+        XCTAssertTrue(arming.ready(one.needsYou[0], now: t0.addingTimeInterval(5.8)))
+    }
+
     func testDenyWaitsAsApproveDoes() throws {
         let menu = try Repo.source("InboxMenu.swift")
         let answer = try XCTUnwrap(menu.range(of: "public func answer(_ item: InboxItem, allow: Bool) async {"))

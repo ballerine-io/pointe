@@ -78,4 +78,27 @@ final class TapHoldTests: XCTestCase {
         XCTAssertTrue(AlertAnswer.tooSoon(posted: t0, now: at(0.3)))
         XCTAssertFalse(AlertAnswer.tooSoon(posted: t0, now: at(0.8)))
     }
+
+    func testUnderASheetOrInAWindowNobodySeesTheyAreNotOnScreen() throws {
+        let hold = try Repo.source("TapHold.swift"), call = try Repo.source("CallView.swift")
+        XCTAssertTrue(hold.contains("if probe.shown { hold.back(now: Date()) } else { hold.left() }"))
+        XCTAssertTrue(hold.contains("screen.presentedViewController == nil") && hold.contains("occlusionState.contains(.visible) && window.attachedSheet == nil"))
+        XCTAssertTrue(call.contains("NSWindow.didBecomeKeyNotification"), "the Mac's keys, when its window is opened again")
+    }
+
+    func testAnActionTakenTooSoonPutsItsNotificationBack() throws {
+        XCTAssertTrue(try Repo.source("Alerts.swift").contains("if tooSoon { try? await self.center.add(request) }"))
+    }
+
+    #if os(macOS)
+    @MainActor func testAViewInNoWindowIsNotShownNorOneInAWindowNotOnScreen() {
+        let probe = ShownProbe(), view = NSView()
+        XCTAssertFalse(probe.shown)
+        probe.view = view
+        XCTAssertFalse(probe.shown)
+        let window = NSWindow(contentRect: .init(x: 0, y: 0, width: 10, height: 10), styleMask: [], backing: .buffered, defer: true)
+        window.contentView = view
+        XCTAssertFalse(probe.shown, "made, never ordered in")
+    }
+    #endif
 }
