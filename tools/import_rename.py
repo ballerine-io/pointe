@@ -68,6 +68,12 @@ HAND: list[tuple[str, str, str]] = [
      """in w for w in own), own' ~/.pointe/9.9.9\n"""),
     ("tests/test_footprint.py", '''imports = set(re.findall(r"^import (\\w+)|^from (\\w+) import", text, re.M))''',
      '''imports = set(re.findall(r"^import (\\w+)|^from (?!pointe\\b)(\\w+) import|^from pointe import (\\w+)", text, re.M))'''),
+    # The connector's image copies its three modules: they go in a pointe/ package folder, run from there.
+    ("deploy/connector/Dockerfile",
+     r"""COPY pointe/connector.py pointe/agent_fleet.py pointe/nodelink.py /app/
+RUN printf '#!/bin/sh\nexec /opt/connector/bin/python -I /app/connector.py "$@"\n'""",
+     r"""COPY pointe/__init__.py pointe/connector.py pointe/agent_fleet.py pointe/nodelink.py /app/pointe/
+RUN printf '#!/bin/sh\nexec /opt/connector/bin/python -I /app/pointe/connector.py "$@"\n'"""),
 ]
 
 
