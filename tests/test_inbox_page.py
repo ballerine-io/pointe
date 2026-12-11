@@ -585,7 +585,7 @@ def test_needs_you_counts_with_the_same_function_as_every_other_count():
 
 def test_cmd_return_before_approve_is_armed_says_read_it_first():
     async def test(stub, page):
-        await page.eval("inboxArmed.clear(); inboxShown = ''; render(); true")  # drawn again as new: armed from now
+        await page.eval("taps.clear(); inboxShown = ''; render(); true")  # drawn as new: it waits from now
         await _press(page, "Enter", "Enter", 13)
         await asyncio.sleep(0.2)
         assert await stub.posted("/voice/approve", 0) == []

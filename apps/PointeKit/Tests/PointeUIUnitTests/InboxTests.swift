@@ -351,6 +351,7 @@ final class InboxTests: XCTestCase {
         let body = menu[answer.lowerBound...]
         let wait = try XCTUnwrap(body.range(of: "inboxArming.refusal(item")), asks = try XCTUnwrap(body.range(of: "if allow {"))
         XCTAssertLessThan(wait.lowerBound, asks.lowerBound, "before either answer, not Approve's alone")
+        XCTAssertTrue(try Repo.source("InboxHome.swift").contains("            if let wait = arming.refusal(item, now: Date())"), "the iPhone's home too")
     }
 
     func testApproveFromTheMenuWaitsAMomentAfterARequestAppearsOrBecomesFirst() {

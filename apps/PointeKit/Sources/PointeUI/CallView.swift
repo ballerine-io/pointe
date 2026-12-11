@@ -11,6 +11,7 @@ struct CallView: View {
     /// The Mac app's shell (its menu bar item, bubble and shortcut), which holds the call and hears each status. The
     /// iPhone has none: this screen is the whole app there.
     private let shell: CallShell?
+    @State private var keysHold = TapHold()  // the Call menu's Approve and Deny
     @State private var call: Call
     @State private var status: API.Status?
     @State private var linkDecided: Set<String> = []  // allowed or denied here: not asked again while the status catches up
@@ -790,7 +791,7 @@ struct CallView: View {
         case .phone: if demo == nil { showPhone = true }
         case .nightShift: showNightShift = true
         case .approve, .deny:  // the shown card's buttons, from the Call menu: Approve asks for the owner as its button does
-            guard let request = shownRequest, machines.mayAnswer(request), !driving else { return }
+            guard let request = shownRequest, machines.mayAnswer(request), !driving, keysHold.ready(Date()) else { return }
             Task { if let why = await answer(request, status?.digest(for: request), command == .approve) { problem = why } }
         }
     }
@@ -929,6 +930,10 @@ struct CallView: View {
         .padding(.bottom, 4)
         .brandDock()
         .motion(.snappy, value: waiting.first?.request_id)
+        .onChange(of: keysAnswer, initial: true) { _, now in
+            keysHold.left()
+            if now != nil { keysHold.back(now: Date()) }
+        }
         .motion(.snappy, value: toast))
     }
 
@@ -2000,6 +2005,12 @@ struct CallView: View {
     }
 
     /// In a conversation the agent's own request comes first: it is the one being talked to.
+    /// The request the Call menu's Approve and Deny would answer now, with its action; nil with none to answer.
+    private var keysAnswer: String? {
+        guard let request = shownRequest, machines.mayAnswer(request), !driving else { return nil }
+        return "\(request.request_id ?? "")|\(status?.digest(for: request) ?? "")"
+    }
+
     private var shownRequest: API.Session? {
         guard let direct = status?.direct else { return waiting.first }
         return DirectRule.first(waiting, agent: direct.agent)
@@ -2630,6 +2641,7 @@ struct RequestCard: View {
                     HStack(spacing: 10) { deny; approve }
                     VStack(spacing: 10) { approve; deny }
                 }
+                .modifier(HeldTaps())
                 .disabled(busy)
                 if let refusal {
                     Text(refusal).font(.brand(.caption)).foregroundStyle(Brand.accent).fixedSize(horizontal: false, vertical: true)
