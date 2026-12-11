@@ -136,7 +136,10 @@ GitHub Release. What changed is in <a href="https://github.com/ballerine-io/poin
 <a href="https://github.com/ballerine-io/pointe/releases">GitHub Releases page</a>.</p>
 <h2 id="what-each-release-carries">What each release carries</h2>
 <ul>
-<li><strong>The source tarball</strong>, <code>pointe-X.Y.Z.tar.gz</code>, built from the tag, and its SHA-256 in <code>pointe-X.Y.Z.tar.gz.sha256</code>.</li>
+<li>
+<p><strong>The source tarball</strong>, <code>pointe-X.Y.Z.tar.gz</code>, built from the tag, and its SHA-256 in <code>pointe-X.Y.Z.tar.gz.sha256</code>.
+  It leaves out what no installed copy runs or reads (<code>.gitattributes</code>): <code>bench/</code>, <code>evals/</code>, <code>site/</code>, the tests and CI, the design records, and the maintainers' release and recording tools.</p>
+</li>
 <li>
 <p><strong>The Mac app</strong> in a disk image, <code>Pointe-X.Y.Z.dmg</code>, and the same image as <code>Pointe.dmg</code>, each with its <code>.sha256</code>. The
   app and the disk image are signed with a Developer ID and notarized by Apple.</p>
