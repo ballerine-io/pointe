@@ -89,7 +89,7 @@
  },
  "F69": {
   "source": "docs/phone.md",
-  "says": "Pointe runs no relay, so away from home you need Tailscale (or your own VPN)."
+  "says": "We run no relay or server for it, so away from home you need Tailscale (or your own VPN), or a"
  },
  "F70": {
   "source": "ROADMAP.md",
@@ -137,7 +137,7 @@
  },
  "F81": {
   "source": "docs/lid-and-home.md",
-  "says": "Pointe runs no relay, so nothing answers for it while it sleeps."
+  "says": "which only passes bytes on: nothing answers for it while it sleeps."
  },
  "F82": {
   "source": "docs/limits.md",

@@ -74,8 +74,9 @@ prompts by default; Settings, Permissions for new sessions changes that. <!-- fa
 ## Four limits
 
 - **The phone reaches your computer only over a network you set up**: the same Wi-Fi, Tailscale, Twingate or a
-  Cloudflare tunnel. Pointe runs no relay, so away from home you need Tailscale (or your own VPN), and a sleeping
-  computer is out of reach. <!-- fact: F69 F81 -->
+  Cloudflare tunnel. We run no relay or server for it, so away from home you need Tailscale (or your own VPN), or a
+  [relay you run yourself](docs/relay.md) (experimental: not yet tested on real networks). A sleeping computer is out
+  of reach. <!-- fact: F69 F81 -->
 - **macOS, or Linux as a hub.** No Windows, and no Android app. <!-- fact: F5 F70 -->
 - **You bring the model keys.** A Claude subscription cannot run Pointe's own models: a free Google key to start, a
   paid key for about $1 a busy hour, or fully local mode on a 32 GB Mac. <!-- fact: F71 F72 -->

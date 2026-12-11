@@ -1,8 +1,8 @@
 # Connect over Wi-Fi
 
 The phone reaches the computer's address on the network they share. You install nothing. It works only while both devices
-stay on that network, and until the Mac's address changes. Pointe runs no relay, so for a route that works away from
-home, use [Tailscale](tailscale.md).
+stay on that network, and until the Mac's address changes. For a route that works away from home, use
+[Tailscale](tailscale.md), or a [relay you run yourself](../relay.md) (experimental).
 
 `pointe pair wifi` (and **At home, on this Wi-Fi** on the page) adds a Wi-Fi listener only: a listener on a network you
 did not choose is never added. For the same pairing to work away from home too, choose **Anywhere** on the page, or run

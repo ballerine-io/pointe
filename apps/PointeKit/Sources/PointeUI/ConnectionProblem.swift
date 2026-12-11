@@ -59,13 +59,13 @@ enum RouteCopy {
     static let nameHint = "Is your VPN app on, on both devices? Is the connector on the Mac running?"
     static let nameMore = "With Docker or Colima the connector stops after a restart: run `colima start`."
     static let tailscaleHint = "Is Tailscale connected on both?"
-    static let wifiHint = "Both must be on the same Wi-Fi. Pointe runs no relay: away from that Wi-Fi, use Tailscale on both."
+    static let wifiHint = "Both must be on the same Wi-Fi. Away from that Wi-Fi, use Tailscale on both."
     static let wifiHelp = "https://github.com/ballerine-io/pointe/blob/main/docs/phone/wifi.md#when-it-stops-working"
     static let tailscaleHelp = "https://github.com/ballerine-io/pointe/blob/main/docs/phone/tailscale.md#when-it-stops-working"
     static let nameHelp = "https://github.com/ballerine-io/pointe/blob/main/docs/phone/twingate.md#when-it-stops-working"
 }
 
-/// The iPhone pairing screen's words (PairView). They lead with the two ways a phone reaches its Mac, since Pointe runs no relay.
+/// The iPhone pairing screen's words (PairView). They lead with the two ways a phone reaches its Mac with nothing more to run.
 enum PairCopy {
     static let lead = "Your phone reaches your Mac on the same Wi-Fi, or from anywhere with Tailscale on both. On the Mac, open Pointe (the app or its page): Settings, then Phone, then Connect your phone, and scan the code here. On Linux: pointe pair wifi or pointe pair tailscale."
 }

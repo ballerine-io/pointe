@@ -59,7 +59,7 @@ def test_the_question_comes_before_the_code_and_each_answer_picks_its_route_and_
     assert "Where will you use your phone?" in home["asked"] and home["pick"] == "wifi", home
     assert home["pressed"] == ["true", "false", "false"]
     assert home["beside"] == {}, "the answer is the consent: on this Wi-Fi only, no Tailscale listener"
-    assert "no relay" in home["asked"], "the page says why the answer matters"
+    assert "at home" in home["asked"] and "Tailscale on both" in home["asked"], "the page says why the answer matters"
     anywhere = asyncio.run(_run(_choose([TS, WIFI], "anywhere")))
     assert anywhere["pick"] == "wifi" and anywhere["beside"] == {"beside": "tailscale"}, anywhere
     assert "Tailscale app on your iPhone" in anywhere["how"], anywhere
@@ -67,7 +67,7 @@ def test_the_question_comes_before_the_code_and_each_answer_picks_its_route_and_
     assert no_wifi["pick"] == "tailscale" and no_wifi["beside"] == {}, no_wifi
     no_ts = asyncio.run(_run(_choose([NO_TS, WIFI], "anywhere")))
     assert no_ts["pick"] is None or no_ts["pick"] != "tailscale", no_ts
-    assert "no relay" in no_ts["how"] and "tailscale.com/download" in no_ts["how"], no_ts
+    assert "your own VPN" in no_ts["how"] and "tailscale.com/download" in no_ts["how"], no_ts
     vpn = asyncio.run(_run(_choose([TS, WIFI], "vpn")))
     assert "beside another VPN" in vpn["how"] and "Twingate" in vpn["how"], vpn
 
@@ -114,15 +114,15 @@ def test_the_page_includes_the_partial_where_the_daemon_and_the_rig_do():
     assert "—" not in PARTIAL
 
 
-def test_the_page_says_no_relay_as_the_wifi_hint_does():
-    assert "no relay" in PARTIAL and "no relay" in phone_check.HINTS["wifi"]
+def test_the_page_names_tailscale_as_the_wifi_hint_does():
+    assert "Tailscale on both" in PARTIAL and "Tailscale on both" in phone_check.HINTS["wifi"]
 
 
-def test_the_mac_app_says_the_pages_no_relay_line():
+def test_the_mac_app_says_the_pages_where_line():
     """The Mac app's Phone sheet has no "Where will you use your phone?" step: it says the same line the page shows."""
     import re
     sheet = (ROOT / "apps" / "PointeKit" / "Sources" / "PointeUI" / "PhoneSheet.swift").read_text()
     mac = re.search(r'static let whereLine = "([^"]*)"', sheet).group(1)
-    page = re.search(r"noRelay: '([^']*)'", PARTIAL).group(1)
-    assert mac == page and "no relay" in mac and "Tailscale" in mac
+    page = re.search(r"why: '([^']*)'", PARTIAL).group(1)
+    assert mac == page and "Tailscale" in mac
     assert "PhoneCopy.whereLine" in sheet, "and shows it"

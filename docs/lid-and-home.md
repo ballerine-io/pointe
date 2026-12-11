@@ -1,7 +1,8 @@
 # Lid closed, and a Mac at home
 
 Pointe runs on your computer. Your phone, the page on another device and your other machines all reach that computer
-directly: Pointe runs no relay, so nothing answers for it while it sleeps. This page says what sleep does to the call,
+directly, or through a [relay you run yourself](relay.md), which only passes bytes on: nothing answers for it while it
+sleeps. This page says what sleep does to the call,
 what Pointe does about it, and how to keep a voice up while your laptop is closed.
 
 ## What the phone says

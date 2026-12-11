@@ -211,7 +211,7 @@ def test_the_lid_page_says_what_keep_awake_does_and_does_not_do():
 
     text = " ".join((ROOT / "docs" / "lid-and-home.md").read_text().split())
     assert '"-i"' in Path(mac.__file__).read_text() and "caffeinate -i" in text
-    for fact in ("closed lid sleeps", "never on battery", "Pointe runs no relay", "always-on", "linux.md", "multi-machine.md"):
+    for fact in ("closed lid sleeps", "never on battery", "nothing answers for it while it sleeps", "relay.md", "always-on", "linux.md", "multi-machine.md"):
         assert fact in text, fact
     assert "docs/lid-and-home.md" in phone_check.ASLEEP
     for name in phone_check.STATES.values():
@@ -231,11 +231,11 @@ def test_the_phone_docs_lead_with_wifi_and_tailscale_and_say_there_is_no_relay()
     phone = " ".join((ROOT / "docs" / "phone.md").read_text().split())
     pick = phone[phone.index("## Which should I pick?"):]
     assert pick.index("Wi-Fi") < pick.index("Tailscale") < pick.index("Twingate")
-    assert "no relay" in pick[:1500] and "Tailscale (or your own VPN)" in pick[:1500]
+    assert "no relay or server" in pick[:1500] and "Tailscale (or your own VPN)" in pick[:1500] and "relay.md" in pick[:1500]
     wifi = " ".join((ROOT / "docs" / "phone" / "wifi.md").read_text().split())
     assert "pointe pair tailscale --add" in wifi, "pair.add_tailnet, said where the Wi-Fi reader looks"
     readme = " ".join((ROOT / "README.md").read_text().split())
-    assert "no relay, so away from home you need Tailscale (or your own VPN)" in readme
+    assert "no relay or server for it, so away from home you need Tailscale (or your own VPN)" in readme
 
 
 def test_the_linux_page_says_a_hub_is_kept_awake_during_a_call():

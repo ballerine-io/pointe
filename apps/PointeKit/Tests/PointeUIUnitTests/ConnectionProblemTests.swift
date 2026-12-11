@@ -144,7 +144,7 @@ final class ConnectionProblemTests: XCTestCase {
         let wifi = ConnectionProblem(cause: .wrongNetwork, host: "192.168.1.20", port: 7443)
         XCTAssertEqual(wifi.title, "Not on your Mac's Wi-Fi")
         XCTAssertEqual(wifi.detail, "Your Mac is at 192.168.1.20 on its Wi-Fi, and this phone is not on that network.")
-        XCTAssertEqual(wifi.fix, "Both must be on the same Wi-Fi. Pointe runs no relay: away from that Wi-Fi, use Tailscale on both.")
+        XCTAssertEqual(wifi.fix, "Both must be on the same Wi-Fi. Away from that Wi-Fi, use Tailscale on both.")
         XCTAssertFalse(wifi.fix.contains("pointe pair"), "a phone has no terminal")
     }
 
@@ -156,7 +156,7 @@ final class ConnectionProblemTests: XCTestCase {
         let p = ConnectionProblem(cause: cause, host: "192.168.1.20", port: 7443)
         XCTAssertEqual(p.state, .wrongNetwork)
         XCTAssertEqual(p.state?.label, "Wrong network")
-        XCTAssertTrue(p.fix.contains("same Wi-Fi") && p.fix.contains("Tailscale") && p.fix.contains("no relay"), p.fix)
+        XCTAssertTrue(p.fix.contains("same Wi-Fi") && p.fix.contains("Tailscale") && !p.fix.contains("no relay"), p.fix)
         XCTAssertEqual(p.actions.first, .tryAgain)
     }
 

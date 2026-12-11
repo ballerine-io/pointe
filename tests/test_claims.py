@@ -238,6 +238,18 @@ def test_every_link_in_the_readme_lands():
     assert not broken, "\n".join(broken)
 
 
+def test_no_surface_says_pointe_runs_no_relay():
+    """A relay the person runs exists (docs/relay.md, `pointe link on --relay`), so no page, screen or hint may say
+    Pointe has none. What stays true, and may be said: no relay or server of ours."""
+    assert (ROOT / "docs" / "relay.md").is_file()
+    # case counts: Herdr's own row in the comparison says "no relay and no account", and that is true of Herdr
+    stale = re.compile(r"Pointe runs no relay|No relay and no account|No relay, no account")
+    pages = [*DOCS, *SITE, *CODE, *(ROOT / "apps").rglob("*.swift"), ROOT / "pointe" / "phone_check.py",
+             *(ROOT / "site" / "pointe" / "docs").rglob("*.html")]
+    found = sorted({str(p.relative_to(ROOT)) for p in pages if stale.search(" ".join(p.read_text().split()))})
+    assert not found, found
+
+
 # ---------- the bypass page counts what the tests try ----------
 
 def test_the_bypass_page_counts_its_rows_and_each_names_a_test_that_exists():

@@ -41,9 +41,9 @@ a row.
   in a terminal, plain Codex commands and OpenCode requests other than edits and shell commands wait in the inbox; the
   rest wait at their own
   prompt ([harnesses](harnesses.md), [inbox](features/inbox.md#hold-without-a-call)).
-- **No relay and no account.** The call is between your browser or phone and a daemon on your computer. The phone
-  reaches it only over a network you set up: the same Wi-Fi, Tailscale, Twingate or a Cloudflare tunnel
-  ([phone](phone.md)). T3 Code, Orca and Paseo also work without their relay; OpenCode mobile's tunnel needs no
+- **No account, and no relay or server of ours.** The call is between your browser or phone and a daemon on your
+  computer. The phone reaches it only over a network you set up: the same Wi-Fi, Tailscale, Twingate, a Cloudflare
+  tunnel, or a [relay you run yourself](relay.md) (experimental) ([phone](phone.md)). T3 Code, Orca and Paseo also work without their relay; OpenCode mobile's tunnel needs no
   account.
 - **You choose each model, or run them on your computer.** Three or four vendors for each role, two local modes, and
   no metered voice minutes ([models](models.md)).
@@ -51,6 +51,6 @@ a row.
   pentest"), and they keep their context. It can also start a new one, or reopen a closed one, on your yes.
 
 **Where the others are ahead.** T3 Code, Herdr, Orca and Paseo have Android apps, and T3 Code, Orca and Paseo offer a
-relay, so the phone needs no VPN. Pointe's iPhone app is on the App Store; there is no Android app, and the phone needs a
+hosted relay, so the phone needs no VPN and no server of your own. Pointe's iPhone app is on the App Store; there is no Android app, and the phone needs a
 network you set up. The built-in voices need nothing installed and work on Linux and Windows too. Dictation and Pointe
 work side by side.
