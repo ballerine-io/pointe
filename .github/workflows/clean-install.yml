@@ -1,13 +1,16 @@
 name: clean-install
-# What a first-time user gets: on a fresh macOS runner and a fresh Ubuntu runner, the documented standalone install
-# (README, Install; docs/install.md, "The standalone install"), run as a user runs it, of this commit built as a test
-# release. No key, no vendor call. Then Pointe starts, its page loads in headless Chrome (and Firefox on Linux) and its
-# first-run screen and first action work, `pointe doctor` is clean but for the missing key, and `pointe uninstall` leaves
-# nothing (tests/e2e/clean_install.py). On the Mac the login Keychain is compared before and after, as the keychain-macos
+# What a first-time user gets: on a fresh macOS runner, a fresh Ubuntu runner and a bare Debian 12 container (no Python,
+# no procps, no browser), the documented standalone install (README, Install; docs/install.md, "The standalone
+# install"), run as a user runs it, of this commit built as a test release. No key, no vendor call. Then `pointe setup`
+# with no terminal says which setup to start with, `pointe start` with no Claude Code says what it needs, Pointe starts,
+# its page loads in headless Chrome (and Firefox on Linux) with no error and its first-run screen and first action work,
+# `pointe doctor` is clean but for the missing key, `pointe stop` stops it, and `pointe uninstall` leaves nothing
+# (tests/e2e/clean_install.py). On the Mac the login Keychain is compared before and after, as the keychain-macos
 # job compares it. Nightly on main, by hand, and on a push that changes the install path or this check.
 on:
   push:  # a change to the install path or to this check runs it at once, on any branch
-    paths: ["install.sh", "bin/pointe", "bin/install-uv", "pointe/uninstall.py", "tests/e2e/clean_install.py", ".github/workflows/clean-install.yml"]
+    paths: ["install.sh", "bin/pointe", "bin/install-uv", "pointe/uninstall.py", "tests/e2e/clean_install.py",
+            "tests/e2e/clean_install_container.sh", ".github/workflows/clean-install.yml"]
   schedule:
     - cron: "15 2 * * *"  # every night, on main
   workflow_dispatch:
@@ -66,3 +69,26 @@ jobs:
           path: |
             ${{ runner.temp }}/install.log
             ${{ runner.temp }}/clean-install/
+  # The same checks on a bare Debian 12 image (tests/e2e/clean_install_container.sh): what a minimal server or a
+  # container lacks that a runner has (procps, Python, a browser) shows here.
+  clean-install-debian:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30  # about 8 minutes
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
+        with:
+          persist-credentials: false
+      - name: This commit as a release (not published)
+        run: |
+          python3 -I -c 'import sys; sys.path.insert(0, "tools"); import release_tarball as r; from pathlib import Path; print(r.worktree(Path(sys.argv[1]), "9.9.9"))' "$RUNNER_TEMP/rel"
+      - name: Install, setup, start, the page, doctor, stop, uninstall, in debian:12
+        run: tests/e2e/clean_install_container.sh debian:12 "$RUNNER_TEMP/rel" "$RUNNER_TEMP/clean-install"
+      - name: Its checks, in the summary
+        if: ${{ !cancelled() }}
+        run: |
+          { echo "### Clean install on debian:12"; echo '```'; grep -E "^(PASS|FAIL)|all checks passed|failed:" "$RUNNER_TEMP/clean-install/clean-install.log" || true; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: clean-install-debian-12
+          path: ${{ runner.temp }}/clean-install/

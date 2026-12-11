@@ -3,15 +3,18 @@ install"; README, Install): CI's nightly clean-install job runs it on fresh macO
 vendor call. The workflow runs install.sh itself, exactly as a user would; this checks everything after it:
 
 1. `pointe version` says the version installed.
-2. `pointe open` starts Pointe and opens the page. The system's opener (`open` on a Mac, `xdg-open` on Linux) is a
+2. `pointe setup` with no terminal and no key lists the setups and says which to start with, and `pointe start` with
+   no Claude Code says it needs it and that `pointe open` starts Pointe, and starts nothing.
+3. `pointe open` starts Pointe and opens the page. The system's opener (`open` on a Mac, `xdg-open` on Linux) is a
    stand-in that writes down the address, so no window opens; the page goes to the browsers below instead.
-3. The page, in headless Chrome (and Firefox through geckodriver on Linux, where it is often the default browser): the
+4. The page, in headless Chrome (and Firefox through geckodriver on Linux, where it is often the default browser): the
    address `pointe open` gave reaches the page (the page key's cookie), it shows the first-run screen ("Add a voice"),
    and its first action works: elsewhere than a Mac it says the command to type; on a Mac it asks this Mac for the key
    window, and that request is answered here (the window is a system dialog nobody on a runner answers, and it would
-   open the vendor's key page): the page says the window opened.
-4. `pointe doctor` is clean but for the missing key, and says nothing of a Mac on Linux.
-5. `pointe uninstall --yes` leaves nothing: no folder, command, unit, login item, process or listening port of Pointe.
+   open the vendor's key page): the page says the window opened. In Chrome the page throws nothing and logs no error.
+5. `pointe doctor` is clean but for the missing key, and says nothing of a Mac on Linux.
+6. `pointe stop` stops it: `pointe status` says stopped, and nothing listens on its port.
+7. `pointe uninstall --yes` leaves nothing: no folder, command, unit, login item, process or listening port of Pointe.
    The login Keychain is compared before and after by the workflow itself (as the keychain-macos job does).
 
     python -I tests/e2e/clean_install.py --version 9.9.9 [--browsers chrome,firefox] [--out DIR]
@@ -102,8 +105,22 @@ async def chrome(address: str, out: Path) -> dict:
         target = next(t for t in tabs if t.get("type") == "page")
         browser.ws = await connect(target["webSocketDebuggerUrl"], max_size=None)
         page = Chrome(browser.ws)
+        errors = []
+
+        def on_error(msg):
+            method, params = msg.get("method"), msg.get("params", {})
+            if method == "Runtime.exceptionThrown":
+                details = params["exceptionDetails"]
+                errors.append(f"exception: {(details.get('exception') or {}).get('description') or details.get('text')}"[:300])
+            elif method == "Runtime.consoleAPICalled" and params.get("type") in ("error", "assert"):
+                errors.append("console." + params["type"] + ": " + " ".join(str(a.get("value", a.get("description", "")))
+                                                                           for a in params.get("args", []))[:300])
+            elif method == "Log.entryAdded" and params["entry"]["level"] == "error" and params["entry"].get("source") != "network":
+                errors.append(f"log ({params['entry'].get('source')}): {params['entry'].get('text', '')}"[:300])
+        page.on(on_error)
         await page.cdp("Page.enable")
         await page.cdp("Runtime.enable")
+        await page.cdp("Log.enable")
         if MAC:  # the key window is a system dialog nobody on a runner answers, and its page is the vendor's: answered here
             await page.cdp("Fetch.enable", {"patterns": [{"urlPattern": "*/voice/key"}]})
             asked = []
@@ -123,6 +140,7 @@ async def chrome(address: str, out: Path) -> dict:
         (out / "chrome-first-run.png").write_bytes(__import__("base64").b64decode(shot))
         if MAC:
             got["asked"] = asked
+        got["errors"] = errors
         return got
 
 
@@ -202,6 +220,20 @@ async def firefox(address: str, out: Path) -> dict:
 
 # ---------- the footprint ----------
 
+def processes() -> list[str]:
+    """"<pid> <command>" for each process; from /proc where there is no ps (a Linux box without procps)."""
+    if shutil.which("ps"):
+        return run(["ps", "-axo", "pid=,command="]).stdout.splitlines()
+    found = []
+    for cmdline in Path("/proc").glob("[0-9]*/cmdline"):
+        try:
+            command = cmdline.read_bytes().replace(b"\0", b" ").decode(errors="replace").strip()
+        except OSError:
+            continue
+        found.append(f"{cmdline.parent.name} {command}")
+    return found
+
+
 def leftovers() -> list[str]:
     """Pointe's own places, after `pointe uninstall --yes`. The checkout this runs from, uv's cache (kept: other tools
     use uv) and this run's own folders are not Pointe's."""
@@ -220,7 +252,7 @@ def leftovers() -> list[str]:
         units_on = run(["systemctl", "--user", "list-unit-files", "--no-legend"]).stdout if shutil.which("systemctl") else ""
         left += [f"systemd unit {line.split()[0]}" for line in units_on.splitlines() if re.search(r"pointe|claude-voice", line, re.I)]
     me = os.getpid()
-    for line in run(["ps", "-axo", "pid=,command="]).stdout.splitlines():
+    for line in processes():
         pid, _, command = line.strip().partition(" ")
         if int(pid) != me and re.search(r"voice-daemon|pointe/daemon\.py|\.pointe/", command) and "clean_install.py" not in command:
             left.append(f"process {pid}: {command[:120]}")
@@ -254,6 +286,19 @@ def main() -> int:
     shown = run([str(POINTE), "version"]).stdout.strip()
     check(f"Pointe {a.version}" in shown, "pointe version names the version installed", shown)
 
+    setup = subprocess.run([str(POINTE), "setup"], stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=300)
+    (a.out / "setup.log").write_text(setup.stdout + setup.stderr)
+    check(setup.returncode == 0 and "Recommended to start: pointe setup free" in setup.stdout and "Traceback" not in setup.stderr,
+          "pointe setup with no terminal and no key lists the setups and says which to start with",
+          (setup.stdout + setup.stderr)[-400:])
+    if shutil.which("claude") is None:
+        start = subprocess.run([str(POINTE), "start"], stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=120)
+        (a.out / "start.log").write_text(start.stdout + start.stderr)
+        check(start.returncode == 1 and "Claude Code is not installed" in start.stderr and "pointe open" in start.stderr
+              and run([str(POINTE), "status"]).stdout.startswith("stopped"),
+              "pointe start with no Claude Code says it needs it, and how to start Pointe, and starts nothing",
+              (start.stdout + start.stderr)[-400:])
+
     env, asked = stand_ins(a.out / "stand-ins")
     opened = run([str(POINTE), "open"], env=env, timeout=180)
     (a.out / "pointe-open.log").write_text(opened.stdout + opened.stderr)
@@ -279,6 +324,8 @@ def main() -> int:
             check(first.get("title") == ADD_A_VOICE and first.get("shown"), f"{name}: the address reaches the page's first run, {ADD_A_VOICE!r}",
                   json.dumps(first))
             check(EXPECT in got["after"], f"{name}: its first action, {ADD_A_VOICE!r}, does what it says", got["after"][:200])
+            if name == "chrome":
+                check(not got.get("errors"), "chrome: the page throws nothing and logs no error", "; ".join(got.get("errors") or []))
             if MAC and name == "chrome":
                 check(got.get("asked") == ['{"vendor":"gemini"}'], "chrome: Add a voice asks this Mac for the Gemini key window",
                       json.dumps(got.get("asked")))
@@ -294,6 +341,13 @@ def main() -> int:
     if not MAC:
         mac = [l for l in said.splitlines() if re.search(r"Mac window|Keychain|turn it on: pointe local|not downloaded \(pointe local\)", l)]
         check(not mac, "pointe doctor says nothing of a Mac on Linux", "; ".join(mac))
+
+    stopped = run([str(POINTE), "stop"], timeout=120)
+    time.sleep(1)
+    with socket.socket() as sock:
+        listening = sock.connect_ex(("127.0.0.1", 7860)) == 0
+    check(stopped.returncode == 0 and run([str(POINTE), "status"]).stdout.startswith("stopped") and not listening,
+          "pointe stop stops it: status says stopped and nothing listens on 7860", (stopped.stdout + stopped.stderr)[-300:])
 
     gone = run([str(POINTE), "uninstall", "--yes"], timeout=300)
     (a.out / "uninstall.log").write_text(gone.stdout + gone.stderr)

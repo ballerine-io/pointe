@@ -16,7 +16,11 @@ finished turn said and shown, permission prompts answered by a tap and by "yes f
 stand-in agent in a direct conversation, and a quick-settings change. Each step is checked on the page, in the status
 and in the hub's log. In the `page` job a stand-in phone pairs with the code the page makes and approves a request
 (`tests/test_integration_join.py`). The offline tests cover Claude Code starts in tmux with a fake `tmux`, and a Linux
-node runs alone in Docker (`tests/e2e/linux_node`). **Not tested on Linux:** a real vendor (your speech heard, a
+node runs alone in Docker (`tests/e2e/linux_node`). Nightly, and on a push that changes the install path,
+`clean-install` runs the standalone install as a first-time user on an Ubuntu runner and in a bare Debian 12 container
+(no procps, no Python, no browser), with no key: `pointe setup`, `pointe start` with no Claude Code, the page in
+headless Chrome with no error, `pointe doctor`, `pointe stop` and `pointe uninstall` (`tests/e2e/clean_install.py`).
+**Not tested on Linux:** a real vendor (your speech heard, a
 model's answer, a voice), a Claude Code session that Pointe starts in a real tmux, pairing over the local network or
 Twingate, and a real phone. The vendors' code is the same as on a Mac.
 
