@@ -195,8 +195,8 @@ def status(state: Path = STATE, port: int = PORT) -> None:
     # The address the link is up on: through the hub's relay, its direct address is the one that did not answer
     via = live.get("route") if live and live.get("node") and live.get("link") == "up" else None
     door = next((r for r in hub_routes(config) if r["kind"] == via), None) if via not in (None, "direct") else None
-    where = (f"through its {'relay' if door['kind'] == 'relay' else door['kind'] + ' route'} at {door['host']}:{door['port']}" if door else
-             f"at {hub['host']}:{hub.get('port')}")
+    where = (f"through its {'relay' if door['kind'] == 'relay' else door['kind'] + ' route'} at "
+             f"{_netloc(door['host'], door['port'])}" if door else f"at {_netloc(hub['host'], hub.get('port') or 7443)}")
     print(f"Node {config.get('name')}, paired with {hub['name']} {where}, key {nodelink.fingerprint(key)}")
     if live is None or not live.get("node"):
         print("The node is not running here: pointe restart (or /pointe:voice in a session) starts it.")
