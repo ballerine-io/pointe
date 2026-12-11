@@ -2,6 +2,7 @@
 stands in for is passed over; one the setup needs is said on the page and the apps, with Fix the key, before any call.
 Every start says the same: the second used to let through, silently, the key the first one stopped on."""
 
+import asyncio
 import http.server
 import subprocess
 import sys
@@ -106,12 +107,35 @@ def test_a_missing_optional_key_is_no_problem(home, refuse, monkeypatch, capsys)
     assert "ElevenLabs" not in capsys.readouterr().out
 
 
-def test_a_restart_keeps_the_voice_that_works(home, refuse):
-    """A running Pointe is not replaced by one that cannot talk. A key another stands in for replaces nothing."""
+def test_a_restart_is_not_blocked_either(home, refuse):
+    """The running Pointe uses the same key: refused to restart, it stayed as deaf, with the update it needed put off."""
     refuse("soniox")
-    assert doctor.preflight(restart=True) == 1
-    refuse("elevenlabs")
-    assert doctor.preflight(restart=True) == 0
+    assert [doctor.preflight(restart=True) for _ in range(2)] == [0, 0]
+
+
+@pytest.mark.parametrize("ask", ["text", "step"])
+def test_a_vendor_that_answers_is_not_refused_any_more(home, monkeypatch, ask):
+    """A start by launchd asks no vendor, so a key that works again was shown as refused before every call."""
+    async def text(*_):
+        return "ok"
+
+    async def step(*_, **__):
+        return vendors.Step([], None)
+
+    monkeypatch.setitem(vendors._TEXT, "openai", text)
+    monkeypatch.setitem(vendors._STEP, "openai", step)
+    vendors.note_refused("openai")
+    vendors.note_refused("soniox")
+    asyncio.run(vendors.text("openai:m", "hello") if ask == "text" else vendors.step("openai:m", "", [], []))
+    assert set(vendors.refused()) == {"soniox"}
+
+
+def test_ears_that_hear_are_not_refused_any_more(home, d, monkeypatch):  # noqa: F811
+    monkeypatch.setattr(d, "_setup", vendors.resolve())
+    vendors.note_refused("soniox")
+    vendors.note_refused("openai")
+    d._ears_heard()
+    assert set(vendors.refused()) == {"openai"}
 
 
 def test_a_start_by_launchd_asks_no_vendor_and_still_remembers(home, refuse, monkeypatch):

@@ -515,6 +515,11 @@ def _ears_vendor() -> str:
         return ""
 
 
+def _ears_heard() -> None:
+    """The ears understood the user: their key works, whatever was remembered."""
+    vendors.clear_refused(_ears_vendor())
+
+
 def _brain_answered() -> None:
     """The brain's vendor answered: a quota, rate or outage line about it is over, not shown for its remaining 90 s."""
     global _fault, _problem
@@ -6581,6 +6586,8 @@ async def _on_user_utterance(text: str, typed: bool = False) -> None:
     state.heard = _heard_now(text, typed)  # before anything below can speak: what the words answer is fixed now
     _journal_bot_turn()  # what the bot said comes before the reply to it
     logger.info(f"user said: {text!r}")
+    if not typed:
+        _ears_heard()
     state.timing = latency.Turn()
     if state.words_ended_at and state.final_at:
         state.timing.mark("last_word", min(state.words_ended_at, state.final_at))
