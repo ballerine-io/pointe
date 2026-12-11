@@ -143,6 +143,36 @@ def test_hermes_approval_nobody_answered_is_left_to_hermes(world, monkeypatch):
     asyncio.run(scenario())
 
 
+def test_an_agent_that_drops_the_connection_is_said_in_words_not_an_error_class(world):
+    # A fleet agent whose connector went away: the hub's stream opens and closes with no reply, which aiohttp raises as
+    # ServerDisconnectedError. The user hears that it is not reachable, never the class's name.
+    async def scenario():
+        async def drop(reader, writer):
+            await reader.read(1024)
+            writer.close()
+
+        server = await asyncio.start_server(drop, "127.0.0.1", 0)
+        port = server.sockets[0].getsockname()[1]
+        world["agent"] = agent = agents.Agent(name="ace", kind="hermes", url=f"http://127.0.0.1:{port}")
+        session = _session(agent, "hermes")
+        try:
+            assert await Hermes().send(session, "is friday clear for the offsite") is False
+        finally:
+            server.close()
+        return session.turned_down["line"]
+
+    line = asyncio.run(scenario())
+    assert "ace is not reachable" in line and "Error" not in line, line
+
+
+def test_an_unknown_failure_names_no_exception_class():
+    class WeirdThingHappened(Exception):
+        pass
+
+    words = base._offline_words("ace", WeirdThingHappened("http://user:secret@host/x"))
+    assert words.startswith("ace ") and "WeirdThing" not in words and "secret" not in words, words
+
+
 def test_hermes_offline_or_refused_credential_is_not_sent_with_fixed_words(world):
     async def scenario():
         harness = Hermes()
