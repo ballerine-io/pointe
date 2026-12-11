@@ -157,6 +157,43 @@ def test_pointe_status_says_which_build_runs_and_from_where(tmp_path):
     assert lines[1] == "Pointe 0.12.6+gabcdef1 runs from /opt/pointe-copy"
 
 
+
+def test_pointe_status_lists_the_sessions_by_machine(tmp_path):
+    """Multi-machine run: no command on the hub listed its sessions by machine; pointe status said only that it ran."""
+    from test_skew import Answering
+
+    body = {"version": "0.13.0", "build": "", "connected": False,
+            "machines": [{"id": "hub", "name": "studio", "here": True, "online": True, "sessions": 2},
+                         {"id": "n1", "name": "devbox", "here": False, "online": True, "sessions": 1},
+                         {"id": "n2", "name": "laptop", "here": False, "online": False, "since": None, "sessions": 0}],
+            "sessions": [{"name": "billing", "machine": "studio", "online": True, "working": True, "waiting": False},
+                         {"name": "docs\x1b[2J", "machine": "studio", "online": True, "working": False, "waiting": False},
+                         {"name": "shop", "machine": "devbox", "online": True, "working": False, "waiting": True}]}
+    daemon = Answering(tmp_path / "state", 200, json.dumps(body))
+    try:
+        got = subprocess.run([str(ROOT / "bin" / "pointe"), "status"], capture_output=True, text=True, timeout=30,
+                             env=daemon.env)
+    finally:
+        daemon.close()
+    assert got.returncode == 0, got
+    assert got.stdout.splitlines()[1:] == [
+        "Pointe 0.13.0", "Sessions, by machine:", "  studio (this machine)", "    billing  working", "    docs\\x1b[2J",
+        "  devbox", "    shop  waiting on an approval", "  laptop (offline): no sessions"], got.stdout
+
+
+def test_pointe_status_with_no_session_says_how_one_joins(tmp_path):
+    from test_skew import Answering
+
+    body = {"version": "0.13.0", "build": "", "sessions": [],
+            "machines": [{"id": "hub", "name": "studio", "here": True, "online": True, "sessions": 0}]}
+    daemon = Answering(tmp_path / "state", 200, json.dumps(body))
+    try:
+        got = subprocess.run([str(ROOT / "bin" / "pointe"), "status"], capture_output=True, text=True, timeout=30,
+                             env=daemon.env)
+    finally:
+        daemon.close()
+    assert got.stdout.splitlines()[2].startswith("No sessions on the voice: /pointe:voice"), got.stdout
+
 def test_pointe_status_of_a_stopped_pointe_is_one_line(tmp_path):
     got = subprocess.run([str(ROOT / "bin" / "pointe"), "status"], capture_output=True, text=True, timeout=30,
                          env={"PATH": os.environ["PATH"], "HOME": str(tmp_path), "CLAUDE_VOICE_STATE": str(tmp_path / "s"),
