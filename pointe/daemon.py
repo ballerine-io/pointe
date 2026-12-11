@@ -120,6 +120,7 @@ from fastapi import FastAPI, Header, HTTPException, Request, WebSocket
 from fastapi.encoders import jsonable_encoder
 from fastapi.responses import HTMLResponse, JSONResponse, Response
 from loguru import logger
+from starlette.requests import HTTPConnection
 
 from brain import Brain, plain as _plain_speech, spoken_code
 from brief import (
@@ -11666,12 +11667,22 @@ voice_routes.install(app, SimpleNamespace(
 
 async def _end_phone_call(ids: set[str] | None) -> None:
     """Unpair on the page: that phone's call ends now, not when it next reconnects with the revoked key. Another
-    phone's call stays up. None: every phone."""
+    phone's call stays up. None: every phone, and a phone's browser whose pairing is gone."""
     if state.phone_socket is not None and (ids is None or state.phone_socket_id in ids):
         try:
             await state.phone_socket.close(code=4401, reason="unpaired")
         except Exception:  # already closed
             pass
+    await _end_unpaired_page_call()
+
+
+async def _end_unpaired_page_call() -> None:
+    """The call of a page in a phone's browser re-checks its pairing, as a phone's does: checked as it connected, and
+    ended here once that browser is signed out, whether or not the phone listener drops it."""
+    link = state.call_socket
+    if link is not None and link.who == "page" and remote.Remote.on_tls_listener(link.scope) \
+            and not REMOTE.websocket_allowed(HTTPConnection(link.scope)):
+        await link.close(4401, "unpaired")
 
 
 phone_pairing.install(app, phone_pairing.PhoneLink(STATE_DIR, PHONES, machine_id=lambda: HUB.nodes.hub_id), page_key=PAGE_KEY, listener=REMOTE,
@@ -14307,14 +14318,18 @@ async def _liveness_round() -> None:
 async def _follow_pairing() -> None:
     """`pointe pair` ran in a terminal: the phone listener serves what is on disk now (a new certificate after rotate,
     nothing after off), and the call or link of a phone or machine signed out there ends. Each key check already reads
-    the files; this closes what was already connected."""
-    if REMOTE.changed():
-        problem = await REMOTE.restart(only_if_changed=True)
-        logger.info(f"phone listener follows the pairing on disk{f': {problem}' if problem else ''}")
-    elif REMOTE.problems:  # an address that could not listen (Docker's bridge down at boot), tried again
-        await REMOTE.retry()
+    the files; this closes what was already connected, whatever becomes of the listener."""
     if state.phone_socket is not None and state.phone_socket_id and not PHONES.holds(state.phone_socket_id):
         await _end_phone_call(None)
+    await _end_unpaired_page_call()
+    try:
+        if REMOTE.changed():
+            problem = await REMOTE.restart(only_if_changed=True)
+            logger.info(f"phone listener follows the pairing on disk{f': {problem}' if problem else ''}")
+        elif REMOTE.problems:  # an address that could not listen (Docker's bridge down at boot), tried again
+            await REMOTE.retry()
+    except Exception:
+        logger.exception("the phone listener did not follow the pairing on disk")
     await HUB.drop_unpaired()
     await PEOPLE.drop_removed()
     await door.follow(DOOR, RELAY_LINK)  # `pointe link on` or `off` ran
