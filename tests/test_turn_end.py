@@ -107,7 +107,7 @@ def test_a_stop_hook_that_sends_it_back_to_work_gives_one_report_at_the_real_end
     s, path = _session(tmp_path, [duration()])  # a record that writes turn_duration
     steps = [user("run the tests"), end("m1", "All tests pass."), summary(), feedback(), tool("m2", "t1"), result("t1"),
              end("m3", "Lint is clean too."), duration()]
-    fed, ends = asyncio.run(_follow(s, path, steps, settle_after=0.5))
+    fed, ends = asyncio.run(_follow(s, path, steps, settle_after=0.5, until=lambda fed, ends: ends))
     [report] = _finished(fed)
     assert report.endswith("Lint is clean too.")
     assert len(ends) == 1
@@ -118,7 +118,7 @@ def test_one_message_written_in_several_entries_is_one_report(tmp_path, fast):
     s, path = _session(tmp_path, [duration()])
     steps = [user("fix it"), thinking("m1"), end("m1", "Fixed the rounding."), end("m1", "Pushed to the branch."),
              summary(), duration()]
-    fed, ends = asyncio.run(_follow(s, path, steps))
+    fed, ends = asyncio.run(_follow(s, path, steps, until=lambda fed, ends: ends))
     [report] = _finished(fed)
     assert "Fixed the rounding." in report and "Pushed to the branch." in report
     assert len(ends) == 1
@@ -148,14 +148,15 @@ def test_with_no_turn_duration_a_stop_hook_inside_the_wait_still_gives_one_repor
 def test_with_no_turn_duration_the_next_prompt_gives_the_report_at_once(tmp_path, monkeypatch):
     monkeypatch.setattr(sessions, "END_SETTLE_SECS", 30.0, raising=False)
     s, path = _session(tmp_path)
-    fed, ends = asyncio.run(_follow(s, path, [user("go"), end("m1", "Done."), user("now the docs")]))
+    fed, ends = asyncio.run(_follow(s, path, [user("go"), end("m1", "Done."), user("now the docs")],
+                                    until=lambda fed, ends: ends))
     assert len(_finished(fed)) == 1 and len(ends) == 1
 
 
 def test_turn_duration_seen_live_is_the_end_from_then_on(tmp_path, fast):
     s, path = _session(tmp_path)  # a new record: nothing says yet that it writes turn_duration
     steps = [user("go"), end("m1", "One."), duration(), 0.6, user("again"), end("m2", "Two."), 0.6]
-    fed, ends = asyncio.run(_follow(s, path, steps))
+    fed, ends = asyncio.run(_follow(s, path, steps, until=lambda fed, ends: ends))
     assert [r.rsplit(sessions.FINAL_MARK, 1)[-1] for r in _finished(fed)] == ["One."]  # "Two." waits for its turn_duration
 
 
@@ -163,7 +164,7 @@ def test_an_interrupt_after_end_turn_is_not_a_report(tmp_path, fast):
     s, path = _session(tmp_path, [duration()])
     steps = [user("go"), end("m1", "Starting the deploy."), feedback("deploy it"), tool("m2", "t1"),
              user([{"type": "text", "text": "[Request interrupted by user for tool use]"}]), duration()]
-    fed, ends = asyncio.run(_follow(s, path, steps))
+    fed, ends = asyncio.run(_follow(s, path, steps, until=lambda fed, ends: ends))
     assert _finished(fed) == []
     assert any("interrupted" in text for text, _ in fed) and len(ends) == 1
 
@@ -173,7 +174,7 @@ def test_a_record_pointe_writes_for_another_agent_is_reported_at_once(tmp_path, 
     """Codex's and OpenCode's records are written by Pointe once per finished turn: no wait is added to them."""
     monkeypatch.setattr(sessions, "END_SETTLE_SECS", 30.0, raising=False)
     s, path = _session(tmp_path, harness=harness)
-    fed, ends = asyncio.run(_follow(s, path, [user("go"), end("m1", "Done.")]))
+    fed, ends = asyncio.run(_follow(s, path, [user("go"), end("m1", "Done.")], until=lambda fed, ends: _finished(fed)))
     assert len(_finished(fed)) == 1
 
 
@@ -206,6 +207,9 @@ def test_on_a_call_the_user_hears_finished_once_and_never_the_early_end(d, monke
                 f.write(json.dumps(step) + "\n")
                 f.flush()
                 await asyncio.sleep(0.05)
+        deadline = time.monotonic() + 10  # a busy machine can wake the follower late
+        while not reports and time.monotonic() < deadline:
+            await asyncio.sleep(0.05)
         await asyncio.sleep(1.0)
         task.cancel()
         await asyncio.gather(task, return_exceptions=True)
@@ -230,7 +234,7 @@ def test_words_not_yet_reported_when_the_call_drops_are_reported_by_the_next_fol
     s, path = _session(tmp_path, [duration()])
     first, _ = asyncio.run(_follow(s, path, [user("go"), end("m1", "The branch is fix-rounding.")]))
     assert _finished(first) == []  # the follower stopped before Claude Code ended the turn
-    fed, ends = asyncio.run(_follow(s, path, [duration()]))
+    fed, ends = asyncio.run(_follow(s, path, [duration()], until=lambda fed, ends: ends))
     [report] = _finished(fed)
     assert report.endswith("The branch is fix-rounding.") and len(ends) == 1
 
@@ -248,7 +252,7 @@ def test_work_after_end_turn_makes_those_words_progress_even_unannounced(tmp_pat
     """A hook's feedback can come in an entry Pointe does not read: the agent working again is enough."""
     s, path = _session(tmp_path, [duration()])
     steps = [user("go"), end("m1", "Tests pass."), tool("m2", "t1"), result("t1"), end("m3", "Lint is clean."), duration()]
-    fed, ends = asyncio.run(_follow(s, path, steps))
+    fed, ends = asyncio.run(_follow(s, path, steps, until=lambda fed, ends: ends))
     [report] = _finished(fed)
     assert report.endswith("Lint is clean.") and "Tests pass." not in report and len(ends) == 1
 
@@ -256,7 +260,7 @@ def test_work_after_end_turn_makes_those_words_progress_even_unannounced(tmp_pat
 def test_an_interrupt_between_end_turn_and_the_turns_end_is_not_a_report(tmp_path, fast):
     s, path = _session(tmp_path, [duration()])
     steps = [user("go"), end("m1", "Starting the deploy."), user("[Request interrupted by user]"), duration()]
-    fed, ends = asyncio.run(_follow(s, path, steps))
+    fed, ends = asyncio.run(_follow(s, path, steps, until=lambda fed, ends: ends))
     assert _finished(fed) == [] and len(ends) == 1
 
 
