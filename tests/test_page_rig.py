@@ -65,3 +65,34 @@ def test_a_chrome_that_listens_at_once_is_launched_once(tmp_path, monkeypatch, c
     port, _ = asyncio.run(_listen(page_rig.Browser()))
     assert port == 4242 and (tmp_path / "count").read_text().strip() == "1"
     assert "once more" not in capfd.readouterr().err
+
+
+class _Navigating(page_rig.Chrome):
+    """A page whose first probes land while its document is replaced, then that has drawn: the page key's hop, where
+    /voice?key= answers with a page that moves itself to /voice (guards.LocalAuth)."""
+
+    def __init__(self, errors: list[str]):
+        self.errors = errors
+        self.probes = 0
+
+    async def cdp(self, method, params=None):
+        self.probes += 1
+        if self.errors:
+            raise RuntimeError(f"{method}: {{'code': -32000, 'message': '{self.errors.pop(0)}'}}")
+        return {"result": {"value": True}}
+
+
+@pytest.mark.parametrize("error", page_rig.REPLACED)
+def test_a_probe_that_lands_on_the_document_being_replaced_waits_for_the_next_one(error, monkeypatch):
+    """CI's linux-hub-e2e failed on the first probe with "Inspected target navigated or closed": that probe was sent
+    while the key hop's meta refresh replaced the document. The page was still loading, so the wait goes on."""
+    monkeypatch.setattr(page_rig.asyncio, "sleep", lambda s, nap=asyncio.sleep: nap(0))
+    page = _Navigating([error, error])
+    asyncio.run(page.wait_for_page())
+    assert page.probes == 3
+
+
+def test_any_other_devtools_error_still_fails_the_wait(monkeypatch):
+    monkeypatch.setattr(page_rig.asyncio, "sleep", lambda s, nap=asyncio.sleep: nap(0))
+    with pytest.raises(RuntimeError, match="Target closed"):
+        asyncio.run(_Navigating(["Target closed"]).wait_for_page())
