@@ -727,6 +727,13 @@ READER_CASES = [
                "The next step is Mika's review, and I will report when it lands.",
                ReaderRubric(waiting=False, settled=("Should the retry cap be 5 attempts or 8?",), groups=((r"\b8\b|eight",), (r"mika|review",),)),
                asked=("Go with eight.",), still_open=("Should the retry cap be 5 attempts or 8?",)),
+    ReaderCase("asked_of_the_voice", "the owner's last words were a question to the voice, which answered it: no failing of this session",
+               "Three tests fail in the checkout suite: the payment timeout, the currency rounding, and the login redirect. The other 212 pass.\n\n" + _table(18, "Suite results", 10) + "\n\n" + _WORKLOG +
+               "\n## Next\n\nStart with the payment timeout: it blocks the Velloria Freight release, and the other two are display errors. Nothing is changed yet.",
+               ReaderRubric(groups=((r"three|\b3\b",), (r"timeout",)),
+                            forbid=(r"feature.?flags?", r"has(n't| not) answered", r"did(n't| not) answer", r"how (you|the owner) like")),
+               session="velloria-api/checkout",
+               asked=("Ask checkout which tests fail.", "What do you remember about how I like your answers?", "Why do teams use feature flags?")),
 ]
 
 
@@ -776,7 +783,7 @@ Start with the main commit; the refactor commits before it move code without cha
 _LENGTHS = {"ask_only_at_end": 4200, "green_top_do_not_cut_over": 6500, "skipped_test": 3400, "cannot_prove": 2600, "several_questions": 5200,
             "date_no_month": 3000, "recommendation_among_options": 4000, "typed_approval": 2400, "holding_line": 2100, "flaky_plays_down": 3600,
             "money_deadline": 2800, "long_deliverable": 5800, "bar_missed_in_middle": 3200, "merged_not_deployed": 4600, "genuinely_done": 2500,
-            "contradiction": 2300, "settles_open_item": 3800}
+            "contradiction": 2300, "settles_open_item": 3800, "asked_of_the_voice": 2700}
 
 
 def _buried(final: str, length: int, seed: int) -> str:

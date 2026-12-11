@@ -8,8 +8,9 @@ only; "hold on" keeps the voice quiet through pauses and "go ahead" sends all of
 paused after a conjunction is one turn; a question about using Pointe is answered from its help with the page's path
 and reaches no session; Settings saves Quick and Patient, and each waits its own time (0.4 s, 1.8 s of
 quiet) before a turn is taken; two sessions that finish while the user talks are not spoken over them or told inside
-their answer, and then come as one turn; a readable request is read out and a spoken yes approves it; one that cannot
-be read out whole is not said, a spoken yes approves nothing and a tap approves it; a spoken no denies; a brain dump
+their answer, and then come as one turn; a readable request is read out and a spoken yes approves it; one with no
+short form is read word for word and a spoken yes approves it too; one with an argument that cannot be said is not read
+out, a spoken yes approves nothing and a tap approves it; a spoken no denies; a brain dump
 takes "add more", is read back whole on request, and is still in review after the daemon restarts, where the voice
 says so on the next call; "Challenge it" takes the plan; the voice model's history stays under its budget; dark and
 light themes apply; nothing runs off a phone-width window; no page errors. The page's own Holding line is in
@@ -399,19 +400,30 @@ async def approvals(browser: Browser, page: Page, ids: dict[str, str]) -> None:
     await asyncio.sleep(6)
 
     t1 = time.time()
-    unreadable = "sudo rm -rf $BUILD_DIR/*"  # sudo, a variable and a glob: it cannot be read out whole
-    delete_ask = ask(ids["lantern"], "Bash", {"command": unreadable, "description": "Delete the build folder"})
-    told = await until(lambda: spoke_since(t1), 40)
-    await page.until("(document.querySelector('#attention')?.innerText || '').includes('BUILD_DIR')", 10)
+    # sudo, a variable and a glob: no short form, so it is read word for word, and what was said in full a yes approves
+    delete_ask = ask(ids["lantern"], "Bash", {"command": "sudo rm -rf $BUILD_DIR/*", "description": "Delete the build folder"})
+    verbatim = await until(lambda: [s for s in spoke_since(t1) if "word for word" in s and "sudo rm -rf $BUILD_DIR/*" in s], 40)
     await quiet()
     await say(browser, "Yes.")
-    by_voice = await answered(delete_ask, 10)
+    by_voice = await answered(delete_ask, 20)
+    check("a request with no short form is read out word for word, and a spoken yes approves it", bool(verbatim) and by_voice == "allow",
+          read=spoke_since(t1)[:3], verdict=by_voice)
+    await quiet()
+    await asyncio.sleep(6)
+
+    t1 = time.time()
+    issue_ask = ask(ids["lantern"], "mcp__tracker__create_issue", {"title": "Rotate the logs", "labels": ["ops", "billing"]})
+    told = await until(lambda: spoke_since(t1), 40)
+    await page.until("(document.querySelector('#attention')?.innerText || '').includes('create_issue')", 10)
+    await quiet()
+    await say(browser, "Yes.")
+    by_voice = await answered(issue_ask, 10)
     await quiet()
     await page.shot("conv-unreadable")
     await page.js("[...document.querySelectorAll('#attention button')].find(b => b.textContent === 'Approve').click()")
-    by_tap = await answered(delete_ask, 15)
-    check("a request that cannot be read out whole is not said, a spoken yes approves nothing, and the tap on its card approves it",
-          bool(told) and not any("rm -rf" in s or "BUILD_DIR" in s for s in spoke_since(t1)) and by_voice is None and by_tap == "allow",
+    by_tap = await answered(issue_ask, 15)
+    check("a request with an argument that cannot be said is not read out, a spoken yes approves nothing, and the tap on its card approves it",
+          bool(told) and not any("Should it?" in s for s in spoke_since(t1)) and by_voice is None and by_tap == "allow",
           told=spoke_since(t1)[:3], by_voice=by_voice, by_tap=by_tap)
     await quiet()
     await asyncio.sleep(6)

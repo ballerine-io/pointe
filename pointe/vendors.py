@@ -876,7 +876,9 @@ async def text(choice: str, prompt: str, system: str | None = None, json_reply: 
     if time.time() - _EXHAUSTED.get(vendor, 0) < EXHAUSTED_SECS and (other := _stand_in(choice)):
         vendor, model = other.split(":", 1)
     try:
-        return await _TEXT[vendor](model, made(vendor, model), system, json_reply, thinking, max_tokens, temperature)
+        said = await _TEXT[vendor](model, made(vendor, model), system, json_reply, thinking, max_tokens, temperature)
+        clear_refused(vendor)  # it answered: its key works, whatever was remembered
+        return said
     except Exception as error:
         _say_if_refused(vendor, error)
         if not _out_of_quota(error):
@@ -1151,6 +1153,7 @@ async def step(choice: str, system: str | list[str], messages: list[dict], tools
     try:
         more = {"heard": heard} if heard is not None and vendor in STREAMS else {}
         result = await _STEP[vendor](model, system, _as_text_where_foreign(messages, vendor), tools, **more)
+        clear_refused(vendor)  # it answered: its key works, whatever was remembered
     except Exception as error:
         _say_if_refused(vendor, error)
         raise

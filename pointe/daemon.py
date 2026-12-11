@@ -543,6 +543,11 @@ def _ears_vendor() -> str:
         return ""
 
 
+def _ears_heard() -> None:
+    """The ears understood the user: their key works, whatever was remembered."""
+    vendors.clear_refused(_ears_vendor())
+
+
 def _brain_answered() -> None:
     """The brain's vendor answered: a quota, rate or outage line about it is over, not shown for its remaining 90 s."""
     global _fault, _problem
@@ -558,6 +563,16 @@ def _refused_now() -> str:
     return _refusal[1] if _refusal[0] and _refusal[1] in vendors.refused() else ""
 
 
+def _refused_before_a_call() -> str:
+    """With no call up, the vendor of a refused key this setup runs on (the start's own check, or a call before), or "".
+    On a call only what the call hears counts: no vendor is asked at a launchd start, so a remembered one may be old."""
+    if state.conn is not None or not isinstance(_setup, vendors.Setup):
+        return ""
+    gone = vendors.refused()
+    roles = (_setup.ears, _setup.mouth, _setup.brain, _setup.reader, _setup.checker)
+    return next((v for v in (c.split(":")[0] for c in roles) if v in gone), "")
+
+
 def _lost_now() -> dict | None:
     """The service that gave up reconnecting, unless its own key is the refused one: that is the refusal's to say."""
     lost, gone = state.lost, _refused_now()
@@ -570,6 +585,8 @@ def current_problem() -> str | None:
     fresh = _problem[1] if time.time() - _problem[0] < PROBLEM_SHOWN_SECS else None
     if gone := _refused_now():  # no reconnect renews a refusal: it stays until a new key is saved or the call ends
         return fresh if fresh and _problem[0] > _refusal[0] else vendors.refused_help(gone)
+    if not fresh and (gone := _refused_before_a_call()):
+        return vendors.refused_help(gone)
     # last: a key passed over at start, while still refused. Never resolves the setup here (a Keychain read)
     return fresh or (vendors.passed_over_line(_setup) if isinstance(_setup, vendors.Setup) else None)
 
@@ -589,7 +606,7 @@ def vendor_fault() -> dict | None:
 def key_refused() -> dict | None:
     """A refused key, while its line is shown: which vendor, and whether the ears run on it. The page then says Cannot
     hear you (or Cannot answer you) with a red dot and Fix the key, never Listening with a green one. Never vendor ""."""
-    gone = _refused_now()
+    gone = _refused_now() or _refused_before_a_call()
     if not gone or current_problem() != vendors.refused_help(gone):
         return None  # another vendor's dropped ears or outage is said meanwhile, and is what the screen must show
     return {"vendor": gone, "ears": gone == _ears_vendor()}
@@ -6747,6 +6764,8 @@ async def _on_user_utterance(text: str, typed: bool = False) -> None:
     state.heard = _heard_now(text, typed)  # before anything below can speak: what the words answer is fixed now
     _journal_bot_turn()  # what the bot said comes before the reply to it
     logger.info(f"user said: {text!r}")
+    if not typed:
+        _ears_heard()
     state.timing = latency.Turn()
     if state.words_ended_at and state.final_at:
         state.timing.mark("last_word", min(state.words_ended_at, state.final_at))
