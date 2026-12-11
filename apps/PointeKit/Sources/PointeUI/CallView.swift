@@ -898,6 +898,7 @@ struct CallView: View {
                     .accessibilityIdentifier("requestResolved")
             }
             if !driving {  // what a scoped yes approves again: one line each, with Stop
+                watchProposal  // a voice's ask to watch, never beside an approval, as on the page
                 ForEach(approvingAgain, id: \.1.id) { session, scope in
                     ScopedYesLine(who: machines.label(session), scope: scope) { await stopApprovingAgain(session, scope) }
                         .transition(.opacity)
@@ -940,6 +941,12 @@ struct CallView: View {
         .brandDock()
         .motion(.snappy, value: waiting.first?.request_id)
         .motion(.snappy, value: toast))
+    }
+
+    /// Built in a frame of its own: in the dock's own closure it took 15 KB more of the stack (ViewStackTests).
+    @inline(never)
+    private var watchProposal: WatchProposalSlot {
+        WatchProposalSlot(proposal: waiting.isEmpty ? status?.watchProposals.first : nil, call: demo == nil ? call : nil)
     }
 
     /// "Learned: …" with Undo, in the dock over the cards: laid over the screen at a fixed height it covered the mic-mode

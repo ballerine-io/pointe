@@ -10,8 +10,8 @@ inbox and to your notifications (ntfy, Telegram, desktop) while you are away.
 |---|---|
 | Voice | "Tell me when billing is done", "stop watching billing". Hebrew too: "תגיד לי כש billing מסיים". Only words that name a session Pointe knows: "let me know when dinner is ready" goes to the voice as usual |
 | The page | Tell me when done on a session's Working row; the row then says Watching. The home lists each watch with Stop watching |
-| The Mac menu | Under Working, "Watching 2 sessions" lists each watch with Stop watching |
-| The iPhone | How many sessions Pointe watches, never their names: no session name crosses the phone's connection |
+| The Mac app | Under Working in the menu, "Watching 2 sessions" lists each watch with Stop watching. A watch your voice asked for on the call shows on the call screen with Watch it and No |
+| The iPhone | How many sessions Pointe watches, never their names: the list of watches never crosses the phone's connection. A watch your voice asked for on the call, with the voice lock off, shows on the call screen with Watch it and No |
 | Command line | `pointe watch billing` asks; you confirm on a screen. `pointe watch list` lists; `pointe watch stop billing` stops. Each needs a terminal. The older names still work: `pointe when billing --tell-me`, `pointe handoffs`, `pointe handoffs cancel billing` |
 
 Pointe answers a new watch with one line: "I will tell you when "billing" finishes, stops with an error, or gets stuck. Keep
@@ -75,7 +75,9 @@ Stopping a watch by voice ("stop watching billing") needs the same: anything les
 it needs your own voice or a screen.
 
 With the voice lock off, Pointe cannot tell your voice from another, so a spoken "tell me when" only proposes, and you confirm it
-on Pointe's page, where the card also shows during a call: "I will watch "billing" once you confirm it on Pointe's page." A session's reply, a relayed text and an
+on Pointe's page, where the card also shows during a call, or on the call screen of the Mac or iPhone app: "I will watch
+"billing" once you confirm it on Pointe's page or in the app." The apps' card has the page's words and its Watch it and No,
+and, like an approval's buttons, they take a tap only 0.7 s after the card came on screen. A session's reply, a relayed text and an
 agent's `ask_human` never start a watch; an agent that wants a watch proposes it in its question, and you start it.
 
 A request with only the daemon's token (`pointe watch`, `curl`, an agent's shell tool) only proposes. The proposal shows
@@ -85,8 +87,9 @@ proposals an hour from one client (its `x-pointe-client` header) and 20 from all
 does not count, and neither does a proposal by your own voice. Dismissing a watch's outcome needs a screen or the phone, not the token.
 
 These are speed bumps, not proof. Code running as you can read the page key and the file's key; the screens (the page on
-this machine and the Mac app) are where the line is drawn. Nothing here answers over the phone's TLS listener; the phone
-starts a watch by voice.
+this machine and the Mac app) are where the line is drawn. Over the phone's TLS listener only the phone app's key gets an
+answer, and only for a proposal a voice made on a call: it reads that proposal's code and confirms it, or says No to it. A
+command line's proposal and the list of watches stay the screens'.
 
 ## Send this to
 

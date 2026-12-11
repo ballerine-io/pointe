@@ -55,6 +55,24 @@ def test_the_voice_invite_says_the_same_on_the_page_and_in_the_apps():
     page = {k: v.replace("\\'", "'") for k, v in re.findall(r"(\w+): '((?:[^'\\]|\\.)*)'", block[:block.index("};")])}
     assert page == _app("VoiceInvite.swift", "VoiceInviteCopy") and page["skip"] == "Don’t ask again"
 
+def test_a_watch_the_voice_proposed_reads_the_same_on_the_page_and_in_the_apps():
+    """The proposal's card (ui_handoffs.html hoProposalCard; Handoffs.swift WatchProposalCard): who asks, what, the
+    line under it, and Watch it and No."""
+    html = (ROOT / "pointe" / "ui_handoffs.html").read_text()
+    block = html[html.index("const HANDOFFS_COPY = {"):]
+    block = block[:block.index("};")]
+    page = {k: v.replace("\\'", "'") for k, v in re.findall(r"(\w+): '((?:[^'\\]|\\.)*)'", block)}
+    page["proposalLine"] = re.search(r"proposalLine: n => `([^`]*)`", block)[1].replace("${n}", "{n}")
+    swift = (ROOT / "apps" / "PointeKit" / "Sources" / "PointeUI" / "Handoffs.swift").read_text()
+    app = _app("Handoffs.swift", "HandoffsCopy")
+    line = re.search(r'static func proposalLine\(_ n: String\) -> String \{ "((?:[^"\\]|\\.)*)" \}', swift)
+    assert line, "HandoffsCopy.proposalLine(_ n: String) says the page's line"
+    app["proposalLine"] = line[1].replace('\\"', '"').replace("\\(n)", "{n}")
+    for key in ("aVoice", "asksToWatch", "watchIt", "no", "proposalLine"):
+        assert app.get(key) == page[key], key
+    assert page["watchIt"] == "Watch it" and page["no"] == "No" and page["aVoice"] == "A voice on the call"
+
+
 SHOWN = """(() => ({hint: document.getElementById('connect-hint').textContent, lede: document.getElementById('meet-lede').textContent,
   why: document.getElementById('vl-levelwhy').textContent, whyShown: document.getElementById('vl-levelwhy').offsetHeight > 0}))()"""
 

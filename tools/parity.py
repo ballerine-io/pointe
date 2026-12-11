@@ -615,6 +615,10 @@ GROUPS: list[tuple[str, list[Feature]]] = [
           web=[r"'/voice/handoffs'", r"'/voice/handoffs/cancel'"], mac=[r"func stopWatching\(", r"cancelHandoff\("],
           ios="the phone shows how many sessions Pointe watches, never their names: no session name crosses its "
               "connection (docs/features/handoffs.md)"),
+        F("watch.proposal", "A watch asked for by a voice on the call (the voice lock off): the card with Watch it and No, "
+          "on the call screen too, its buttons waiting as an approval's",
+          web=[r"function hoProposalCard\(", r"'/voice/handoffs/confirm'", r"function hoCallCards\("],
+          swift=[r"struct WatchProposalCard\b", r"WatchProposalCard\(proposal:", r'"voice/handoffs/confirm"']),
         F("since", "Since you were last here: what you sent and approved, what your sessions did, your open loops",
           web=[r"fetch\('/voice/since'\)"],
           ios="not yet: the call reads it to you, and the page shows it (docs/features/inbox.md)",

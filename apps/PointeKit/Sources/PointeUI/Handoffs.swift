@@ -3,6 +3,8 @@ import SwiftUI
 // "Tell me when it's done" (docs/features/handoffs.md, pointe/api/handoffs.py): the watches armed on this Mac, each with
 // Stop watching. What a watch told arrives as an inbox item, as every agent reply does. The Mac answers GET /voice/handoffs and
 // a screen's cancel on its own loopback listener only, never on the phone's TLS listener: the phone has no list.
+// A watch a voice on the call proposed (the voice lock off) shows on the call screen with Watch it and No, the page's
+// card in its words; the phone too may answer that one.
 
 extension API {
     /// GET /voice/handoffs, as far as a screen shows it: what is armed. Proposals arm nothing and are not listed here.
@@ -33,6 +35,20 @@ extension API {
     }
 }
 
+extension API {
+    /// A watch a voice on the call asked for (/voice/status `watch_proposals`): nothing is watched until Watch it.
+    /// `name` is the sidebar's, as the page's card shows it.
+    struct WatchProposal: Decodable, Equatable, Identifiable, Sendable {
+        let id: String
+        let name: String
+    }
+}
+
+extension API.Status {
+    /// The voice's proposals this app can read; none from an older Mac.
+    var watchProposals: [API.WatchProposal] { (watch_proposals ?? []).compactMap(\.wrappedValue) }
+}
+
 /// The words of the watches ("tell me when it's done"): one name for the feature, watch, Watching and Stop watching, as
 /// the page says it; and Pointe's own name for each session, never a title.
 enum HandoffsCopy {
@@ -41,6 +57,22 @@ enum HandoffsCopy {
     /// A finished reply the page can send on: where, in the words of the page's own button ("Send billing's reply to…").
     static func sendOnPage(_ session: String) -> String { "On the page: Send \(session)'s reply to…" }
     static let notStopped = "Still watching. Try again, or stop it on the page."
+
+    /// A voice's proposal: the page's card says the same (HANDOFFS_COPY in ui_handoffs.html; tests/test_copy_parity.py).
+    static let aVoice = "A voice on the call"
+    static let asksToWatch = "asks Pointe to watch"
+    static let watchIt = "Watch it"
+    static let no = "No"
+    static func proposalLine(_ n: String) -> String { "If you say yes, Pointe tells you when \"\(n)\" finishes, stops with an error, or gets stuck. Nothing is watched yet." }
+    static func asks(_ proposal: API.WatchProposal) -> String { "\(asksToWatch) \(proposal.name)" }
+    /// The page's NOT_REACHED.
+    static let notReached = "The Mac did not answer, so nothing changed. Check that Pointe is running there, then try again."
+
+    /// A refusal says the Mac's reason; with none, that it answered and refused, never that it did not answer (the page's hoWhy).
+    static func refusal(_ error: Error) -> String {
+        guard case API.Failure.status(let code, let detail) = error else { return notReached }
+        return detail.isEmpty || detail == "HTTP \(code)" ? "Not done: the Mac said \(code)." : detail
+    }
 
     /// The phone's line: how many sessions are watched, never which (the phone is not a screen for the list).
     static func watchingCount(_ status: API.Status?) -> String? {
@@ -88,3 +120,75 @@ extension MacSession {
     }
 }
 #endif
+
+/// Where the call screen's dock shows a voice's proposal, if any: a view of its own that holds no closure over the call
+/// screen and only a reference to its call, so building the dock's frame grows the least (ViewStackTests). `call` is nil
+/// in a demo, where an answer only takes the card away.
+struct WatchProposalSlot: View {
+    let proposal: API.WatchProposal?
+    let call: Call?
+
+    var body: some View {
+        if let proposal {
+            WatchProposalCard(proposal: proposal) { [call] proposal, watch in
+                guard let call else { return nil }
+                do { try await call.api.answerWatch(proposal, watch: watch) } catch { return HandoffsCopy.refusal(error) }
+                return nil
+            }
+                .id(proposal.id)  // a new proposal gets a new card: never the last one's busy buttons or refusal
+                .transition(.move(edge: .bottom).combined(with: .opacity))
+        }
+    }
+}
+
+/// A voice's ask to watch a session, on the call screen: the page's card (hoProposalCard), its words and its two
+/// buttons, which wait as an approval's do. A view of its own, off CallView's chain (ViewStackTests).
+struct WatchProposalCard: View {
+    let proposal: API.WatchProposal
+    /// Nil, or the words of a refusal.
+    let answer: (API.WatchProposal, Bool) async -> String?
+    @State private var busy = false
+    @State private var refusal: String?
+    @State private var answered = false  // gone at once; the next status has it no more
+
+    var body: some View {
+        if !answered { card }
+    }
+
+    private var card: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(HandoffsCopy.aVoice).font(.brand(.caption)).foregroundStyle(Brand.muted)
+                Text(HandoffsCopy.asks(proposal)).font(.brand(.headline)).accessibilityIdentifier("watchProposalAsks")
+            }
+            Text(HandoffsCopy.proposalLine(proposal.name)).font(.brand(.subheadline)).fixedSize(horizontal: false, vertical: true)
+            HStack(spacing: 10) {  // No, Watch it
+                Button { act(false) } label: { Text(HandoffsCopy.no).lineLimit(1).frame(maxWidth: .infinity) }
+                    .buttonStyle(.brandQuiet).controlSize(.large)
+                    .accessibilityLabel("\(HandoffsCopy.no): \(proposal.name)").accessibilityIdentifier("watchProposalNo")
+                Button { act(true) } label: { Text(HandoffsCopy.watchIt).lineLimit(1).frame(maxWidth: .infinity) }
+                    .buttonStyle(.brandPrimary).controlSize(.large)
+                    .accessibilityLabel("\(HandoffsCopy.watchIt): \(proposal.name)").accessibilityIdentifier("watchProposalWatch")
+            }
+            .disabled(busy)
+            .modifier(HeldTaps())
+            if let refusal {
+                Text(refusal).font(.brand(.caption)).foregroundStyle(Brand.accent).fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("watchProposalRefusal")
+            }
+        }
+        .padding(16)
+        .background(Brand.card, in: RoundedRectangle(cornerRadius: 16))
+        .overlay(RoundedRectangle(cornerRadius: 16).stroke(Brand.orangeLine, style: StrokeStyle(lineWidth: 1, dash: [5, 4])))
+    }
+
+    private func act(_ watch: Bool) {
+        busy = true
+        refusal = nil
+        Task {
+            refusal = await answer(proposal, watch)
+            busy = false
+            if refusal == nil { answered = true }
+        }
+    }
+}
