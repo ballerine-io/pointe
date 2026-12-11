@@ -114,7 +114,7 @@ def voice_readable(commit: str) -> list[str]:
     import sys
     import tempfile
 
-    cache = RESULTS / "voice_readable.json"  # committed: a shallow checkout (CI) has no older commit to read
+    cache = RESULTS / "voice_readable.json"  # not committed: a run works each commit out once and writes it here
     known = json.loads(cache.read_text()) if cache.exists() else {}
     if commit in known:
         return known[commit]
