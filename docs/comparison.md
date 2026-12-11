@@ -51,6 +51,8 @@ a row.
   pentest"), and they keep their context. It can also start a new one, or reopen a closed one, on your yes.
 
 **Where the others are ahead.** T3 Code, Herdr, Orca and Paseo have Android apps, and T3 Code, Orca and Paseo offer a
-hosted relay, so the phone needs no VPN and no server of your own. Pointe's iPhone app is on the App Store; there is no Android app, and the phone needs a
-network you set up. The built-in voices need nothing installed and work on Linux and Windows too. Dictation and Pointe
-work side by side.
+hosted relay, so the phone needs no VPN and no server of your own. Pointe's iPhone app is on the App Store. The App
+Store build can be older than the Mac's version. If the app says Update the Pointe app, use the
+[TestFlight](https://testflight.apple.com/join/gkRJccpc) build. There is no Android app, and the phone needs a network
+you set up. The built-in voices need nothing installed and work on Linux and Windows too. Dictation and Pointe work side
+by side.

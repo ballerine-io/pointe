@@ -164,7 +164,8 @@ Remote requests need HTTPS, the configured name and the pairing cookie; anything
 ## Getting the app
 
 Get the iPhone app on the [App Store](https://apps.apple.com/app/id6838678047), or build it from source with one command,
-`pointe apps ios`. The steps, the free Apple Account and what to do when a build fails:
+`pointe apps ios`. The App Store build can be older than the Mac's version. If the app says Update the Pointe app, use
+the [TestFlight](https://testflight.apple.com/join/gkRJccpc) build. The steps, the free Apple Account and what to do when a build fails:
 [The iPhone app](iphone-app.md#getting-the-app).
 
 ## Alerts with the app closed: ntfy

@@ -138,3 +138,13 @@ def test_the_landing_says_the_install_paths_can_differ():
     assert "This installs the repository's current `main`, not a release." in (ROOT / "docs" / "install.md").read_text()
     assert ("The Mac app and install.sh install the newest release. The Claude Code plugin follows the main branch, so "
             "it can be a few commits newer.") in page
+
+
+def test_where_the_iphone_app_is_on_the_app_store_the_store_lag_is_said():
+    """The store build can trail Pointe on the Mac, and the app then says "Update the Pointe app" (UpdateLine.swift)."""
+    lag = "The App Store build can be older than the Mac's version. If the app says Update the Pointe app, use the"
+    assert '"Update the Pointe app: ' in (ROOT / "apps" / "PointeKit" / "Sources" / "PointeUI" / "UpdateLine.swift").read_text()
+    for page in (SITE / "pointe" / "index.html", ROOT / "docs" / "limits.md", ROOT / "docs" / "phone.md",
+                 ROOT / "docs" / "comparison.md"):
+        text = re.sub(r"<[^>]+>|\[([^\]]*)\]\([^)]*\)", r"\1", " ".join(page.read_text().split()))
+        assert lag in text and "TestFlight build" in text, page.name
