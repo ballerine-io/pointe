@@ -301,10 +301,25 @@
     return inboxSection(HANDOFFS_COPY.watching, rest.length, [list]);
   }
   // On a call, where the home is hidden: the proposals' cards above the bar, so a watch asked for on the call is
-  // confirmed on it. Their own keys, so no id is in the page twice.
-  const hoOnCall = s => s.connected ? hoItems() : [];
-  function hoCallKey(s) { return hoOnCall(s).length ? JSON.stringify([hoOnCall(s).map(i => i.key), [...hoBusy], hoNote]) : ''; }
-  function hoCallCards(s) { return hoOnCall(s).map(i => hoProposalCard({...i, key: 'c' + i.key})); }
+  // confirmed on it. Their own keys, so no id is in the page twice. Never beside an approval (`asking`): a card that
+  // came under it would move Approve, and a tap meant for it would land here. And no tap counts for ARM_MS after the
+  // cards change, as with Approve: it was meant for what stood there before.
+  let hoCallArm = {ids: '', until: 0};
+  const hoOnCall = (s, asking) => s.connected && !asking ? hoItems() : [];
+  function hoCallKey(s, asking) {
+    const items = hoOnCall(s, asking), ids = items.map(i => i.key).join();
+    if (ids !== hoCallArm.ids) hoCallArm = {ids, until: monoMs() + ARM_MS};
+    return items.length ? JSON.stringify([ids, [...hoBusy], hoNote]) : '';
+  }
+  function hoCallCards(s, asking) {
+    return hoOnCall(s, asking).map(i => {
+      const card = hoProposalCard({...i, key: 'c' + i.key}), wait = hoCallArm.until - monoMs();
+      const buttons = [...card.querySelectorAll('button')].filter(b => wait > 0 && !b.disabled);
+      for (const b of buttons) b.disabled = true;
+      setTimeout(() => { if (!hoBusy.has(i.p.id)) for (const b of buttons) b.disabled = false; }, Math.max(0, wait));
+      return card;
+    });
+  }
   function hoFollow(s) { if (s && s.connected && monoMs() - hoAt > 5000) hoFetch(); }
   const hoKey = () => [hoData, Object.keys(hoCodes), hoOpen && [hoOpen.item, !!hoOpen.card, hoOpen.target, hoOpen.note, hoOpen.why],
                        [...hoBusy], hoNote];

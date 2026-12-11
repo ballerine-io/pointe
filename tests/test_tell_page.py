@@ -157,6 +157,7 @@ def test_a_watch_asked_for_on_a_call_is_confirmed_on_the_call_screen():
     async def act(page, stub):
         await until(page, "!!document.querySelector('#attention .ho-proposal')")
         shown = await page.eval(ON_CALL)
+        await until(page, "!document.querySelector('#attention .ho-proposal button').disabled")
         await page.eval("[...document.querySelectorAll('#attention .ho-proposal button')].find(b => b.textContent === 'Watch it').click(); true")
         posts = await stub.posted("/voice/handoffs/confirm", 1)
         stub.handoffs["proposals"] = []
@@ -181,6 +182,30 @@ def test_a_proposal_that_comes_during_a_call_shows_without_leaving_it():
         return {"shown": await page.eval(ON_CALL)}
 
     assert len(asyncio.run(_home(stub_setup=setup, ready=0, act=act))["shown"]) == 1
+
+
+def test_a_watch_card_never_takes_a_tap_meant_for_an_approval():
+    """A proposal that came while an approval waited pushed the approval card up, so "Watch it" stood where Approve had
+    been. It now waits for the approval, and its buttons take no tap just after they appear."""
+    def setup(stub):
+        _on_a_call(stub)
+        stub.status["sessions"][1].update(waiting=True, request_id="r1", request='Bash\n{"command": "make"}', voice_can_approve=True)
+
+    async def act(page, stub):
+        await until(page, "!!document.querySelector('#attention .ask') && hoItems().length === 1")
+        await asyncio.sleep(1.5)  # the next status draws again
+        during = await page.eval(ON_CALL)
+        await page.eval("window.__first = null; new MutationObserver(() => { const b = document.querySelectorAll('#attention .ho-proposal button');"
+                        " if (b.length && !window.__first) window.__first = [...b].map(x => x.disabled); })"
+                        ".observe(document.getElementById('attention'), {childList: true, subtree: true}); true")
+        stub.status["sessions"][1].update(waiting=False, request_id=None, request=None, voice_can_approve=False)
+        first = await until(page, "window.__first")
+        await until(page, "[...document.querySelectorAll('#attention .ho-proposal button')].every(b => !b.disabled)")
+        return {"during": during, "first": first}
+
+    got = asyncio.run(_home(stub_setup=setup, ready=0, act=act))
+    assert got["during"] == []
+    assert got["first"] == [True, True]
 
 
 HEADS = "[...document.querySelectorAll('#inbox section h3')].map(h => h.firstChild.textContent)"

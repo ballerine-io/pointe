@@ -2332,12 +2332,12 @@
                          + ((s.direct || {}).agent || '') + !!first.scope_allowed  // in a conversation the card is worded Pointe's way
                          + '|' + (first.request || '') + '|' + (actionDigest(first).action_digest || '') : '')  // a changed action redraws it
                 + answered.map(x => `|${x.name}|${x.resolved_by.name}|${x.resolved_by.verdict}|${x.resolved_by.at}`).join('')
-                + again.map(([x, v]) => `|${x.name}|${v.id}|${v.uses}`).join('') + (window.hoCallKey ? hoCallKey(s) : '');
+                + again.map(([x, v]) => `|${x.name}|${v.id}|${v.uses}`).join('') + (window.hoCallKey ? hoCallKey(s, !!first) : '');
     if (armed.id === undefined) armed = {id: first ? cardArm(first) : null, until: 0};
     if (key !== attentionShown) {
       attentionShown = key;
       $('attention').replaceChildren(...(first ? [approvalCard(first, s, waiting.length - 1)] : []), ...answered.map(x => answeredLine(x, s)),
-                                     ...again.map(([x, v]) => scopedLine(x, v, s)), ...(window.hoCallCards ? hoCallCards(s) : []));
+                                     ...again.map(([x, v]) => scopedLine(x, v, s)), ...(window.hoCallCards ? hoCallCards(s, !!first) : []));
     }
     const blocked = s.sessions.filter(needsYou);
     const counted = window.inboxCount ? inboxCount(s) : blocked.length;  // items, as the inbox counts them (ui_inbox.html)
