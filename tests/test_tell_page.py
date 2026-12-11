@@ -141,6 +141,125 @@ def test_a_proposal_arms_only_with_its_code():
     assert got["posts"] == [{"id": "p-1", "code": "code-one-time"}]
 
 
+ON_CALL = """(() => [...document.querySelectorAll('#attention .ho-proposal')].filter(c => c.offsetParent !== null).map(c => ({
+  name: c.querySelector('.ib-head .nm').textContent, state: c.querySelector('.ib-head .state').textContent,
+  buttons: [...c.querySelectorAll('button')].map(b => b.textContent)})))()"""
+
+
+def _on_a_call(stub):
+    stub.status["connected"] = True
+    stub.handoffs["proposals"][0]["by"] = "voice"
+
+
+def test_a_watch_asked_for_on_a_call_is_confirmed_on_the_call_screen():
+    """"I will watch docs once you confirm it on Pointe's page" was said on a call, and the page showed nothing to
+    confirm: the proposal's card was drawn on the home only, which a call hides."""
+    async def act(page, stub):
+        await until(page, "!!document.querySelector('#attention .ho-proposal')")
+        shown = await page.eval(ON_CALL)
+        await until(page, "!document.querySelector('#attention .ho-proposal button').disabled")
+        await page.eval("[...document.querySelectorAll('#attention .ho-proposal button')].find(b => b.textContent === 'Watch it').click(); true")
+        posts = await stub.posted("/voice/handoffs/confirm", 1)
+        stub.handoffs["proposals"] = []
+        await page.eval("hoFetch().then(() => true)")
+        return {"shown": shown, "posts": posts, "after": await page.eval(ON_CALL)}
+
+    got = asyncio.run(_home(stub_setup=_on_a_call, ready=0, act=act, shot="on-a-call"))
+    assert got["shown"] == [{"name": "A voice on the call", "state": "asks Pointe to watch docs", "buttons": ["Watch it", "No"]}]
+    assert got["posts"] == [{"id": "p-1", "code": "code-one-time"}]
+    assert got["after"] == []
+
+
+def test_a_proposal_that_comes_during_a_call_shows_without_leaving_it():
+    def setup(stub):
+        _on_a_call(stub)
+        stub.late, stub.handoffs["proposals"] = stub.handoffs["proposals"], []
+
+    async def act(page, stub):
+        await until(page, "document.body.classList.contains('inboxhome') === false && hoData && hoData.proposals.length === 0")
+        stub.handoffs["proposals"] = stub.late
+        await until(page, "!!document.querySelector('#attention .ho-proposal')", 9)
+        return {"shown": await page.eval(ON_CALL)}
+
+    assert len(asyncio.run(_home(stub_setup=setup, ready=0, act=act))["shown"]) == 1
+
+
+def test_a_watch_card_never_takes_a_tap_meant_for_an_approval():
+    """A proposal that came while an approval waited pushed the approval card up, so "Watch it" stood where Approve had
+    been. It now waits for the approval, and its buttons take no tap just after they appear."""
+    def setup(stub):
+        _on_a_call(stub)
+        stub.status["sessions"][1].update(waiting=True, request_id="r1", request='Bash\n{"command": "make"}', voice_can_approve=True)
+
+    async def act(page, stub):
+        await until(page, "!!document.querySelector('#attention .ask') && hoItems().length === 1")
+        await asyncio.sleep(1.5)  # the next status draws again
+        during = await page.eval(ON_CALL)
+        await page.eval("window.__first = null; new MutationObserver(() => { const b = document.querySelectorAll('#attention .ho-proposal button');"
+                        " if (b.length && !window.__first) window.__first = [...b].map(x => x.disabled); })"
+                        ".observe(document.getElementById('attention'), {childList: true, subtree: true}); true")
+        stub.status["sessions"][1].update(waiting=False, request_id=None, request=None, voice_can_approve=False)
+        first = await until(page, "window.__first")
+        await until(page, "[...document.querySelectorAll('#attention .ho-proposal button')].every(b => !b.disabled)")
+        return {"during": during, "first": first}
+
+    got = asyncio.run(_home(stub_setup=setup, ready=0, act=act))
+    assert got["during"] == []
+    assert got["first"] == [True, True]
+
+
+def test_an_approval_that_replaces_a_watch_card_takes_no_tap_meant_for_it():
+    """Deny stood where Watch it and No had been, and answered at once."""
+    async def act(page, stub):
+        await until(page, "!!document.querySelector('#attention .ho-proposal')")
+        await page.eval("window.__deny = null; new MutationObserver(() => { const b = document.querySelector('#attention .ask button.deny');"
+                        " if (b && window.__deny === null) window.__deny = b.disabled; })"
+                        ".observe(document.getElementById('attention'), {childList: true, subtree: true}); true")
+        stub.status["sessions"][1].update(waiting=True, request_id="r1", request='Bash\n{"command": "make"}', voice_can_approve=True)
+        await until(page, "window.__deny !== null")
+        first = await page.eval("window.__deny")
+        await until(page, "!document.querySelector('#attention .ask button.deny').disabled")
+        return {"first": first, "watch": await page.eval(ON_CALL)}
+
+    got = asyncio.run(_home(stub_setup=_on_a_call, ready=0, act=act))
+    assert got["first"] is True and got["watch"] == []
+
+
+def test_a_watch_card_stays_beside_an_approval_nobody_here_can_answer():
+    """Such a card has no buttons to tap by mistake, and it can wait for long."""
+    def setup(stub):
+        _on_a_call(stub)
+        stub.status["sessions"][1].update(waiting=True, request_id="r1", request='Bash\n{"command": "make"}', can_answer=False)
+
+    async def act(page, stub):
+        await until(page, "!!document.querySelector('#attention .ask')")
+        await until(page, "!!document.querySelector('#attention .ho-proposal')", 5)
+        return {"buttons": await page.eval("document.querySelectorAll('#attention .ask button').length")}
+
+    assert asyncio.run(_home(stub_setup=setup, ready=0, act=act))["buttons"] == 0
+
+
+def test_an_approval_that_becomes_answerable_over_a_watch_card_approves_nothing_by_mistake():
+    """A request the page loaded with skipped Approve's wait: when it became answerable here, Approve came at once where
+    Watch it had been."""
+    def setup(stub):
+        _on_a_call(stub)
+        stub.status["sessions"][1].update(waiting=True, request_id="r1", request='Bash\n{"command": "make"}',
+                                          voice_can_approve=True, can_answer=False)
+
+    async def act(page, stub):
+        await until(page, "!!document.querySelector('#attention .ho-proposal')")
+        await page.eval("window.__first = null; new MutationObserver(() => { const b = document.querySelectorAll('#attention .ask .answer button');"
+                        " if (b.length && !window.__first) window.__first = [...b].map(x => x.disabled); })"
+                        ".observe(document.getElementById('attention'), {childList: true, subtree: true}); true")
+        stub.status["sessions"][1].update(can_answer=True)
+        first = await until(page, "window.__first")
+        await until(page, "[...document.querySelectorAll('#attention .ask .answer button')].every(b => !b.disabled)")
+        return {"first": first}
+
+    assert asyncio.run(_home(stub_setup=setup, ready=0, act=act))["first"] == [True, True]
+
+
 HEADS = "[...document.querySelectorAll('#inbox section h3')].map(h => h.firstChild.textContent)"
 ROWS = """[...document.querySelectorAll('#inbox .ib-rows li')].map(li => ({cls: li.className, text: li.innerText.replace(/\\s+/g, ' '),
   buttons: [...li.querySelectorAll('button')].map(b => [b.id, b.textContent])}))"""

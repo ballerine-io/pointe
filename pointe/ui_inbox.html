@@ -332,7 +332,7 @@
       if (x.asked && x.asked.name) card.append(el('div', 'ib-line', askedText(x.asked)));
       return card;
     }
-    if (!x.voice_can_approve && !x.request_truncated) card.append(el('div', 'ib-line', x.request_unshown ? INBOX_COPY.tapOnly : 'Has a secret, never said aloud: check it, then tap.'));
+    if (!x.voice_can_approve && !x.request_truncated) card.append(el('div', 'ib-line', x.request_unshown ? INBOX_COPY.tapOnly : 'Can\'t be read out in full, or holds a secret: check it, then tap.'));
     const row = el('div', 'ib-actions'), keys = top && !!item.digest;
     for (const [label, decision, key] of [[INBOX_COPY.deny, 'deny', '⌘⌫'], [INBOX_COPY.approve, 'allow', '⌘↩']]) {
       if (decision === 'allow' && x.request_truncated) continue;  // cut short: approved only in its terminal

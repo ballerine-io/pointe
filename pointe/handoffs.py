@@ -77,8 +77,8 @@ WORDS = {
                    "Watching a Codex session names Pointe as its client for hooks and plugins.",
     "already": "I am already watching {n}.",
     "canceled": "I stopped watching {n}.",
-    "proposed": "A command line asked me to watch {n}. Confirm it on a Pointe screen.",
-    "confirm_cli": "Asked. Confirm it on a Pointe screen: the page or the Mac app.",
+    "proposed": "A command line asked me to watch {n}. Confirm it on Pointe's page.",
+    "confirm_cli": "Asked. Confirm it on Pointe's page.",
     "too_many": "Six watch requests came from a command line in the last hour. Ask on a screen or by voice instead.",
     "not_armed": "I am not watching {n}.",
     "done": "{n} finished.",
@@ -93,7 +93,7 @@ WORDS = {
     "left": "{n} left before it finished.",
     "canceled_outside": "A program on this Mac stopped your watch on {n}.",
     "set_aside": "Pointe set its list of watches aside: it was changed outside Pointe, so nothing in it is watched.",
-    "proposed_voice": "I will watch {n} once you confirm it on a Pointe screen: with the voice lock off, I cannot tell "
+    "proposed_voice": "I will watch {n} once you confirm it on Pointe's page: with the voice lock off, I cannot tell "
                       "your voice from another.",
     "title_done": "{n} finished",
     "title_failed": "{n} stopped with an error",

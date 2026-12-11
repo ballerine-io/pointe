@@ -234,7 +234,7 @@ def test_a_yes_from_a_voice_the_lock_did_not_match_keeps_nothing(store):
     store.on_turn(turn("remember that release notes go last", echo_guard=True), now=WED)
     reply = store.on_turn(turn("yes", echo_guard=True, yes="allow", enrolled=True), now=WED + 1)
     assert texts(store, WED + 1) == []
-    assert [p["text"] for p in store.proposals] == ["release notes go last"] and "screen" in reply.say
+    assert [p["text"] for p in store.proposals] == ["release notes go last"] and "on Pointe's page" in reply.say
 
 
 def test_an_enrolled_lock_that_did_not_match_gets_a_card_not_a_read_back(store):
@@ -341,7 +341,7 @@ def test_command_line_proposals_cannot_crowd_out_the_voices_card(store):
     for n in range(memory.MAX_WAITING):
         assert store.propose(f"line {n} from a script", by="cli", now=WED).kind == "proposed"
     assert store.propose("one more from a script", by="cli", now=WED).why == "waiting"
-    assert store.on_turn(turn("remember that release notes go last"), now=WED).say.startswith("It is on your screen")
+    assert store.on_turn(turn("remember that release notes go last"), now=WED).say.startswith("To confirm it, open Settings")
 
 
 def test_moving_a_focus_line_to_goals_is_announced(store):

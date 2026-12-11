@@ -152,4 +152,4 @@ def test_the_page_card_says_why_a_request_whose_change_is_not_shown_takes_a_tap(
         out.append(_run([(390, LIVE, NEEDS)], status)[0])
     tap_only = "Approve by tap: this request can change files Pointe can't show here."
     assert tap_only in out[0] and not any("secret" in t for t in out[0]), out[0]
-    assert any(t.startswith("Has a secret") for t in out[1]) and tap_only not in out[1], out[1]
+    assert any(t.startswith("Can't be read out in full, or holds a secret") for t in out[1]) and tap_only not in out[1], out[1]

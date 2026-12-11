@@ -183,7 +183,7 @@ enum DirectCopy {
     static let no = "No"
     static let yesOnce = "Yes, once"
     static let asksNote = "Read to you in Pointe’s voice. Say yes or no, or \(Surface.tap). A yes here answers this request only: it is not sent into the conversation."
-    static let asksSecret = "Has a secret, never said aloud: check it, then \(Surface.tap). A yes here answers this request only."
+    static let asksSecret = "Can’t be read out in full, or holds a secret: check it, then \(Surface.tap). A yes here answers this request only."
     /// Where a scoped yes is allowed (scoped_yes.py): it is given by voice only, so the card says the words.
     static let yesForSession = "To approve this exact request again in this session, say “yes for this session”."
 
