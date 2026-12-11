@@ -2122,6 +2122,7 @@
   };
 
   let status = null, fails = 0, denied = false, inflight = false, again = false;
+  let pollRefused = false;  // the last failed poll's request never got an answer and did not time out: nothing listens
   // Before the Mac's first answer the page says nothing it does not know; past 300 ms, one quiet line in the state's
   // slot. The first poll that ends, answered or not, ends the wait.
   const waitSlow = setTimeout(() => { if (document.body.classList.contains('waiting')) text('state', 'Connecting to Pointe…'); }, 300);
@@ -2185,17 +2186,19 @@
   }
   async function poll() {
     const started = monoMs();
+    let answered = false;
     try {
       // One poll at a time, so one that hangs (a stalled Mac, a network holding the request) would hold every later one:
       // given up after 4 s, it counts as a failed poll and the next one goes.
       const r = await fetch('/voice/status', {signal: AbortSignal.timeout(4000)});
+      answered = true;
       // 401 or 403 is the Mac refusing this page's key: not the same as the Mac being away, and said differently
       denied = r.status === 401 || r.status === 403;
       // build: "" on a release, "+g<sha7>" from a checkout; it tells two builds of one version apart, here and for noteVersion
       if (!denied) { status = await r.json(); const ver = status.version ? status.version + (status.build || '') + (status.beta ? ' beta' : '') : ''; text('ver', ver); text('about-ver', ver); noteVersion(ver); }
       fails = 0;
     } catch (e) {
-      fails++;
+      fails++; pollRefused = !answered && e.name !== 'TimeoutError';
     }
     settle(started);
     waited();
@@ -3144,7 +3147,7 @@
   // the same sentences where the surface allows, so a reason reads the same on the page and on the phone.
   const CONNECT_COPY = {
     connect: 'Connect', tryAgain: 'Try again', hangUp: 'Hang up', cancel: 'Cancel', connectFirst: 'Connect first',
-    notConnected: 'Not connected', notPairedTitle: 'Not paired', elsewhere: 'On a call elsewhere',
+    notConnected: 'Not connected', elsewhere: 'On a call elsewhere',
     // a refused key: never Listening (the apps' ConnectCopy holds the same three)
     cannotHear: 'Cannot hear you', cannotAnswer: 'Cannot answer you', fixKey: 'Fix the key',
     keyWindow: 'A window opened on the Mac: paste the new key there. Pointe checks it and restarts.',
@@ -3165,6 +3168,8 @@
     unreachable: host => `Can't reach your Mac at ${host}. ${/^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|169\.254\.)|\.local(:\d+)?$/.test(host)
       ? 'Is this phone on the same Wi-Fi as the Mac?' : 'Is Twingate or Tailscale on?'} Is the Mac awake?`,
     daemonDown: 'Pointe on this Mac is not answering. Start it again: /pointe:voice in a Claude Code session, or open the Pointe app.',
+    stopped: 'Pointe on this Mac is not running. Start it again: /pointe:voice in a Claude Code session, or open the Pointe app.',
+    notAnswering: 'Pointe is not answering', unreachableTitle: 'Mac not reachable',
     // (b) the key this page or phone holds is refused
     notPaired: 'This page is no longer paired with this Mac. Open it again from the Mac: /pointe:open in Claude Code, or pointe open.',
     notPairedBrowser: 'This phone is no longer paired with this Mac. On the Mac, run pointe pair link and open the new address here.',
@@ -3194,6 +3199,24 @@
   // A hold ("don't interrupt me"): the state, and how to end it on the line under it. The app's TurnsCopy holds the same.
   const TURNS_COPY = {holding: 'Holding', holdingHow: 'Say “go ahead” when you\'re done'};
   const remotePage = location.protocol === 'https:';  // opened from a phone through the Mac's listener, not on the Mac
+  // The link's state in the words of the apps and pointe doctor (phone_check.STATES, LinkCopy), where the page knows it.
+  const LINK_COPY = {needsPairing: 'Needs pairing', stopped: 'Pointe stopped'};
+  // A Linux hub is a computer, not a Mac, and has no Pointe app: its connection lines say so. Its last status says what it
+  // runs on; before one, the page keeps the Mac's words.
+  const hubIsLinux = () => (((status && status.machines) || []).find(m => m.here) || {}).os === 'linux';
+  const onHub = line => !hubIsLinux() ? line : line.replace(', or open the Pointe app.', ', or pointe open.')
+    .replace('Mac not reachable', 'Computer not reachable').replace(/\b(this|the|your|Your) Mac\b/g, '$1 computer');
+  // The link's trouble as [the state line, the reason under it], or null. A refused key is certain (the poll's 403); on
+  // the Mac itself a poll refused before any answer is Pointe stopped, while one that timed out or was answered with no
+  // status means Pointe runs and does not answer. From a phone a sleeping Mac and another network look the same to a
+  // browser, so no state is claimed.
+  function linkTrouble(remote = remotePage, host = location.host) {
+    const t = denied ? [LINK_COPY.needsPairing, remote ? CONNECT_COPY.notPairedBrowser : CONNECT_COPY.notPaired]
+      : fails < 3 ? null
+      : remote ? [CONNECT_COPY.unreachableTitle, CONNECT_COPY.unreachable(host)]
+      : pollRefused ? [LINK_COPY.stopped, CONNECT_COPY.stopped] : [CONNECT_COPY.notAnswering, CONNECT_COPY.daemonDown];
+    return t && t.map(onHub);
+  }
   // dial: bumped by each dial and each hang-up, so a dial cancelled during an await (the browser's microphone prompt)
   // never opens the link after it.
   const call = {state: 'off', ws: null, ctx: null, stream: null, player: null, dial: 0};
@@ -3524,7 +3547,7 @@
     const voiceless = noVoice() && !issue && !elsewhere;  // a step, not a problem: the words are never red
     text('connect-why', issue ? issue : live ? '' : redial ? CONNECT_COPY.redialling : elsewhere ? CONNECT_COPY.elsewhereWhy
       : voiceless ? (remotePage && !keyLocked() ? CONNECT_COPY.addVoiceOnMac(s.no_voice.vendor) : s.no_voice.line)
-      : CONNECT_COPY.does(remotePage ? 'device' : 'Mac'));
+      : onHub(CONNECT_COPY.does(remotePage ? 'device' : 'Mac')));
     $('connect-why').classList.toggle('bad', !!issue);
     // not paired: a dial would be refused the same way; no voice, away from the Mac: the key is added there
     const b = $('connectbtn'), none = live || denied || (voiceless && remotePage);
@@ -3630,12 +3653,11 @@
              : devices && !devices.some(d => d.kind === 'audioinput') ? CONNECT_COPY.noMic : '';
     showState();
   }
-  // Why there is no call, in plain words, or '' when nothing is wrong: the key refused first (the poll's 403 is certain),
-  // then the Mac not answering, then this page's own microphone or link trouble.
+  // Why there is no call, in plain words, or '' when nothing is wrong: the link first, then this page's own microphone
+  // or call trouble.
   function connectIssue() {
-    if (denied) return remotePage ? CONNECT_COPY.notPairedBrowser : CONNECT_COPY.notPaired;
-    if (fails >= 3) return remotePage ? CONNECT_COPY.unreachable(location.host) : CONNECT_COPY.daemonDown;
-    return micError || micStartError || callNote;
+    const trouble = linkTrouble();
+    return trouble ? trouble[1] : micError || micStartError || callNote;
   }
   setInterval(checkMic, 2000);
   let saidState = 'off';
@@ -3663,8 +3685,8 @@
     text('problem', (panel ? '' : issue) || ownLine || (s && s.problem ? s.problem : '')
       || (remotePage && fails >= 3 && typeof phoneLinkWhy === 'function' ? phoneLinkWhy() : ''));  // ui_phone_link.html
     $('problem').classList.toggle('note', !!ownLine && pageProblemNote);
-    if (denied) [st, title] = ['off', CONNECT_COPY.notPairedTitle];
-    else if (fails >= 3) [st, title] = ['reconnecting', remotePage ? 'Mac not reachable' : 'Pointe is not answering'];
+    if (denied) [st, title] = ['off', linkTrouble()[0]];
+    else if (fails >= 3) [st, title] = ['reconnecting', linkTrouble()[0]];
     else if (wantCall && !mine) [st, title] = ['reconnecting', earlyLine() || 'Reconnecting…'];
     else if (call.state === 'connecting') [st, title] = ['connecting', earlyLine() || CONNECT_COPY.connecting(macName())];
     else if (noVoice() && !s.connected) [st, title] = ['off', keyLocked() ? CONNECT_COPY.cantRead : CONNECT_COPY.addVoice];

@@ -154,7 +154,7 @@ def test_a_start_that_never_reached_the_mac_gives_its_button_back():
         await _offline(page, False)
         return got
     disabled, problem = _run(script)
-    assert disabled is False and ("did not answer" in problem or "not answering" in problem), (disabled, problem)  # the poll may say it first
+    assert disabled is False and ("did not answer" in problem or "not running" in problem), (disabled, problem)  # the poll may say it first
 
 
 PROBLEM = "document.getElementById('problem').textContent"

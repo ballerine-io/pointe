@@ -265,6 +265,10 @@ CONNECT_STATES = """(async () => {
     // (a) the Mac stops answering
     const realFetch = window.fetch; window.fetch = async () => { throw new TypeError('Failed to fetch'); };
     await __fresh(); await __fresh(); await __fresh(); out.unreachable = snap();
+    // (a') it takes the request and does not answer: the poll gives up after 4 s
+    window.fetch = async () => { throw new DOMException('signal timed out', 'TimeoutError'); }; await __fresh(); out.hung = snap();
+    // (a'') it answers, but not with a status (a 500 with text): it runs, so it is not said to have stopped
+    window.fetch = async () => new Response('Internal Server Error', {status: 500}); await __fresh(); out.garbled = snap();
     // (b) the key is refused
     window.fetch = async () => new Response('forbidden', {status: 403}); await __fresh(); out.notPaired = snap();
     window.fetch = realFetch; await __fresh(); out.back = snap();
@@ -300,14 +304,19 @@ def test_connect_is_its_own_control_and_says_why_it_failed():
     assert got["connecting"]["title"] == "Connecting to studio…" and got["connecting"]["button"] == "Cancel" and got["connecting"]["busy"]
     assert got["connecting"]["state"] == "connecting" and got["connecting"]["mic"][3] == "Connecting to studio…"
     un = got["unreachable"]
-    assert un["title"] == "Pointe is not answering" and un["button"] == "Try again" and un["bad"]
+    # nothing listens on this Mac: the link-state word every surface uses (phone_check.STATES, the apps' LinkCopy)
+    assert un["title"] == "Pointe stopped" and un["button"] == "Try again" and un["bad"]
     # a newcomer's words: no hashed host name, no terminal; the Mac app's way to start it (MacCopy.daemonDown)
-    assert un["why"] == "Pointe on this Mac is not answering. Start it again: /pointe:voice in a Claude Code session, or open the Pointe app.", un
+    assert un["why"] == "Pointe on this Mac is not running. Start it again: /pointe:voice in a Claude Code session, or open the Pointe app.", un
     assert un["problem"] == "", un  # the panel carries it, not the top bar as well
+    hung = got["hung"]  # it runs and does not answer: no state is claimed, the Mac app's title
+    assert hung["title"] == "Pointe is not answering" and hung["button"] == "Try again" and hung["bad"], hung
+    assert hung["why"] == "Pointe on this Mac is not answering. Start it again: /pointe:voice in a Claude Code session, or open the Pointe app.", hung
+    assert got["garbled"]["title"] == "Pointe is not answering" and got["garbled"]["why"] == hung["why"], got["garbled"]
     npd = got["notPaired"]
     # nothing on screen that cannot work: no Try again (the key stays refused), no sessions or "press Connect" from the
     # last status this page was allowed to read
-    assert npd["title"] == "Not paired" and npd["state"] == "off" and npd["button"] is None and npd["pill"] is None, npd
+    assert npd["title"] == "Needs pairing" and npd["state"] == "off" and npd["button"] is None and npd["pill"] is None, npd
     assert npd["sub"] == "" and npd["hint"] == "", npd
     assert npd["why"] == "This page is no longer paired with this Mac. Open it again from the Mac: /pointe:open in Claude Code, or pointe open."
     assert got["back"]["title"] == "Not connected" and got["back"]["button"] == "Connect" and "press connect" in got["back"]["sub"].lower(), got["back"]
@@ -321,11 +330,62 @@ def test_connect_is_its_own_control_and_says_why_it_failed():
     assert "hang" not in dropped["pillClass"]
 
 
-def test_a_phone_page_that_is_not_paired_says_how_to_pair_it_again():
-    """On the phone's browser /pointe:open is no help: the phone is paired again with a new link from the Mac."""
-    block = PAGE[PAGE.index("const CONNECT_COPY = {"):]
-    assert "notPairedBrowser: 'This phone is no longer paired with this Mac. On the Mac, run pointe pair link and open the new address here.'" in block
-    assert "if (denied) return remotePage ? CONNECT_COPY.notPairedBrowser : CONNECT_COPY.notPaired;" in PAGE
+def test_the_link_state_words_are_every_surfaces():
+    """The state line names the link's state in the words of the apps and pointe doctor (phone_check.STATES)."""
+    import phone_check
+    block = PAGE[PAGE.index("const LINK_COPY = {"):]
+    words = dict(re.findall(r"(\w+): '([^']*)'", block[:block.index("};")]))
+    camel = {re.sub(r"_(\w)", lambda m: m[1].upper(), k): v for k, v in phone_check.STATES.items()}
+    assert words and all(camel[k] == v for k, v in words.items()), (words, camel)
+
+
+# The connection lines for a Mac (the fixture's) and a Linux hub, on this page and as a phone's page would say them.
+TROUBLE = """(async () => {
+    const out = {does: document.getElementById('connect-why').textContent};
+    const realFetch = window.fetch;
+    window.fetch = async () => { throw new TypeError('Failed to fetch'); };
+    await __fresh(); await __fresh(); await __fresh();
+    out.here = linkTrouble(); out.state = document.getElementById('state').textContent;
+    out.phone = linkTrouble(true, '192.168.1.20:7443'); out.phoneWhy = phoneLinkWhy();
+    window.fetch = async () => new Response('forbidden', {status: 403}); await __fresh();
+    out.refused = linkTrouble(); out.phoneRefused = linkTrouble(true, '192.168.1.20:7443');
+    window.fetch = realFetch;
+    return out;
+})()"""
+
+
+@pytest.mark.parametrize("os_", ["macos", "linux"])
+@needs_chrome
+def test_a_linux_hub_is_a_computer_in_the_connection_lines(os_):
+    """The hub's status says what it runs on: a Linux hub is not a Mac, has no Pointe app to open, and is started with
+    pointe open. Its last word holds while it does not answer."""
+    async def run():
+        stub = await StubMac().start()
+        stub.status = fixture(sessions=2)
+        stub.status["machines"][0]["os"] = os_
+        try:
+            async with Browser() as browser:
+                page = await browser.open(stub.url)
+                await until(page, "status && status.machines")
+                return await page.eval(TROUBLE)
+        finally:
+            await stub.stop()
+    got = asyncio.run(run())
+    mac = os_ == "macos"
+    it = "Mac" if mac else "computer"
+    assert got["does"] == f"Starts the call on this {it}'s microphone", got
+    start = "open the Pointe app" if mac else "pointe open"
+    assert got["here"] == ["Pointe stopped", f"Pointe on this {it} is not running. Start it again: /pointe:voice in a Claude Code session, "
+                                             f"or {start}."] and got["state"] == "Pointe stopped", got
+    assert got["phone"] == ["Mac not reachable" if mac else "Computer not reachable",
+                            f"Can't reach your {it} at 192.168.1.20:7443. Is this phone on the same Wi-Fi as the {it}? Is the {it} awake?"], got
+    assert got["phoneWhy"] == f"Your {it} may be asleep (a closed lid sleeps it), or this phone is on another network. " \
+                              f"Wake the {it}; away from its Wi-Fi, Tailscale must be on.", got
+    assert got["refused"] == ["Needs pairing", f"This page is no longer paired with this {it}. Open it again from the {it}: "
+                                               "/pointe:open in Claude Code, or pointe open."], got
+    # On the phone's browser /pointe:open is no help: the phone is paired again with a new link from the hub.
+    assert got["phoneRefused"] == ["Needs pairing", f"This phone is no longer paired with this {it}. On the {it}, run pointe pair link "
+                                                    "and open the new address here."], got
 
 
 @needs_chrome
