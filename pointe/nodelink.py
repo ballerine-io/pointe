@@ -14,6 +14,7 @@ import re
 import os
 import secrets
 import time
+from pathlib import Path
 from typing import Any, Callable
 from urllib.parse import parse_qs, urlparse
 
@@ -598,3 +599,22 @@ class Heartbeat:
 
     def dead(self) -> bool:
         return self._clock() - self.last_heard > DEAD_AFTER_SECS
+
+
+# ---------- a machine its hub revoked ----------
+
+REVOKED_FILE = "node-revoked.json"
+
+
+def note_revoked(state: Path, hub: str) -> None:
+    """Kept after the pairing is deleted, until the next one: a machine that stops must say why when it is asked."""
+    (state / REVOKED_FILE).write_text(json.dumps({"hub": hub, "at": time.time()}) + "\n")
+
+
+def revoked_line(state: Path) -> str | None:
+    """Why this machine is not paired any more, in one sentence, or None when no hub revoked it."""
+    try:
+        got = json.loads((state / REVOKED_FILE).read_text())
+        return f"{got['hub']} revoked this machine ({time.strftime('%b %d, %H:%M', time.localtime(got['at']))}): its key here is deleted."
+    except (OSError, ValueError, KeyError, TypeError):
+        return None

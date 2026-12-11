@@ -632,13 +632,19 @@ class Node:
             self._close_reason = str(msg.extra or "")
         return nodelink.decode(msg.data, nodelink.HUB_FRAMES) if msg.type == aiohttp.WSMsgType.TEXT else None
 
+    def _revoked(self) -> None:
+        nodelink.note_revoked(self.state, (_read_json(self.state / "node.json").get("hub") or {}).get("name") or "The hub")
+        forget(self.state)
+        self._release_all("revoked")
+        self.finished.set()
+
     def _closed(self, ws, hub: str = "the hub") -> None:
+        if self.finished.is_set():  # revoked or left: that is why it ends, not the close that follows
+            return
         code = ws.close_code
         if code == nodelink.CLOSE_UNAUTHORIZED:
             self.link_error = "the hub no longer knows this machine (revoked): the key is deleted; pair again"
-            forget(self.state)
-            self._release_all("revoked")
-            self.finished.set()
+            self._revoked()
         elif code == nodelink.CLOSE_BAD_HELLO:
             self.link_error = "the hub did not get this machine's hello in time; it reconnects"
         elif code == nodelink.CLOSE_WAITING:
@@ -770,9 +776,7 @@ class Node:
                 await self._snapshot()
         elif t == "unpaired":
             self.link_error = "the hub revoked this machine: the key is deleted"
-            forget(self.state)
-            self._release_all("revoked")
-            self.finished.set()
+            self._revoked()
             if self.ws is not None:
                 await self.ws.close()
 

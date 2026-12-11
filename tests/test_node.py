@@ -322,6 +322,7 @@ def test_a_revoked_key_is_deleted_and_the_node_stops_reconnecting(tmp_path):
         await n.start()
         await asyncio.wait_for(n.finished.wait(), 5)
         assert not (state / "node_keys" / hub.HUB["id"]).exists() and not (state / "node.json").exists()
+        assert nodelink.revoked_line(state).startswith("studio revoked this machine (")
         await asyncio.sleep(1.5)
         assert hub.connections == 1
         await n.stop()
@@ -335,6 +336,12 @@ def test_unpaired_from_the_hub_deletes_the_key(tmp_path):
         await hub.send("unpaired")
         await asyncio.wait_for(n.finished.wait(), 5)
         assert not (n.state / "node_keys" / hub.HUB["id"]).exists()
+        for _ in range(100):  # the link's own end comes after, and is not why the node stopped
+            if n.ws is None:
+                break
+            await asyncio.sleep(0.02)
+        assert "revoked" in n.link_error, "what the log says last, not that the link closed (1000)"
+        assert nodelink.revoked_line(n.state).startswith("studio revoked this machine (")
 
     run(scenario, tmp_path)
 

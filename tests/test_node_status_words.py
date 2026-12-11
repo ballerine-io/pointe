@@ -29,3 +29,23 @@ def test_a_link_that_is_down_shows_no_round_trip(tmp_path, monkeypatch, capsys):
     node_cli.status(tmp_path, 1)
     out = capsys.readouterr().out
     assert "Link: down (cannot reach studio)" in out and "round trip" not in out
+
+
+def test_a_revoked_machine_says_who_revoked_it_until_it_is_paired_again(tmp_path, monkeypatch, capsys):
+    """It said "not paired with a hub", as on a machine that never was: nothing told the person why the node stopped."""
+    node_cli.nodelink.note_revoked(tmp_path, "studio")
+    node_cli.status(tmp_path, 1)
+    out = capsys.readouterr().out
+    assert out.startswith("studio revoked this machine (") and "pointe add computer" in out and "pointe node join" in out
+    hub = {"id": "0" * 16, "name": "studio"}
+    monkeypatch.setattr(node_cli, "_daemon_here", lambda port: False)
+    monkeypatch.setattr(node_cli.shutil, "which", lambda tool: f"/usr/bin/{tool}")
+    monkeypatch.setattr(node_cli, "_reachable", lambda invited: {})
+
+    async def paired(invited, body):
+        return {"node_id": "1" * 16, "node_key": "ab" * 32, "hub": hub, "name": "devbox", "vendors": []}
+
+    monkeypatch.setattr(node_cli, "_pair_request", paired)
+    line = f"pointe://hub?v={node_cli.nodelink.INVITE_VERSION}&host=studio.example.internal&port=7443&fp={'ab' * 32}&code=K7PQ-2MXD"
+    node_cli.join(line, None, state=tmp_path, port=1, start=False)
+    assert node_cli.nodelink.revoked_line(tmp_path) is None
