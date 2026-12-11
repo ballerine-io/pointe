@@ -135,6 +135,7 @@ final class SettingsUITests: XCTestCase {
         let app = launch("request")
         let approve = app.buttons["Approve"]
         XCTAssertTrue(approve.waitForExistence(timeout: 5))
+        XCTAssertTrue(approve.waitToBeLive(), "it takes a tap a moment after it shows (TapHold)")
         approve.tap()
         Biometry.allowFaceID()
         sleep(1)
@@ -145,6 +146,7 @@ final class SettingsUITests: XCTestCase {
         sleep(1)
         XCTAssertTrue(approve.exists && app.buttons["Deny"].exists, "another face approves nothing")
 
+        XCTAssertTrue(approve.waitToBeLive(), "it takes a tap a moment after it shows (TapHold)")
         approve.tap()
         // A match sent before the Face ID sheet is up is lost (1 failure in 3 on a loaded runner): send it again.
         var answered = false

@@ -62,6 +62,7 @@ final class PointeMacUITests: XCTestCase {
         let deny = app.buttons.matching(identifier: "requestDeny").firstMatch
         XCTAssertTrue(deny.exists && app.buttons.matching(identifier: "requestApprove").firstMatch.exists)
         shot("02-request")
+        XCTAssertTrue(deny.waitToBeLive(), "it takes a tap a moment after it shows (TapHold)")
         // A coordinate inside the button: click() first scrolls the element into view, and that step asks the card's
         // scroll view for a hit point it does not have ("Unable to find hit point for ScrollView", every CI run).
         deny.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).click()  // Deny needs no one: the card goes
@@ -186,5 +187,13 @@ final class PointeMacUITests: XCTestCase {
         XCTAssertFalse(any("sessionsColumn").waitForExistence(timeout: 2), "narrow: the strip of sessions and the Sessions sheet")
         XCTAssertTrue(any("sessionsButton").exists)
         shot("05-narrow")
+    }
+}
+
+extension XCUIElement {
+    /// A request's Deny and Approve take a tap a moment after they show (TapHold).
+    @MainActor func waitToBeLive(_ timeout: TimeInterval = 5) -> Bool {
+        let live = XCTNSPredicateExpectation(predicate: NSPredicate(format: "isEnabled == true"), object: self)
+        return XCTWaiter.wait(for: [live], timeout: timeout) == .completed
     }
 }
