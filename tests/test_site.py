@@ -148,3 +148,12 @@ def test_where_the_iphone_app_is_on_the_app_store_the_store_lag_is_said():
                  ROOT / "docs" / "comparison.md"):
         text = re.sub(r"<[^>]+>|\[([^\]]*)\]\([^)]*\)", r"\1", " ".join(page.read_text().split()))
         assert lag in text and "TestFlight build" in text, page.name
+
+
+def test_the_landing_privacy_table_covers_a_linux_hub_and_google_free_tier():
+    """A hub can be Linux (docs/linux.md), and Google may review free-tier traffic (docs/install.md)."""
+    page = _landing()
+    privacy = page[page.index('<section id="privacy"'):page.index("</section>", page.index('<section id="privacy"'))]
+    assert "What leaves your computer, and where it goes." in privacy
+    assert "your Mac" not in privacy and "leaves the Mac" not in privacy
+    assert "Google may use and review" in privacy and "Use a paid key for private work." in privacy
