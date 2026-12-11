@@ -568,3 +568,15 @@ def test_what_you_need_names_soniox_with_an_openai_brain():
 
     assert set(setups.BY_ID["soniox-openai"].keys) == {"soniox", "openai"}
     assert "Soniox + OpenAI API keys" in vendors.WHAT_YOU_NEED
+
+
+def test_off_a_mac_the_doctor_names_the_local_setups_once_as_mac_only(keys, capsys, monkeypatch):
+    """A Linux hub's doctor listed both local setups, then "Or no key at all: `pointe local` runs every model on an
+    Apple-silicon Mac", then "Fully local mode: needs an Apple-silicon Mac": three offers of what cannot run there."""
+    keys()
+    monkeypatch.setattr(sys, "platform", "linux")
+    for out in (_doctor(capsys, monkeypatch), doctor.no_key()):
+        assert out.count("Mac only") == 1 and out.count("Voice stays on your Mac") == 1, out
+        assert "pointe local" not in out and "32 GB Mac" not in out and out.count("Apple-silicon") == 1, \
+            [line for line in out.splitlines() if "local" in line or "Apple" in line]
+

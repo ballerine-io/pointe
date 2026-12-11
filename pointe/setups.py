@@ -190,12 +190,18 @@ def table(full: bool = True) -> str:
 
 
 def text_table() -> str:
-    """The same choice for a terminal: the doctor and `pointe setup`."""
-    lines = []
+    """The same choice for a terminal: the doctor and `pointe setup`. Off a Mac the local setups, which need an
+    Apple-silicon Mac, are one line saying so: never offered as a choice there."""
+    lines, mac_only = [], []
     for s in SETUPS:
+        if s.local and sys.platform != "darwin":
+            mac_only.append(f"{s.id} ({s.name})")
+            continue
         keys = _keys(s) if s.keys else "no key"
         lines.append(f"  {s.id:12} {s.name}: {keys}. A busy hour: {s.cost}. Best for {s.pick_for}.")
         lines.append(f"  {'':12} {s.measured[0][0]}; {s.speed[0][0]}.")
+    if mac_only:
+        lines.append(f"  Mac only: {', '.join(mac_only)}, on an Apple-silicon Mac.")
     return "\n".join(lines)
 
 

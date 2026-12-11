@@ -99,14 +99,15 @@ def test_status_says_what_is_missing_and_the_command_that_fixes_it(state, monkey
     assert local.TEXT_MODEL in text and "not downloaded" in text
 
 
-@pytest.mark.parametrize("system,machine", [("Linux", "x86_64"), ("Linux", "aarch64"), ("Darwin", "x86_64")])
-def test_status_off_an_apple_silicon_mac_offers_no_local_mode(state, monkeypatch, system, machine):
+@pytest.mark.parametrize("system,machine,said", [
+    ("Linux", "x86_64", []), ("Linux", "aarch64", []),  # the setups list names it once, as Mac only (setups.text_table)
+    ("Darwin", "x86_64", ["Fully local mode: needs an Apple-silicon Mac (docs/features/local.md)"])])
+def test_status_off_an_apple_silicon_mac_offers_no_local_mode(state, monkeypatch, system, machine, said):
     """The one-step local mode is Apple silicon's (local.supported): a clean install on Linux was told "turn it on:
     pointe local" and shown three models "not downloaded (pointe local)" by pointe doctor."""
     monkeypatch.setattr(local.platform, "system", lambda: system)
     monkeypatch.setattr(local.platform, "machine", lambda: machine)
-    lines = local.status_lines()
-    assert lines == ["Fully local mode: needs an Apple-silicon Mac (docs/features/local.md)"], lines
+    assert local.status_lines() == said
 
 
 def test_status_when_on_reports_the_server(state, monkeypatch):
@@ -118,12 +119,14 @@ def test_status_when_on_reports_the_server(state, monkeypatch):
     assert "on" in text.splitlines()[0] and "not running" in text and "2.0 GB" in text
 
 
-def test_preflight_with_no_key_offers_the_local_mode(state, monkeypatch, capsys):
+@pytest.mark.parametrize("system", ["darwin", "linux"])
+def test_preflight_with_no_key_offers_the_local_mode_on_a_mac_only(state, monkeypatch, capsys, system):
     import doctor
 
     monkeypatch.setattr(vendors, "key", lambda vendor: None)
+    monkeypatch.setattr(doctor.sys, "platform", system)
     assert doctor.preflight() == 0  # Pointe starts without a voice (tests/test_no_voice.py)
-    assert "pointe local" in capsys.readouterr().out
+    assert ("pointe local" in capsys.readouterr().out) is (system == "darwin")
 
 
 def test_preflight_in_local_mode_fails_in_words_when_the_server_is_down(state, monkeypatch, capsys):

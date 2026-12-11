@@ -85,17 +85,20 @@ NAMES = {"anthropic": "Anthropic", "gemini": "Gemini", "openai": "OpenAI", "loca
 
 
 POINTE = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "bin", "pointe")
-NO_KEY_ABOUT = f"""What do I need?
+def no_key_about() -> str:
+    """What a person with no key reads. Off a Mac the local setups are one Mac-only line (setups.text_table)."""
+    no_key_at_all = ("\nOr no key at all: `pointe local` runs every model on an Apple-silicon Mac, and nothing leaves it "
+                     "(docs/features/local.md)." if sys.platform == "darwin" else "")
+    return f"""What do I need?
 {textwrap.fill(vendors.WHAT_YOU_NEED, 118)}
 {textwrap.fill(vendors.WHY_KEYS, 118)}
 
 Setups (choose one: pointe setup <id>):
-{setups.text_table()}"""
+{setups.text_table()}{no_key_at_all}"""
 NO_KEY_ELSEWHERE = """On Linux, pointe key <vendor> asks in the terminal with hidden typing and keeps the key in your login keyring
 (secret-tool, the Secret Service). With no keyring (a server, CI), give it for one start only, from your own secret
 store: GOOGLE_API_KEY="$(<command that prints it>)" pointe restart (or OPENAI_API_KEY, ANTHROPIC_API_KEY,
-SONIOX_API_KEY, ELEVENLABS_API_KEY); never in a file (docs/linux.md). Or no key at all: `pointe local` runs every model
-on an Apple-silicon Mac, and nothing leaves it (docs/features/local.md)."""
+SONIOX_API_KEY, ELEVENLABS_API_KEY); never in a file (docs/linux.md)."""
 
 
 def key_how(vendor: str) -> str:
@@ -111,7 +114,7 @@ def no_key() -> str:
            "                  or this chat." if sys.platform == "darwin" else
            "asks for the key in the terminal with hidden typing and keeps it in your login keyring, never in a\n"
            "                  file or this chat.")
-    return f"""No model key yet. {NO_KEY_ABOUT}
+    return f"""No model key yet. {no_key_about()}
 
   In Claude Code: /pointe:setup compares the vendors and saves each key for you.
   Or yourself:    {POINTE} key gemini
@@ -482,7 +485,8 @@ def _details() -> tuple:
 
         print(f"\nOpenAI models come from {urllib.parse.urlsplit(vendors.openai_url()).hostname} (openai_url): text models "
               "only, and the OpenAI key is sent there. Name your deployments: brain, reader and checker as openai:<deployment>.")
-    print("\n" + "\n".join(local.status_lines()))
+    if said := local.status_lines():
+        print("\n" + "\n".join(said))
     print("\nRoles:")
     for role, _env, _order in ROLES:
         if role in chosen:
@@ -491,7 +495,7 @@ def _details() -> tuple:
             problems += 1
             print(f"  {role:7} needs a key" if keyless else f"  {role:7} NOT AVAILABLE: {failed[role]}")
     if problems and keyless:
-        print(f"\n{NO_KEY_ABOUT}\n\n{NO_KEY_ELSEWHERE}")  # the fix itself is the verdict's, said once
+        print(f"\n{no_key_about()}\n\n{NO_KEY_ELSEWHERE}")  # the fix itself is the verdict's, said once
     if "mouth" in chosen:  # what this voice can do, and for what it cannot: why, and the key that does it best
         print("\n" + "\n".join(voice_matrix.doctor_lines(chosen["mouth"], present, vendors.voice_local())))
     if chosen.get("ears") and chosen["ears"] != "soniox" and not vendors.voice_local():
