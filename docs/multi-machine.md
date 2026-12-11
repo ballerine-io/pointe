@@ -126,6 +126,10 @@ machine checks again before it answers a prompt:
 - A **tap** on the page or in the app is trusted from your voice, as a tap on its own sessions is. What the card
   shows is the request with credentials masked; the exact request is in the session's own terminal.
 - A **no** from any of your screens, or by voice, denies.
+- **With no call up**, a prompt of a session on another machine stays in that machine's terminal: it is not held for
+  your screens, as a prompt of a session on this machine is
+  ([Hold without a call](features/inbox.md#hold-without-a-call)). Answer it there, or start a call to answer the next
+  one by voice or on a screen.
 
 To answer unreadable prompts only in that machine's terminal, set `"remote_taps": "readable_only"` in its
 `~/.claude-voice/config.json`. Then a tap can approve only what could have been read out. `/pointe:doctor` on that

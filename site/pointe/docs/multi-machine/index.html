@@ -314,6 +314,10 @@ machine checks again before it answers a prompt:</p>
 <li>
 <p>A <strong>no</strong> from any of your screens, or by voice, denies.</p>
 </li>
+<li><strong>With no call up</strong>, a prompt of a session on another machine stays in that machine's terminal: it is not held for
+  your screens, as a prompt of a session on this machine is
+  (<a href="../features/inbox/#hold-without-a-call">Hold without a call</a>). Answer it there, or start a call to answer the next
+  one by voice or on a screen.</li>
 </ul>
 <p>To answer unreadable prompts only in that machine's terminal, set <code>"remote_taps": "readable_only"</code> in its
 <code>~/.claude-voice/config.json</code>. Then a tap can approve only what could have been read out. <code>/pointe:doctor</code> on that
