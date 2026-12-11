@@ -260,12 +260,13 @@ public final class MacSession: CallShell {
 
     /// Begins the status check that runs while the window is closed. The window's own check feeds this while it is open.
     public func start() {
-        guard demo == nil, poller == nil else { return }
+        guard poller == nil else { return }
+        let asks = demo == nil  // the demo asks no Mac: only its menu is kept up
         poller = Task { [weak self] in
             while !Task.isCancelled {
-                await self?.check()
+                if asks { await self?.check() }
                 await self?.inboxTick()
-                await self?.report()
+                if asks { await self?.report() }
                 try? await Task.sleep(for: .milliseconds(700))
             }
         }
