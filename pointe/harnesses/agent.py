@@ -513,11 +513,13 @@ def _offline_words(name: str, error: Exception) -> str:
         if error.status in (401, 403):
             return f"{name} refused Pointe's credential: connect it again with a current one"
         return f"{name} answered with an error ({error.status})"
-    if isinstance(error, (aiohttp.ClientConnectorError, ConnectionError, OSError)):
-        return f"{name} is not reachable: is it running?"
     if isinstance(error, (asyncio.TimeoutError, aiohttp.ServerTimeoutError)):
         return f"{name} did not answer in time"
-    return f"{name} failed ({type(error).__name__})"
+    # A connection that drops before the reply (ServerDisconnectedError: a fleet agent whose connector went) is one too
+    if isinstance(error, (aiohttp.ClientConnectionError, ConnectionError, OSError)):
+        return f"{name} is not reachable: is it running?"
+    logger.warning(f"agent {name}: {type(error).__name__}")  # the class is for the log; the user hears fixed words
+    return f"{name} stopped with an error"
 
 
 def _save() -> None:
