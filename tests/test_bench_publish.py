@@ -70,6 +70,7 @@ def test_the_withdrawn_runs_and_pages_are_not_in_the_tree():
     assert sorted(conv.glob("*/results/*-20261123-*")) == []
     assert sorted(conv.glob("*/*/RESULTS*.md")) == [conv / "routing" / "routing" / "RESULTS-pinned.md"]
     assert sorted(conv.glob("*/results/summary-*.json")) == []
+    assert not (conv / "actions" / "results" / "voice_readable.json").exists()  # read only for those runs' builds
     withdrawn = ROOT / "docs" / "benchmarks" / "withdrawn" / "2026-11-23"
     assert [p.name for p in withdrawn.rglob("*")] == ["README.md"]
 
