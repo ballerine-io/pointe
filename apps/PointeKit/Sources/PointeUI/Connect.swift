@@ -10,7 +10,6 @@ enum ConnectCopy {
     static let cancel = "Cancel"
     static let connectFirst = "Connect first"
     static let notConnected = "Not connected"
-    static let notPairedTitle = "Not paired"
     static let unreachableTitle = "Mac not reachable"
     static let elsewhere = "On a call elsewhere"
     /// A refused key: the page's CONNECT_COPY.cannotHear and cannotAnswer, and the action under them.
@@ -62,7 +61,7 @@ enum ConnectCopy {
 
     static func offTitle(reach: Reach, macOnACall: Bool) -> String {
         switch reach {
-        case .rejected: return Surface.isMac ? MacCopy.notConnected : notPairedTitle
+        case .rejected: return Surface.isMac ? MacCopy.notConnected : LinkCopy.needsPairing
         case .unreachable: return Surface.isMac ? MacCopy.notAnswering : unreachableTitle
         case .unreadable: return unreadableTitle
         case .waiting: return ProblemCopy.waitingTitle
