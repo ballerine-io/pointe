@@ -543,7 +543,7 @@ def test_people_build_the_apps_with_the_installed_pointe_and_only_contributors_w
     """The plugin puts `pointe` on PATH; `bin/pointe` exists only in a clone. A person reads the README, the site and the
     app docs, so those say `pointe apps`, and `bin/pointe apps` only on a line addressed to contributors."""
     paths = [ROOT / "README.md", ROOT / "docs" / "mac-app.md", ROOT / "docs" / "phone.md", ROOT / "docs" / "iphone-app.md",
-             ROOT / "docs" / "getting-started.md", ROOT / "docs" / "releasing.md",
+             ROOT / "docs" / "getting-started.md", ROOT / "docs" / "releases.md",
              *sorted((ROOT / "site").glob("**/*.html"))]
     wrong = [f"{p.relative_to(ROOT)}:{n}" for p in paths for n, line in enumerate(p.read_text().splitlines(), 1)
              if re.search(r"(?<![\w/{}$])bin/pointe apps", line) and "ontributors" not in line]

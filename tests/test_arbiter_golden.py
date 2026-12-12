@@ -3,8 +3,8 @@
 The scenarios are those of tests/test_three_finish_at_once.py and tests/test_two_answers_queued.py, and the other
 branches of `FeedInjector._deliver_if_free`: two answers waited for, progress replaced, a permission read-out first,
 three finished turns as one line, a conflict said alone, daemon news as one batch. Each is run through the live
-`_deliver_if_free` (until the switch-over in dev/patches/arbiter.patch, today's code) and through `arbiter.decide`, gap by gap
-on a free floor, and both must equal tests/fixtures/arbiter_golden.json. Names are invented.
+`_deliver_if_free` (which hands its decision to arbiter.decide) and through `arbiter.decide` alone, gap by gap on a
+free floor, and both must equal tests/fixtures/arbiter_golden.json. Names are invented.
 
 uv run pytest -q tests/test_arbiter_golden.py
 """
@@ -31,7 +31,7 @@ ANSWER = "[granary: claude-code finished its turn] It answered the question you 
 PROGRESS = "[granary: claude-code finished its turn] Tell the user this: {}"
 
 # Each: the sessions (name, and whether it is active or waits on a yes), what waits in the queue with the kind the code
-# that built it sets (arbiter.KINDS: the daemon marks it where the text is made, dev/patches/arbiter.patch), and per gap what holds
+# that built it sets (arbiter.KINDS: the daemon marks it where the text is made, daemon._arbiter_item), and per gap what holds
 # the floor: a permission read-out waiting for the same gap, "hold the reports", a question just put to a session,
 # Pointe speaking, speech held while it answers. Gaps go on until nothing waits.
 SCENARIOS = {
@@ -93,7 +93,7 @@ _REPORT_OF = re.compile(r"^\[([^\]:]+?)(?::)? ?(?:claude-code )?finished its tur
 
 
 def _item(kind: str, text: str, scenario: dict) -> arbiter.Item:
-    """What the daemon's hook builds for a queued text (dev/patches/arbiter.patch, _arbiter_item), from the scenario's facts."""
+    """What the daemon builds for a queued text (daemon._arbiter_item), from the scenario's facts."""
     found = _REPORT_OF.match(text)
     name = found.group(1).strip() if found else None
     known = name in scenario["sessions"]
@@ -196,8 +196,7 @@ def test_the_arbiter_with_no_focus_says_what_pointe_says_today(name):
 
 @pytest.mark.parametrize("name", list(SCENARIOS))
 def test_the_live_delivery_still_matches_the_golden(d, monkeypatch, name):  # noqa: F811
-    """The golden is today's behaviour, not the arbiter's opinion of it: the live path must give it too. After the
-    switch-over (dev/patches/arbiter.patch) this checks the patched daemon against the same file."""
+    """The golden is today's behaviour, not the arbiter's opinion of it: the live path must give it too."""
     assert _through_the_daemon(d, monkeypatch, SCENARIOS[name]) == _golden()[name]
 
 

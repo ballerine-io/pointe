@@ -1,6 +1,6 @@
 # Add sessions by voice: join the ones already open, reopen recent ones
 
-Decided 2026-11-23, for 1.21.0. Until now a session reached the voice only from inside it (`/pointe:voice`,
+Until now a session reached the voice only from inside it (`/pointe:voice`,
 `pointe join <harness>`) or because Pointe started it ([new-session.md](new-session.md)). This adds the third way: the
 user describes sessions ("connect to the session about the recent pentest", "connect to all open Claude Code
 sessions", "reopen yesterday's session about the billing migration"), Pointe finds them, reads back what it found,

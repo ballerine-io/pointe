@@ -1,6 +1,5 @@
 """The switch-over, applied: `FeedInjector._deliver_if_free` hands its decision to arbiter.decide, and through the real
-daemon the Focus orders three ends. (The tests that kept dev/patches/arbiter.patch and fleet-foreground.patch applying
-went with the patches.) Names are invented.
+daemon the Focus orders three ends. Names are invented.
 """
 
 import asyncio
@@ -8,8 +7,6 @@ import sys
 import time
 from pathlib import Path
 from types import SimpleNamespace
-
-import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[0:0] = [str(ROOT / "pointe"), str(ROOT)]
@@ -22,8 +19,6 @@ URGENT = "[{} finished its turn, not the active session, and this is urgent] Say
 
 
 def test_through_the_real_daemon_the_focus_orders_the_three_ends(d, monkeypatch):  # noqa: F811
-    if not hasattr(d, "_arbiter_item"):
-        pytest.skip("the switch-over patch is not applied to this tree (dev/patches/arbiter.patch)")
     monkeypatch.setattr(d, "_floor_blocked", lambda **k: None)
     monkeypatch.setattr(d, "_question_out", lambda: None)
     monkeypatch.setattr(d, "REPLY_WAIT_SECS", 0.0)

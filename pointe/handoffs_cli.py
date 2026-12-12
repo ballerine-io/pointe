@@ -9,8 +9,6 @@ proof (SECURITY.md).
 `pointe watch list` (or `pointe watch`) lists what Pointe watches, what waits for a screen, and what it told you.
 
     pointe watch <session> | watch list | watch stop <session>
-The names before `watch` still work, each saying its new name once: `pointe when <session> [--tell-me]`,
-`pointe handoffs`, `pointe handoffs cancel <session>`.
 """
 
 from __future__ import annotations  # run by macOS's own python3 (3.9): no `X | None` at run time
@@ -50,10 +48,6 @@ def _refused_without_a_terminal(what: str) -> bool:
     return True
 
 
-def _renamed(old: str, new: str) -> None:
-    print(f"(pointe {old} is now {new}.)", file=sys.stderr)
-
-
 def watch(argv: list[str]) -> int:
     name = " ".join(argv).strip()
     if not name or any(a.startswith("--") for a in argv):
@@ -75,9 +69,7 @@ def show() -> int:
         print(why, file=sys.stderr)
         return 1
     out = ["Watching: Pointe tells you when each finishes, stops with an error, or gets stuck"]
-    # `watching` (since, how); a Pointe of an older version sends the same list only as `armed` (armed_at, armed_how)
-    watches = [{**h, "since": h.get("since", h.get("armed_at")), "how": h.get("how", h.get("armed_how"))}
-               for h in (view["watching"] if "watching" in view else view.get("armed") or [])]
+    watches = view.get("watching") or []
     for h in watches:
         out.append(f"  {_clean(h.get('said'))}: since {_clock(h.get('since'))} (asked by {_clean(h.get('how'))}),"
                    f" until {_clock(h.get('expires_at'))}")
@@ -118,19 +110,6 @@ def main(argv: list[str]) -> int:
         if rest[0] == "stop":
             return stop(rest[1:])
         return watch(rest)
-    if what == "when":  # the old names: each still works, and says its new one
-        session = [a for a in rest if a != "--tell-me"]
-        if not session or any(a.startswith("--") for a in session):
-            print(USAGE, file=sys.stderr)
-            return 2
-        _renamed("when", f"pointe watch {' '.join(session)}")
-        return watch(session)
-    if what == "handoffs" and not rest:
-        _renamed("handoffs", "pointe watch list")
-        return show()
-    if what == "handoffs" and rest[0] == "cancel":
-        _renamed("handoffs cancel", f"pointe watch stop {' '.join(rest[1:])}".rstrip())
-        return stop(rest[1:])
     print(USAGE, file=sys.stderr)
     return 2
 

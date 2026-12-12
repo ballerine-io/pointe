@@ -62,3 +62,35 @@ def test_the_pages_name_the_baseline_and_label_model_judges_and_speech():
     for must in ("self-evaluation", "synthetic", "recorded people", "model judge", "not people's ratings",
                  "Where Pointe loses", "Withdrawn", "Raw results"):
         assert must in page, must
+
+
+def test_the_withdrawn_runs_and_pages_are_not_in_the_tree():
+    """The benchmarks of 2026-11-23 were withdrawn: their rows and pages are gone, and one page says what and why."""
+    conv = ROOT / "bench" / "conversational"
+    assert sorted(conv.glob("*/results/*-20261123-*")) == []
+    assert sorted(conv.glob("*/*/RESULTS*.md")) == [conv / "routing" / "routing" / "RESULTS-pinned.md"]
+    assert sorted(conv.glob("*/results/summary-*.json")) == []
+    assert not (conv / "actions" / "results" / "voice_readable.json").exists()  # read only for those runs' builds
+    withdrawn = ROOT / "docs" / "benchmarks" / "withdrawn" / "2026-11-23"
+    assert [p.name for p in withdrawn.rglob("*")] == ["README.md"]
+
+
+def test_every_relative_link_in_the_benchmark_docs_lands_on_a_file():
+    pages = [ROOT / "docs" / "benchmarks.md", *(ROOT / "docs" / "benchmarks").rglob("*.md"),
+             *(p for p in (ROOT / "bench").rglob("*.md") if "results" not in p.relative_to(ROOT / "bench").parts)]
+    dead = []
+    for page in pages:
+        for target in re.findall(r"\]\(([^)\s]+)\)", page.read_text()):
+            if re.match(r"[a-z]+:|#", target):
+                continue
+            if not (page.parent / target.split("#")[0]).exists():
+                dead.append(f"{page.relative_to(ROOT)}: {target}")
+    assert dead == []
+
+
+def test_the_benchmark_pages_name_the_release_not_a_commit_hash():
+    """The tag's commit is in the manifest; a page names the release, which a reader can find."""
+    pages = [*(ROOT / "docs" / "benchmarks").rglob("*.md"), *(ROOT / "site" / "pointe" / "benchmarks").rglob("*.html")]
+    for page in pages:
+        hashes = [h for h in re.findall(r"\b[0-9a-f]{7,40}\b", page.read_text()) if re.search(r"[a-f]", h)]
+        assert hashes == [], f"{page.relative_to(ROOT)}: {hashes}"

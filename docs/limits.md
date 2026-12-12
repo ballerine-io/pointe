@@ -5,8 +5,8 @@ What does not work yet, and what was not measured. Each feature page lists its o
 - **Beta.** Pointe works and is used every day; expect rough edges, and please
   [report them](https://github.com/ballerine-io/pointe/issues).
 - **The phone reaches your computer only over a network you set up**: the same Wi-Fi, Tailscale, Twingate or a
-  Cloudflare tunnel ([Connect your phone](phone.md)). We run no relay or server for it, so away from home you need
-  Tailscale (or your own VPN), or a [relay you run yourself](relay.md), which is experimental: not yet tested on real
+  Cloudflare tunnel ([Connect your phone](phone.md)). Ballerine hosts no relay or server, so away from home you need
+  Tailscale (or your own VPN). You can run [your own relay](relay.md), which is experimental: not yet tested on real
   networks. A sleeping computer is out of reach too: a Mac with its lid closed sleeps
   ([Lid closed, and a Mac at home](lid-and-home.md)).
 - **Outside a call, some requests wait only at their own prompt.** With no call up, a request of Claude Code in a
@@ -37,7 +37,8 @@ What does not work yet, and what was not measured. Each feature page lists its o
   call, typed words, its microphone's audio reaching Pointe, a request and a brain dump were run against a real daemon
   on one MacBook Pro; AirPods, device changes, the Touch ID sheet and a spoken sentence heard through it in this
   version were not.
-- **The iPhone app is on the [App Store](https://apps.apple.com/app/id6838678047)** (beta builds on [TestFlight](https://testflight.apple.com/join/gkRJccpc)). You can also build it from source
+- **The iPhone app is on the [App Store](https://apps.apple.com/app/id6838678047)** (beta builds on [TestFlight](https://testflight.apple.com/join/gkRJccpc)). The App
+  Store build can be older than the Mac's version. If the app says Update the Pointe app, use the TestFlight build. You can also build it from source
   (`pointe apps ios`, [how](iphone-app.md#getting-the-app)); with a free Apple Account such a build opens for 7 days. It was tested on a real iPhone over Twingate, and in the simulator. Without it, the
   page works in a phone browser. Talk to Pointe (the Control, the Action button, the widget) ran in the simulator against
   a stand-in Mac, Control Center and the Home Screen widget included; the Action button and a real microphone are still

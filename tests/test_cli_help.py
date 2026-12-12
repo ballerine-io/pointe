@@ -140,13 +140,21 @@ def test_a_virtual_env_the_user_has_active_does_not_reach_uv(pointe, tmp_path):
     assert "uv VIRTUAL_ENV=unset" in said and "their-venv" not in said, said
 
 
-def test_help_names_watch_and_since_and_the_old_names_say_the_new_one(pointe):
+def test_help_names_watch_and_since(pointe):
     script, calls, env = pointe
     got = subprocess.run([str(script), "help"], env=env, capture_output=True, text=True)
     assert "pointe watch <session>" in got.stdout and "pointe since" in got.stdout, got.stdout
-    for old, new in (("when", "pointe watch"), ("handoffs", "pointe watch list")):
-        said = subprocess.run([str(script), old, "--help"], env=env, capture_output=True, text=True).stdout
-        assert said.startswith(f"pointe {old}") and new in said and "armed" not in said.lower(), said
+    assert "pointe when" not in got.stdout and "pointe handoffs" not in got.stdout, got.stdout
+
+
+@pytest.mark.parametrize("argv", [["when", "billing"], ["when", "billing", "--tell-me"], ["when", "--help"], ["handoffs"],
+                                  ["handoffs", "cancel", "billing"], ["handoffs", "--help"]])
+def test_the_old_names_of_watch_are_no_commands(pointe, argv):
+    """`pointe watch` is the one name: `when` and `handoffs` are not commands, and run nothing."""
+    script, calls, env = pointe
+    got = subprocess.run([str(script), *argv], env=env, capture_output=True, text=True)
+    assert got.returncode == 2 and f"pointe: no command {argv[0]}." in got.stderr and got.stdout == "", got
+    assert not calls.exists(), calls.read_text()
 
 
 def test_watch_reaches_the_watch_command(pointe):

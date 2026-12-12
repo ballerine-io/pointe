@@ -39,14 +39,14 @@ download.tensorflow.org    the Speech Commands test set, for the recorded-human 
 groups.inf.ed.ac.uk        the AMI Meeting Corpus annotations, for the recorded-human turn clips (bench only: bench/human_turns.py)
 us.aws.cdn.hf.co           model files: where huggingface.co redirects a file download (huggingface_hub, hf-xet)
 cas-server.xethub.hf.co    model files: the Xet storage that hf-xet reads a file's chunks from (hf-xet)
-github.com                 release assets: Kokoro v1.0 (assets.py); the en-core-web-sm wheel (uv); uv's binaries (bin/install-uv); Pointe's own release tarball, its .sha256 and the /releases/latest redirect (install.sh, pointe update); links in the page and the site
+github.com                 release assets: Kokoro v1.0 (assets.py); the en-core-web-sm wheel (uv); uv's binaries (bin/install-uv); Pointe's own release tarball, its .sha256 and the /releases/latest redirect (install.sh, pointe update); the gitleaks release binary (CI only, test.yml hygiene); links in the page and the site
 release-assets.githubusercontent.com where github.com release downloads redirect
 
 # maintainers' tools, never the plugin
 eng.ballerine.com          the site: tools/release reads its live page and /pointe/install.sh after a deploy (release checks only); also the site's own address in link previews and where a person downloads install.sh
 api.appstoreconnect.apple.com  App Store Connect's API, read with the team's key from the keychain: build processing and TestFlight state (tools/release, release checks only)
 archive.ubuntu.com         CI only: gnome-keyring for the Linux hub job when the runner's own mirror has none (tools/ci_apt_install.sh); never the plugin
-api.github.com             the roadmap issues and their 👍 counts, through `gh api` (tools/roadmap.py, site/deploy.sh --roadmap)
+api.github.com             the roadmap issues and their 👍 counts, through `gh api` (tools/roadmap.py, tools/deploy_site.sh --roadmap)
 
 # installers
 astral.sh                  the pinned uv installer (bin/install-uv)
@@ -98,6 +98,7 @@ link antigravity.google    a compared tool's docs (docs/comparison.md, site)
 link support.claude.com    a compared tool's help article (docs/comparison.md, site)
 link scripts.sil.org       the font licences' own address (site/fonts)
 link www.w3.org            XML namespace of inline SVG icons (ui.html, site)
+link www.sitemaps.org      XML namespace of the sitemap, never fetched (site/sitemap.xml, tools/build_docs.py)
 link www.apple.com         the property-list DTD named in a plist's header, never fetched (apps/ios/release.sh, Info.plist)
 link testflight.apple.com  the iPhone app's public TestFlight beta, linked from the site (site/pointe/apps.json)
 link join.slack.com        the community Slack invite, linked from the site (site/pointe/apps.json)

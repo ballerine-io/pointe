@@ -102,7 +102,7 @@ def test_the_token_alone_proposes_and_a_screen_arms(d, tell):  # noqa: F811
     assert got.status_code == 200 and got.json()["kind"] == "proposed"
     assert store.armed() == [] and shell.get("/voice/handoffs/codes").status_code == 403
     page = client_for(d)
-    assert page.post("/voice/handoffs/tell", json={"session": "billing"}).json()["kind"] == "armed"
+    assert page.post("/voice/handoffs/tell", json={"session": "billing"}).json()["kind"] == "watching"
     assert [h["source"] for h in store.armed()] == ["s1"]
     asyncio.run(d._tell_follow())
     assert follower.wanted == ["s1"]
@@ -187,7 +187,7 @@ def test_two_sessions_in_one_folder_each_get_their_own_tell_card_and_send(d, tel
     page = client_for(d)
     rows = {r["name"]: r["id"] for r in page.get("/voice/status").json()["sessions"]}
     assert rows == {"Fix login": "sA", "shop": "sB"}
-    assert page.post("/voice/handoffs/tell", json={"id": "sB"}).json()["kind"] == "armed"
+    assert page.post("/voice/handoffs/tell", json={"id": "sB"}).json()["kind"] == "watching"
     assert [h["source"] for h in store.armed()] == ["sB"]
     monkeypatch.setattr(d, "_last_reply", lambda s: (f"the reply of {s.id}", 0))
     card = page.get("/voice/relay/card", params={"source": "sB"}).json()
@@ -585,19 +585,19 @@ def test_a_session_from_another_machine_is_known_from_when_it_joined(d, tell, no
     assert s is not None and d.HANDOFFS.joined(s.id) == 1796900000.0
 
 
-def test_status_says_how_many_watches_are_armed_and_nothing_else_of_them(d, tell):  # noqa: F811
-    """`armed`: a count for the iPhone and the Mac menu, no names: safe on the phone's connection."""
+def test_status_says_how_many_sessions_are_watched_and_nothing_else_of_them(d, tell):  # noqa: F811
+    """`watching`: a count for the iPhone and the Mac menu, no names: safe on the phone's connection."""
     import json
 
     page = client_for(d)
-    assert page.get("/voice/status").json()["armed"] == 0
+    assert page.get("/voice/status").json()["watching"] == 0
     for sid in ("s1", "s2"):
         page.post("/voice/handoffs/tell", json={"id": sid})
     status = page.get("/voice/status").json()
-    assert status["armed"] == 2 and isinstance(status["armed"], int)
+    assert status["watching"] == 2 and isinstance(status["watching"], int)
     page.post("/voice/handoffs/cancel", json={"id": "s1"})
-    assert page.get("/voice/status").json()["armed"] == 1
-    assert "h-" not in json.dumps(status.get("armed"))
+    assert page.get("/voice/status").json()["watching"] == 1
+    assert "h-" not in json.dumps(status.get("watching"))
 
 
 
@@ -681,7 +681,7 @@ def test_a_claude_code_session_on_another_machine_is_watched_from_a_screen_or_pr
     shell = TestClient(d.app, base_url="http://127.0.0.1:7860", headers=TOKEN_ONLY)
     assert shell.post("/voice/handoffs/tell", json={"session": "billing"}).json()["kind"] == "proposed"
     got = client_for(d).post("/voice/handoffs/tell", json={"session": "billing"})
-    assert got.json()["kind"] == "armed" and [h["source"] for h in store.armed()] == ["s1"], got.text
+    assert got.json()["kind"] == "watching" and [h["source"] for h in store.armed()] == ["s1"], got.text
     asyncio.run(d._tell_follow())
     assert follower.wanted == ["s1"]
     assert client_for(d).post("/voice/handoffs/cancel", json={"session": "billing"}).json()["kind"] == "canceled"
@@ -705,7 +705,7 @@ def test_a_watch_on_a_session_whose_machine_stayed_offline_ends_unsure_not_left(
     _on_node(d, monkeypatch)
     now = [time.time()]
     monkeypatch.setattr(store, "clock", lambda: now[0])
-    assert client_for(d).post("/voice/handoffs/tell", json={"session": "billing"}).json()["kind"] == "armed"
+    assert client_for(d).post("/voice/handoffs/tell", json={"session": "billing"}).json()["kind"] == "watching"
     monkeypatch.setitem(d.sessions_module.MACHINES, "devbox", d.sessions_module.Machine(name="devbox", online=False))
     monkeypatch.setattr(d.REGISTRY.sessions["s1"], "alive", lambda: False, raising=False)
     asyncio.run(d._reap_dead())

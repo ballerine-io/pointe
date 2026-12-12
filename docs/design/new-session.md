@@ -1,6 +1,6 @@
 # Start a new session from Pointe
 
-Decided 2026-11-21, for 1.16.0. Roadmap issue #18, "start new agents by voice". Until now a session reached the voice
+Roadmap issue #18, "start new agents by voice". Until now a session reached the voice
 only after a person started it in a terminal and ran `/pointe:voice` or `pointe join <harness>`. This adds the other
 direction: Pointe starts the session, by voice or from a "New session" sheet on the page, the iPhone app and the Mac
 app, and it joins the voice by itself.

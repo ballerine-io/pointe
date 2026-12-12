@@ -2,8 +2,7 @@
 
     api.handoffs.install(app, api.handoffs.Host(handoffs=HANDOFFS, page_key=PAGE_KEY, ...))
 
-    GET  /voice/handoffs           what is watched (`watching`; `armed` for older apps), what a command line proposed, the
-                                   outcomes not dismissed
+    GET  /voice/handoffs           what is watched (`watching`), what a command line proposed, the outcomes not dismissed
     GET  /voice/handoffs/codes     each proposal's one-time code: a screen; the phone, only a voice's proposals
     POST /voice/handoffs/tell      {id} or {session}: a screen arms at once; the daemon's token alone only proposes
     POST /voice/handoffs/confirm   {id, code}: a screen confirms a proposal; the phone, a voice's
@@ -15,7 +14,7 @@
 A session is named by its id (what the screens send) or by its registered name, which is unique (sessions.Registry.add):
 never by the name Pointe says it by, which two sessions in one folder can share.
 
-Who may do what (SECURITY.md, "Handoffs"). A request with only the daemon's token (`pointe when`, `curl`, an agent's
+Who may do what (SECURITY.md, "Handoffs"). A request with only the daemon's token (`pointe watch`, `curl`, an agent's
 shell) may read, propose, drop and cancel: none of those makes Pointe watch or send anything. Arming, confirming and
 sending need a screen: the page on this machine (its cookie) or the Mac app (its per-request proof, which LocalAuth
 checked). Both are speed bumps against code running as the user, which can read the page key; the Mac app and the page
@@ -144,7 +143,7 @@ def install(app, host: Host) -> None:
             client = str(request.headers.get("x-pointe-client") or "token")
             return answer(host.handoffs.propose(src, host.followable(src.id), client=client, said=host.made(src)))
         got = host.handoffs.arm(src, where, host.followable(src.id))
-        if got.kind == "armed":
+        if got.kind == "watching":
             host.changed()
         return answer(got)
 
@@ -161,7 +160,7 @@ def install(app, host: Host) -> None:
                                         host.followable(src.id) if src else None)
         except store.Refused:
             return refused()
-        if got.kind == "armed":
+        if got.kind == "watching":
             host.changed()
         return answer(got)
 

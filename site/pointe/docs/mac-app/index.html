@@ -122,7 +122,7 @@
 <p class="dx-nav-h">Contributing</p>
 <ul>
 <li><a href="../contributing/">Contributing</a></li>
-<li><a href="../releasing/">Releasing</a></li>
+<li><a href="../releases/">How releases are made</a></li>
 <li><a href="../security/">Security</a></li>
 <li><a href="../security/bypasses/">38 ways to trick a spoken yes</a></li>
 </ul>
@@ -140,8 +140,8 @@ What each surface has, and why the few differences exist: <a href="https://githu
 (the protocol, the audio, the shortcut, security): <a href="https://github.com/ballerine-io/pointe/blob/main/docs/design/macos-app.md">design/macos-app.md</a>.</p>
 <h2 id="getting-it">Getting it</h2>
 <p>Download <code>Pointe-&lt;version&gt;.dmg</code> from the <a href="https://github.com/ballerine-io/pointe/releases/latest">newest release</a>, drag
-Pointe to Applications, and open it. The app is signed with Ballerine's Developer ID and notarized by Apple, with the
-ticket stapled, and so is the disk image: macOS opens them without a warning. You need macOS 15 or newer. On a Mac with no Pointe yet, the window is the setup: it installs Pointe
+Pointe to Applications, and open it. The app and the disk image are signed with Developer ID and notarized by Apple, with
+the ticket stapled: macOS opens them without a warning. You need macOS 15 or newer. On a Mac with no Pointe yet, the window is the setup: it installs Pointe
 with the <code>install.sh</code> built into it (checked against a SHA-256 the app carries, and installing only the release of the
 app's own version, checked against the SHA-256 pinned in that script), then asks one question, takes your key and
 starts your first call: <a href="../install/#mac-download-pointedmg-drag-to-applications-open">Install, Mac</a>. An existing Claude
@@ -338,7 +338,8 @@ is in <code>build.log</code> in the build folder.</p>
 Developer ID signing from the keychain, notarized with <code>notarytool</code>, stapled (<code>--xcode-account</code> keeps the old way, through
 Xcode's account); a disk image with an Applications
 link and the brand's background (<code>tools/dmg_background.swift</code>), itself signed, notarized and stapled. The steps around
-it, and the GitHub Actions job that does the same with secrets: <a href="../releasing/#4-the-github-release">releasing.md</a>.</p>
+it, and the GitHub Actions job that does the same with secrets: <code>tools/release</code> and
+<a href="https://github.com/ballerine-io/pointe/blob/main/.github/workflows/release.yml">the release workflow</a>.</p>
 </article>
 <p class="pg-small dx-source">This page is <a href="https://github.com/ballerine-io/pointe/blob/main/docs/mac-app.md">docs/mac-app.md</a> in the repository.</p>
 <nav class="dx-pager" aria-label="Previous and next"><a class="dx-prev" href="../install/"><span class="pg-small">Previous</span>Install Pointe</a><a class="dx-next" href="../linux/"><span class="pg-small">Next</span>A Linux hub</a></nav>

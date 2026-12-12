@@ -1,14 +1,14 @@
 import XCTest
 @testable import PointeUI
 
-/// "Tell me when it's done" on the Mac (handoffs.py, GET /voice/handoffs): each armed watch with Cancel, named by
+/// "Tell me when it's done" on the Mac (handoffs.py, GET /voice/handoffs): each watch with Stop watching, named by
 /// Pointe's own name exactly as the Mac sends it (`said`, already quoted), never by a session's title.
 final class HandoffsTests: XCTestCase {
     static let view = #"""
-    {"armed": [
-       {"id": "h1", "source": "s-shop", "name": "Fix checkout", "harness": "claude_code", "armed_at": 1000, "armed_how": "page",
+    {"watching": [
+       {"id": "h1", "source": "s-shop", "name": "Fix checkout", "harness": "claude_code", "since": 1000, "how": "page",
         "expires_at": 44200, "said": "\"shop\""},
-       {"id": "h2", "source": "s-api", "name": "api", "harness": "codex", "armed_at": 1100, "armed_how": "voice",
+       {"id": "h2", "source": "s-api", "name": "api", "harness": "codex", "since": 1100, "how": "voice",
         "expires_at": 44300, "said": "\"api\" (started 14:02)"}],
      "proposals": [{"id": "p1", "source": "s-docs", "name": "docs", "harness": "opencode", "at": 900, "by": "token", "said": "\"docs\""}],
      "outcomes": [], "changed_outside": false}
@@ -19,30 +19,30 @@ final class HandoffsTests: XCTestCase {
     }
 
     func testEachWatchIsNamedByPointesOwnNameAsTheMacSendsIt() throws {
-        let armed = try view(Self.view).armed
-        XCTAssertEqual(armed.map(\.id), ["h1", "h2"])
-        XCTAssertEqual(armed.map(HandoffsCopy.watching), [#"Watching "shop""#, #"Watching "api" (started 14:02)"#])
-        XCTAssertFalse(HandoffsCopy.watching(armed[0]).contains("Fix checkout"), "never the session's title")
+        let watching = try view(Self.view).watching
+        XCTAssertEqual(watching.map(\.id), ["h1", "h2"])
+        XCTAssertEqual(watching.map(HandoffsCopy.watching), [#"Watching "shop""#, #"Watching "api" (started 14:02)"#])
+        XCTAssertFalse(HandoffsCopy.watching(watching[0]).contains("Fix checkout"), "never the session's title")
     }
 
     func testAProposalIsNotAWatch() throws {
-        XCTAssertFalse(try view(Self.view).armed.contains { $0.id == "p1" }, "a command line's proposal arms nothing")
+        XCTAssertFalse(try view(Self.view).watching.contains { $0.id == "p1" }, "a command line's proposal is not a watch")
     }
 
     func testAWatchWithNoNameOfPointesIsNotShownUnderAnotherName() throws {
-        let odd = try view(#"{"armed": [{"id": "h9", "source": "s", "name": "Billing title", "said": ""}, {"id": "h8", "source": "s"},"#
+        let odd = try view(#"{"watching": [{"id": "h9", "source": "s", "name": "Billing title", "said": ""}, {"id": "h8", "source": "s"},"#
                            + #" {"id": 7}], "outcomes": []}"#)
-        XCTAssertEqual(odd.armed.map(HandoffsCopy.watching), [HandoffsCopy.watchingUnnamed, HandoffsCopy.watchingUnnamed],
+        XCTAssertEqual(odd.watching.map(HandoffsCopy.watching), [HandoffsCopy.watchingUnnamed, HandoffsCopy.watchingUnnamed],
                        "no `said`: Pointe's fixed words, not the title; an entry with no id is left out")
     }
 
     func testAnOlderMacOrAnEmptyAnswerIsNoWatch() throws {
-        XCTAssertEqual(try view("{}").armed, [])
-        XCTAssertEqual(try view(#"{"armed": null}"#).armed, [])
+        XCTAssertEqual(try view("{}").watching, [])
+        XCTAssertEqual(try view(#"{"watching": null}"#).watching, [])
     }
 
     func testStopWatchingIsTheScreensAndNamesTheWatchById() throws {
-        XCTAssertEqual(API.Handoffs.cancelBody(try view(Self.view).armed[1]), ["id": "h2"])
+        XCTAssertEqual(API.Handoffs.cancelBody(try view(Self.view).watching[1]), ["id": "h2"])
         XCTAssertEqual(HandoffsCopy.stop, "Stop watching", "one word for one action, as the page says it")
         XCTAssertEqual(HandoffsCopy.watchingCount(2), "Watching 2 sessions", "one name for the feature: watch, Watching, Stop watching; never Armed")
         XCTAssertEqual(HandoffsCopy.watchingCount(1), "Watching 1 session")
@@ -51,25 +51,25 @@ final class HandoffsTests: XCTestCase {
 
     func testTheDemoShowsWatchesAndNeedsNoNetwork() throws {
         let demo = try XCTUnwrap(Demo.make(.armed))
-        XCTAssertEqual(demo.handoffs?.armed.map(HandoffsCopy.watching), [#"Watching "shop""#, #"Watching "billing""#])
+        XCTAssertEqual(demo.handoffs?.watching.map(HandoffsCopy.watching), [#"Watching "shop""#, #"Watching "billing""#])
     }
 
-    /// The Mac names the watches `watching` now (each with `since` and `how`), and keeps `armed` beside them for older
-    /// apps: this app reads the new name first, and an older Mac's `armed` still.
-    func testTheMacsWatchingIsReadFirstAndAnOlderMacsArmedStill() throws {
+    /// The Mac names the watches `watching` (each with `since` and `how`), in the list and in the status's count; the
+    /// app reads that one name only.
+    func testTheMacsWatchingIsTheOneNameRead() throws {
         let new = try view(#"""
         {"watching": [{"id": "w1", "source": "s-shop", "name": "Fix checkout", "harness": "claude_code", "since": 1000,
                        "how": "page", "expires_at": 44200, "said": "\"shop\""}],
          "armed": [{"id": "old", "said": "\"stale\""}]}
         """#)
-        XCTAssertEqual(new.armed.map(\.id), ["w1"])
-        XCTAssertEqual(try view(Self.view).armed.map(\.id), ["h1", "h2"], "an older Mac: armed")
+        XCTAssertEqual(new.watching.map(\.id), ["w1"])
+        XCTAssertEqual(try view(#"{"armed": [{"id": "old", "said": "\"stale\""}]}"#).watching, [], "not a name of the Mac's")
         func status(_ extra: String) throws -> API.Status {
             try JSONDecoder().decode(API.Status.self, from: Data(#"{"connected": false, "sessions": []\#(extra)}"#.utf8))
         }
-        XCTAssertEqual(HandoffsCopy.watchingCount(try status(#", "watching": 3, "armed": 3"#)), "Watching 3 sessions")
+        XCTAssertEqual(HandoffsCopy.watchingCount(try status(#", "watching": 3"#)), "Watching 3 sessions")
         XCTAssertEqual(HandoffsCopy.watchingCount(try status(#", "watching": 1"#)), "Watching 1 session")
-        XCTAssertEqual(HandoffsCopy.watchingCount(try status(#", "armed": 2"#)), "Watching 2 sessions", "an older Mac")
+        XCTAssertNil(HandoffsCopy.watchingCount(try status(#", "armed": 2"#)), "not a name of the Mac's")
     }
 
     /// The page's finished card offers "Send billing's reply to…"; the same card on the iPhone and in the Mac menu had
@@ -91,11 +91,11 @@ final class HandoffsTests: XCTestCase {
         XCTAssertTrue(page.contains("sendThis: n => [`Send `, n, `'s reply to…`]"), "the page's button says the same")
     }
 
-    /// The phone is not a screen for /voice/handoffs: it shows how many watches there are, from /voice/status `armed`,
-    /// and no name.
+    /// The phone is not a screen for /voice/handoffs: it shows how many watches there are, from /voice/status
+    /// `watching`, and no name.
     func testThePhoneSaysHowManySessionsAreWatchedAndNoName() throws {
-        func status(_ armed: String) throws -> API.Status {
-            try JSONDecoder().decode(API.Status.self, from: Data(#"{"connected": false, "sessions": [], "armed": \#(armed)}"#.utf8))
+        func status(_ watching: String) throws -> API.Status {
+            try JSONDecoder().decode(API.Status.self, from: Data(#"{"connected": false, "sessions": [], "watching": \#(watching)}"#.utf8))
         }
         XCTAssertEqual(HandoffsCopy.watchingCount(try status("1")), "Watching 1 session")
         XCTAssertEqual(HandoffsCopy.watchingCount(try status("2")), "Watching 2 sessions", "with no call up too")
@@ -105,12 +105,12 @@ final class HandoffsTests: XCTestCase {
         XCTAssertNil(HandoffsCopy.watchingCount(try JSONDecoder().decode(API.Status.self, from: Data(#"{"connected": true, "sessions": []}"#.utf8))),
                      "an older Mac sends no count")
         XCTAssertNil(HandoffsCopy.watchingCount(nil))
-        XCTAssertEqual(Demo.make(.armed)?.status.armed, 2, "the demo's count matches its two watches")
+        XCTAssertEqual(Demo.make(.armed)?.status.watching, 2, "the demo's count matches its two watches")
     }
 
     func testTheWordsHaveNoEmDash() throws {
         for line in [HandoffsCopy.watchingCount(2)!, HandoffsCopy.stop, HandoffsCopy.watchingUnnamed, HandoffsCopy.notStopped]
-            + (try view(Self.view).armed.map(HandoffsCopy.watching)) {
+            + (try view(Self.view).watching.map(HandoffsCopy.watching)) {
             XCTAssertFalse(line.contains("\u{2014}"), line)
         }
     }

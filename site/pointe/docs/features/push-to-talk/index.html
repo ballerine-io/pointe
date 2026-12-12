@@ -122,7 +122,7 @@
 <p class="dx-nav-h">Contributing</p>
 <ul>
 <li><a href="../../contributing/">Contributing</a></li>
-<li><a href="../../releasing/">Releasing</a></li>
+<li><a href="../../releases/">How releases are made</a></li>
 <li><a href="../../security/">Security</a></li>
 <li><a href="../../security/bypasses/">38 ways to trick a spoken yes</a></li>
 </ul>
@@ -315,7 +315,7 @@ Store build (<code>apps/ios/release.sh</code>) and the Simulator always have it.
 <p><strong>Approving is unchanged.</strong> Nothing on this path approves a request: it dials, sets the mode, opens and closes the
 press, and hangs up (<code>tests/test_widget.py</code> holds the code to that). Approve still needs Face ID; a spoken yes still
 passes every rule of the voice lock and the read-back.</p>
-<p><strong>Why it opens the app.</strong> 1.24.0 recorded from the background (an audio recording intent under a Live Activity),
+<p><strong>Why it opens the app.</strong> An earlier build recorded from the background (an audio recording intent under a Live Activity),
 without opening Pointe. In use it was not good enough: the first press waited for iOS to launch the app in the
 background with nothing on screen (about 9 s in the simulator before the app's first request), Send lived in the Dynamic
 Island or on the Lock Screen, Live Activities had to be allowed first, and a locked phone needed the voice lock on

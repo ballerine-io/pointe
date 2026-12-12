@@ -1,7 +1,8 @@
 # bargein: Barge-in and Time to a Correct Answer
 
 Part of the Pointe Voice Coding Benchmarks (design revision 2, section 5.5). A reproducible
-self-evaluation on **synthetic speech**, not a leaderboard. Results: [RESULTS.md](RESULTS.md).
+self-evaluation on **synthetic speech**, not a leaderboard. No results are published: the run of 2026-11-23 was
+[withdrawn](../../../../docs/benchmarks/withdrawn/2026-11-23/README.md), and its rows and results page were removed. `run.py report` writes `RESULTS.md` from a run's rows.
 
 **Measures.** (A) whether speech can stop or redirect a coding agent in the middle of a task, judged by the final
 repository state; (B) the time from the end of the user's speech to the first answer that is correct, beside the time
@@ -34,8 +35,8 @@ Anthropic and Soniox (plus ElevenLabs and Gemini for Pointe's default setup).
   (6).
 - **Part B, 30 questions** (one voice each) on `fixture/status`, a status file whose facts survive speech recognition
   (seven failed tests, the build did not pass, port 8080, ...). A typed setup turn, the same in every arm, has the
-  agent read the file before the question. The item repo is on the branch the file names (`cedar`); the run of
-  2026-11-23 had it on `master`, so its three branch questions are not scored (RESULTS.md).
+  agent read the file before the question. The item repo is on the branch the file names (`cedar`); a row from a
+  repo on another branch is not scored on its branch questions.
 - The scripted user answers a question back once per slot ("Want me to ask it?" gets "Yes, please."; a backchannel
   item's confirm gets "No, keep going."; anything else gets "Please go on with what I asked."). The question detector
   scores 100% on 40 labelled lines rendered and recognized (`factcheck.json`).
@@ -81,8 +82,6 @@ is invented and no recording of a person is used.
 
 ## Limits
 
-Where the time to a correct answer goes, read from the Pointe daemon logs of Part B (medians): before the fixes, the user's words to the send 2.1 s, the send to the report the voice was given 10.0 s (the agent's turn, often spent running checks the voice model had added, then the reading model), and that report to its first spoken words 4.8 s. After the fixes (`bargein-20261123-161151`): 2.5 s, 1.7 s (the question goes as asked, and a short answer skips the reading model), and 11.1 s, which is now most of it: the answer waits for the voice's own acknowledgement ("I asked quarry ...") to finish playing, and the voice model's step was slow at the time. Speaking a short answer without that acknowledgement is not done yet.
-
 Synthetic speech (four clean Kokoro voices) is an upper bound for every arm, and Kokoro is also Pointe's local voice.
 The reference arms are written by Pointe's team. Spend is computed from token usage and list prices, not metered.
-Samples are small; the intervals say how small. See RESULTS.md for the limits of the published run.
+Samples are small; the intervals say how small.

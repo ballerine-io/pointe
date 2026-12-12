@@ -1,9 +1,9 @@
 # Turn taking: when the voice may answer
 
-Feedback from live use: "the voice agent cuts me off too often, even after a very small pause, before I've
-finished a sentence." This document maps how a turn ends today, why short pauses end it, and the change: a settle time
-after every final transcript that depends on whether the sentence reads finished, a "hold" the user can ask for, and a
-Settings choice (Quick / Normal / Patient) on the page and the phone.
+Problem: the voice cut the user off too often, after a short pause and before the sentence was finished. This document
+maps how a turn ends today, why short pauses end it, and the change: a settle time after every final transcript that
+depends on whether the sentence reads finished, a "hold" the user can ask for, and a Settings choice (Quick / Normal /
+Patient) on the page and the phone.
 
 ## 1. How a turn ends today
 
@@ -55,7 +55,7 @@ sentence and 0.5 s to an unfinished one. Short answers never wait: a yes, a no o
 approval or a barge-in. While the user is voicing again (`user_started_at > user_stopped_at`) the held text waits for
 the next final and the two are joined, up to the cap, as today.
 
-Since 1.14.0 the silence is counted from when the sound ended, with ears that time their own words (Soniox): the later
+The silence is now counted from when the sound ended, with ears that time their own words (Soniox): the later
 of the last word's end and the voice detector's stop less its 0.2 s (`VAD_STOP_SECS`, the delay it is built with). It
 was counted from the detector's stamp as it came and from the arrival of the last live word, which is the network's
 lag, and the held words were checked every 0.1 s: measured on a live call, Normal took the turn 1.3 s after the last
@@ -64,7 +64,7 @@ old count. While a complete sentence settles, the model already reads it (`conve
 or done with its answer unless the turn is taken with exactly those words.
 
 Soniox's parameters stay (`-0.5`, 2500 ms): the settle sits after them, and making Soniox slower would also delay the
-live caption. From 1.14.6 the call also asks Soniox for words it holds (§3.5). `HOLD_UNFINISHED_SECS` / `HOLD_MAX_SECS` move into the levels.
+live caption. The call also asks Soniox for words it holds (§3.5). `HOLD_UNFINISHED_SECS` / `HOLD_MAX_SECS` move into the levels.
 
 ### 3.2 A wider "unfinished" check (`guards.unfinished`)
 
@@ -115,9 +115,9 @@ long a pause ends your sentence. Patient waits longer before answering; a hold (
 ahead' or 8 s of quiet." Phone: the menu's Picker "Wait before answering", same three labels, `turns.patience` via
 `savePrefs`. An older Mac without the key decodes as Normal.
 
-### 3.5 Asking Soniox for the words it holds (1.14.6)
+### 3.5 Asking Soniox for the words it holds
 
-Soniox's `stt-rt-v6` (1.14.5) keeps some whole sentences open until about 3 s after the speech, past its own
+Soniox's `stt-rt-v6` keeps some whole sentences open until about 3 s after the speech, past its own
 `max_endpoint_delay_ms`, and no turn can settle before its words are final: on the 560-clip bench the speech end to
 final transcript p90 went from 0.83 s (v5) to 2.67 s, in Hebrew past 2.5 s. Soniox's own settings could not close it:
 the delay cap is overshot by about 0.8 s at every value, and its lower-latency start (`endpoint_latency_adjustment_level`

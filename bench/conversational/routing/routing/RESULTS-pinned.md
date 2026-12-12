@@ -16,8 +16,9 @@ session both times. p02 and p03 reached the named session only after a question 
 delivery; the one miss is p02 r0 t3, a request the relevance check refused ("not what the user just asked"), not a
 routing decision. n is small (18 turns a side, 5 conversations): read it as "the call's failures no longer reproduce",
 not as a rate. A smoke run (`pinned-20261201-2012-smoke-215f`, $0.12) checked the harness first. Total $2.02.
-The after run's build also held 050afb14 (reverted in 870970de); no send in it took that path (every delivery was
-routed "brain" or "session mode").
+The after run's build also held a change reverted the same day, before 0.12.4 (a request the voice model and the
+classifier both put on another session than the conversation's went there); no send in it took that path (every
+delivery was routed "brain" or "session mode").
 
 ## p06 and p07: a word of a Claude Code title said as an ordinary noun (2026-12-02)
 

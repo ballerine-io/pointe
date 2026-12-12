@@ -17,7 +17,7 @@ from .core import sh
 
 TEAM = os.environ.get("POINTE_TEAM", "PP445E78PD")  # the team that publishes Pointe (tools/build_dmg.sh's default)
 NOTARY_PROFILE = os.environ.get("POINTE_NOTARY_PROFILE", "pointe-notary")
-WRANGLER = "wrangler@4.166.0"  # site/deploy.sh's pin
+WRANGLER = "wrangler@4.166.0"  # tools/deploy_site.sh's pin
 IPHONE = os.environ.get("POINTE_IPHONE", "")  # the maintainer's iPhone, by its device identifier, when Xcode knows several
 
 
@@ -158,7 +158,7 @@ def ci_signing() -> Probe:
     ok = not lacking and ci.protected()
     detail = (f"CI signing: environment {ci.ENVIRONMENT} holds all {len(names)} secrets, deployments from tags {ci.TAG_RULE} only" if ok
               else f"CI signing: environment {ci.ENVIRONMENT} " + (f"lacks {', '.join(lacking)}" if lacking else f"admits more than tags {ci.TAG_RULE}"))
-    return Probe("ci-signing", ok, detail, "tools/release_secrets.sh on the maintainer's Mac (docs/releasing.md, \"Where the secrets live\"); "
+    return Probe("ci-signing", ok, detail, "tools/release_secrets.sh on the maintainer's Mac; "
                  "until then this Mac signs")
 
 

@@ -23,7 +23,7 @@ WIP_MARK = "DO-NOT-" + "RELEASE"  # written split so this file does not hold the
 def ci_main(tree: Path | None = None, since: str | None = None) -> str:
     """main green on test and apps; a red main stops the line: the fix goes in before any release (CLAUDE.md). `ui` on main
     is reported, not gated: newer pushes cancel it, so it rarely finishes there, and the tag's own ui run gates the
-    promotion (docs/releasing.md, step 2). With the release worktree, a failed full-tier ui run since `since` (the last
+    promotion (the checks step). With the release worktree, a failed full-tier ui run since `since` (the last
     release) stops it too (full_ui_gate)."""
     got = github.main_state()
     head = got.pop("head")[0]
@@ -82,7 +82,7 @@ def wip(tree: Path, base: str) -> str:
     problems = []
     subjects = sh(["git", "log", "--format=%h %s", f"{base}..HEAD"], cwd=tree).stdout.splitlines()
     problems += [f"commit {s}" for s in subjects if WIP_SUBJECT.search(s.split(" ", 1)[1] if " " in s else s)]
-    marked = sh(["git", "grep", "-n", "-I", "-F", WIP_MARK, "--", ".", ":!tools/releasekit", ":!docs/releasing.md", ":!site/pointe/docs/releasing", ":!tests/test_release_tool.py"],
+    marked = sh(["git", "grep", "-n", "-I", "-F", WIP_MARK, "--", ".", ":!tools/releasekit", ":!tests/test_release_tool.py"],
                 cwd=tree, check=False).stdout.splitlines()
     problems += [f"marker {line[:120]}" for line in marked]
     if problems:

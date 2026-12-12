@@ -141,6 +141,29 @@ def test_ci_runs_the_supply_chain_gate_with_pinned_tools():
         assert "@" in tool, f"uvx {tool}: name the version"
 
 
+def test_ci_scans_the_tree_for_secrets_with_a_pinned_gitleaks():
+    """The secret scan runs on every push with the repository's allowlist (.gitleaks.toml), from a release binary of one
+    version checked against its SHA-256 (gitleaks-action needs a license for an organisation)."""
+    job = yaml.safe_load((ROOT / ".github" / "workflows" / "test.yml").read_text())["jobs"]["hygiene"]
+    step = next(s for s in job["steps"] if "gitleaks" in s.get("run", ""))
+    assert re.fullmatch(r"\d+\.\d+\.\d+", str(step["env"]["GITLEAKS_VERSION"]))
+    assert re.fullmatch(r"[0-9a-f]{64}", step["env"]["GITLEAKS_SHA256"])
+    assert "sha256sum -c" in step["run"] and "gitleaks\" dir . --config .gitleaks.toml" in step["run"]
+
+
+def test_every_download_in_a_workflow_is_checked_against_a_sha256():
+    seen = 0
+    for wf in WORKFLOWS:
+        for name, job in yaml.safe_load(wf.read_text())["jobs"].items():
+            for step in job.get("steps", []):
+                run = step.get("run", "")
+                for line in run.splitlines():
+                    if re.search(r"\b(curl|wget)\b", line) and re.search(r"https://(?!127\.0\.0\.1|localhost)", line):
+                        seen += 1
+                        assert "sha256sum -c" in run, f"{wf.name}: job {name} downloads without a SHA-256: {line.strip()[:90]}"
+    assert seen >= 1
+
+
 def test_dependabot_watches_every_ecosystem_weekly_in_groups():
     doc = yaml.safe_load((ROOT / ".github" / "dependabot.yml").read_text())
     updates = {u["package-ecosystem"]: u for u in doc["updates"]}
@@ -526,3 +549,11 @@ def test_claude_md_states_the_supply_chain_rules_and_agents_md_is_its_mirror():
     assert "## Supply chain" in claude.read_text()
     agents = ROOT / "AGENTS.md"
     assert agents.is_symlink() and os.readlink(agents) == "CLAUDE.md"
+
+
+def test_claude_md_speaks_to_any_contributor():
+    """The file ships in the public repository: it asks a maintainer, not one person, and names no one's machine."""
+    text = " ".join((ROOT / "CLAUDE.md").read_text().split())
+    assert "the owner" not in text and "this Mac" not in text and "A person is working at it" not in text
+    assert "which a maintainer sets on purpose" in text and "unless a maintainer agrees" in text
+    assert "Never touch a running Pointe or its state folder" in text

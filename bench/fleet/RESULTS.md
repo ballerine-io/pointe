@@ -1231,7 +1231,7 @@ Computed from each call's token counts at list price (`prices.json`), not metere
 | Run | Build | Why | Rows |
 |---|---|---|---|
 | fleet-20261126-145926-turns-1x4-fleet-on-r1 | `a0dcbf3146` | a smoke run of 4 turns | 4 |
-| fleet-20261126-150023-turns-1x4-fleet-on-r1 | `a0dcbf3146` | Stopped by the operator after 8 turns, when main changed under it (the fleet switch's default): it ran on 92325e9a and its rows have no fleet.on from the daemon. Run again whole on the next build. | 61 |
+| fleet-20261126-150023-turns-1x4-fleet-on-r1 | `a0dcbf3146` | Stopped by the operator after 8 turns, when main changed under it (the fleet switch's default): it ran on main of 2026-11-26 (before 0.10.0) and its rows have no fleet.on from the daemon. Run again whole on the next build. | 61 |
 | fleet-20261126-153433-turns-1x4-fleet-off-r2 | `502cd35ea5` | The network dropped during this run: 54 model calls failed to connect and the voice answered "say that again?". Its rows are kept; the run was made again with the same seed. | 61 |
 | fleet-20261126-153937-turns-1x4-fleet-off-r3 | `502cd35ea5` | The network dropped during this run: 28 model calls failed to connect and the voice answered "say that again?". Its rows are kept; the run was made again with the same seed. | 61 |
 | fleet-20261126-180318-turns-5x20-fleet-off-r1 | `502cd35ea5` | Superseded: this run stopped at its launch's spend limit of $2.00 and drove only the first part of its own shuffled order. The 5x20 fleet-off runs were made again whole, with the same seeds, on the same build. | 61 |

@@ -670,10 +670,9 @@ def build(*, calls: Path, events: list[dict], notes: dict, sessions: list[Seen],
         "stuck": _stuck(sessions, who.made, now),
         "loops": _loops(notes, _owner_lines(owner_turns or {}, now), session_names, now, closed,
                         notes_at or {}, by_live_name),
-        "watching": (watching := [{"session": who.of_id(a["session_id"]) if a.get("session_id") else
-                                   at_time(str(a.get("session")), a.get("since") or now), "since": a.get("since")}
-                                  for a in armed if isinstance(a, dict)]),
-        "armed": watching,  # the same, for apps of an older version: the feature's one name is "watch"
+        "watching": [{"session": who.of_id(a["session_id"]) if a.get("session_id") else
+                      at_time(str(a.get("session")), a.get("since") or now), "since": a.get("since")}
+                     for a in armed if isinstance(a, dict)],
         "night": night if isinstance(night, dict) and (night.get("decided") or night.get("blocked")) else None,
     }
 
@@ -808,7 +807,7 @@ def tool_text(block: dict) -> str:
 def home(block: dict) -> dict:
     """The home block's JSON, for the page and the Mac menu."""
     keys = ("since_at", "since_label", "sent", "meeting_sends", "approved", "finished", "failed", "stuck", "loops",
-            "watching", "armed", "night")
+            "watching", "night")
     return {k: block[k] for k in keys}
 
 

@@ -241,7 +241,7 @@ class StubMac:
 
     # Tell (pointe/api/handoffs.py): what is armed and proposed, each proposal's code, and the Send this to card; a test
     # may replace them. None for the card: no reply to pass on (404).
-    handoffs = {"armed": [], "proposals": [], "outcomes": [], "changed_outside": False}
+    handoffs = {"watching": [], "proposals": [], "outcomes": [], "changed_outside": False}
     handoff_codes: dict = {}
     relay_card: dict | None = None
 

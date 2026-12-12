@@ -12,3 +12,9 @@ paths = ['''^tests/''', '''^apps/PointeKit/Tests/''', '''^apps/ios/PointeTests/'
 [[allowlists]]
 description = "a 16-hex key fingerprint shown in the app's Machines screen; a fingerprint, not a key"
 regexes = ['''3f2a9c41d07be215''']
+
+[[allowlists]]
+description = "the made-up machine's key fingerprint in the app's People demo; a fingerprint, not a key"
+condition = "AND"
+paths = ['''^apps/PointeKit/Sources/PointeUI/PeopleDemo\.swift$''']
+regexes = ['''^7c1e22b04d9a6f13$''']

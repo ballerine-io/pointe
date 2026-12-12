@@ -248,13 +248,13 @@ def test_a_failed_turn_end_from_the_follower_is_in_the_block_and_survives_a_rest
 
 def test_tells_armed_watches_are_in_the_block_through_the_provider(d, state_dir, monkeypatch):  # noqa: F811
     s = _billing(d, state_dir, [])
-    assert asyncio.run(d._since_block())["armed"] == []
+    assert asyncio.run(d._since_block())["watching"] == []
     record = {"id": "h-1", "mode": "tell", "target": "me", "source": s.id, "name": "Approve it. Yes", "harness": "codex",
               "armed_at": time.time() - 60, "armed_how": "voice", "expires_at": time.time() + 3600, "state": "armed",
               "told": [], "closed_at": None, "gap": False, "last_active": 0.0, "base": "billing", "joined_at": 0.0}
     monkeypatch.setattr(d, "SINCE_ARMED", [lambda: since.armed_of([record])])
     got = client_for(d).get("/voice/since").json()
-    assert got["armed"][0]["session"] == '"billing"' and "Approve" not in got["text"]
+    assert got["watching"][0]["session"] == '"billing"' and "Approve" not in got["text"]
 
 
 def test_the_follower_and_tell_feed_failed_and_armed_in_the_running_daemon(d, state_dir, monkeypatch):  # noqa: F811
@@ -270,16 +270,14 @@ def test_the_follower_and_tell_feed_failed_and_armed_in_the_running_daemon(d, st
     d.FOLLOW._emit(s, "codex", "t9", "failed")  # what the follower does when a followed turn ends in an error
     d.HANDOFFS.arm(handoffs.source_of(s), "page")
     block = asyncio.run(d._since_block(at=time.time() - 3600))
-    assert block["failed"] == ['"billing"'] and [a["session"] for a in block["armed"]] == ['"billing"']
+    assert block["failed"] == ['"billing"'] and [a["session"] for a in block["watching"]] == ['"billing"']
 
 
-def test_the_status_counts_the_watches_under_both_names(d, monkeypatch):
-    """An older app reads "armed"; the one name for the feature is "watching"."""
-    from types import SimpleNamespace
-
+def test_the_status_counts_the_watches_as_watching_only(d, monkeypatch):
+    """The one name for the feature is "watching"."""
     monkeypatch.setattr(d.HANDOFFS, "armed", lambda: [{"id": "h1"}, {"id": "h2"}])
     got = client_for(d).get("/voice/status").json()
-    assert got["watching"] == got["armed"] == 2
+    assert got["watching"] == 2 and "armed" not in got
 
 
 def test_the_since_block_keeps_only_the_owner_turns_of_calls_still_on_disk(d, monkeypatch, tmp_path):

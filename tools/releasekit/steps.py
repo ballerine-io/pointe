@@ -1,4 +1,4 @@
-"""The release, step by step (docs/releasing.md). Each step: what `cut`/`resume` does, and what `--dry-run` does instead
+"""The release, step by step (docs/releases.md says what a release carries). Each step: what `cut`/`resume` does, and what `--dry-run` does instead
 (every check, nothing published: no push, no tag, no release, no upload, no deploy)."""
 
 from __future__ import annotations
@@ -73,7 +73,7 @@ def tree(ctx: Ctx) -> str:
     taken = github.remote_tag(ctx.tag)
     if taken and not ctx.state.fact("tagged") and not getattr(ctx.args, "adopt", False):
         raise Stop(f"{ctx.tag} already exists on github.com (at {taken[:10]}), and this clone did not make it: another run "
-                   "is cutting it (0.8.7 was tagged and published by a duplicate agent).",
+                   "is cutting it (a second release run tagged 0.8.7 and published it).",
                    "If that run is yours, resume it where it runs. To take it over here: tools/release resume --adopt")
     latest = github.latest() or {}
     ctx.state.set(base=base, previous=latest.get("tagName", highest), last_tag=highest)
@@ -637,7 +637,7 @@ def dry_promote(ctx: Ctx) -> str:
 
 
 def _mac_size(n: int) -> str:
-    return f"{n / 1_000_000:.1f} MB"  # decimal megabytes, as Finder and browsers show them (docs/releasing.md)
+    return f"{n / 1_000_000:.1f} MB"  # decimal megabytes, as Finder and browsers show them
 
 
 def apps_json(ctx: Ctx) -> str:
@@ -677,7 +677,7 @@ def dry_apps_json(ctx: Ctx) -> str:
     return f"dry run: apps.json and the hero would say {line!r}; restored"
 
 
-GENERATED_SITE = ("site/pointe/docs/", "site/pointe/roadmap/", "site/pointe/apps.json", "site/pointe/bench")
+GENERATED_SITE = ("site/pointe/docs/", "site/sitemap.xml", "site/pointe/roadmap/", "site/pointe/apps.json", "site/pointe/bench")
 
 
 NO_SITE_RECORD = "(no record of the site's last production deploy on this clone)"
@@ -701,7 +701,7 @@ def site_baseline(ctx: Ctx) -> str | None:
 def site_changes(ctx: Ctx, since: str | None) -> list[str]:
     """The site's files a person wrote that changed since production was last deployed (site_baseline), beyond what the
     tools write (the docs pages, the roadmap, the app cards, the version spans). Those need a maintainer to see a preview
-    first (docs/releasing.md). With no known baseline, they are taken as changed: in doubt, a maintainer looks."""
+    first. With no known baseline, they are taken as changed: in doubt, a maintainer looks."""
     if not since or sh(["git", "cat-file", "-e", f"{since}^{{commit}}"], cwd=ctx.tree, check=False).returncode != 0:
         return [NO_SITE_RECORD]
     changed = [f for f in sh(["git", "diff", "--name-only", f"{since}..HEAD", "--", "site/"], cwd=ctx.tree).stdout.split() if f]
@@ -734,7 +734,7 @@ def site(ctx: Ctx) -> str:
         ctx.args.site_approved = approved = False
     if (hand or held or moved) and not approved:
         if not ctx.state.fact("preview"):
-            sh(["site/deploy.sh", branch], cwd=ctx.tree, timeout=900)
+            sh(["tools/deploy_site.sh", branch], cwd=ctx.tree, timeout=900)
             ctx.state.set(preview=PREVIEW.format(branch=branch), preview_from=git(ctx, "rev-parse", "HEAD"))
         why = (f"{len(moved)} hand-written site file(s) changed on main since the approved preview: " + ", ".join(moved[:6])
                if moved else f"{len(hand)} hand-written site file(s) changed since the last production deploy ({since}): " + ", ".join(hand[:6])
@@ -747,7 +747,7 @@ def site(ctx: Ctx) -> str:
         git(ctx, "add", "ROADMAP.md", "site/pointe/roadmap")
         git(ctx, "commit", "-q", "-s", "-m", f"The roadmap's votes at {ctx.version}")
         push_to_main(ctx, git(ctx, "rev-parse", "HEAD"), "the roadmap")
-    sh(["site/deploy.sh"], cwd=ctx.tree, timeout=900)
+    sh(["tools/deploy_site.sh"], cwd=ctx.tree, timeout=900)
     ctx.state.set(site_deployed_from=git(ctx, "rev-parse", "HEAD"))
     seen = f"a maintainer's look at {ctx.state.fact('preview')}" if ctx.state.fact("preview") else "a maintainer's approval (--site-approved)"
     return "site deployed to production" + (f" ({len(hand)} hand-written page(s), after {seen})" if hand else f" (only generated changes, after {seen})" if held else " (only generated changes)")

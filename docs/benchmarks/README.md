@@ -2,7 +2,7 @@
 
 # Pointe 0.8.5, measured
 
-Four benchmarks of Pointe 0.8.5 (commit 756088c7), run on 2026-11-25 against a plain router we wrote as the baseline. Every number on this page is computed from raw rows in the repository; the rows, the commands and the manifest are linked at the end.
+Four benchmarks of Pointe 0.8.5, run on 2026-11-25 against a plain router we wrote as the baseline. Every number on this page is computed from raw rows in the repository; the rows, the commands and the manifest are linked at the end.
 
 - **A self-evaluation.** Pointe's team wrote the benchmarks, the scripted users and the baseline. Nobody outside the team has run them yet.
 - **Synthetic or recorded, per row.** Most speech is synthetic (Kokoro and OpenAI voices). Two benchmarks use recorded people: one-word yes and no answers (Speech Commands) and pauses in meetings (AMI).
@@ -122,7 +122,7 @@ Recorded people. Load median 9.4, rows over load 20 dropped: 0.
 
 ## Withdrawn
 
-The five benchmarks published here on 2026-11-23 (HLK, Spoken Identifiers, Spoken Actions, Session Routing, Barge-in) were withdrawn on 2026-11-25 after an integrity audit: they measured a Pointe build that is not public, the reruns heard different audio from the reference arms, the arms ran hours apart, and each had scorer faults (one passed tasks that never reached the agent; one scored a false "approved" as correct; one left unanswered items out of its median). The audit's fixes are in the harness, and the pages are [kept, marked withdrawn](https://github.com/ballerine-io/pointe/tree/main/docs/benchmarks/withdrawn/2026-11-23). HLK was run again for this release.
+The five benchmarks published here on 2026-11-23 (HLK, Spoken Identifiers, Spoken Actions, Session Routing, Barge-in) were withdrawn on 2026-11-25 after an integrity audit: they measured a Pointe build that is not public, the reruns heard different audio from the reference arms, the arms ran hours apart, and each had scorer faults (one passed tasks that never reached the agent; one scored a false "approved" as correct; one left unanswered items out of its median). Their pages and rows were removed: [what was withdrawn and why](https://github.com/ballerine-io/pointe/blob/main/docs/benchmarks/withdrawn/2026-11-23/README.md). HLK's harness was fixed and run again for this release.
 
 ## Raw results and how to run them
 

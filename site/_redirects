@@ -2,3 +2,6 @@
 # Reading mode became the mute button in 0.8.3: its docs page moved.
 /pointe/docs/features/reading-mode /pointe/docs/features/mute/ 301
 /pointe/docs/features/reading-mode/ /pointe/docs/features/mute/ 301
+# The releasing page became "How releases are made" (docs/releases.md).
+/pointe/docs/releasing /pointe/docs/releases/ 301
+/pointe/docs/releasing/ /pointe/docs/releases/ 301

@@ -317,8 +317,8 @@ def test_a_module_run_as_a_file_still_runs_isolated_or_not(tmp_path):
 
 
 def test_a_tracks_hook_patch_still_applies_after_the_rename(tmp_path):
-    """A change keeps its later edit to the daemon as dev/patches/<change>.patch: its import lines move
-    with the rename, so it applies to the renamed tree."""
+    """A patch file kept in the checkout, holding a later edit to the daemon: its import lines move with the
+    rename, so it still applies to the renamed tree."""
     daemon = "import os\nimport alpha\nimport beta\n\nX = 1\n"
     root = tree(tmp_path, {**BASE, "pointe/daemon.py": daemon})
     (root / "pointe/daemon.py").write_text(daemon.replace("import beta\n", "import beta\nimport latency\n"))

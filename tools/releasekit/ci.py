@@ -4,7 +4,7 @@ with the secrets of the environment "release", so a release needs nothing from t
 tools/release dispatches it once per version on the tag, with the SHA-256 of the install.sh it pinned (the runner pins
 the tag the same way and refuses a different result), and waits for each job. The workflow's token is read-only: the
 disk image comes back as an artifact, which tools/release checks before it attaches it. A missing secret, or
---local-signing, sends the step to this Mac's keychain instead (the local path, docs/releasing.md).
+--local-signing, sends the step to this Mac's keychain instead (the local path).
 """
 
 from __future__ import annotations

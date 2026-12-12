@@ -13,7 +13,7 @@ spec.loader.exec_module(site_version)
 
 
 def test_every_version_on_the_site_is_the_manifest_version():
-    assert site_version.stale() == [], "run python3 tools/site_version.py (site/deploy.sh does, before a deploy)"
+    assert site_version.stale() == [], "run python3 tools/site_version.py (tools/deploy_site.sh does, before a deploy)"
     for page in ("index.html", "pointe/index.html", "pointe/features/index.html"):
         assert site_version.SPAN.search((SITE / page).read_text()), f"{page}: its version is a <span data-version>"
 
@@ -76,7 +76,7 @@ def test_the_site_is_in_english_only():
 
 
 def test_the_deploy_script_writes_the_version_first():
-    script = (SITE / "deploy.sh").read_text()
+    script = (ROOT / "tools" / "deploy_site.sh").read_text()
     assert script.index("python3 tools/site_version.py") < script.index("exec npx")
 
 
@@ -111,3 +111,67 @@ def test_with_pointe_holds_only_the_film():
     page = (SITE / "pointe" / "index.html").read_text()
     section = page[page.index('<section id="with"'):page.index("</section>", page.index('<section id="with"'))]
     assert section.count("data-film") == 1 and "workout" not in section and 'class="beat' not in section
+
+
+def _landing() -> str:
+    return " ".join((SITE / "pointe" / "index.html").read_text().split())
+
+
+def test_the_landing_says_what_free_means_and_who_pays_whom():
+    """docs/install.md: a free Google key has a small quota and that tier may be reviewed; fully local needs a 32 GB
+    Apple-silicon Mac (docs/features/local.md). The $1 is list prices, and Pointe takes no money and no data."""
+    page = _landing()
+    cost = re.search(r'<dt class="kicker">Cost</dt><dd>(.*?)</dd>', page).group(1)
+    assert "Free on one Gemini key" not in cost
+    for said in ("One free Google key is enough to try it", "the quota is small", "Google may review what you send",
+                 "$0 with local models on a 32 GB Apple-silicon Mac"):
+        assert said in cost, said
+    for said in ("Pointe is free and MIT.", "You pay the model vendors you choose, on your own keys.",
+                 "Ballerine receives no money and no data.", "List prices read in November 2026.",
+                 "Google's pricing page says Gemini 3.8 Flash, Flash TTS and Flash-Lite TTS double in price on "
+                 "2027-01-01."):
+        assert said in page, said
+    assert "higher Gemini prices" not in page, "the rise covers three models, not every Gemini price"
+    bench = " ".join((ROOT / "docs" / "benchmarks.md").read_text().split())
+    assert "`gemini-3.8-flash` and `gemini-3.8-flash-lite-tts` double on 2027-01-01" in bench
+    voices = (ROOT / "docs" / "features" / "voices.md").read_text()
+    tts = [line for line in voices.splitlines() if line.startswith("| Gemini Flash")]
+    assert len(tts) == 2 and all("Google doubles the price on 2027-01-01" in line for line in tts), tts
+
+
+def test_the_landing_says_the_install_paths_can_differ():
+    """The Mac app installs its own version and install.sh the release pinned in it (docs/mac-app.md, install.sh); the
+    plugin installs the repository's main (docs/install.md). Neither of the first two is "the newest release"."""
+    page = _landing()
+    assert "This installs the repository's current `main`, not a release." in (ROOT / "docs" / "install.md").read_text()
+    assert "it runs the app's `install.sh` for its own version" in (ROOT / "docs" / "mac-app.md").read_text()
+    assert "bash install.sh [--yes]                   the pinned release below" in (ROOT / "install.sh").read_text()
+    assert ("The Mac app and install.sh install a release: the app its own version, install.sh the one pinned in it. "
+            "The Claude Code plugin follows the main branch, so it can be a few commits newer.") in page
+    assert "install the newest release" not in page
+
+
+def test_where_the_iphone_app_is_on_the_app_store_the_store_lag_is_said():
+    """The store build can trail Pointe on the Mac, and the app then says "Update the Pointe app" (UpdateLine.swift)."""
+    lag = "The App Store build can be older than the Mac's version. If the app says Update the Pointe app, use the"
+    assert '"Update the Pointe app: ' in (ROOT / "apps" / "PointeKit" / "Sources" / "PointeUI" / "UpdateLine.swift").read_text()
+    for page in (SITE / "pointe" / "index.html", ROOT / "docs" / "limits.md", ROOT / "docs" / "phone.md",
+                 ROOT / "docs" / "comparison.md"):
+        text = re.sub(r"<[^>]+>|\[([^\]]*)\]\([^)]*\)", r"\1", " ".join(page.read_text().split()))
+        assert lag in text and "TestFlight build" in text, page.name
+
+
+def test_the_landing_privacy_table_covers_a_linux_hub_and_google_free_tier():
+    """A hub can be Linux (docs/linux.md), and Google may review free-tier traffic (docs/install.md)."""
+    page = _landing()
+    privacy = page[page.index('<section id="privacy"'):page.index("</section>", page.index('<section id="privacy"'))]
+    assert "What leaves your computer, and where it goes." in privacy
+    assert "your Mac" not in privacy and "leaves the Mac" not in privacy
+    assert "Google may use and review" in privacy and "Use a paid key for private work." in privacy
+
+
+def test_the_landing_machines_caption_says_it_is_experimental():
+    """docs/multi-machine.md labels machines experimental; the landing's caption says the same."""
+    page = _landing()
+    head = page[page.index('<section id="machines"'):page.index("<!-- orchestra:begin")]
+    assert "Experimental: not yet tested on real networks." in head

@@ -546,7 +546,7 @@ def _bootstrap(module: ast.Module, src: _Src, path: str, text: str) -> None:
 
 
 def _patch(tree: _Tree, text: str, notes: list[str], name: str) -> str:
-    """A patch kept in the checkout (dev/patches/): each import line and pointe/-on-the-path line it adds, removes or
+    """A .patch file kept in the checkout: each import line and pointe/-on-the-path line it adds, removes or
     keeps as context, as the rename writes it, so the patch applies to the renamed tree.
     One line stays one line, so the hunks' counts hold."""
     out, target = [], None

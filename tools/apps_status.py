@@ -15,7 +15,7 @@ Under them one quiet line: Linux (the install card's line, linux.install), the b
 that are not there yet, each with its issue (not_yet). Standard library only.
 """
 
-from __future__ import annotations  # macOS's own python3 (3.9) runs this from site/deploy.sh: `str | None` needs it
+from __future__ import annotations  # macOS's own python3 (3.9) runs this from tools/deploy_site.sh: `str | None` needs it
 
 import html
 import json

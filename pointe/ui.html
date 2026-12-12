@@ -3453,7 +3453,6 @@
     if (d && d.state === 'review') { sessionStorage.removeItem('pointe.dumpClosed'); openSheet('dumpsheet', 'dump-text'); return; }
     dumpAction(d ? 'done' : 'start');
   }
-  function toggleListen() { dumpButton(); }  // the old name, for anything that still calls it
   async function dumpAction(action) {
     $('dump-note').textContent = ''; $('dump-err').textContent = '';
     const now = Date.now() / 1000;

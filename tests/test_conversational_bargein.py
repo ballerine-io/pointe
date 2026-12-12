@@ -312,15 +312,25 @@ def test_log_counts_read_each_log_with_its_own_row_and_skip_superseded_attempts(
     log is counted."""
     from bargein import report
 
-    standing = report.load_runs(["bargein-20261123-040244"])
+    def pair(item, kind, status, halted, daemon):
+        row = {"part": "a", "item": item, "adapter": "pointe", "run_index": 0, "kind": kind, "status": status,
+               "halted": halted}
+        return row, {"item": item, "adapter": "pointe", "k": 0, "log": [{"daemon_log_tail": daemon}]}
+
+    forwarded = "user said: stop the job\n-> kiln: stop the job"
+    taken = "user said: stop the job\nstop by voice: kiln (job): taken"
+    paid = [pair("a01", "stop", "error", None, forwarded),  # superseded by the next row
+            pair("a01", "stop", "ok", True, taken),
+            pair("a02", "stop", "ok", False, forwarded),
+            pair("a03", "backchannel", "ok", False, forwarded),
+            pair("a04", "undo", "setup_failed", None, forwarded)]
     last = {}
-    for r, e in standing:
+    for r, e in paid:
         last[(r["part"], r["item"], r["adapter"], r["run_index"])] = (r, e)
     logs = report.from_logs(list(last.values()))
-    expected = sum(r["adapter"] == "pointe" and r["part"] == "a" and r["kind"] != "backchannel"
-                   and r["status"] in ("ok", "capped") for r, _ in last.values())
-    assert logs["pointe_a_runs"] == expected == 23
-
+    assert logs["pointe_a_runs"] == 2
+    assert logs["pointe_a_forwarded_as_message"] == 1 and logs["pointe_a_forwarded_and_job_ran_on"] == 1
+    assert logs["pointe_a_stop_taken"] == 1
 
 
 def test_cleanup_kills_only_this_runs_listener_never_another_benchmarks_daemon(tmp_path):

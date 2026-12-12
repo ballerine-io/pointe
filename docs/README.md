@@ -51,7 +51,7 @@ Claude Code, OpenCode and Codex, and runs on your Mac with your own model keys, 
 ## Contributing
 
 - [Contributing](../CONTRIBUTING.md): development setup, the tests, the repository layout, and how to propose a change.
-- [Releasing](releasing.md): how a version is cut.
+- [How releases are made](releases.md): what a release carries, and how an install is checked.
 - [Security](../SECURITY.md): the threat model, and how to report a vulnerability.
 
 ## Why Ballerine built this

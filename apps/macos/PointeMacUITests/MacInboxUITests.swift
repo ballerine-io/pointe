@@ -41,7 +41,7 @@ final class MacInboxUITests: XCTestCase {
     }
 
     /// Two watches as the Mac sends them: `said` is Pointe's own name, already quoted; `name` is the sidebar's title.
-    private static let handoffs = #"{"armed": [{"id": "h1", "source": "s1", "name": "Fix the checkout flow", "said": "\"shop\""},"#
+    private static let handoffs = #"{"watching": [{"id": "h1", "source": "s1", "name": "Fix the checkout flow", "said": "\"shop\""},"#
         + #" {"id": "h2", "source": "s2", "name": "billing/main", "said": "\"billing\" (started 14:02)"}], "outcomes": []}"#
 
     /// The menu bar item's menu, open, and the titles of its items in order.

@@ -10,8 +10,8 @@ phone needs a private way to reach that port.
 - **[Tailscale](phone/tailscale.md):** the easiest for personal use. Works anywhere both have internet.
 - **[Twingate](phone/twingate.md):** if your company already uses it.
 
-We run no relay or server for it, so away from home you need Tailscale (or your own VPN), or a
-[relay you run yourself](relay.md) (experimental: not yet tested on real networks). The page asks "Where will you use your
+Ballerine hosts no relay or server, so away from home you need Tailscale (or your own VPN). You can run
+[your own relay](relay.md), which is experimental: not yet tested on real networks. The page asks "Where will you use your
 phone?" before it shows the code, and gives the steps for your answer. **At home, on this Wi-Fi** pairs over the Wi-Fi
 only. **Anywhere** pairs over the Wi-Fi and adds your computer's Tailscale route beside it (the computer signed in to
 Tailscale), so the phone tries the Wi-Fi first and Tailscale when the Wi-Fi does not answer (app 0.11 or newer). The app trusts the
@@ -164,7 +164,8 @@ Remote requests need HTTPS, the configured name and the pairing cookie; anything
 ## Getting the app
 
 Get the iPhone app on the [App Store](https://apps.apple.com/app/id6838678047), or build it from source with one command,
-`pointe apps ios`. The steps, the free Apple Account and what to do when a build fails:
+`pointe apps ios`. The App Store build can be older than the Mac's version. If the app says Update the Pointe app, use
+the [TestFlight](https://testflight.apple.com/join/gkRJccpc) build. The steps, the free Apple Account and what to do when a build fails:
 [The iPhone app](iphone-app.md#getting-the-app).
 
 ## Alerts with the app closed: ntfy
@@ -178,7 +179,7 @@ for a private one use your own server, Telegram or a webhook ([ntfy, Telegram an
 ## On a weak network
 
 The call is one WebSocket over TCP, so a weak cellular or VPN path shows up as delay, stalls and cut connections, not
-as lost words. Since 1.26 the phone, the page and the Mac app handle that:
+as lost words. The phone, the page and the Mac app handle that:
 
 - **A dropped connection does not end the call.** The Mac holds the call for 30 seconds after its connection drops
   without a hang-up, and the app dials again at once (then backing off to 8 seconds, with jitter). The new connection

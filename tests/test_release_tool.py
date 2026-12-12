@@ -1,4 +1,4 @@
-"""tools/release (docs/releasing.md): the rules each release-time failure taught, held in code. Nothing here reaches
+"""tools/release: the rules each release-time failure taught, held in code. Nothing here reaches
 GitHub, Apple or the site: those calls are replaced at the seam (releasekit.github, releasekit.core.sh)."""
 
 import json
@@ -98,7 +98,7 @@ def test_a_red_main_stops_the_line(monkeypatch):
 
 
 def test_a_failed_full_ui_run_since_the_last_release_stops_the_line_until_a_newer_full_run_is_green(monkeypatch):
-    """0.12.5: the nightly full ui run on 4857eb99, an ancestor of the cut, failed mac-smoke; the push runs on main (the
+    """0.12.5: the nightly full ui run of 2026-12-02, on an ancestor of the cut, failed mac-smoke; the push runs on main (the
     fast tier, which skips mac-smoke) were green, so the cut went ahead and the tag's own ui run failed the same way."""
     def full(sha, at, conclusion, smoke="success", event="schedule", ref="main"):
         r = run("ui", conclusion=conclusion, sha=sha, ref=ref, event=event, at=at)
@@ -233,7 +233,7 @@ def test_the_site_waits_for_the_owner_when_hand_written_pages_changed_since_its_
     deploys = []
     real_sh = steps.sh
     monkeypatch.setattr(steps, "sh", lambda cmd, *a, **k: deploys.append(cmd[1:]) or subprocess.CompletedProcess(cmd, 0, "", "")
-                        if cmd[0] in ("site/deploy.sh", "python3") else real_sh(cmd, *a, **k))
+                        if cmd[0] in ("tools/deploy_site.sh", "python3") else real_sh(cmd, *a, **k))
     monkeypatch.setattr(steps, "fetch", lambda ctx: None)
     monkeypatch.setattr(steps.creds, "wrangler", lambda: steps.creds.Probe("wrangler", True, "signed in"))
 
@@ -277,7 +277,7 @@ def test_hold_site_and_suite_from_ci_are_kept_for_resume_and_a_held_site_waits_w
     deploys = []
     real_sh = steps.sh
     monkeypatch.setattr(steps, "sh", lambda cmd, *a, **k: deploys.append(cmd[1:]) or subprocess.CompletedProcess(cmd, 0, "", "")
-                        if cmd[0] in ("site/deploy.sh", "python3") else real_sh(cmd, *a, **k))
+                        if cmd[0] in ("tools/deploy_site.sh", "python3") else real_sh(cmd, *a, **k))
     monkeypatch.setattr(steps, "fetch", lambda ctx: None)
     monkeypatch.setattr(steps.creds, "wrangler", lambda: steps.creds.Probe("wrangler", True, "signed in"))
     assert steps.site_changes(later, steps.site_baseline(later)) == []
@@ -318,7 +318,7 @@ def test_never_latest_before_the_disk_image_and_never_with_draft_notes(tmp_path,
 
 
 def test_a_release_found_latest_without_its_image_is_set_back(tmp_path, monkeypatch):
-    """0.8.7: a duplicate agent published it Latest with the tarball only; releases/latest/download/Pointe.dmg was a 404."""
+    """0.8.7: a second release run published it Latest with the tarball only; releases/latest/download/Pointe.dmg was a 404."""
     ctx = ctx_for(tmp_path)
     ctx.state.set(previous="v9.9.8", notes=str(tmp_path / "n.md"))
     (ctx.tree / "dist").mkdir(parents=True)
@@ -344,7 +344,7 @@ def test_a_tag_someone_else_pushed_elsewhere_is_never_moved(tmp_path, monkeypatc
 def test_an_approval_the_release_waits_for_is_asked_of_a_maintainer():
     """What the release tool and the release and contributing docs wait for is a maintainer's yes: each place that asks
     for one says so, and none says "the owner's yes"."""
-    asks = {"tools/release": 1, "tools/releasekit/steps.py": 3, "tools/releasekit/asc.py": 1, "docs/releasing.md": 2,
+    asks = {"tools/release": 1, "tools/releasekit/steps.py": 3, "tools/releasekit/asc.py": 1, "docs/releases.md": 0,
             "CONTRIBUTING.md": 1, "CLAUDE.md": 1, "docs/security/supply-chain.md": 1,
             "docs/security/dependencies-allowlist.txt": 1}
     for name, n in asks.items():
@@ -358,10 +358,19 @@ def test_an_approval_the_release_waits_for_is_asked_of_a_maintainer():
 def test_the_release_material_names_who_acts_as_a_maintainer():
     """Every instruction the release tool prints, and the release doc, says a maintainer does it, on the maintainer's
     Mac or iPhone: the word "owner" is not in them."""
-    files = [ROOT / "tools" / "release", ROOT / "tools" / "release_secrets.sh", ROOT / "docs" / "releasing.md",
+    files = [ROOT / "tools" / "release", ROOT / "tools" / "release_secrets.sh", ROOT / "tools" / "deploy_site.sh",
+             ROOT / "docs" / "releases.md",
              *sorted((ROOT / "tools" / "releasekit").glob("*.py"))]
     said = [f"{p.relative_to(ROOT)}:{n}" for p in files for n, line in enumerate(p.read_text().splitlines(), 1)
             if re.search(r"\bowner", line, re.I)]
+    assert not said, said
+
+
+def test_the_release_material_speaks_of_runs_not_agents():
+    """Two release runs of one version are runs: the tool's messages and docstrings name no agent."""
+    files = [ROOT / "tools" / "release", *sorted((ROOT / "tools" / "releasekit").glob("*.py"))]
+    said = [f"{p.relative_to(ROOT)}:{n}" for p in files for n, line in enumerate(p.read_text().splitlines(), 1)
+            if re.search(r"\bagent", line, re.I) and "User-Agent" not in line]
     assert not said, said
 
 # ---------- resuming ----------
@@ -534,7 +543,7 @@ def test_an_iphone_left_out_of_a_run_is_pending_not_done(tmp_path):
 # ---------- the order of the steps ----------
 
 def test_nothing_is_published_before_every_check_and_a_dry_run_publishes_nothing():
-    """docs/releasing.md: the version commit waits for every preflight check; Latest waits for the downloads checked
+    """The version commit waits for every preflight check; Latest waits for the downloads checked
     anonymously, the disk image's notarization, both installs and the tag's ui run; and from the push on, every step
     has a dry version (a step without one runs its real action in a dry run, core.Step.dry). Only the checks and the
     local version commit run as themselves."""
@@ -580,7 +589,7 @@ def _published(monkeypatch, digests: dict[str, str], listed: dict[str, str] | No
     ("listed", "GitHub lists"),
 ])
 def test_the_anonymous_download_check_refuses_any_file_that_is_not_the_one_built(tmp_path, monkeypatch, case, why):
-    """docs/releasing.md, verify.assets: the tarball a stranger downloads is the one the tag builds and install.sh pins,
+    """verify.assets: the tarball a stranger downloads is the one the tag builds and install.sh pins,
     Pointe.dmg is the versioned image, and each file matches what GitHub lists for it. 0.8.2's Pointe.dmg held the
     previous app."""
     ctx = ctx_for(tmp_path)

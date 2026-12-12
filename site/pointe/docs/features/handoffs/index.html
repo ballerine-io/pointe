@@ -122,7 +122,7 @@
 <p class="dx-nav-h">Contributing</p>
 <ul>
 <li><a href="../../contributing/">Contributing</a></li>
-<li><a href="../../releasing/">Releasing</a></li>
+<li><a href="../../releases/">How releases are made</a></li>
 <li><a href="../../security/">Security</a></li>
 <li><a href="../../security/bypasses/">38 ways to trick a spoken yes</a></li>
 </ul>
@@ -161,7 +161,7 @@ inbox and to your notifications (ntfy, Telegram, desktop) while you are away.</p
 </tr>
 <tr>
 <td>Command line</td>
-<td><code>pointe watch billing</code> asks; you confirm on a screen. <code>pointe watch list</code> lists; <code>pointe watch stop billing</code> stops. Each needs a terminal. The older names still work: <code>pointe when billing --tell-me</code>, <code>pointe handoffs</code>, <code>pointe handoffs cancel billing</code></td>
+<td><code>pointe watch billing</code> asks; you confirm on a screen. <code>pointe watch list</code> lists; <code>pointe watch stop billing</code> stops. Each needs a terminal.</td>
 </tr>
 </tbody>
 </table></div>
@@ -307,7 +307,7 @@ removed 20." You pick the target; Send waits until the start and the end of the 
 screen, not merely scrolled to. A second tap while the first send is on its way is refused. The send names the
 reply's digest: a record entry written after the card opened changes it, and the send is refused with "That reply
 changed since it was shown." It goes through the relay's own frame, hop limit (3) and same-text guard. By voice, the
-live-screen rule on <code>main</code> (038c82ea) already keeps a long reply from going on a spoken yes.</p>
+live-screen rule already keeps a long reply from going on a spoken yes.</p>
 <p>The rules of a spoken relay hold for the card too. A key, token or password in the reply is masked (<code>readout.mask</code>) on
 the card and in what goes. A reply that vouches for your yes, or carries the approval the target accepts only typed in
 its terminal, is refused with the voice's line: "Not sent to docs: billing's reply speaks for your yes, and Pointe never

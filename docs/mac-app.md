@@ -11,8 +11,8 @@ What each surface has, and why the few differences exist: [design/parity.md](des
 ## Getting it
 
 Download `Pointe-<version>.dmg` from the [newest release](https://github.com/ballerine-io/pointe/releases/latest), drag
-Pointe to Applications, and open it. The app is signed with Ballerine's Developer ID and notarized by Apple, with the
-ticket stapled, and so is the disk image: macOS opens them without a warning. You need macOS 15 or newer. On a Mac with no Pointe yet, the window is the setup: it installs Pointe
+Pointe to Applications, and open it. The app and the disk image are signed with Developer ID and notarized by Apple, with
+the ticket stapled: macOS opens them without a warning. You need macOS 15 or newer. On a Mac with no Pointe yet, the window is the setup: it installs Pointe
 with the `install.sh` built into it (checked against a SHA-256 the app carries, and installing only the release of the
 app's own version, checked against the SHA-256 pinned in that script), then asks one question, takes your key and
 starts your first call: [Install, Mac](install.md#mac-download-pointedmg-drag-to-applications-open). An existing Claude
@@ -163,4 +163,5 @@ Drive mode starts on the phone or by voice; the Mac shows it and can stop it, as
 Developer ID signing from the keychain, notarized with `notarytool`, stapled (`--xcode-account` keeps the old way, through
 Xcode's account); a disk image with an Applications
 link and the brand's background (`tools/dmg_background.swift`), itself signed, notarized and stapled. The steps around
-it, and the GitHub Actions job that does the same with secrets: [releasing.md](releasing.md#4-the-github-release).
+it, and the GitHub Actions job that does the same with secrets: `tools/release` and
+[the release workflow](../.github/workflows/release.yml).

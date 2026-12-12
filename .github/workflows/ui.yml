@@ -2,7 +2,7 @@ name: ui
 # The tests that put windows on a screen: the iPhone app's UI tests in the Simulator, the Mac smoke (the Accessibility
 # API) and the Mac app's XCUITests. They take the keyboard and the pointer, so on a person's Mac they refuse to start
 # (tools/ui_guard.py); here nobody is at the screen. Each job uploads its screenshots: a release takes them from the run
-# on its version commit (docs/releasing.md), never from a Mac somebody works at. They run when apps/ or this workflow
+# on its version commit (tools/release), never from a Mac somebody works at. They run when apps/ or this workflow
 # changes, and on a tag push whatever changed (GitHub does not evaluate path filters on tags).
 #
 # Two tiers (CONTRIBUTING.md, "How to test"). A push to main or a pull request runs the fast one: the critical flows in
@@ -89,7 +89,7 @@ jobs:
           xcodebuild build-for-testing -project Pointe.xcodeproj -scheme Pointe -destination "id=$SIM" \
             -derivedDataPath "$DD" CODE_SIGNING_ALLOWED=NO -quiet
       # A first launch on a simulator still booting aborted in Call.init: AVAudioEngine's mainMixerNode waits on the
-      # simulator's audio server, which was not up yet (an RPC timeout, SIGABRT; the fast tier's first run at 3037f1a9 lost
+      # simulator's audio server, which was not up yet (an RPC timeout, SIGABRT; the fast tier's first run, on 2026-12-01, lost
       # its first two tests so). The full boot, then one launch of the app that is thrown away, before any test.
       - name: The simulator booted, and its audio up
         run: |

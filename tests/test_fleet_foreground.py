@@ -1,7 +1,6 @@
 """The fleet tier a session is in by an event (scale.py) was called "focus". With the arbiter, the user's Focus
 (memory.focus_links) decides what is said, and the model would read both words in one call: list_sessions' state
-"focus" and "outside your focus". So from the switch-over the tier is "foreground" (dev/patches/fleet-foreground.patch,
-applied with dev/patches/arbiter.patch). Before it, these are skipped. Names are invented.
+"focus" and "outside your focus". So the tier is "foreground". Names are invented.
 
 uv run pytest -q tests/test_fleet_foreground.py
 """
@@ -21,8 +20,6 @@ from test_orchestrator import d  # noqa: E402,F401  (d is the daemon fixture)
 
 @pytest.fixture
 def switched(d):  # noqa: F811
-    if not hasattr(d, "_arbiter_item"):
-        pytest.skip("the switch-over patches are not applied to this tree (dev/patches)")
     return d
 
 

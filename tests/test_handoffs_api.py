@@ -78,19 +78,19 @@ def token(client):
 
 def test_a_screen_arms_at_once(client, world):
     got = page(client).post("/voice/handoffs/tell", json={"session": "billing"})
-    assert got.status_code == 200 and got.json()["kind"] == "armed"
+    assert got.status_code == 200 and got.json()["kind"] == "watching"
     assert world.store.watched() == {"s-billing"} and world.changes == 1
     assert world.store.armed()[0]["armed_how"] == "page"
 
 
 def test_the_token_alone_only_proposes(client, world):
-    """An agent's shell runs `pointe when billing --tell-me`, or `curl` with the daemon's token: nothing is armed."""
+    """An agent's shell runs `pointe watch billing`, or `curl` with the daemon's token: nothing is armed."""
     got = token(client).post("/voice/handoffs/tell", json={"session": "billing"})
     assert got.status_code == 200 and got.json()["kind"] == "proposed"
     assert got.json()["say"] == 'A command line asked me to watch "billing". Confirm it on Pointe\'s page.'
     assert world.store.watched() == set() and world.changes == 0
     view = client.get("/voice/handoffs").json()
-    assert [p["name"] for p in view["proposals"]] == ["billing"] and view["armed"] == []
+    assert [p["name"] for p in view["proposals"]] == ["billing"] and view["watching"] == []
 
 
 def test_the_token_cannot_read_the_codes_or_confirm(client, world):
@@ -109,7 +109,7 @@ def test_a_screen_confirms_a_proposal_only_with_its_code(client, world):
     assert client.post("/voice/handoffs/confirm", json={"id": pid}).status_code == 403
     assert client.post("/voice/handoffs/confirm", json={"id": pid, "code": "guess"}).status_code == 403
     got = client.post("/voice/handoffs/confirm", json={"id": pid, "code": codes[pid]})
-    assert got.status_code == 200 and got.json()["kind"] == "armed"
+    assert got.status_code == 200 and got.json()["kind"] == "watching"
     assert world.store.watched() == {"s-billing"} and world.store.armed()[0]["armed_how"] == "page"
     assert client.post("/voice/handoffs/confirm", json={"id": pid, "code": codes[pid]}).status_code == 403  # used once
 
@@ -203,7 +203,7 @@ def test_the_phone_confirms_a_watch_a_voice_proposed_with_the_pages_request(clie
     assert status == 200 and set(codes) == {by_voice}
     assert _over_tls(app, "/voice/handoffs/confirm", "POST", {"id": by_voice, "code": "guess"}, phone=True)[0] == 403
     status, got = _over_tls(app, "/voice/handoffs/confirm", "POST", {"id": by_voice, "code": codes[by_voice]}, phone=True)
-    assert status == 200 and got["kind"] == "armed"
+    assert status == 200 and got["kind"] == "watching"
     assert world.store.watched() == {"s-billing"} and world.store.armed()[0]["armed_how"] == "phone"
     cli_code = world.store.codes()[by_cli]
     assert _over_tls(app, "/voice/handoffs/confirm", "POST", {"id": by_cli, "code": cli_code}, phone=True)[0] == 403
@@ -335,7 +335,7 @@ def test_the_card_takes_session_ids(client, world):
     card = page(client).get("/voice/relay/card", params={"source": "s-billing"}).json()
     got = client.post("/voice/relay/send", json={"source": "s-billing", "target": "s-docs", "digest": card["digest"]})
     assert got.status_code == 200 and world.relayed[0][:2] == ("s-billing", "s-docs")
-    assert page(client).post("/voice/handoffs/tell", json={"id": "s-docs"}).json()["kind"] == "armed"
+    assert page(client).post("/voice/handoffs/tell", json={"id": "s-docs"}).json()["kind"] == "watching"
     assert world.store.watched() == {"s-docs"}
 
 

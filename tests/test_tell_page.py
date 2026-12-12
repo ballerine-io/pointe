@@ -60,10 +60,10 @@ def status() -> dict:
     return s
 
 
-HANDOFFS = {"armed": [{"id": "h-3", "source": "s-shop", "name": "shop", "harness": "codex", "armed_at": NOW - 1800,
-                       "armed_how": "voice", "expires_at": NOW - 1800 + 12 * 3600},
-                      {"id": "h-4", "source": "s-web", "name": "web", "harness": "claude-code", "armed_at": NOW - 300,
-                       "armed_how": "page", "expires_at": NOW - 300 + 12 * 3600}],
+HANDOFFS = {"watching": [{"id": "h-3", "source": "s-shop", "name": "shop", "harness": "codex", "since": NOW - 1800,
+                          "how": "voice", "expires_at": NOW - 1800 + 12 * 3600},
+                         {"id": "h-4", "source": "s-web", "name": "web", "harness": "claude-code", "since": NOW - 300,
+                          "how": "page", "expires_at": NOW - 300 + 12 * 3600}],
             "proposals": [{"id": "p-1", "source": "s-docs", "name": "docs", "harness": "claude-code", "at": NOW - 30, "by": "cli"}],
             "outcomes": [], "changed_outside": False}
 
@@ -324,8 +324,8 @@ def test_a_watch_is_on_its_working_row_and_only_the_rest_are_under_watching():
     A working session's watch is now on its Working row ("Watching", with Stop watching); a section named Watching
     lists only the watches on sessions that are not working. "Armed" is said nowhere."""
     def setup(stub):
-        stub.handoffs["armed"].append({"id": "h-5", "source": "s-billing", "name": "billing", "harness": "claude-code",
-                                       "armed_at": NOW - 60, "armed_how": "page", "expires_at": NOW - 60 + 12 * 3600})
+        stub.handoffs["watching"].append({"id": "h-5", "source": "s-billing", "name": "billing", "harness": "claude-code",
+                                          "since": NOW - 60, "how": "page", "expires_at": NOW - 60 + 12 * 3600})
 
     async def act(page, stub):
         await until(page, "!!document.getElementById('ho-stop-h-5')")
@@ -392,7 +392,7 @@ def test_a_name_with_markup_is_text():
     def evil(stub):
         stub.status["sessions"][0]["name"] = stub.status["attention"][0]["session"] = EVIL
         stub.status["attention"][1]["tell"]["name"] = EVIL  # a source that left: its card goes by the name in the entry
-        stub.handoffs = {**HANDOFFS, "armed": [{**HANDOFFS["armed"][0], "name": EVIL}, HANDOFFS["armed"][1]]}
+        stub.handoffs = {**HANDOFFS, "watching": [{**HANDOFFS["watching"][0], "name": EVIL}, HANDOFFS["watching"][1]]}
 
     async def act(page, stub):
         return {"title": await page.eval("document.title"), "imgs": await page.eval("document.querySelectorAll('#inbox img').length")}
@@ -423,7 +423,7 @@ def _one_folder(stub):
                                  "text": '"shop" (started 14:02) finished.',
                                  "tell": {"end": "done", "handoff": "h-1", "source": "sA", "name": "Fix login", "gate": "send",
                                           "line": '"Fix login" finished.'}}]
-    stub.handoffs = {**HANDOFFS, "armed": [], "proposals": []}
+    stub.handoffs = {**HANDOFFS, "watching": [], "proposals": []}
     stub.relay_card = {**stub.relay_card, "source": "Fix login", "source_id": "sA"}
 
 
@@ -542,7 +542,7 @@ def test_screenshots(size, look):
             {"id": "tell:set-aside", "kind": "agent_reply", "session": "", "title": "Watches set aside",
              "body": handoffs_words("set_aside"), "text": "", "approvable": False, "at": None, "quiet": True,
              "tell": {"end": "set_aside", "handoff": "", "source": "", "name": ""}})
-        stub.handoffs = {**HANDOFFS, "armed": [], "proposals": []}
+        stub.handoffs = {**HANDOFFS, "watching": [], "proposals": []}
 
     asyncio.run(_home(size=size, look=look, stub_setup=ends, ready=4, shot="what-pointe-saw"))
 
@@ -615,7 +615,7 @@ def test_a_failed_close_arm_or_memory_load_says_why_in_words_never_the_browsers(
 SINCE = {"since_label": "yesterday 18:00", "sent": [{"to": ["billing"], "words": "check the migration"}],
          "approved": [], "finished": ["billing"], "failed": [], "stuck": [],
          "loops": [{"id": "l1", "label": "check the migration", "session": "billing", "by": "Dana", "said": True}],
-         "armed": [{"session": "web"}]}
+         "watching": [{"session": "web"}]}
 
 
 def test_since_says_what_it_holds_names_the_loops_and_leaves_the_watches_to_the_home():

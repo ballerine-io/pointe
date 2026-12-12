@@ -1,6 +1,6 @@
-"""After the switch-over (dev/patches/arbiter.patch), through the real daemon: what waits to be said keeps its kind and its
-session's facts wherever it waits, and nothing memory does can stop the spoken updates. Skipped before the
-switch-over; run on the patched copy by tests/test_arbiter_hook.py. Names are invented.
+"""Through the real daemon (the daemon marks each text where it is made, daemon._arbiter_item): what waits to be said
+keeps its kind and its session's facts wherever it waits, and nothing memory does can stop the spoken updates. Names
+are invented.
 
 uv run pytest -q tests/test_arbiter_daemon.py
 """
@@ -23,8 +23,6 @@ REPORT = "[{} finished its turn, not the active session] Say one short line, sta
 
 @pytest.fixture
 def switched(d, monkeypatch):  # noqa: F811
-    if not hasattr(d, "_arbiter_item"):
-        pytest.skip("the switch-over patch is not applied to this tree (dev/patches/arbiter.patch)")
     monkeypatch.setattr(d, "_floor_blocked", lambda **k: None)
     monkeypatch.setattr(d, "_question_out", lambda: None)
     monkeypatch.setattr(d, "REPLY_WAIT_SECS", 0.0)

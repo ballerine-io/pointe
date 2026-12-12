@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Pointe.dmg, in one command: the Mac app archived, signed with Developer ID, notarized and stapled; a disk image with the
 # app, an Applications link and the brand's background; the image signed, notarized and stapled too. Built-in tools only
-# (xcodebuild, hdiutil, codesign, notarytool, stapler, Finder for the window's layout). docs/releasing.md, step 4.
+# (xcodebuild, hdiutil, codesign, notarytool, stapler, Finder for the window's layout). tools/release runs it.
 #
 #   tools/build_dmg.sh            dist/Pointe-<version>.dmg and its .sha256, for the version in .claude-plugin/plugin.json
 #   tools/build_dmg.sh --upload   then attach both to the GitHub Release v<version> (gh), and the same image as
@@ -49,7 +49,7 @@ VERSION="$(sed -n 's/.*"version": *"\([^"]*\)".*/\1/p' "$ROOT/.claude-plugin/plu
 APP_VERSION="$(sed -n 's/^VERSION, BUILD = "\([^"]*\)".*/\1/p' "$ROOT/apps/macos/tools/make_project.py")"
 PINNED="$(sed -n 's/^POINTE_VERSION="\([^"]*\)".*/\1/p' "$ROOT/install.sh")"
 PINNED_SHA="$(sed -n 's/^POINTE_SHA256="\([^"]*\)".*/\1/p' "$ROOT/install.sh")"
-[ "$APP_VERSION" = "$VERSION" ] || die "the Mac app is $APP_VERSION and the manifest $VERSION: bump them together (docs/releasing.md)"
+[ "$APP_VERSION" = "$VERSION" ] || die "the Mac app is $APP_VERSION and the manifest $VERSION: bump them together (tools/releasekit/bump.py)"
 [ "$PINNED" = "$VERSION" ] && [ ${#PINNED_SHA} = 64 ] \
   || die "install.sh pins ${PINNED:-nothing}, not $VERSION with its SHA-256: the app would install nothing. Publish the release, then tools/release_tarball.py pin v$VERSION"
 DMG="$ROOT/dist/Pointe-$VERSION.dmg"

@@ -1,4 +1,5 @@
-"""Write the documentation pages of the site, site/pointe/docs/, from the Markdown in docs/ (and three root files).
+"""Write the documentation pages of the site, site/pointe/docs/, from the Markdown in docs/ (and three root files), and
+the site's sitemap, site/sitemap.xml: the hub, Pointe's pages and every docs page.
 
     uv run --locked python tools/build_docs.py           write them
     uv run --locked python tools/build_docs.py --check   exit 1 if any page is not what this would write, or is extra
@@ -29,7 +30,9 @@ ROOT = Path(__file__).resolve().parents[1]
 SITE = ROOT / "site" / "pointe"
 OUT = SITE / "docs"
 GITHUB = "https://github.com/ballerine-io/pointe"
-ORIGIN = "https://eng.ballerine.com/pointe/"
+HOST = "https://eng.ballerine.com/"
+ORIGIN = HOST + "pointe/"
+SITEMAP = ROOT / "site" / "sitemap.xml"
 
 def _features() -> list[str]:
     """The features index, then each feature page in the order the index lists it, then any page it does not list."""
@@ -50,7 +53,7 @@ NAV = [
     ("Models and setups", ["models.md", "setups.md", "benchmarks.md"]),
     ("Architecture", ["architecture.md", "how-it-works.md", "harnesses.md", "multi-machine.md", "fleets.md", "cloud-sessions.md"]),
     ("Features", FEATURES),
-    ("Contributing", ["/CONTRIBUTING.md", "releasing.md", "/SECURITY.md", "security/bypasses.md"]),
+    ("Contributing", ["/CONTRIBUTING.md", "releases.md", "/SECURITY.md", "security/bypasses.md"]),
 ]
 # Docs with a page of their own elsewhere on the site.
 ELSEWHERE = {"docs/benchmarks/README.md": "benchmarks/", "docs/benchmarks/hlk.md": "benchmarks/hlk/"}
@@ -329,7 +332,7 @@ TEMPLATE = """<!doctype html>
 
 
 def build() -> dict[Path, bytes]:
-    """Every file under site/pointe/docs, by path, as this would write it."""
+    """Every file under site/pointe/docs, and the sitemap, by path, as this would write it."""
     rendered = {path: Page(path) for path in pages()}
     order = [rendered[path] for path in pages()]
     files: dict[Path, bytes] = {}
@@ -344,7 +347,20 @@ def build() -> dict[Path, bytes]:
         files[OUT / page.dir / "index.html"] = text.encode()
         for asset in page.assets:
             files[OUT / asset_out(asset)] = (ROOT / asset).read_bytes()
+    files[SITEMAP] = sitemap(order)
     return files
+
+
+def sitemap(docs: list[Page]) -> bytes:
+    """Every page's address: the hand-written pages (each an index.html under site/, outside the docs), then the docs
+    in nav order. No dates, so the same site writes the same file."""
+    written = sorted(p.parent.relative_to(SITEMAP.parent).as_posix() for p in SITEMAP.parent.rglob("index.html")
+                     if OUT not in p.parents)
+    urls = [HOST + ("" if d == "." else d + "/") for d in written]
+    urls += [ORIGIN + "docs/" + (page.dir + "/" if page.dir else "") for page in docs]
+    body = "".join(f"  <url><loc>{html.escape(url)}</loc></url>\n" for url in urls)
+    return ('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
+            + body + "</urlset>\n").encode()
 
 
 def main(argv: list[str]) -> int:
@@ -371,7 +387,7 @@ def main(argv: list[str]) -> int:
         p.parent.mkdir(parents=True, exist_ok=True)
         if not p.exists() or p.read_bytes() != data:
             p.write_bytes(data)
-    print(f"wrote {len(files)} files under {OUT.relative_to(ROOT)}")
+    print(f"wrote {len(files) - 1} files under {OUT.relative_to(ROOT)}, and {SITEMAP.relative_to(ROOT)}")
     return 0
 
 

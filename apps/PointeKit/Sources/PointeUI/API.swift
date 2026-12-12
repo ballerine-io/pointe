@@ -119,10 +119,9 @@ struct API {
         @Tolerant var voice_lines: [VoiceLine]?  // what a voice-only control just did, and why (voice_lines.py)
         /// Memory paused: "all", or "call" for this call only (Memory.swift); nil while it runs, or from an older Mac.
         @Tolerant var memory_paused: String? = nil
-        /// How many "tell me when it's done" watches there are (Handoffs.swift): the phone's count. `watching` from a
-        /// Mac that names the feature so, `armed` (kept beside it) from an older one; nil from one before the feature.
+        /// How many "tell me when it's done" watches there are (Handoffs.swift): the phone's count; nil from a Mac
+        /// before the feature.
         @Tolerant var watching: Int? = nil
-        @Tolerant var armed: Int? = nil
         /// What a voice on the call asked Pointe to watch, with the voice lock off (Handoffs.swift `watchProposals`).
         @Tolerant var watch_proposals: [Tolerant<WatchProposal>]? = nil
         /// The running version's line from CHANGELOG.md (UpdateLine.swift); nil from an older Mac or a checkout.
@@ -1028,7 +1027,7 @@ struct API {
         try JSONDecoder().decode(Handoffs.self, from: try await checked(request("voice/handoffs")))
     }
 
-    func cancelHandoff(_ watch: Handoffs.Armed) async throws {
+    func cancelHandoff(_ watch: Handoffs.Watch) async throws {
         try await post("voice/handoffs/cancel", Handoffs.cancelBody(watch))
     }
 

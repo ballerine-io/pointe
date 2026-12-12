@@ -122,7 +122,7 @@
 <p class="dx-nav-h">Contributing</p>
 <ul>
 <li><a href="../contributing/">Contributing</a></li>
-<li><a href="../releasing/">Releasing</a></li>
+<li><a href="../releases/">How releases are made</a></li>
 <li><a href="../security/">Security</a></li>
 <li><a href="../security/bypasses/">38 ways to trick a spoken yes</a></li>
 </ul>
@@ -140,8 +140,8 @@ phone needs a private way to reach that port.</p>
 <li><strong><a href="tailscale/">Tailscale</a>:</strong> the easiest for personal use. Works anywhere both have internet.</li>
 <li><strong><a href="twingate/">Twingate</a>:</strong> if your company already uses it.</li>
 </ul>
-<p>We run no relay or server for it, so away from home you need Tailscale (or your own VPN), or a
-<a href="../relay/">relay you run yourself</a> (experimental: not yet tested on real networks). The page asks "Where will you use your
+<p>Ballerine hosts no relay or server, so away from home you need Tailscale (or your own VPN). You can run
+<a href="../relay/">your own relay</a>, which is experimental: not yet tested on real networks. The page asks "Where will you use your
 phone?" before it shows the code, and gives the steps for your answer. <strong>At home, on this Wi-Fi</strong> pairs over the Wi-Fi
 only. <strong>Anywhere</strong> pairs over the Wi-Fi and adds your computer's Tailscale route beside it (the computer signed in to
 Tailscale), so the phone tries the Wi-Fi first and Tailscale when the Wi-Fi does not answer (app 0.11 or newer). The app trusts the
@@ -365,7 +365,8 @@ so no UDP route is needed.</p>
 <p>Remote requests need HTTPS, the configured name and the pairing cookie; anything else gets 403.</p>
 <h2 id="getting-the-app">Getting the app</h2>
 <p>Get the iPhone app on the <a href="https://apps.apple.com/app/id6838678047">App Store</a>, or build it from source with one command,
-<code>pointe apps ios</code>. The steps, the free Apple Account and what to do when a build fails:
+<code>pointe apps ios</code>. The App Store build can be older than the Mac's version. If the app says Update the Pointe app, use
+the <a href="https://testflight.apple.com/join/gkRJccpc">TestFlight</a> build. The steps, the free Apple Account and what to do when a build fails:
 <a href="../iphone-app/#getting-the-app">The iPhone app</a>.</p>
 <h2 id="alerts-with-the-app-closed-ntfy">Alerts with the app closed: ntfy</h2>
 <p>The iPhone app's own alerts come while the app is alive. For a message on the phone with the app closed, or with only
@@ -375,7 +376,7 @@ long random topic on ntfy.sh (or uses your own ntfy server); subscribe to it in 
 for a private one use your own server, Telegram or a webhook (<a href="../features/alerts/#ntfy-telegram-and-webhooks">ntfy, Telegram and webhooks</a>).</p>
 <h2 id="on-a-weak-network">On a weak network</h2>
 <p>The call is one WebSocket over TCP, so a weak cellular or VPN path shows up as delay, stalls and cut connections, not
-as lost words. Since 1.26 the phone, the page and the Mac app handle that:</p>
+as lost words. The phone, the page and the Mac app handle that:</p>
 <ul>
 <li>
 <p><strong>A dropped connection does not end the call.</strong> The Mac holds the call for 30 seconds after its connection drops

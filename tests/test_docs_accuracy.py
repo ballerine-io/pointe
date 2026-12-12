@@ -126,7 +126,7 @@ def test_install_names_every_claude_code_hook_the_plugin_adds():
 
 
 def test_the_iphone_app_is_not_described_as_built_from_source_only():
-    for path in ("docs/README.md", "docs/comparison.md", "docs/releasing.md"):
+    for path in ("docs/README.md", "docs/comparison.md", "docs/releases.md"):
         text = _flat(path)
         assert "until it is in the App Store" not in text and "built from source for now" not in text, path
         assert "Until the iPhone app has a download" not in text, path
@@ -231,11 +231,27 @@ def test_the_phone_docs_lead_with_wifi_and_tailscale_and_say_there_is_no_relay()
     phone = " ".join((ROOT / "docs" / "phone.md").read_text().split())
     pick = phone[phone.index("## Which should I pick?"):]
     assert pick.index("Wi-Fi") < pick.index("Tailscale") < pick.index("Twingate")
-    assert "no relay or server" in pick[:1500] and "Tailscale (or your own VPN)" in pick[:1500] and "relay.md" in pick[:1500]
+    assert "Ballerine hosts no relay or server" in pick[:1500] and "Tailscale (or your own VPN)" in pick[:1500]
+    assert "relay.md" in pick[:1500]
     wifi = " ".join((ROOT / "docs" / "phone" / "wifi.md").read_text().split())
     assert "pointe pair tailscale --add" in wifi, "pair.add_tailnet, said where the Wi-Fi reader looks"
     readme = " ".join((ROOT / "README.md").read_text().split())
-    assert "no relay or server for it, so away from home you need Tailscale (or your own VPN)" in readme
+    assert "Ballerine hosts no relay or server, so away from home you need Tailscale (or your own VPN)" in readme
+
+
+def test_the_relay_wording_says_who_hosts_none_and_that_yours_is_experimental():
+    """"We run no relay" left open who "we" is, while a relay the person runs exists (docs/relay.md). Each page that
+    says it names Ballerine and the relay you run yourself, and "relay" means only that relay, never a send between
+    sessions."""
+    pages = [ROOT / "README.md", ROOT / "docs" / "limits.md", ROOT / "docs" / "phone.md", ROOT / "docs" / "comparison.md",
+             ROOT / "site" / "pointe" / "index.html"]
+    for page in pages:
+        text = " ".join(page.read_text().split())
+        assert "Ballerine hosts no relay or server" in text, page.name
+        assert "We run no relay" not in text and "relay or server of ours" not in text, page.name
+    multi = " ".join((ROOT / "docs" / "multi-machine.md").read_text().split())
+    assert "No relay to or from a session" not in multi
+    assert "Pointe does not yet pass a reply from a session on one machine to a session on another" in multi
 
 
 def test_the_linux_page_says_a_hub_is_kept_awake_during_a_call():
@@ -273,9 +289,83 @@ def test_install_says_where_the_plugin_and_the_python_of_a_standalone_install_li
 
 
 def test_the_install_page_names_the_image_the_readme_links_and_sends_linux_readers_on():
-    """Every release carries `Pointe.dmg` (docs/releasing.md), the name the README and the site link; the README sends
+    """Every release carries `Pointe.dmg` (docs/releases.md), the name the README and the site link; the README sends
     Linux readers here, so the page names Linux and links its page."""
     install = _flat("docs/install.md")
     assert "releases/latest/download/Pointe.dmg" in (ROOT / "README.md").read_text()
     assert "Download `Pointe.dmg`" in install and "Pointe-<version>.dmg" not in install
     assert "(linux.md)" in (ROOT / "docs" / "install.md").read_text() and "Linux" in install
+
+
+def test_the_mac_app_docs_name_no_signer():
+    """macOS shows the Developer ID's own name (Gatekeeper, `codesign -dv`), so the docs say only what is checkable:
+    Developer ID, and notarized by Apple. They match docs/limits.md."""
+    said = "The app and the disk image are signed with Developer ID and notarized by Apple"
+    for doc in ("mac-app.md", "install.md"):
+        text = " ".join((ROOT / "docs" / doc).read_text().split())
+        assert said in text, doc
+    stale = re.compile(r"signed (?:by|with) Ballerine|Ballerine's Developer ID", re.I)
+    pages = [ROOT / "README.md", *(ROOT / "docs").rglob("*.md"), *(ROOT / "site" / "pointe").rglob("*.html")]
+    found = sorted(str(p.relative_to(ROOT)) for p in pages if stale.search(" ".join(p.read_text().split())))
+    assert not found, found
+
+
+def test_the_privacy_policy_says_which_machines_the_iphone_app_contacts():
+    """The app pairs with several computers, a hub can be Linux (docs/linux.md), and a relay the person runs passes the
+    TLS session without reading it (docs/relay.md): the policy the App Store links says so, and who publishes the app."""
+    text = " ".join((ROOT / "PRIVACY.md").read_text().split())
+    assert "exactly one machine" not in text
+    app = text[text.index("## The iPhone app"):text.index("## The Mac app")]
+    for said in ("only the computers you paired it with", "a Mac or a Linux machine", "pinned to that computer's certificate",
+                 "your own relay", "cannot read"):
+        assert said in app, said
+    assert "your Mac" not in app, "the hub can be Linux: your computer"
+    assert "the personal Apple developer account of a Ballerine engineer" in text
+
+
+def test_the_privacy_policy_says_what_the_mac_app_downloads_when_it_installs_pointe():
+    """The Mac app installs and updates Pointe by running the install.sh built into it (Installer.swift), and that
+    script downloads the release from github.com, then uv and the Python packages: the policy says so."""
+    text = " ".join((ROOT / "PRIVACY.md").read_text().split())
+    mac = text[text.index("## The Mac app"):text.index("## The daemon on your computer")]
+    assert "When it installs or updates Pointe, it downloads the release from github.com" in mac
+    assert "(docs/security/egress-allowlist.txt)" in mac
+    installer = (ROOT / "apps/PointeKit/Sources/PointeMacKit/Installer.swift").read_text()
+    assert '[copy.path, "--yes", "--version", appVersion]' in installer
+    assert 'REPO="https://github.com/ballerine-io/pointe"' in (ROOT / "install.sh").read_text()
+
+
+def test_where_the_linux_key_is_kept_the_key_file_is_named_beside_the_login_keyring():
+    """Where no keyring answers, `pointe key --file` keeps the key in ~/.config/pointe/keys.env, mode 0600 (keys.py):
+    the policy and the landing page name that file, not only the login keyring."""
+    assert "~/.config/pointe/keys.env (0600)" in (ROOT / "pointe" / "keys.py").read_text()
+    for page in ("PRIVACY.md", "site/pointe/index.html"):
+        text = " ".join((ROOT / page).read_text().split())
+        assert "the login keyring or a key file only you can read" in text, page
+
+
+def test_the_release_page_names_the_tools_the_tarball_leaves_out():
+    """.gitattributes leaves the release tool, its secrets script and the recording tools out of the tarball, but the
+    other maintainers' scripts (the site deploy, the disk image, the signing) still ship in it."""
+    text = " ".join((ROOT / "docs" / "releases.md").read_text().split())
+    assert "the release tool, its secrets script and the recording tools" in text
+    assert "the maintainers' release and recording tools" not in text
+    attrs = (ROOT / ".gitattributes").read_text().splitlines()
+    for left_out in ("/tools/release", "/tools/release_secrets.sh", "/tools/demo-video/**"):
+        assert f"{left_out} export-ignore" in attrs, left_out
+    for kept in ("deploy_site.sh", "build_dmg.sh", "ci_signing.sh", "export_identity.swift"):
+        assert (ROOT / "tools" / kept).exists() and not any(line.startswith(f"/tools/{kept}") for line in attrs), kept
+
+
+PRE_RELEASE = re.compile(r"(?<![\w.])v?1\.(?:1[3-9]|2\d|30)\.\d+\b|\b(?:[Ss]ince|[Ff]rom|for) v?1\.(?:1[3-9]|2\d|30)\b")
+
+
+def test_the_docs_name_no_pre_release_version():
+    """Public versions start at 0.8; builds numbered 1.13 to 1.30 came before and were never released, so a reader
+    finds no such release. Dated review records say "a pre-release build", and the benchmark pages quote their runs."""
+    skip = ("docs/benchmarks/", "docs/security/reviews/", "docs/design/multi-machine-clients.md")
+    pages = [*(ROOT / "docs").rglob("*.md"), ROOT / "tools" / "security_review.sh"]
+    found = [f"{p.relative_to(ROOT)}:{n}: {line.strip()[:80]}" for p in pages
+             if not str(p.relative_to(ROOT)).startswith(skip)
+             for n, line in enumerate(p.read_text().splitlines(), 1) if PRE_RELEASE.search(line)]
+    assert not found, "\n".join(found)

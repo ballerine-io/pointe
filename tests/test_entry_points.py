@@ -1,7 +1,7 @@
 """The modules bin/ runs as scripts with `python -I`, which leaves the script's own folder off sys.path: each puts it
 back before its first import of another Pointe module, or the command fails before it starts.
 
-`pointe notify test` failed that way from 34ece317 on: sinks.py imported readout at the top and put its folder on the
+`pointe notify test` failed that way from 2026-12-06 on: sinks.py imported readout at the top and put its folder on the
 path only in its __main__ block, below. Nothing ran the command.
 
     uv run pytest -q tests/test_entry_points.py
