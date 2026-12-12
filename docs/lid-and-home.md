@@ -23,8 +23,9 @@ network" when it can see the cause: a Wi-Fi route while the phone is on another 
 the phone has no VPN tunnel up. It says "Mac asleep" only when the connection timed out on a route the phone can use
 from there. Anything else it says as "Your Mac is not answering", with the error and the route's fix, and no state
 ([Troubleshooting](phone.md#troubleshooting)). The page on the Mac itself says **Pointe stopped** when nothing listens,
-and "Pointe is not answering" when Pointe does not reply in time. On a Linux hub the page says computer where these
-lines say Mac ("Computer not reachable"), and `pointe open` where they name the Pointe app.
+and "Pointe is not answering" when Pointe does not reply in time. On a Linux hub, once it has heard from the hub, the
+page's connection lines say computer where they say Mac ("Computer not reachable"), and `pointe open` where they name
+the Pointe app; the state words above stay as they are.
 
 ## What a closed lid does
 
