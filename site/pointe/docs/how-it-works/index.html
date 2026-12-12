@@ -155,7 +155,15 @@
 <p><strong>Targeting:</strong> a request or a switch goes to another session only if you said its name, or said yes to a question that named
   it. Fuzzy, so "nights lantern" finds <code>river-lantern/main</code>; a full tie means it asks. Generic words like "dev" never select a session,
   and a session named after its Claude Code title ("Slack thread on Dana's offsite") needs two words of that title:
-  "ask Omer about it in Slack" names no session.</p>
+  "ask Omer about it in Slack" names no session. Small words of a title ("it", "for") count only beside another word of it,
+  and "set up a podcast session" asks for a kind of session, not the one called Podcast. A follow-up stays with the session
+  you are talking with unless you say whom it is for: a word of another session's name inside what you explain never
+  moves it, and when the voice's pick and your words disagree it asks.</p>
+</li>
+<li>
+<p><strong>Corrections:</strong> "I meant quarry", or "why did you send it there?" after a request went somewhere the voice did not aim
+  it, sends the same request to the right session. The session that got it by mistake is told to ignore it only if you
+  say yes when asked.</p>
 </li>
 <li>
 <p><strong>One yes, one delivery:</strong> nothing is sent unless you spoke since that session's last request, so reconnects never replay
