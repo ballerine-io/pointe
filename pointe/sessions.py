@@ -524,11 +524,20 @@ def _hears(word: str, spoken: str) -> bool:
     return word == spoken or word == spoken.removesuffix("'s")
 
 
+_SAID_TO = {"tell", "ask", "to", "with"}
+
+
 def sounds_like_name(utterance: str, session: Session) -> bool:
-    """A word of the utterance is close to a distinctive word of the session's name ("bluebel", "bluebell"). Only ever
-    agrees with a session the voice already chose; it never picks one."""
+    """A word close to a distinctive word of the session's name ("bluebel", "bluebell") said where a name is said to
+    whom ("tell bluebel", "switch to the bluebel one"). Only ever agrees with a session the voice already chose; it
+    never picks one, and an everyday word inside the request ("on the invoice") is no reason to skip a question."""
     words = [w for w in _name_words(session.name) if _distinctive(w) and len(w) >= 4]
-    return any(_similar(w, t) >= WORD_MATCH for w in words for t in _words(utterance) if len(t) >= 3)
+    tokens = _words(utterance)
+    for i, t in enumerate(tokens):
+        before = tokens[i - 2] if i >= 2 and tokens[i - 1] == "the" else tokens[i - 1] if i else ""
+        if len(t) >= 3 and before in _SAID_TO and any(_similar(w, t) >= WORD_MATCH for w in words):
+            return True
+    return False
 
 
 # A Latin name said in a Hebrew sentence may come back in Hebrew letters: "דבר עם הרמס" is "talk to hermes". Both are
@@ -659,6 +668,8 @@ _MOVE_HE = {"דבר", "דברי", "תדבר", "תדברי", "לדבר", "נדב�
 # "מה הרמס אמר?": the word before one of these is who said it.
 _SAID_HE = {"אמר", "אמרה", "ענה", "ענתה", "כתב", "כתבה", "אומר", "עונה", "חושב"}
 _PREPOSITIONS = {"in", "inside", "for", "on", "at"}
+# "When it passes, deploy.": the clause before the comma says when; what follows is the work, not whom it is for
+_SUBORDINATE = {"when", "if", "before", "after", "once", "until", "while", "unless", "because", "since", "as"}
 _ENDS = {",", ".", ";", ":", "!", "?", "and"}
 _CLAUSE_ENDS = {".", ";", ":", "!", "?"}
 
@@ -707,7 +718,9 @@ def _address(tokens: list[str], vocab: set[str], strong: bool = False) -> set[in
 
     for i, t in enumerate(tokens):
         if t in _TELL or t in _MOVE_HE:
-            names(i + 1)
+            end = names(i + 1)
+            if strong and t == "get" and tokens[end:end + 1] not in (["to"], [";"]):  # ";": strip_tasks took "to ..."
+                slot.difference_update(range(i + 1, end))  # "get remote to push", never "get remote access working"
         elif t in _SAID_HE and i and name(i - 1):
             slot.add(i - 1)
         elif t in _JOIN - {","} and ";" in tokens[:i] and not (strong and not _told_someone(tokens[:i], vocab)):
@@ -717,7 +730,10 @@ def _address(tokens: list[str], vocab: set[str], strong: bool = False) -> set[in
                                     or tokens[end][0] in "לש"):
                 slot.difference_update(range(i + 1, end))
         elif t in ("to", "on", "onto", "with", "ל") and i and tokens[i - 1] in _MOVE:
-            take(i + 1, _ENDS)
+            if not strong:
+                take(i + 1, _ENDS)
+            elif (end := names(i + 1)) < len(tokens) and tokens[end] not in _ENDS:
+                slot.difference_update(range(i + 1, end))  # "switch to remote", never "switch to remote debugging"
         elif t in ("to", "ל") and strong and _sends_it(tokens[max(0, i - 4):i]):
             end = names(i + 1)  # "send this to X", "תשלח את זה ל X"; not "send my notes to the client team"
             if end < len(tokens) and tokens[end] not in _ENDS:
@@ -738,12 +754,16 @@ def _address(tokens: list[str], vocab: set[str], strong: bool = False) -> set[in
             while j >= max(0, i - 3) and tokens[j] not in _ENDS:
                 slot.add(j)
                 j -= 1
-    if "," in tokens[:4] and not (strong and not all(name(j) or tokens[j] in _LEAD for j in range(tokens.index(",")))):
-        slot.update(range(tokens.index(",")))  # strong: "Security, check ...", never "On security, the old app ..."
+    comma = tokens.index(",") if "," in tokens[:4] else None
+    listed = comma is not None and (tokens[comma + 1:comma + 2] == ["and"] or name(comma + 1))
+    if comma is not None and not (strong and (listed or not all(name(j) or tokens[j] in _LEAD for j in range(comma)))):
+        # strong: "Security, check ...", never "On security, the old app ..." nor a list ("docs, test and deploy are")
+        slot.update(range(comma))
     words = [i for i, t in enumerate(tokens) if t not in _ENDS]
     if len(words) == 1 and _HEBREW.search(tokens[words[0]]):  # a name alone in Hebrew letters: "הרמס", to "which one?"
         slot.add(words[0])
-    if strong and tokens.count(",") == 1:  # "check the firewall rules, security.": said to it, at the end; not a list
+    if strong and tokens.count(",") == 1 and tokens[0] not in _SUBORDINATE:
+        # "check the firewall rules, security.": said to it, at the end; not a list, nor "when it passes, deploy."
         last = tokens.index(",")
         tail = [j for j in range(last + 1, len(tokens)) if tokens[j] not in _ENDS]
         if tail and tokens[last + 1] not in ("and", "or") and all(name(j) or tokens[j] in _LEAD for j in tail):

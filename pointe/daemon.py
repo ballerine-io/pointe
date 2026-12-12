@@ -8317,9 +8317,8 @@ def _fleet_twins(said: str, groups: list[list[Session]], sessions: list[Session]
         return groups
     on = machines_named(said, sessions)
     base = lambda x: scale.base_name(x.name, x.machine).lower()  # noqa: E731
-    # "Tell the session working on the payroll archive to ...": a description. A name only heard in one of its words
-    # ("archive" as chive), with other words beside it that are no part of that name, names nobody: the description is
-    # matched instead. A name said a little wrong and alone ("tell chiv to") is still that session.
+    # "Tell the session working on the payroll archive to ...": a description. A name heard in only one of its words,
+    # with other words beside it that are no part of that name, names nobody: the description is matched instead.
     m = _FAST_SEND.match(said.strip())
     if m and groups:
         split = lambda text: set(re.findall(r"[^\W_]+", text.lower()))  # noqa: E731

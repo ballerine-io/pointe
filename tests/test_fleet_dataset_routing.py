@@ -343,8 +343,8 @@ def test_every_turn_code_alone_decides_comes_out_by_rule(d, node, monkeypatch, s
                     assert want is not None or got["ask"], (t["id"], got)  # asked in the daemon's own words
                     checked += 1
     assert checked >= 8 * sum(t["kind"] in BY_CODE for t in rig.turns)  # each turn on eight or more paths
-    # The frozen 10x30 has one pair the daemon hears alike (two names a letter apart, on one machine): asked, by rule.
-    assert alike == (["clear_name-07"] if size == "frozen-10x30" else [])
+    # Two names a letter apart (one pair in the frozen 10x30) are no longer heard alike: a name is the whole word.
+    assert alike == []
 
 
 @pytest.mark.parametrize("size", ["5x20", BIG("10x30"), "frozen-5x20", BIG("frozen-10x30")])

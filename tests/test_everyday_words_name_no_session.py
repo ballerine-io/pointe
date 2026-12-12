@@ -154,3 +154,49 @@ def test_a_misheard_name_the_voice_recognised_still_reaches_it(d, monkeypatch): 
     open_gates(d, monkeypatch, "Tell bluebel to run the linter.")
     assert _send(d, "Run the linter.", "bluebell").get("sent_to") == ["bluebell"]
     assert [name for name, _ in sent] == ["lantern", "bluebell"]
+
+
+NOT_ADDRESSED = ["When it passes, deploy.", "Before you push, test.", "If it fails, review.", "Get the test passing.",
+                 "Get remote access working.", "Focus on test coverage.", "Go back to the deploy step.",
+                 "Switch to remote debugging.", "Docs, test and deploy are all stale, fix them."]
+
+
+@pytest.mark.parametrize("said", NOT_ADDRESSED)
+def test_a_sentence_shaped_like_an_address_but_about_the_work_never_overrides_the_voices_choice(d, monkeypatch, said):  # noqa: F811
+    sent = _sessions(d, monkeypatch)
+    open_gates(d, monkeypatch, said)
+    result = _send(d, "Do what the user described.", "billing")
+    assert [name for name, _ in sent] in ([], ["billing"]), (said, result)
+
+
+@pytest.mark.parametrize("said", NOT_ADDRESSED)
+def test_in_session_mode_a_sentence_about_the_work_never_moves_the_pin(d, monkeypatch, said):  # noqa: F811
+    sent = _pinned(d, monkeypatch)
+    open_gates(d, monkeypatch, said)
+    result = _send(d, "Do what the user described.", "billing")
+    assert "pin_moved" not in result and d.REGISTRY.active.name == "billing", (said, result)
+    assert [name for name, _ in sent] in ([], ["billing"]), (said, result)
+
+
+@pytest.mark.parametrize("said", ["Switch to remote.", "Get remote to push the branch.", "Push the branch, remote.",
+                                  "Go to the remote session."])
+def test_these_still_say_whom_it_is_for(d, monkeypatch, said):  # noqa: F811
+    sent = _sessions(d, monkeypatch)
+    open_gates(d, monkeypatch, said)
+    assert _send(d, "Push the branch.", "billing").get("sent_to") == ["remote"], said
+
+
+@pytest.mark.parametrize("brain,said", [("Voice", "The rounding is wrong on the invoice, fix it."),
+                                        ("test", "Is it still failing on the latest build?"),
+                                        ("billing", "Add a section on building from source."),
+                                        ("remote", "Please remove the old flag.")])
+def test_a_look_alike_word_does_not_confirm_the_voice_choosing_that_session(d, monkeypatch, brain, said):  # noqa: F811
+    """In a conversation with docs, the voice aims at the session the everyday word looks like: that word is no reason
+    to skip the question."""
+    sent = _sessions(d, monkeypatch)
+    open_gates(d, monkeypatch, "Tell docs to add a changelog entry.")
+    assert _send(d, "Add a changelog entry.", "docs")["sent_to"] == ["docs"]
+    time.sleep(0.02)
+    open_gates(d, monkeypatch, said)
+    result = _send(d, "Fix what the user described.", brain)
+    assert [name for name, _ in sent] in (["docs"], ["docs", "docs"]), (said, result)
