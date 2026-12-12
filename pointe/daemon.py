@@ -9769,33 +9769,68 @@ def _correction(message: str, asked: Asked) -> Session | None:
     return to if online(to) and not to.on_hold else None
 
 
-# A re-aim of the last request: "no", "not X", "I meant X", "wrong one", "send it to X instead".
-_REAIMS = {"no", "nope", "not", "wrong", "meant", "mean", "instead", "לא", "התכוונתי", "במקום"}
-# What else it may say beside the name: "it's for X", "it should be X", "send that to the X session, sorry".
-_REAIM_FILLER = {"i", "sorry", "oops", "actually", "that", "it", "this", "s", "was", "is", "be", "for", "to", "the",
-                 "session", "one", "send", "sent", "should", "have", "gone", "go", "please", "ל", "זה", "את", "תשלח",
-                 "שלח", "בשביל", "הסשן"}
+# The shapes of a re-aim, as words around the name: what may come before it, after a "no", "oh", "wait" ...
+_REAIM_LEAD = {"no", "nope", "oh", "uh", "um", "wait", "sorry", "oops", "actually", "לא", "רגע", "סליחה"}
+_REAIM_BEFORE = {(), ("i", "meant"), ("i", "mean"), ("i", "said"), ("i", "meant", "for"), ("it's", "for"),
+                 ("it", "is", "for"), ("it", "was", "for"), ("that's", "for"), ("that", "was", "for"),
+                 ("it", "should", "be"), ("it", "should", "go", "to"), ("it", "should", "have", "gone", "to"),
+                 ("send", "it", "to"), ("send", "that", "to"), ("send", "this", "to"), ("wrong", "one"),
+                 ("wrong", "session"), ("that's", "the", "wrong", "one"), ("ל",), ("התכוונתי", "ל"), ("התכוונתי",),
+                 ("זה", "בשביל"), ("תשלח", "את", "זה", "ל")}
+# ... and after it: "billing", "the billing one instead", "billing, please", "billing, not remote" (the session it went to)
+_REAIM_AFTER = {(), ("instead",), ("please",), ("במקום",)}
 _TELL_AGAIN = {"tell", "ask", "תגיד", "תבקש"}
 
 
 def _reaimed_to(text: str) -> Session | None:
-    """The one session these words re-aim the last request at: its name and nothing else ("Billing.", "send it to
-    billing"), or a re-aim with at most that request said again ("No, billing.", "Not remote, billing.", "No, ask
-    billing to delete the old migration files"). Not a question ("what did billing say?", "billing?"), nor a remark
-    ("no, billing is fine"), nor the same task for another session with nothing to say it was misplaced."""
+    """The one session these words re-aim the last request at, said in one of a re-aim's few shapes: "Billing.", "No,
+    billing.", "I meant billing, not remote.", "Not remote, billing.", "Send it to billing instead.", "It should be
+    billing.", or "No, ask billing to <the same request>". Not a question ("what did billing say?", "is it for
+    billing"), a switch ("go to billing") or a remark ("no, billing is fine", "it should not go to billing")."""
+    if "?" in text:
+        return None
     sessions = list(REGISTRY.sessions.values())
     groups = name_groups(text, sessions)
-    objects = _OBJECTS.search(text)
-    if len(groups) != 1 or len(groups[0]) != 1 or ("?" in text and not objects):
+    if len(groups) != 1 or len(groups[0]) != 1:
         return None
-    names = {w for s in sessions for w in re.findall(r"[^\W_]+", s.name.lower())}
-    rest = re.sub(r"(?<=[\u05d0-\u05ea])(?=[a-z0-9])", " ", _OBJECTS.sub(" ", text).lower())
-    said = [w for w in re.findall(r"[^\W\d_]+", rest) if w not in names]
-    if all(w in _REAIM_FILLER for w in said):
-        return groups[0][0]
+    to = groups[0][0]
+    went = next((s for s in sessions if s.name == state.last_sent[1]), None)
+    lowered = re.sub(r"(?<=[\u05d0-\u05ea])(?=[a-z0-9])", " ", text.lower().replace("\u2019", "'"))
+    tokens = re.findall(r"[^\W_]+(?:'[^\W_]+)*", lowered)
+
+    def words_of(s: Session | None) -> set[str]:
+        return {w for label, _ in sessions_module._aliases(s) for w in sessions_module._name_words(label)} if s else set()
+
+    def names(at: int, s: Session | None) -> int:
+        """Where a run of the session's name words (with "the" before and "session"/"one" after) starting at `at` ends."""
+        mine, j = words_of(s), at + (tokens[at:at + 1] == ["the"])
+        k = j
+        while k < len(tokens) and tokens[k] in mine:
+            k += 1
+        if k == j:
+            return at
+        return k + (tokens[k:k + 1] in (["session"], ["one"]))
+
+    i = 0
+    while i < len(tokens) and tokens[i] in _REAIM_LEAD:
+        i += 1
+    if tokens[i:i + 1] == ["not"] and (after := names(i + 1, went)) > i + 1:
+        i = after  # "not remote, billing"
+    start = next((k for k in range(i, len(tokens)) if names(k, to) > k), None)
+    if start is None:
+        return None
+    before, end = tuple(tokens[i:start]), names(start, to)
+    after = tokens[end:]
+    if after[:1] == ["not"] and names(end + 1, went) == len(tokens):
+        after = []  # "I meant billing, not remote"
+    if before in _REAIM_BEFORE and tuple(after) in _REAIM_AFTER:
+        return to
+    # "No, ask billing to delete the old migration files": the request said again, and nothing else
     task = set(re.findall(r"[^\W\d_]+", state.last_message.lower()))
-    reaims = bool(objects) or any(w in _REAIMS for w in said)
-    return groups[0][0] if reaims and all(w in _REAIMS | _REAIM_FILLER | _TELL_AGAIN | task for w in said) else None
+    if i > 0 and len(before) == 1 and before[0] in _TELL_AGAIN and after[:1] == ["to"] and len(after) > 1 \
+            and all(w in task for w in after[1:]):
+        return to
+    return None
 
 
 # "Why did you send it there?", "wrong session": the user objects to where the last request went, naming no session.

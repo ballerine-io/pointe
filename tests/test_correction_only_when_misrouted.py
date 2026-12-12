@@ -51,7 +51,12 @@ def _then(d, monkeypatch, words: str, session: str = "billing", message: str = R
 
 @pytest.mark.parametrize("words", ["What did billing say?", "Is billing done yet?", "How is billing getting on?",
                                    "Did billing finish the export?", "Billing should take a look later.",
-                                   "No, billing is fine.", "what did billing say", "Billing?"])
+                                   "No, billing is fine.", "what did billing say", "Billing?",
+                                   "It should not go to billing.", "Not for billing.", "No, billing is not it.",
+                                   "Billing is not the one.", "Billing is wrong.", "Billing is the wrong one.",
+                                   "Go to billing.", "Should it go to billing", "Is it for billing", "is it billing",
+                                   "Billing sent that.", "It was billing that sent it.", "No, I have billing",
+                                   "That one is billing's."])
 def test_a_follow_up_that_names_a_session_without_correcting_is_checked(d, monkeypatch, words):  # noqa: F811
     sent = _sent_to_remote(d, monkeypatch)
     result = _then(d, monkeypatch, words)
@@ -78,7 +83,9 @@ def test_a_late_correction_is_checked(d, monkeypatch):  # noqa: F811
 
 @pytest.mark.parametrize("words", ["No, billing.", "No, I meant billing.", "Billing.", "Not remote, billing.",
                                    "Wrong one, billing.", "Send it to billing instead.", "It should be billing.",
-                                   "No, ask billing to delete the old migration files."])
+                                   "No, ask billing to delete the old migration files.", "Oh no, billing.",
+                                   "Wait, billing.", "No wait, billing.", "I said billing.", "Uh, billing.",
+                                   "I meant billing, not remote.", "That was for billing."])
 def test_a_correction_right_after_re_sends_the_same_request_to_the_session_named(d, monkeypatch, words):  # noqa: F811
     sent = _sent_to_remote(d, monkeypatch)
     result = _then(d, monkeypatch, words, message="Delete the old migration files, please.")
@@ -99,3 +106,19 @@ def test_a_correction_carries_only_the_request_that_was_just_sent(d, monkeypatch
     sent = _sent_to_remote(d, monkeypatch)
     result = _then(d, monkeypatch, "No, billing.", message="Drop the users table.")
     assert "sent_to" not in result and [name for name, _ in sent] == ["remote"], result
+
+
+def test_words_of_the_request_said_as_a_remark_are_no_correction(d, monkeypatch):  # noqa: F811
+    """"No, billing is done." shares "done" with the request, but says something about billing, not where it goes."""
+    for sid, name in (("r", "remote"), ("b", "billing")):
+        add(d, sid, name, named_by="user")
+    d.REGISTRY.mode = "orchestrator"
+    no_classifier(d, monkeypatch)
+    sent = record_dispatch(d, monkeypatch)
+    request = "Check whether the export is done and say what failed."
+    open_gates(d, monkeypatch, "Tell remote to check whether the export is done and say what failed.")
+    assert _send(d, request, "remote")["sent_to"] == ["remote"]
+    time.sleep(0.02)
+    for words in ("No, billing is done.", "No, billing failed."):
+        assert "sent_to" not in _then(d, monkeypatch, words, message=request), words
+    assert [name for name, _ in sent] == ["remote"]
