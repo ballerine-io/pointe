@@ -352,6 +352,17 @@ final class HubKindTests: XCTestCase {
         XCTAssertEqual(MachineCopy.state(.down(ConnectionProblem(cause: .timedOut, host: "h", port: 1), since: Date())).hasSuffix(": Mac asleep"), true)
     }
 
+    /// The meeting's line while the hub does not answer, and a notification's answer that did not get through.
+    func testTheMeetingAndAlertLinesNameTheHub() {
+        XCTAssertEqual(MeetingCopy.unreachable, "Mac not reachable. The meeting goes on there; the notes catch up when it answers.")
+        XCTAssertEqual(HubKind.computer.says(MeetingCopy.unreachable),
+                       "Computer not reachable. The meeting goes on there; the notes catch up when it answers.")
+        XCTAssertEqual(AlertAnswer.outcome(URLError(.timedOut)), "Mac not reachable. It is still waiting on the Mac and in the app.")
+        XCTAssertEqual(AlertAnswer.outcome(URLError(.timedOut), hub: .computer),
+                       "Computer not reachable. It is still waiting on the computer and in the app.")
+        XCTAssertEqual(AlertAnswer.outcome(API.Failure.status(409, "gone"), hub: .computer), AlertCopy.alreadyAnswered)
+    }
+
     func testOnAMacEveryLineIsTheOneItWasByteForByte() {
         let hint = "Is your VPN app on, on both devices? Is the connector on the Mac running?"
         let pairAgain = "Pair again: on the Mac, Settings → Phone → Connect your phone, then scan the new code."

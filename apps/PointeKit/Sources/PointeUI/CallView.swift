@@ -1120,7 +1120,7 @@ struct CallView: View {
                 MeetingBanner(meeting: meeting, setMode: setMeetingMode, speakers: { showSpeakers = true },
                               settings: { showMeetingSettings = true }, reconnect: reconnectAudio)
                 if !reachable {  // the banner is the Mac's last word: say it may be stale
-                    Label("Mac not reachable. The meeting goes on there; the notes catch up when it answers.",
+                    Label(hub.says(MeetingCopy.unreachable),
                           systemImage: "wifi.exclamationmark")
                         .font(.brand(.footnote)).foregroundStyle(Brand.accent)
                         .accessibilityIdentifier("meetingUnreachable")
