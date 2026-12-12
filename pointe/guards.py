@@ -550,10 +550,66 @@ def _places_in(lowered: str, places: list[tuple[str, str]]) -> list[str]:
     return paths
 
 
+_NOT_BEFORE = re.compile(r"\b(?:not|no|never|without|don'?t\s+use)\s+(?:the\s+)?$")
+
+
+def _harnesses_out(lowered: str, answer: bool = False) -> tuple[list[str], str]:
+    """The agents the words name, and the words without them. In an `answer`, "not Codex" names none."""
+    found, spans = [], []
+    for harness, pattern in _HARNESS_SAID:
+        for m in re.finditer(rf"(?<![\w-])(?:{pattern})(?![\w-])", lowered):
+            if any(a <= m.start() < b for a, b in spans) or _PLACE_BEFORE.search(lowered[:m.start()]):
+                continue  # "in codex-tools": a folder's name, not the agent
+            spans.append((m.start(), m.end()))
+            if harness not in found and not (answer and _NOT_BEFORE.search(lowered[:m.start()])):
+                found.append(harness)
+    for a, b in sorted(spans, reverse=True):
+        lowered = lowered[:a] + " ; " + lowered[b:]
+    return found, lowered
+
+
+def start_answer(text: str, places: list[tuple[str, str]]) -> tuple[list[str], list[str]]:
+    """The agents and the paths of the `places` the words name, matched as start_request matches them: "Codex in
+    billing" as the answer to "which agent?" or "which folder?"."""
+    lowered = _lower(strip_tasks(text))
+    for label, _ in places:  # "claude voice", as the ears write claude-voice, is the folder and not Claude Code
+        words = re.split(r"[-_\s]+", _lower(label).strip())
+        if len(words) > 1:
+            lowered = re.sub(r"(?<![\w-])" + r"[-_\s]+".join(map(re.escape, words)) + r"(?![\w-])", "-".join(words), lowered)
+    found, lowered = _harnesses_out(lowered, answer=True)
+    return found, _places_in(lowered, places)
+
+
+_APPROVE = re.compile(r"^(?:(?:yes|yeah|yep|ok|okay|sure|alright)\W+)*(?:i\s+(?:do\s+)?approve(?:\s+(?:it|that|this))?|approved|"
+                      r"go\s+ahead|start\s+it|do\s+it|go\s+for\s+it)\W*$", re.I)
+# All that may follow the approval: praise, thanks, and a complaint about being asked ("don't make me repeat it").
+_ASIDE = re.compile(r"^(?:(?:that'?s|that\s+is|it'?s|sounds|looks)\s+(?:good|fine|right|correct|great|perfect)|thanks|"
+                    r"thank\s+you|please|perfect|great|good|cool|i\s+already\s+said(?:\s+(?:that|so|yes))?|you\s+keep\s+asking|"
+                    r"(?:don'?t|do\s+not)\s+(?:make|have|get)\s+me\s+(?:say|repeat|ask)(?:\s+(?:it|that|this|myself))?"
+                    r"(?:\s+(?:again|twice))?|no\s+need\s+to\s+(?:ask|say|repeat)(?:\s+(?:it|that|this))?(?:\s+(?:again|twice))?)\W*$",
+                    re.I)
+
+
+def start_approval(text: str) -> bool:
+    """A yes to a start's read-back, and to nothing else (a permission prompt keeps permission_answer): an explicit
+    approval ("I approve", "approved", "go ahead", "yes, start it"), then only asides ("that's good", "don't make me repeat
+    it"). Anything else after it (a hold, a no, a change, a question, another request) and it is not one."""
+    parts = re.split(r"([,.;!?]+|\s+but\s+)", text)  # clauses, each followed by what ended it
+    clauses = [(c.strip(), end) for c, end in zip(parts[::2], parts[1::2] + [""]) if c.strip()]
+    approving = 0
+    while approving < len(clauses) and "?" not in clauses[approving][1] \
+            and (_APPROVE.match(clauses[approving][0]) or permission_answer(clauses[approving][0]) == "allow"):
+        approving += 1  # "Start it?" asks; it does not approve
+    clauses = [c for c, _ in clauses]
+    if not any(_APPROVE.match(c) for c in clauses[:approving]):
+        return False
+    return all(_ASIDE.match(c) for c in clauses[approving:])
+
+
 def places_said(text: str, places: list[tuple[str, str]]) -> list[str]:
     """The paths of the `places` the words name, matched as start_request matches its folder: one, several (a tie), or
     none. "Billing." as the answer to "which folder?"."""
-    return _places_in(_lower(strip_tasks(text)), places)
+    return start_answer(text, places)[1]
 
 
 def start_request(text: str, places: list[tuple[str, str]], machines: list[str] = (), here: str = "",
@@ -595,16 +651,7 @@ def start_request(text: str, places: list[tuple[str, str]], machines: list[str] 
                 break
         if machine is not None:
             break
-    found, spans = [], []
-    for harness, pattern in _HARNESS_SAID:
-        for m in re.finditer(rf"(?<![\w-])(?:{pattern})(?![\w-])", lowered):
-            if any(a <= m.start() < b for a, b in spans) or _PLACE_BEFORE.search(lowered[:m.start()]):
-                continue  # "in codex-tools": a folder's name, not the agent
-            spans.append((m.start(), m.end()))
-            if harness not in found:
-                found.append(harness)
-    for a, b in sorted(spans, reverse=True):
-        lowered = lowered[:a] + " ; " + lowered[b:]
+    found, lowered = _harnesses_out(lowered)
     paths = _places_in(lowered, places)
     if not paths and here_folder and _HERE_FOLDER.search(lowered):
         paths = [here_folder]

@@ -24,7 +24,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import harnesses  # noqa: E402
 import harnesses.claude_code as claude_code  # noqa: E402
 import newsession  # noqa: E402
-from guards import start_intent, start_request  # noqa: E402
+from guards import permission_answer, start_approval, start_intent, start_request  # noqa: E402
 from harnesses.base import StartError, refuse_bypass  # noqa: E402
 from harnesses.codex import Codex, bypasses  # noqa: E402
 from harnesses.opencode import OpenCode  # noqa: E402
@@ -568,7 +568,8 @@ def test_not_yet_holds_the_question_and_a_folder_later_completes_it(home):
 
 
 @pytest.mark.parametrize("no", ["No, never mind.", "cancel that", "don't start it", "Not sure, cancel it.",
-                                "I don't know, no."])
+                                "I don't know, no.", "Not interested.", "Not anymore.", "No, not today.",
+                                "Not a good idea, drop it.", "Not that, cancel it."])
 def test_a_no_drops_the_question_and_a_folder_after_it_starts_nothing(home, no):
     d = home.d
 
@@ -767,10 +768,218 @@ def test_an_answer_long_after_the_question_starts_nothing(home):
 
     async def scenario():
         await _asked_which(d)
-        d.state.start_question = (d.state.start_question[0] - d.PENDING_ROUTE_SECS - 1, d.state.start_question[1])
+        d.state.start_question["at"] -= d.PENDING_ROUTE_SECS + 1
         return await _ask(d, "Billing.")
 
     assert "error" in asyncio.run(scenario()) and d.state.pending_start is None and home.started == []
+
+
+# ---------- the yes to a start's read-back: an approval with an aside, never a hold, a condition or a change ----------
+
+@pytest.mark.parametrize("said", ["Yes, I approve. Looks fine. Don't make me repeat myself.", "Approved, that's good.",
+                                  "Go ahead, don't make me repeat it.", "Yes, start it, thanks.", "I approve it.",
+                                  "I approve, no need to ask twice", "Approved. Sounds good, thank you."])
+def test_an_approval_with_an_aside_is_a_yes_to_the_start(said):
+    assert start_approval(said), said
+
+
+@pytest.mark.parametrize("said", ["I approve, don't start it yet", "I approve. Don't.", "Approved, but in billing",
+                                  "Go ahead, not now", "I approve, never mind", "go ahead, cancel it",
+                                  "Approved, wait", "That's fine, don't make me repeat it", "I approve if it asks first",
+                                  "no", "approved? not sure", "go ahead, scratch that", "I approve, forget it",
+                                  "Go ahead. עוד לא", "I approve, use shop", "go ahead, shop", "Do it, the billing one",
+                                  "Approved, make it Claude", "go ahead, Codex", "approved, call it importer",
+                                  "I approve but different name", "go ahead, on the mac mini", "I approve, the other one",
+                                  "I approve, hang on", "I approve, one sec", "I approve, tomorrow",
+                                  "I approve, on second thought", "I approve, hmm maybe", "Go ahead? What will it cost?",
+                                  "Approved. Hmm, which one was that", "Go ahead, tell me why",
+                                  "yes start it, skip the prompts", "I approve, plan mode",
+                                  "I approve, also tell shop to pull", "Yes, I approve, and delete the repo",
+                                  "Approved?", "Start it?", "I approve?"])
+def test_a_hold_a_condition_or_a_change_aimed_at_the_start_is_not(said):
+    assert not start_approval(said), said
+
+
+def test_a_permission_prompt_keeps_the_strict_yes():
+    assert permission_answer("Yes, I approve. Looks fine. Don't make me repeat myself.") != "allow"
+
+
+@pytest.mark.parametrize("said", ["Yes, I approve. Looks fine. Don't make me repeat myself.", "Go ahead, that's good."])
+def test_an_approval_with_an_aside_starts_what_was_read_back(home, said):
+    async def scenario():
+        await _ask(home.d, "Start a new Codex session in shop.")
+        done = await _ask(home.d, said)
+        await _settle(home.d)
+        return done
+
+    assert asyncio.run(scenario()).get("starting") == "shop-2" and len(home.started) == 1
+
+
+@pytest.mark.parametrize("said", ["I approve, don't start it yet", "Approved, but in billing", "Go ahead, not now"])
+def test_an_approval_held_or_changed_starts_nothing(home, said):
+    async def scenario():
+        await _ask(home.d, "Start a new Codex session in shop.")
+        return await _ask(home.d, said)
+
+    assert "error" in asyncio.run(scenario()) and home.started == []
+
+
+def test_the_read_back_that_saves_skipping_prompts_keeps_the_strict_yes(home, monkeypatch):
+    """Its yes is kept as a standing setting (sessions.skip_ok): only a plain yes gives it."""
+    d = home.d
+    monkeypatch.setattr(d, "_start_mode", lambda *a, **k: "confirm")
+
+    async def scenario():
+        await _ask(d, "Start a new Codex session in shop.")
+        return await _ask(d, "I approve, that's good.")
+
+    assert "error" in asyncio.run(scenario()) and home.started == [] and not d.PREFS.get("sessions.skip_ok")
+
+
+def test_an_approval_heard_back_or_before_the_read_back_ended_starts_nothing(home):
+    async def scenario():
+        await _ask(home.d, "Start a new Codex session in shop.")
+        return await _ask(home.d, "I approve, that's good.", heard_own_words=True)
+
+    assert "error" in asyncio.run(scenario()) and home.started == []
+
+
+# ---------- answering "which agent?" ----------
+
+def test_an_agent_named_in_the_answer_reads_back_the_start_the_user_asked_for(home):
+    async def scenario():
+        first = await _asked_which(home.d, "Start a claude session and a codex session in shop.",
+                                   "Which agent, Claude Code or Codex?")
+        return first, await _ask(home.d, "Codex.")
+
+    first, result = asyncio.run(scenario())
+    assert "which agent" in first["error"].lower(), first
+    assert result.get("confirm_first", "").startswith("Start a Codex session in shop"), result
+
+
+def test_an_agent_then_a_folder_answer_both_and_the_agent_is_kept(home):
+    d = home.d
+
+    async def scenario():
+        await _asked_which(d, "Start a claude session and a codex session for the importer.",
+                           "Which agent, Claude Code or Codex?")
+        folder_q = await _ask(d, "Codex.")
+        d._remember("assistant", "And which folder, shop or billing?")
+        return folder_q, await _ask(d, "Billing.")
+
+    folder_q, result = asyncio.run(scenario())
+    assert "shop" in folder_q["error"] and "billing" in folder_q["error"], folder_q
+    assert result.get("confirm_first", "").startswith("Start a Codex session in billing"), result
+
+
+def test_an_agent_and_a_folder_in_one_answer(home):
+    async def scenario():
+        await _asked_which(home.d, "Start a claude session and a codex session for the importer.",
+                           "Which agent, Claude Code or Codex?")
+        return await _ask(home.d, "Codex in billing.")
+
+    result = asyncio.run(scenario())
+    assert result.get("confirm_first", "").startswith("Start a Codex session in billing"), result
+
+
+def test_a_plain_yes_to_the_voices_question_naming_one_agent_reads_it_back(home):
+    async def scenario():
+        await _asked_which(home.d, "Start a claude session and a codex session in shop.", "Should I start it with Codex?")
+        return await _ask(home.d, "Yes.")
+
+    result = asyncio.run(scenario())
+    assert result.get("confirm_first", "").startswith("Start a Codex session in shop"), result
+
+
+def test_a_yes_to_a_question_naming_both_agents_picks_neither(home):
+    async def scenario():
+        await _asked_which(home.d, "Start a claude session and a codex session in shop.",
+                           "Should I start it with Codex or Claude Code?")
+        return await _ask(home.d, "Yes.")
+
+    assert "error" in asyncio.run(scenario()) and home.d.state.pending_start is None
+
+
+def test_an_agent_named_after_the_voices_own_question_starts_nothing(home):
+    d = home.d
+
+    async def scenario():
+        await d.on_user_utterance("What is shop doing?")
+        d._remember("assistant", "Which agent, Claude Code or Codex?")
+        return await _ask(d, "Codex.")
+
+    assert "error" in asyncio.run(scenario()) and d.state.pending_start is None
+
+
+@pytest.mark.parametrize("answer, line", [("Claude voice.", "Start a Codex session in claude-voice"),
+                                          ("Claude Code in claude voice.", "Start a Claude Code session in claude-voice")])
+def test_an_agents_name_at_the_start_of_a_folders_name_is_the_folder(home, answer, line):
+    home.d.RECENT_FOLDERS.note(_folder(home.tmp, "claude-voice"))
+
+    async def scenario():
+        await _asked_which(home.d)
+        return await _ask(home.d, answer)
+
+    result = asyncio.run(scenario())
+    assert result.get("confirm_first", "").startswith(line), result
+
+
+@pytest.mark.parametrize("answer", ["Not Codex, Claude.", "Claude, not Codex"])
+def test_the_agent_said_with_not_is_the_one_not_picked(home, answer):
+    async def scenario():
+        await _asked_which(home.d, "Start a claude session and a codex session in shop.",
+                           "Which agent, Claude Code or Codex?")
+        return await _ask(home.d, answer)
+
+    result = asyncio.run(scenario())
+    assert result.get("confirm_first", "").startswith("Start a Claude Code session in shop"), result
+
+
+@pytest.mark.parametrize("answer", ["Not Codex.", "No Codex."])
+def test_not_this_agent_alone_keeps_the_question_open(home, answer):
+    d = home.d
+
+    async def scenario():
+        await _asked_which(d, "Start a claude session and a codex session in shop.", "Which agent, Claude Code or Codex?")
+        result = await _ask(d, answer)
+        return result, d.state.start_question is not None
+
+    result, still_open = asyncio.run(scenario())
+    assert "error" in result and still_open and d.state.pending_start is None, result
+
+
+def test_not_this_folder_alone_keeps_the_question_open(home):
+    d = home.d
+
+    async def scenario():
+        await _asked_which(d)
+        result = await _ask(d, "Not shop.")
+        return result, d.state.start_question is not None
+
+    result, still_open = asyncio.run(scenario())
+    assert "error" in result and still_open and d.state.pending_start is None, result
+
+
+def test_a_yes_to_the_folder_keeps_the_agent_the_user_named(home):
+    async def scenario():
+        await _asked_which(home.d, "Start a new Claude Code session for the importer.")
+        home.d._remember("assistant", "Should I start the new Codex session in billing?")
+        return await _ask(home.d, "Yes.")
+
+    result = asyncio.run(scenario())
+    assert result.get("confirm_first", "").startswith("Start a Claude Code session in billing"), result
+
+
+def test_when_claude_code_cannot_start_the_answer_picks_among_the_others(home, monkeypatch):
+    monkeypatch.setattr(harnesses.get("claude-code"), "can_start", lambda: "not installed")
+
+    async def scenario():
+        first = await _asked_which(home.d, "Start a new session in shop.", "Which agent, Codex or OpenCode?")
+        return first, await _ask(home.d, "OpenCode.")
+
+    first, result = asyncio.run(scenario())
+    assert "which agent" in first["error"].lower(), first
+    assert result.get("confirm_first", "").startswith("Start an OpenCode session in shop"), result
 
 
 async def _rename(d, said: str, new_name: str) -> dict:
