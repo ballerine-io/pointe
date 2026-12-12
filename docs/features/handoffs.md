@@ -12,7 +12,7 @@ inbox and to your notifications (ntfy, Telegram, desktop) while you are away.
 | The page | Tell me when done on a session's Working row; the row then says Watching. The home lists each watch with Stop watching |
 | The Mac app | Under Working in the menu, "Watching 2 sessions" lists each watch with Stop watching. A watch your voice asked for on the call shows on the call screen with Watch it and No |
 | The iPhone | How many sessions Pointe watches, never their names: the list of watches never crosses the phone's connection. A watch your voice asked for on the call, with the voice lock off, shows on the call screen with Watch it and No |
-| Command line | `pointe watch billing` asks; you confirm on a screen. `pointe watch list` lists; `pointe watch stop billing` stops. Each needs a terminal. The older names still work: `pointe when billing --tell-me`, `pointe handoffs`, `pointe handoffs cancel billing` |
+| Command line | `pointe watch billing` asks; you confirm on a screen. `pointe watch list` lists; `pointe watch stop billing` stops. Each needs a terminal. |
 
 Pointe answers a new watch with one line: "I will tell you when "billing" finishes, stops with an error, or gets stuck. Keep
 the computer awake." Pointe does not keep the Mac awake for you.

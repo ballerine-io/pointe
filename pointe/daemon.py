@@ -14028,8 +14028,7 @@ async def _status(request: Request) -> dict:
             "mac_idle_secs": None if (idle := IDLE.secs()) is None else round(idle, 1),
             "keep_awake": KEEP_AWAKE.status(),  # {on, why}: idle sleep held off for a call from another device
             "conflicts": ALARM.open(),
-            "watching": (watches := len(HANDOFFS.armed())),  # tell: how many watches, never which (the iPhone, the Mac menu)
-            "armed": watches,  # the same, for apps of an older version
+            "watching": len(HANDOFFS.armed()),  # tell: how many watches, never which (the iPhone, the Mac menu)
             "watch_proposals": HANDOFFS.voice_proposals(),  # a voice's ask to watch, for the apps' card on the call
             "briefing": _briefing_status(),
             "challenge": (state.challenge or state.last_challenge).status() if (state.challenge or state.last_challenge) else None,

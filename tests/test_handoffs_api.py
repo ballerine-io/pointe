@@ -203,7 +203,7 @@ def test_the_phone_confirms_a_watch_a_voice_proposed_with_the_pages_request(clie
     assert status == 200 and set(codes) == {by_voice}
     assert _over_tls(app, "/voice/handoffs/confirm", "POST", {"id": by_voice, "code": "guess"}, phone=True)[0] == 403
     status, got = _over_tls(app, "/voice/handoffs/confirm", "POST", {"id": by_voice, "code": codes[by_voice]}, phone=True)
-    assert status == 200 and got["kind"] == "armed"
+    assert status == 200 and got["kind"] == "watching"
     assert world.store.watched() == {"s-billing"} and world.store.armed()[0]["armed_how"] == "phone"
     cli_code = world.store.codes()[by_cli]
     assert _over_tls(app, "/voice/handoffs/confirm", "POST", {"id": by_cli, "code": cli_code}, phone=True)[0] == 403

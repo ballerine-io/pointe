@@ -681,7 +681,7 @@ def test_a_claude_code_session_on_another_machine_is_watched_from_a_screen_or_pr
     shell = TestClient(d.app, base_url="http://127.0.0.1:7860", headers=TOKEN_ONLY)
     assert shell.post("/voice/handoffs/tell", json={"session": "billing"}).json()["kind"] == "proposed"
     got = client_for(d).post("/voice/handoffs/tell", json={"session": "billing"})
-    assert got.json()["kind"] == "armed" and [h["source"] for h in store.armed()] == ["s1"], got.text
+    assert got.json()["kind"] == "watching" and [h["source"] for h in store.armed()] == ["s1"], got.text
     asyncio.run(d._tell_follow())
     assert follower.wanted == ["s1"]
     assert client_for(d).post("/voice/handoffs/cancel", json={"session": "billing"}).json()["kind"] == "canceled"
@@ -705,7 +705,7 @@ def test_a_watch_on_a_session_whose_machine_stayed_offline_ends_unsure_not_left(
     _on_node(d, monkeypatch)
     now = [time.time()]
     monkeypatch.setattr(store, "clock", lambda: now[0])
-    assert client_for(d).post("/voice/handoffs/tell", json={"session": "billing"}).json()["kind"] == "armed"
+    assert client_for(d).post("/voice/handoffs/tell", json={"session": "billing"}).json()["kind"] == "watching"
     monkeypatch.setitem(d.sessions_module.MACHINES, "devbox", d.sessions_module.Machine(name="devbox", online=False))
     monkeypatch.setattr(d.REGISTRY.sessions["s1"], "alive", lambda: False, raising=False)
     asyncio.run(d._reap_dead())
