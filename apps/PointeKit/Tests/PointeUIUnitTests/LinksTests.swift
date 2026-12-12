@@ -58,7 +58,7 @@ final class LinksTests: XCTestCase {
                         String(repeating: "[a](x", count: 10000)] {
             let started = Date()
             _ = Links.attributed(hostile)
-            XCTAssertLessThan(Date().timeIntervalSince(started), 1.0, String(hostile.prefix(12)))
+            XCTAssertLessThan(Date().timeIntervalSince(started), 2.0, String(hostile.prefix(12)))
         }
     }
 

@@ -118,7 +118,8 @@ enum Links {
     private static func label(_ raw: String, url: String) -> String? {
         let label = raw.trimmingCharacters(in: labelSpace)
         guard !label.isEmpty, scheme(Array(label.unicodeScalars), 0) == 0 else { return nil }
-        var domain = label.lowercased().split(separator: "/", maxSplits: 1, omittingEmptySubsequences: false).first.map(String.init) ?? ""
+        var domain = String(label.lowercased().unicodeScalars.prefix { ("a"..."z").contains($0) || ("0"..."9").contains($0) || $0 == "." || $0 == "-" }.map(Character.init))
+        while domain.hasSuffix(".") { domain.removeLast() }
         if domain.hasPrefix("www.") { domain = String(domain.dropFirst(4)) }
         if domain.wholeMatch(of: /[a-z0-9-]+(?:\.[a-z0-9-]+)*\.[a-z][a-z0-9-]+/) != nil {
             let h = host(url)

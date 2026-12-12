@@ -2543,7 +2543,7 @@ class BrainFront(FrameProcessor):
         # agent's question (ask:<id>) is its words, and a link in them is said by its name like any other.
         exact = (SAID_EXACT.get() or readback is not None
                  or (request_id is not None and not request_id.startswith("ask:")))
-        state.bot_spoke.append((time.time(), text if exact else links.spoken(text)))  # what was heard
+        state.bot_spoke.append((time.time(), text))
         # in a meeting the bot's words can quote the room, which the log never keeps
         logger.info(f"speak: ({len(text)} chars, meeting)" if state.meeting else f"speak: {text!r}")
         _bot_says(text, request_id, exact)
@@ -2554,7 +2554,7 @@ class BrainFront(FrameProcessor):
     async def _speak_first(self, first: str) -> None:
         """The first sentence of a reply the brain is still reading from the model: to the mouth now. The log's `speak:`
         line stays one per reply, written with the whole of it (_speak_rest)."""
-        state.bot_spoke.append((time.time(), links.spoken(first)))
+        state.bot_spoke.append((time.time(), first))
         first = _spoken_names(first)
         logger.info(f"speak first: {first!r}")
         _bot_says(first)
@@ -2563,7 +2563,7 @@ class BrainFront(FrameProcessor):
     async def _speak_rest(self, rest: str, whole: str) -> None:
         logger.info(f"speak: {_spoken_names(whole)!r}")
         if rest:
-            state.bot_spoke.append((time.time(), links.spoken(rest)))
+            state.bot_spoke.append((time.time(), rest))
             rest = _spoken_names(rest)
             _bot_says(rest)
             await _pointe_says(self.push_frame, rest)
@@ -2618,7 +2618,7 @@ class BrainFront(FrameProcessor):
         heard = _spoken_chars(time.time() - self._spoke_since)
         rest, at = [], 0
         for sentence in flow.split_sentences(said):
-            at += len(sentence) + 1
+            at += len(links.spoken(sentence)) + 1  # as long as it sounded: a link is said by its name
             if at > heard:  # the sentence the cut fell in, and those after it
                 rest.append(sentence)
         left = " ".join(rest).strip()
@@ -6261,7 +6261,7 @@ def _meeting_echo(said: str, new_label: bool) -> bool:
     if not heard or meetings.addressed_all(said):
         return False
     recent = [echo_words(version) for at, text in state.bot_spoke if time.time() - at < MEETING_ECHO_SECS
-              for version in (text, spoken_form(text))]  # as written and as the voice read it
+              for version in (text, spoken_form(text), links.spoken(text))]  # as written and as the voice read it
     if len(heard) == 1:
         return new_label and any(heard[0] in said_words for said_words in recent)
     return any(_repeats_the_bot(heard, said_words) for said_words in recent)
@@ -7064,7 +7064,7 @@ async def _say_as_agent(session: Session, sentences: list[str]) -> None:
     if not sentences or front is None:
         return
     for text in sentences:
-        state.bot_spoke.append((time.time(), links.spoken(text)))
+        state.bot_spoke.append((time.time(), text))
         _bot_says(text)
         ref = voices.voice_for(session.name, "he" if direct.hebrew(text) else "en")
         for frame in voices.speak_as(ref, text, state.mouth):

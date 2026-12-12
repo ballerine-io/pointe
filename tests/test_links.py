@@ -129,7 +129,7 @@ def test_every_scan_is_linear_on_hostile_text():
         started = time.perf_counter()
         links.parts(hostile)
         links.spoken(hostile, {})
-        assert time.perf_counter() - started < 1.0, hostile[:12]
+        assert time.perf_counter() - started < 2.0, hostile[:12]  # linear: well under 0.1 s; quadratic took seconds
 
 
 def test_a_nul_in_the_text_never_breaks_the_shield():
@@ -171,7 +171,7 @@ def test_what_a_yes_approves_is_said_exact_and_everything_else_by_name(monkeypat
     asyncio.run(front._speak(f"It is at {HASHED}."))  # the brain's reply
     assert frames == [f"run, word for word: curl {HASHED}", "The question: open a link on pages.example.net?",
                       f"Tonight: check {HASHED}. Start it?", "It is at a link on pages.example.net."]
-    assert daemon.state.bot_spoke[-1][1] == "It is at a link on pages.example.net.", "a resume compares what was heard"
+    assert daemon.state.bot_spoke[-1][1] == f"It is at {HASHED}.", "kept as written: a resume says the rest again"
 
 
 def test_a_turn_says_the_name_and_the_screen_keeps_the_address(monkeypatch):

@@ -110,7 +110,7 @@ def _label(text: str, url: str) -> str | None:
     label = text.strip(_LABEL_SPACE)
     if not label or _scheme_at(label, 0):
         return None
-    domain = label.lower().split("/", 1)[0]
+    domain = re.match(r"[a-z0-9.-]*", label.lower()).group(0).rstrip(".")  # "good.example:443 login" names good.example
     domain = domain[4:] if domain.startswith("www.") else domain
     if _DOMAIN.fullmatch(domain):
         h = host(url)
@@ -233,8 +233,6 @@ def spoken(text: str, titles: dict | None = None) -> str:
     for k, p in enumerate(pieces):
         if p[0] == "text":
             words = p[1]
-            if k and pieces[k - 1][0] == "link" and words[:1] and not words[0].isascii() and not words[0].isspace():
-                words = re.sub(r"^\S*", "", words)  # what hangs on an address in another script is part of it
             between = run and _BETWEEN.fullmatch(words) and k + 1 < len(pieces) and pieces[k + 1][0] == "link" \
                 and not _name(pieces[k + 1], titles)
             if not between:

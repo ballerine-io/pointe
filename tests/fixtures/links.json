@@ -486,6 +486,68 @@
    "spoken": "spaced name a link"
   },
   {
+   "text": "[good.example:443 login](https://evil.example/x) [Good.Example.](https://evil.example/y) [README.md](https://code.example/r)",
+   "parts": [
+    [
+     "link",
+     "https://evil.example/x",
+     null,
+     "evil.example/x"
+    ],
+    [
+     "text",
+     " "
+    ],
+    [
+     "link",
+     "https://evil.example/y",
+     null,
+     "evil.example/y"
+    ],
+    [
+     "text",
+     " "
+    ],
+    [
+     "link",
+     "https://code.example/r",
+     null,
+     "code.example/r"
+    ]
+   ],
+   "spoken": "three links"
+  },
+  {
+   "text": "See https://a.example/c\u2014it works, and [the notes](https://a.example/n)\u05be\u05d4\u05d1\u05d9\u05ea.",
+   "parts": [
+    [
+     "text",
+     "See "
+    ],
+    [
+     "link",
+     "https://a.example/c",
+     null,
+     "a.example/c"
+    ],
+    [
+     "text",
+     "\u2014it works, and "
+    ],
+    [
+     "link",
+     "https://a.example/n",
+     "the notes",
+     "the notes"
+    ],
+    [
+     "text",
+     "\u05be\u05d4\u05d1\u05d9\u05ea."
+    ]
+   ],
+   "spoken": "See \u05e7\u05d9\u05e9\u05d5\u05e8 \u05d1-a.example\u2014it works, and the notes\u05be\u05d4\u05d1\u05d9\u05ea."
+  },
+  {
    "text": "No link here, only atlas/main and 12/01.",
    "parts": [
     [
