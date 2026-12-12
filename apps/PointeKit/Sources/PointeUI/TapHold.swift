@@ -26,6 +26,12 @@ struct TapHold: Equatable {
     /// Come back to: the app in front again, a phone unlocked. What came meanwhile was seen by nobody.
     mutating func again(now: Date) { until = now.addingTimeInterval(Self.wait) }
 
+    /// Whether the app has the screen. A system sheet over it (Face ID, the passcode, Touch ID), while it presents and
+    /// while it closes, takes it away: a tap then was not aimed at the card. Given back, the card waits again.
+    mutating func scene(active: Bool, now: Date) {
+        if active { again(now: now) } else { left() }
+    }
+
     func ready(_ now: Date) -> Bool { until.map { now >= $0 } ?? false }
 }
 
@@ -60,14 +66,18 @@ private struct HoldWatch: View {
             }
             .onAppear { hold.back(now: Date()) }
             #if os(iOS)
-            .onChange(of: scene) { _, now in
-                guard now == .active else { return }
-                hold.again(now: Date())
+            .onChange(of: scene) { _, now in  // inactive: Face ID or the passcode over the app, coming or going
+                hold.scene(active: now == .active, now: Date())
                 live = false
             }
             #else  // a window of AppKit's, whose scene phase says nothing sure: the app brought to the front
             .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
                 hold.again(now: Date())
+                live = false
+            }
+            .onReceive(NotificationCenter.default.publisher(for: NSApplication.didResignActiveNotification).merge(with: NotificationCenter.default.publisher(for: NSWindow.didResignKeyNotification))) { note in
+                guard note.name == NSApplication.didResignActiveNotification || probe.isIn(note.object) else { return }
+                hold.scene(active: false, now: Date())  // another app, or another window (Touch ID's), in front
                 live = false
             }
             .onReceive(NotificationCenter.default.publisher(for: NSWindow.didBecomeKeyNotification)) { note in  // another over it gone
@@ -110,6 +120,7 @@ struct KeysWatch: View {
                 if now != nil { hold.back(now: Date()) }
             }
             #if os(macOS)
+            .onReceive(NotificationCenter.default.publisher(for: NSApplication.didResignActiveNotification)) { _ in hold.left() }
             .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in again() }
             .onReceive(NotificationCenter.default.publisher(for: NSWindow.didBecomeKeyNotification)) { note in
                 if probe.isIn(note.object) { again() }  // reopened, or its sheet gone
