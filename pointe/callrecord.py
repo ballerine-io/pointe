@@ -27,7 +27,7 @@ from pathlib import Path
 
 from loguru import logger
 
-from readout import mask
+from pointe.readout import mask
 
 KEEP = 100  # call files kept; the oldest go first
 MAX_BYTES = 2_000_000  # one call's file; past it the call goes on unrecorded

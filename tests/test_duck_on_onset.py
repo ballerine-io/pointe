@@ -17,7 +17,7 @@ from pathlib import Path
 
 import numpy as np
 
-sys.path[0:0] = [str(Path(__file__).resolve().parents[1] / "pointe"), str(Path(__file__).resolve().parents[1])]
+sys.path[0:0] = [str(Path(__file__).resolve().parents[1])]
 sys.path.insert(0, str(Path(__file__).parent))
 
 from test_orchestrator import d  # noqa: E402,F401  (d is the daemon fixture)
@@ -36,7 +36,7 @@ class FakeLink:
 
 
 def _call(d, monkeypatch, duckable: bool):  # noqa: F811
-    import phone
+    from pointe import phone
 
     link, serializer = FakeLink(duckable), phone.PhoneSerializer()
     monkeypatch.setattr(d.state, "call_socket", link)
@@ -152,7 +152,7 @@ def test_no_duck_when_the_voice_is_not_above_the_echo(d, monkeypatch):  # noqa: 
 
 
 def test_the_serializer_scales_the_bots_audio_by_its_gain():
-    import phone
+    from pointe import phone
     from pipecat.frames.frames import OutputAudioRawFrame
 
     serializer = phone.PhoneSerializer()
@@ -165,11 +165,11 @@ def test_the_serializer_scales_the_bots_audio_by_its_gain():
 
 
 def test_a_client_that_ducks_itself_says_so_in_its_hello():
-    import calllink
+    from pointe import calllink
 
     link = calllink.CallLink.__new__(calllink.CallLink)
     for caps, duckable in ((["ptt", "resume", "duck"], True), (["ptt", "resume"], False)):
-        link.serializer = __import__("phone").PhoneSerializer()
+        link.serializer = __import__("pointe.phone").phone.PhoneSerializer()
         link.token, link.grace, link._text, link._wake = "t", 0, [], asyncio.Event()
         link._audio, link._audio_bytes, link._held = [], 0, False
         link._hello(json.dumps({"type": "hello", "protocol": 5, "capabilities": caps}))

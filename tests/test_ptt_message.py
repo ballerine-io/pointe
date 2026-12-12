@@ -15,11 +15,11 @@ from pathlib import Path
 
 import pytest
 
-sys.path[0:0] = [str(Path(__file__).resolve().parents[1] / "pointe"), str(Path(__file__).resolve().parents[1])]
+sys.path[0:0] = [str(Path(__file__).resolve().parents[1])]
 
-import phone  # noqa: E402
+from pointe import phone  # noqa: E402
 from page_rig import CHROME  # noqa: E402
-import ptt  # noqa: E402
+from pointe import ptt  # noqa: E402
 from test_orchestrator import client_for, d  # noqa: E402,F401  (d is a fixture)
 
 T0 = 1000.0
@@ -28,8 +28,8 @@ T0 = 1000.0
 @pytest.fixture(autouse=True)
 def _always_on_after():
     yield
-    if "daemon" in sys.modules:
-        sys.modules["daemon"].PREFS.update({"microphone": "always"})
+    if "pointe.daemon" in sys.modules:
+        sys.modules["pointe.daemon"].PREFS.update({"microphone": "always"})
 
 
 # ---------- the press's message, as pure state ----------

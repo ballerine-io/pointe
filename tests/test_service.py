@@ -10,10 +10,10 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path[0:0] = [str(ROOT / "pointe"), str(ROOT)]
-import footprint  # noqa: E402
-import keyfile  # noqa: E402
-import service  # noqa: E402
+sys.path[0:0] = [str(ROOT)]
+from pointe import footprint  # noqa: E402
+from pointe import keyfile  # noqa: E402
+from pointe import service  # noqa: E402
 
 SECRET = "AIza-synthetic-service-0123456789"
 
@@ -314,7 +314,7 @@ def test_on_a_mac_install_and_uninstall_point_to_the_mac_apps_switch_and_write_n
 
 def test_footprint_lists_the_unit_and_the_key_file_and_pointe_uninstall_removes_both(box, capsys):
     """The unit is Pointe's own; the key file is a key, deleted only on its own yes (--delete-keys)."""
-    import uninstall
+    from pointe import uninstall
 
     before = _tree(box.home)
     assert keyfile.save("GOOGLE_API_KEY", SECRET) is None
@@ -336,7 +336,7 @@ def test_footprint_lists_the_unit_and_the_key_file_and_pointe_uninstall_removes_
 
 
 def test_pointe_uninstall_without_its_yes_for_keys_keeps_the_key_file(box):
-    import uninstall
+    from pointe import uninstall
 
     assert keyfile.save("GOOGLE_API_KEY", SECRET) is None
     box.monkeypatch.setattr(footprint, "_in_keychain", lambda name: False)

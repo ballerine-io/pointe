@@ -11,9 +11,9 @@ uv run pytest -q tests/test_short_answer_settle.py
 import sys
 from pathlib import Path
 
-sys.path[0:0] = [str(Path(__file__).resolve().parents[1] / "pointe"), str(Path(__file__).resolve().parents[1])]
+sys.path[0:0] = [str(Path(__file__).resolve().parents[1])]
 
-import turns  # noqa: E402
+from pointe import turns  # noqa: E402
 
 
 def test_a_short_sentence_with_nothing_waiting_settles_as_ever():

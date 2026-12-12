@@ -21,8 +21,8 @@ _locks: dict = {}
 
 
 def model() -> str:
-    sys.path[0:0] = [str(ROOT / "pointe"), str(ROOT)]
-    import vendors  # noqa: E402
+    sys.path[0:0] = [str(ROOT)]
+    from pointe import vendors  # noqa: E402
 
     return vendors.SONIOX_RT_MODEL
 

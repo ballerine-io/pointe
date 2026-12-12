@@ -23,7 +23,7 @@ from loguru import logger
 from .base import HOST, Harness, finished_tag
 
 if TYPE_CHECKING:
-    from sessions import Feed, Session
+    from pointe.sessions import Feed, Session
 
 # Set by the daemon (agents_host.install): session id -> its agents.Agent, or None when it is no longer configured.
 CONFIG: Callable[[str], object] = lambda session_id: None  # noqa: E731
@@ -51,7 +51,7 @@ def dial_url(url: str) -> str:
     port, so the dial is refused as offline and the agent's credential goes nowhere."""
     if not url.startswith("fleet://"):
         return url
-    import agent_fleet
+    from pointe import agent_fleet
 
     fleet, _, more = url[len("fleet://"):].partition("/")
     target, _, path = more.partition("/")
@@ -175,8 +175,8 @@ class AgentHarness(Harness):
         self._health[session.id] = (time.time(), why or "")
 
     def watch(self, session: Session, feed: Feed):
-        from brief import FINAL_MARK
-        from sessions import follow_transcript
+        from pointe.brief import FINAL_MARK
+        from pointe.sessions import follow_transcript
 
         async def run():
             path = self.mirror_path(session.id)
@@ -210,8 +210,8 @@ class AgentHarness(Harness):
         `direct` (a direct conversation): the words go exactly as they were said, after the speaker's tag with the
         brief's hash; the brief travels the way this kind supports; and words said while a turn runs are added to that
         turn where the kind can (`steers`), else they wait behind it."""
-        from agents import owner
-        from sessions import speaker_prefix, voice_message
+        from pointe.agents import owner
+        from pointe.sessions import speaker_prefix, voice_message
 
         agent = self.config(session)
         if agent is None:
@@ -223,7 +223,7 @@ class AgentHarness(Harness):
         turn = uuid.uuid4().hex[:12]
         made = None
         if direct:
-            import agent_profile
+            from pointe import agent_profile
 
             profile = agent_profile.Profile.of(getattr(agent, "profile", None))
             made = agent_profile.brief(profile, owner(_state_dir()))

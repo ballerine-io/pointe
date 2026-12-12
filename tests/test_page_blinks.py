@@ -476,7 +476,7 @@ def _screen_setup(name: str, tmp: Path):
     if name.startswith("memory"):
         import json as _json
 
-        import memory
+        from pointe import memory
         import test_memory_page as mem
         if name == "memory-empty":
             store = mem.seeded(tmp)

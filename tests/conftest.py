@@ -31,8 +31,8 @@ import time  # noqa: E402
 
 import pytest  # noqa: E402
 
-sys.path[0:0] = [str(Path(__file__).resolve().parents[1] / "pointe"), str(Path(__file__).resolve().parents[1])]
-import harnesses.claude_code  # noqa: E402
+sys.path[0:0] = [str(Path(__file__).resolve().parents[1])]
+from pointe import harnesses; import pointe.harnesses.claude_code  # noqa: E402
 
 harnesses.claude_code.ROSTER = False  # a probe never runs the machine's real `claude agents --json`; tests that read it fake it
 
@@ -40,15 +40,15 @@ harnesses.claude_code.ROSTER = False  # a probe never runs the machine's real `c
 harnesses.claude_code.DEFAULT_HOME = _STATE / "claude-home"
 harnesses.claude_code.MANAGED_SETTINGS = _STATE / "managed-settings.json"
 
-import mac  # noqa: E402
+from pointe import mac  # noqa: E402
 
 mac.SYSTEM = False  # nor this Mac's idle time, power or sleep
 
-import sinks  # noqa: E402
+from pointe import sinks  # noqa: E402
 
 sinks.SYSTEM = False  # nor a sink's Keychain items, nor a real post to ntfy, Telegram or a webhook
 
-import vendors  # noqa: E402
+from pointe import vendors  # noqa: E402
 
 vendors.PRECONNECT = False  # nor a HEAD to a vendor's host when a test's voice starts or stops (vendors.preconnect)
 
@@ -59,7 +59,7 @@ def pytest_runtest_setup(item):
     And no test makes a device key in this machine's Keychain: importing the daemon points the agent harnesses at it
     (agent_routes.install), so each test starts without one; a test that wants one gives its own
     (tests/test_openclaw_device.py)."""
-    agent = sys.modules.get("harnesses.agent")
+    agent = sys.modules.get("pointe.harnesses.agent")
     if agent is not None:
         agent.DEVICE = lambda _agent: None
     key = getattr(getattr(item, "module", None), "CONV_SUITE", None)
@@ -74,10 +74,10 @@ def pytest_runtest_teardown(item):
     environment does not reach it: one test's fake Keychain key must not answer the next test's lookup. memory keeps
     the owner's turns per call in the process, and every test without a call record has the same call id: one test's
     turns must not be the next one's."""
-    vendors = sys.modules.get("vendors")
+    vendors = sys.modules.get("pointe.vendors")
     if vendors is not None:
         vendors._found.clear()
-    memory = sys.modules.get("memory")
+    memory = sys.modules.get("pointe.memory")
     if memory is not None:
         memory._TURNS.clear()
 
@@ -219,7 +219,7 @@ def end_daemon_threads(before: set) -> list[str]:
 @pytest.fixture(autouse=True)
 def _write_limits_start_empty():
     """The daemon's write buckets (ratelimit.py) are one per process: a test's writes never count against the next's."""
-    limits = sys.modules.get("ratelimit")
+    limits = sys.modules.get("pointe.ratelimit")
     if limits is not None:
         limits.BUCKETS.clear()
     yield
@@ -273,7 +273,7 @@ def _harness_host_ends_with_its_test():
     that never stopped its node would leave it so, and a later test in the same worker would hand its requests to that
     dead node: put back here too."""
     yield
-    from harnesses.base import HOST
+    from pointe.harnesses.base import HOST
 
     owner = getattr(HOST.hold_permission, "__self__", None)
     if type(owner).__name__ == "Node":

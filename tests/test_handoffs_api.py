@@ -10,10 +10,10 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-import agent_relay
-import handoffs
-from api import handoffs as api
-from guards import LOCAL_COOKIE
+from pointe import agent_relay
+from pointe import handoffs
+from pointe.api import handoffs as api
+from pointe.guards import LOCAL_COOKIE
 
 PAGE_KEY = "k" * 43
 T0 = 1_796_900_000.0
@@ -137,7 +137,7 @@ def test_a_bad_ask_is_refused(client, body):
 
 def test_nothing_answers_over_the_tls_listener(world):
     """The phone and the page over the private network reach the TLS listener: tell is armed at this machine only."""
-    import remote
+    from pointe import remote
 
     app = FastAPI()
     api.install(app, api.Host(handoffs=world.store, page_key=PAGE_KEY, source=world.source, followable=world.followable,
@@ -168,7 +168,7 @@ def test_nothing_answers_over_the_tls_listener(world):
 
 def _over_tls(app, path, method="GET", body=None, phone=False):
     """A request on the TLS listener, as the phone app's key opens it (guards marks it pointe_phone) or not: (status, json)."""
-    import remote
+    from pointe import remote
 
     sent = []
     scope = {"type": "http", "method": method, "path": path, "raw_path": path.encode(), "query_string": b"",
@@ -243,8 +243,8 @@ def test_a_spoken_ask_makes_a_command_lines_proposal_the_voices(client, world):
 
 def _guarded(world, tmp_path):
     """The routes behind the daemon's own guards: Remote.guard on the TLS listener, then LocalAuth with a phone's key."""
-    from guards import LocalAuth
-    from remote import Remote
+    from pointe.guards import LocalAuth
+    from pointe.remote import Remote
 
     (tmp_path / "tls").mkdir()
     (tmp_path / "tls" / "cert.pem").write_text("x")
@@ -263,7 +263,7 @@ def _guarded(world, tmp_path):
 
 
 def remote_port():
-    import remote
+    from pointe import remote
     return remote.TLS_PORT
 
 
@@ -282,7 +282,7 @@ def test_a_real_phone_key_through_the_guards_answers_a_voices_proposal(world, tm
 
 def test_a_phone_browser_with_the_pairing_cookie_gets_no_watch_route(world, tmp_path):
     """A browser paired with `pointe pair link` is not the phone app: Remote.guard lets it in, the routes refuse it."""
-    from remote import COOKIE
+    from pointe.remote import COOKIE
 
     by_voice, _ = _voice_and_cli(world)
     client = _guarded(world, tmp_path)

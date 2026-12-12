@@ -14,10 +14,10 @@ import time
 from pathlib import Path
 from types import SimpleNamespace
 
-sys.path[0:0] = [str(Path(__file__).resolve().parents[1] / "pointe"), str(Path(__file__).resolve().parents[1])]
+sys.path[0:0] = [str(Path(__file__).resolve().parents[1])]
 
-import brain as brain_mod  # noqa: E402
-from brain import Brain  # noqa: E402
+from pointe import brain as brain_mod  # noqa: E402
+from pointe.brain import Brain  # noqa: E402
 
 
 def _step(delays: dict, calls: list):

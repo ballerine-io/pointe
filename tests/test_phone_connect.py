@@ -14,10 +14,10 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-sys.path[0:0] = [str(Path(__file__).resolve().parents[1] / "pointe"), str(Path(__file__).resolve().parents[1])]
-from guards import LOCAL_COOKIE, LocalAuth, page_host  # noqa: E402
-import hub_nodes  # noqa: E402
-from remote import COOKIE, Remote, TLS_PORT  # noqa: E402
+sys.path[0:0] = [str(Path(__file__).resolve().parents[1])]
+from pointe.guards import LOCAL_COOKIE, LocalAuth, page_host  # noqa: E402
+from pointe import hub_nodes  # noqa: E402
+from pointe.remote import COOKIE, Remote, TLS_PORT  # noqa: E402
 
 HOST = "phone.example.internal"
 TS = ("mac.tail1234.ts.net", "100.101.102.103")
@@ -33,7 +33,7 @@ class Clock:
 
 @pytest.fixture
 def pair(tmp_path, monkeypatch):
-    import pair as module
+    from pointe import pair as module
 
     monkeypatch.setattr(module, "STATE", tmp_path)
     monkeypatch.setenv("POINTE_CERT_NAMES_HERE", "1")  # this "machine"'s names are the stand-ins below
@@ -90,7 +90,7 @@ def test_a_typed_name_that_resolves_to_a_private_address_is_offered_on_loopback(
     ("bad name;rm", False, "not a host name"),
 ])
 def test_a_typed_name_that_does_not_check_out_says_why(pair, name, usable, said, monkeypatch):
-    import phone_check
+    from pointe import phone_check
 
     monkeypatch.setattr(phone_check, "ON_MAC", True)  # the words name the Mac on a Mac (a Linux hub says "computer")
     found = pair.routes(name)
@@ -110,7 +110,7 @@ def test_with_no_route_the_page_is_told_what_to_install(pair, monkeypatch):
 
 def test_a_pairing_code_link_carries_no_lasting_secret(pair, tmp_path):
     pair.setup(HOST, "127.0.0.1")
-    from phone import phone_key
+    from pointe.phone import phone_key
 
     link = pair.invite_pairing_link("ABCD-EFGH")
     query = parse_qs(urlparse(link).query)
@@ -135,8 +135,8 @@ class Listener:
 
 @pytest.fixture
 def world(tmp_path, pair, monkeypatch):
-    import phone_check
-    import phone_pairing
+    from pointe import phone_check
+    from pointe import phone_pairing
 
     monkeypatch.setattr(phone_check, "probe", lambda *a, **k: "ok")  # the route check's handshake: never the live 7443
 
@@ -178,7 +178,7 @@ def tls(w):
 
 
 def key_of(w) -> str:
-    from phone import phone_key
+    from pointe.phone import phone_key
     return phone_key(w.state)
 
 
@@ -226,7 +226,7 @@ def test_a_route_chosen_in_the_terminal_is_named_in_its_lines(pair):
 def test_the_code_comes_with_the_macs_own_check_of_the_route(world, monkeypatch):
     """The owner's morning: the Twingate connector on this Mac had stopped, and the phone only said it could not
     connect. The Mac checks the route before the code shows: its listener answers, and the name does not reach it."""
-    import phone_check
+    from pointe import phone_check
 
     monkeypatch.setattr(phone_check, "ON_MAC", True, raising=False)
     tried = []
@@ -245,7 +245,7 @@ def test_the_code_comes_with_the_macs_own_check_of_the_route(world, monkeypatch)
 
 
 def test_the_route_being_chosen_is_the_one_checked(world, monkeypatch):
-    import phone_check
+    from pointe import phone_check
 
     tried = []
     monkeypatch.setattr(phone_check, "probe", lambda host, *a, **k: tried.append(host) or "ok")
@@ -351,7 +351,7 @@ def test_a_new_certificate_names_every_route_this_mac_has_then(world):
     """The iPhone app pins the certificate and then checks it names the host it dials, so the certificate made when a
     route is chosen names this Mac's Wi-Fi address and its Tailscale name and address: either can be added later with
     the same pin, and no phone pairs again."""
-    from phone_check import names_in
+    from pointe.phone_check import names_in
     page(world).post("/voice/phone/invite", json={"kind": "wifi"})
     der = (world.state / "tls" / "cert.pem").read_bytes()
     from cryptography import x509
@@ -397,7 +397,7 @@ def test_a_certificate_that_does_not_name_tailscale_still_gets_it_beside_and_the
 def _named(world) -> set[str]:
     from cryptography import x509
     from cryptography.hazmat.primitives import serialization
-    from phone_check import names_in
+    from pointe.phone_check import names_in
     der = x509.load_pem_x509_certificate((world.state / "tls" / "cert.pem").read_bytes())
     return names_in(der.public_bytes(serialization.Encoding.DER))
 
@@ -550,7 +550,7 @@ def test_unpair_the_legacy_phone_deletes_the_shared_key_and_pointe_pair_show_min
 
 
 def test_every_key_is_compared_in_constant_time_with_no_early_exit(world, monkeypatch):
-    import phone_pairing
+    from pointe import phone_pairing
 
     key_of(world)
     first, _ = phone(world)
@@ -587,7 +587,7 @@ def test_the_phones_file_is_private_and_holds_only_hashes(world):
 
 
 def test_unpair_survives_a_restart(world):
-    import phone_pairing
+    from pointe import phone_pairing
 
     first, a = phone(world)
     second, _ = phone(world, "iPad", "dev-2")
@@ -631,7 +631,7 @@ def _served_fingerprint(port: int) -> str:
 def test_restart_serves_the_new_certificate_now_and_frees_the_port(pair, tmp_path, monkeypatch):
     import socket
 
-    import remote as remote_module
+    from pointe import remote as remote_module
 
     port = _free_port()
     monkeypatch.setattr(remote_module, "TLS_PORT", port)
@@ -664,7 +664,7 @@ def test_restart_serves_the_new_certificate_now_and_frees_the_port(pair, tmp_pat
 def test_restart_says_why_when_the_port_is_taken(pair, tmp_path, monkeypatch):
     import socket
 
-    import remote as remote_module
+    from pointe import remote as remote_module
 
     port = _free_port()
     monkeypatch.setattr(remote_module, "TLS_PORT", port)
@@ -688,7 +688,7 @@ def test_restart_says_why_when_the_port_is_taken(pair, tmp_path, monkeypatch):
 def test_an_address_that_cannot_listen_leaves_the_others_serving_and_is_tried_again(pair, tmp_path, monkeypatch):
     """`--listen docker` with Docker's bridge down at boot: uvicorn's sys.exit for that one address ended the daemon at
     start, a restart stopped every address, nothing tried it again, and the status still said the listener was on."""
-    import remote as remote_module
+    from pointe import remote as remote_module
 
     port = _free_port()
     monkeypatch.setattr(remote_module, "TLS_PORT", port)

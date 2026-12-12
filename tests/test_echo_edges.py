@@ -6,10 +6,10 @@ from pathlib import Path
 
 import pytest
 
-sys.path[0:0] = [str(Path(__file__).resolve().parents[1] / "pointe"), str(Path(__file__).resolve().parents[1])]
+sys.path[0:0] = [str(Path(__file__).resolve().parents[1])]
 
-import echo  # noqa: E402
-from echo import EchoGuard  # noqa: E402
+from pointe import echo  # noqa: E402
+from pointe.echo import EchoGuard  # noqa: E402
 
 COMMAND = ("cv repo echo wants to run: cat README.md then echo then cat pricing.py then echo then cat test_pricing.py then "
            "echo then python3 pytest. Should it?")

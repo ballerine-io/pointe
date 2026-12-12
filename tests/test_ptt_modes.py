@@ -54,7 +54,7 @@ def test_the_choice_is_kept_per_device_and_defaults_to_hold():
 def test_the_daemon_is_not_involved():
     """One daemon setting, "microphone"; the style never reaches it."""
     sys.path.insert(0, str(ROOT))
-    import prefs
+    from pointe import prefs
     assert "microphone" in prefs.SCHEMA and not [k for k in prefs.SCHEMA if "style" in k or "tap" in k]
     assert "pttStyle" not in (ROOT / "pointe" / "daemon.py").read_text()
 

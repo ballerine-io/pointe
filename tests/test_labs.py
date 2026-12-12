@@ -13,13 +13,13 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path[0:0] = [str(ROOT / "pointe"), str(ROOT)]
+sys.path[0:0] = [str(ROOT)]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import guests  # noqa: E402
-import labs  # noqa: E402
-from hub_nodes import NO_SUCH_INVITE  # noqa: E402
-from prefs import Prefs  # noqa: E402
-import nodelink  # noqa: E402
+from pointe import guests  # noqa: E402
+from pointe import labs  # noqa: E402
+from pointe.hub_nodes import NO_SUCH_INVITE  # noqa: E402
+from pointe.prefs import Prefs  # noqa: E402
+from pointe import nodelink  # noqa: E402
 from test_guests import FakeVoice, add, invite, linked, served, world  # noqa: E402,F401  (fixtures)
 from test_hub_nodes import run  # noqa: E402
 from test_meeting_daemon import FakeEars, _meeting_ready, _record  # noqa: E402
@@ -82,7 +82,7 @@ def _start_daemon(tmp_path) -> tuple[dict, dict]:
     (tmp_path / "token").write_text("test-token")
     env = {**os.environ, "CLAUDE_VOICE_STATE": str(tmp_path), "POINTE_LINK_DIR": str(tmp_path / "link"),
            "POINTE_SYSTEM_APPLICATIONS": str(tmp_path / "Applications"), "CLAUDE_VOICE_SKIP_KEY_CHECK": "1"}
-    code = ("import sys, json; sys.path[:0] = ['pointe', '.', 'tests']; import uvicorn, daemon; from ports import free_port\n"
+    code = ("import sys, json; sys.path[:0] = ['pointe', '.', 'tests']; import uvicorn; from pointe import daemon; from ports import free_port\n"
             "print(json.dumps(daemon.PREFS.values))\n"
             "uvicorn.Server.run = lambda self, sockets=None: None\n"
             "sys.argv = ['daemon', '--port', str(free_port())]; daemon.main()\n"
@@ -271,7 +271,7 @@ def test_only_the_owners_screens_switch_labs(d, monkeypatch):
 # ---------- pointe labs: where an owner with no screen of their own turns them on ----------
 
 def _cli(monkeypatch, capsys, argv, status=None):
-    import hub_nodes
+    from pointe import hub_nodes
     calls = []
 
     def daemon(method, path, body=None, timeout=5):

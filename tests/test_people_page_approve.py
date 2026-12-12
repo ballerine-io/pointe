@@ -463,8 +463,8 @@ def test_the_new_words():
     for text in [*words.values(), says]:
         assert not re.search(r"\b(hub|node|guest)s?\b", text, re.I) and "—" not in text, text
     # how a machine starts sessions: the daemon's own words (machines.start_default_line), for the sheet
-    sys.path.insert(0, str(ROOT / "pointe"))
-    import machines
+    sys.path.insert(0, str(ROOT))
+    from pointe import machines
     skips, asks = machines.start_default_line("avi-box", {"permissions": "skip", "account": "avi"}), machines.start_default_line("avi-box", {"permissions": "ask"})
     assert skips == "avi-box starts sessions that skip permission prompts: it can edit files and run commands as avi without asking."
     assert asks == "avi-box starts sessions that ask before actions."

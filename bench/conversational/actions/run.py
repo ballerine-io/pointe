@@ -25,7 +25,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
 sys.path.insert(0, str(HERE))
-sys.path[1:1] = [str(ROOT / "pointe"), str(ROOT)]  # Pointe's own modules (vendors, assets): the recognizer and brain it resolves to
+sys.path[1:1] = [str(ROOT)]  # Pointe's own modules (vendors, assets): the recognizer and brain it resolves to
 VENDOR_STATE = Path("/tmp/pccb/vendors-state")  # vendors.config() must never read the owner's ~/.claude-voice
 
 from core import ledger, scrub  # noqa: E402
@@ -229,7 +229,7 @@ def actions(args) -> int:
     api_key = keychain("anthropic-api-key")
     secrets = {"soniox": keychain("soniox-api-key"), "anthropic": api_key}
     if "llm-router" in arms:
-        import vendors
+        from pointe import vendors
         from adapters.llm_router import RouterAdapter
         RouterAdapter.model = vendors.resolve().brain
     pf = preflight(api_key, run_tmp)

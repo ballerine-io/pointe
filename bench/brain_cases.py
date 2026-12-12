@@ -11,7 +11,7 @@ import random
 import re
 from dataclasses import dataclass, field, replace
 
-import challenge
+from pointe import challenge
 
 
 def N(**notes) -> dict:

@@ -31,9 +31,9 @@ import aiohttp
 import numpy as np
 import websockets
 
-sys.path[:0] = [str(Path(__file__).parent), str(Path(__file__).parent.parent / "pointe"), str(Path(__file__).parent.parent)]
+sys.path[:0] = [str(Path(__file__).parent), str(Path(__file__).parent.parent)]
 from tts_corpus import SAMPLE_IDS, TTS_CORPUS  # noqa: E402
-import vendors  # noqa: E402
+from pointe import vendors  # noqa: E402
 
 HERE = Path(__file__).parent
 OUT = HERE / "results"

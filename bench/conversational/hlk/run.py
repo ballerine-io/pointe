@@ -91,8 +91,8 @@ def ctx_for(args, run_id: str, out: Path) -> dict:
                                  ("openai", "openai-api-key"), ("soniox", "soniox-api-key"),
                                  ("elevenlabs", "elevenlabs-api-key")) if runner.keychain(item)}
     from adapters.llm_router import default_brain
-    sys.path[:0] = [str(pointe / "pointe"), str(pointe)]  # 0.8: the daemon's modules live in pointe/
-    import vendors
+    sys.path[:0] = [str(pointe)]  # 0.8: the daemon's modules live in pointe/
+    from pointe import vendors
     return {"run_id": run_id, "out": out, "api_key": api_key, "keys": keys, "pointe": pointe,
             "brain": default_brain(pointe, present), "soniox_model": vendors.SONIOX_RT_MODEL,
             "claude_version": runner.claude_version(), "repo_commit": runner.git("rev-parse", "HEAD"),

@@ -24,8 +24,8 @@ from pathlib import Path
 import numpy as np
 
 HERE = Path(__file__).parent
-sys.path[:0] = [str(HERE), str(HERE.parent / "pointe"), str(HERE.parent)]
-import no_telemetry  # noqa: E402,F401  (before kokoro-onnx loads onnxruntime)
+sys.path[:0] = [str(HERE), str(HERE.parent)]
+from pointe import no_telemetry  # noqa: E402,F401  (before kokoro-onnx loads onnxruntime)
 from tts_corpus import TTS_CORPUS  # noqa: E402
 
 OUT = HERE / "results"
@@ -65,8 +65,8 @@ def kokoro_mlx_engine():
 
 def kokoro_mlx_daemon_engine():
     """kokoro_mlx.KokoroMLXTTSService, the service the daemon runs for `mouth: local:kokoro-mlx`, at the call's 24 kHz."""
-    sys.path[0:0] = [str(HERE.parent / "pointe"), str(HERE.parent)]
-    import kokoro_mlx
+    sys.path[0:0] = [str(HERE.parent)]
+    from pointe import kokoro_mlx
 
     kokoro_mlx.warm()
     tts = kokoro_mlx.KokoroMLXTTSService(sample_rate=24000)
@@ -91,8 +91,8 @@ def voices() -> None:
 
     import mlx_whisper
 
-    sys.path[0:0] = [str(HERE.parent / "pointe"), str(HERE.parent)]
-    import kokoro_mlx
+    sys.path[0:0] = [str(HERE.parent)]
+    from pointe import kokoro_mlx
 
     folder = HERE / ".audio" / "voice-samples"
     folder.mkdir(parents=True, exist_ok=True)

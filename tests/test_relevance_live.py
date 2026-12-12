@@ -8,14 +8,14 @@ from pathlib import Path
 
 import pytest
 
-sys.path[0:0] = [str(Path(__file__).resolve().parents[1] / "pointe"), str(Path(__file__).resolve().parents[1])]
+sys.path[0:0] = [str(Path(__file__).resolve().parents[1])]
 pytestmark = pytest.mark.skipif(not os.environ.get("RUN_LIVE"), reason="calls the Gemini API; set RUN_LIVE=1")
 
 
 @pytest.fixture(autouse=True)
 def fresh_clients():
     """Each case runs its own event loop, and a cached SDK client stays bound to the loop that first used it."""
-    import vendors
+    from pointe import vendors
 
     vendors._clients.clear()
 
@@ -105,9 +105,9 @@ CASES = [  # (user said, sent before, proposed, should send)
 def test_relevance(said, earlier, proposed, expected, tmp_path):
     (tmp_path / "token").write_text("t")
     os.environ["CLAUDE_VOICE_STATE"] = str(tmp_path)
-    import vendors
+    from pointe import vendors
     vendors.key("gemini")  # the environment first, then the Keychain, as the daemon reads it
-    import daemon
+    from pointe import daemon
 
     assert asyncio.run(daemon._is_current_request(proposed, said, earlier)) is expected
 
@@ -116,8 +116,8 @@ def test_relevance(said, earlier, proposed, expected, tmp_path):
 def test_relevance_in_conversation(conversation, said, earlier, proposed, expected, tmp_path):
     (tmp_path / "token").write_text("t")
     os.environ["CLAUDE_VOICE_STATE"] = str(tmp_path)
-    import vendors
+    from pointe import vendors
     vendors.key("gemini")  # the environment first, then the Keychain, as the daemon reads it
-    import daemon
+    from pointe import daemon
 
     assert asyncio.run(daemon._is_current_request(proposed, said, earlier, conversation)) is expected

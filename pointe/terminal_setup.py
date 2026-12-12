@@ -24,10 +24,10 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]  # the checkout
-sys.path.insert(0, str(ROOT / "pointe"))  # run with python -I
-import childenv  # noqa: E402
-import setups  # noqa: E402
-import shell_alias  # noqa: E402
+sys.path.insert(0, str(ROOT))  # run with python -I
+from pointe import childenv  # noqa: E402
+from pointe import setups  # noqa: E402
+from pointe import shell_alias  # noqa: E402
 
 BIN = ROOT / "bin"
 RC_MARK = "# Pointe: codex runs on Codex's shared app-server, so pointe join codex reaches it (pointe uninstall removes this)"

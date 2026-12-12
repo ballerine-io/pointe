@@ -21,7 +21,7 @@ from pathlib import Path
 
 from loguru import logger
 
-import relay_server as rs
+from pointe import relay_server as rs
 
 BACKOFF_MAX_SECS = 30.0
 DIAL_SECS = 10.0

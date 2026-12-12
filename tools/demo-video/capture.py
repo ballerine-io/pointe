@@ -38,7 +38,7 @@ import pyte  # noqa: E402
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 sys.path.insert(0, str(ROOT / "tests" / "e2e"))
-sys.path[0:0] = [str(ROOT / "pointe"), str(ROOT)]
+sys.path[0:0] = [str(ROOT)]
 sys.path.insert(0, str(HERE))
 from hook_session import JoinedSession  # noqa: E402
 from rig import ANSI, DAEMON, LOG, STATE, fresh_state, log_lines, stop_daemon, synth  # noqa: E402
@@ -266,7 +266,7 @@ def beat(take: Take, name: str) -> None:
 
 async def run(out: Path, phone: bool) -> None:
     fresh_state()
-    import pair
+    from pointe import pair
 
     pair.STATE = STATE
     pair.setup("localhost", "127.0.0.1")

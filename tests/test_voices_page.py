@@ -14,10 +14,10 @@ from pathlib import Path
 
 import pytest
 
-sys.path[0:0] = [str(Path(__file__).resolve().parents[1] / "pointe"), str(Path(__file__).resolve().parents[1])]
+sys.path[0:0] = [str(Path(__file__).resolve().parents[1])]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import voice_matrix  # noqa: E402
-import voices  # noqa: E402
+from pointe import voice_matrix  # noqa: E402
+from pointe import voices  # noqa: E402
 from aiohttp import web  # noqa: E402
 from page_rig import CHROME, ROOT, Browser, StubMac, fixture  # noqa: E402
 
@@ -44,7 +44,7 @@ def test_the_apps_words_are_the_tables_word_for_word():
 
 def _answer(mouth: str, present: set, agents=("mika", "luke"), same=False) -> dict:
     """What the Mac would answer, made by the Mac's own code with settings of its own."""
-    from prefs import Prefs
+    from pointe.prefs import Prefs
     import tempfile
 
     keep = (voices.PREFS, voices.MOUTH, voices.AGENTS)

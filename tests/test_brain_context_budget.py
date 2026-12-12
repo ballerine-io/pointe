@@ -12,10 +12,10 @@ import time
 from pathlib import Path
 from types import SimpleNamespace
 
-sys.path[0:0] = [str(Path(__file__).resolve().parents[1] / "pointe"), str(Path(__file__).resolve().parents[1])]
-import brain as brain_mod  # noqa: E402
-import vendors  # noqa: E402
-from brain import Brain  # noqa: E402
+sys.path[0:0] = [str(Path(__file__).resolve().parents[1])]
+from pointe import brain as brain_mod  # noqa: E402
+from pointe import vendors  # noqa: E402
+from pointe.brain import Brain  # noqa: E402
 
 random.seed(11)
 WORDS = "the poller retry window ledger index queue option staging friday webhook drill cutover schema branch suite".split()
@@ -229,7 +229,7 @@ def test_anthropic_steps_carry_the_two_cache_markers_and_count_the_whole_prompt(
 
 
 def test_alive_never_runs_ps_on_the_loop_and_probe_runs_it_in_a_thread(monkeypatch):
-    from harnesses import claude_code
+    from pointe.harnesses import claude_code
 
     calls = []
 
@@ -269,7 +269,7 @@ def test_alive_never_runs_ps_on_the_loop_and_probe_runs_it_in_a_thread(monkeypat
 def test_a_process_stuck_exiting_is_gone(monkeypatch):
     """From a live check on 1.13.2: a killed Claude Code stayed in macOS's "trying to exit" state (`ps` STAT "?Es") for
     a minute, answered kill(0), and was never reaped. Exiting (E), dead (X) and zombie (Z) are all gone."""
-    from harnesses import claude_code
+    from pointe.harnesses import claude_code
 
     cc = claude_code.ClaudeCode()
     me = SimpleNamespace(pid=os.getpid())

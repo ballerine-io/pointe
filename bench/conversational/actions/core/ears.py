@@ -9,8 +9,8 @@ from pathlib import Path
 
 import numpy as np
 
-sys.path[0:0] = [str(Path(__file__).resolve().parents[4] / "pointe"), str(Path(__file__).resolve().parents[4])]
-import vendors  # noqa: E402  (Pointe's own constant: the recognizer is the one its default setup uses)
+sys.path[0:0] = [str(Path(__file__).resolve().parents[4])]
+from pointe import vendors  # noqa: E402  (Pointe's own constant: the recognizer is the one its default setup uses)
 
 RATE = 16000
 CHUNK = 320  # 20 ms

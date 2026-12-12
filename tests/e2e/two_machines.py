@@ -22,14 +22,14 @@ import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
-sys.path[0:0] = [str(Path(__file__).resolve().parents[2] / "pointe"), str(Path(__file__).resolve().parents[2])]
+sys.path[0:0] = [str(Path(__file__).resolve().parents[2])]
 import rig  # noqa: E402
 from rig import ROOT, STATE, Browser, fresh_state, log_lines, stop_daemon, transcribe  # noqa: E402
 from hook_session import JoinedSession  # noqa: E402
 from scenarios import TEST_MODEL, _daemon, check, log_time, results  # noqa: E402
 from harness_matrix import CodexTui, codex_ready, opencode_delete  # noqa: E402
 
-import nodelink  # noqa: E402
+from pointe import nodelink  # noqa: E402
 
 assert str(STATE).startswith("/tmp/cv-state-mmw"), "use CLAUDE_VOICE_STATE=/tmp/cv-state-mmw-hub"
 HUB_PORT, TLS_PORT = int(os.environ["CLAUDE_VOICE_DAEMON_PORT"]), int(os.environ["CLAUDE_VOICE_TLS_PORT"])
@@ -368,7 +368,7 @@ async def start_sessions() -> dict:
         await asyncio.to_thread(s.start)
         out[key] = s
         await asyncio.sleep(4)
-    from harnesses.opencode import Service
+    from pointe.harnesses.opencode import Service
     service = Service()
     try:
         made_oc = await service.call("POST", "/api/session", {
@@ -742,8 +742,8 @@ async def main() -> None:
     (STATE / "config.json").write_text(json.dumps({"machine": "studio"}))
     for path, fact in REPOS.values():
         make_repo(path, fact)
-    run(["uv", "run", "--project", str(ROOT), "python", "-c", "import pair; pair.setup('127.0.0.1', '127.0.0.1')"],
-        HUB_ENV, 60, cwd=ROOT / "pointe")  # what `pointe pair host 127.0.0.1` writes, without opening the QR picture
+    run(["uv", "run", "--project", str(ROOT), "python", "-c", "from pointe import pair; pair.setup('127.0.0.1', '127.0.0.1')"],
+        HUB_ENV, 60, cwd=ROOT)  # what `pointe pair host 127.0.0.1` writes, without opening the QR picture
     assert hub_ensure(), "the hub did not start"
     proxy = Proxy()
     await proxy.start()

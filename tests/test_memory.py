@@ -7,7 +7,7 @@ from zoneinfo import ZoneInfo
 
 import pytest
 
-import memory
+from pointe import memory
 
 TZ = ZoneInfo("Asia/Jerusalem")
 
@@ -351,7 +351,7 @@ def test_memory_is_on_by_default_behind_one_switch(tmp_path):
 # ---------- focus links ----------
 
 def test_a_focus_line_links_the_sessions_its_words_name(store):
-    from sessions import Session
+    from pointe.sessions import Session
 
     sessions = [Session("a1", "billing", "/w/billing"), Session("b2", "docs", "/w/docs")]
     line = store.add("the billing migration", "focus", how="voiceprint", scope="today", now=WED, sessions=sessions).line
@@ -374,7 +374,7 @@ def test_history_offers_lines_that_left_but_not_an_edits_old_words(store):
 @pytest.fixture
 def cli(monkeypatch):
     """pointe memory, with a terminal and a daemon that records what it is asked."""
-    import hub_nodes
+    from pointe import hub_nodes
 
     asked = []
     answers = {"/voice/memory": {"count": 0, "of": 19, "on": True, "lines": []},

@@ -23,7 +23,7 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path[0:0] = [str(ROOT / "pointe"), str(ROOT)]
+sys.path[0:0] = [str(ROOT)]
 
 SOCKET = "/tmp/cc-socks/synthetic-4242.sock"
 
@@ -32,9 +32,9 @@ SOCKET = "/tmp/cc-socks/synthetic-4242.sock"
 def client(tmp_path, monkeypatch):
     (tmp_path / "token").write_text("secret")
     os.environ["CLAUDE_VOICE_STATE"] = str(tmp_path)
-    import daemon
+    from pointe import daemon
     from fastapi.testclient import TestClient
-    from prefs import Prefs
+    from pointe.prefs import Prefs
 
     monkeypatch.setattr(daemon, "TOKEN", "secret")
     monkeypatch.setattr(daemon, "PREFS", Prefs(tmp_path / "prefs.json"))
@@ -170,7 +170,7 @@ def test_a_reopened_session_rejoins_as_itself_with_its_name_and_notes(client):
 
 
 def test_a_name_the_user_gave_survives_a_daemon_restart_between_close_and_reopen(tmp_path):
-    from sessions import Registry, Session
+    from pointe.sessions import Registry, Session
 
     path = tmp_path / "sessions.json"
     before = Registry(path=path)
@@ -215,7 +215,7 @@ def test_turning_it_on_is_for_the_owners_screens_and_off_from_any(client, monkey
     ("stop", None), ("don't join that session", None),
 ])
 def test_the_spoken_setting(words, on):
-    import auto_join
+    from pointe import auto_join
 
     assert auto_join.setting_intent(words) is on
 
@@ -233,7 +233,7 @@ def test_by_voice_off_from_any_voice_and_on_only_from_the_owners(client, monkeyp
     assert daemon.PREFS.get("sessions.auto_join") is False
     asyncio.run(daemon._auto_join_by_voice(True, typed=False))
     assert daemon.PREFS.get("sessions.auto_join") is False
-    import auto_join
+    from pointe import auto_join
     assert said == [auto_join.OFF, auto_join.NOT_CHANGED]
     monkeypatch.setattr(daemon, "_start_owner_refusal", lambda *a, **k: None)
     asyncio.run(daemon._auto_join_by_voice(True, typed=False))
@@ -241,7 +241,7 @@ def test_by_voice_off_from_any_voice_and_on_only_from_the_owners(client, monkeyp
 
 
 def test_a_session_pointe_starts_is_left_to_its_own_hook():
-    from harnesses import claude_code
+    from pointe.harnesses import claude_code
 
     script = claude_code.start_script("/tmp/shop", "shop", "start-synthetic-1").read_text()
     assert "POINTE_START=start-synthetic-1" in script
@@ -251,7 +251,7 @@ def test_a_session_pointe_starts_is_left_to_its_own_hook():
 
 def test_a_node_keeps_one_session_through_a_clear():
     """node.py registers through the same Registry rules."""
-    from sessions import Registry, Session
+    from pointe.sessions import Registry, Session
 
     registry = Registry()
     registry.add(Session(id="aaaa1111", name="shop", cwd="/tmp/shop", pid=4242, transcript="/tmp/aaaa1111.jsonl",

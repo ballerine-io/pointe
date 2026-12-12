@@ -9,8 +9,8 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "pointe"))
-import changelog  # noqa: E402
+sys.path.insert(0, str(ROOT))
+from pointe import changelog  # noqa: E402
 
 TEXT = """# Changelog
 
@@ -56,7 +56,7 @@ def test_the_github_anchor_is_the_headings_slug():
 
 
 def test_the_daemons_status_carries_it(monkeypatch):
-    import daemon
+    from pointe import daemon
 
     monkeypatch.setattr(daemon, "VERSION", "0.12.6")
     view = daemon._changelog_view()

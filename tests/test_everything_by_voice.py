@@ -20,7 +20,7 @@ import pytest
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 sys.path.insert(0, str(Path(__file__).parent))
 
-import guards  # noqa: E402
+from pointe import guards  # noqa: E402
 from test_orchestrator import _read_out_setup, d, verdicts  # noqa: E402,F401  (d is the daemon fixture)
 
 LOOP = "for f in src/*.py; do python3 -m py_compile \"$f\" && echo ok \"$f\"; done; git diff --stat | tail -n 1"

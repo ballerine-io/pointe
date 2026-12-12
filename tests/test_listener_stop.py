@@ -12,9 +12,9 @@ import pytest
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect
 from loguru import logger
 
-import door
-import relay_server
-import remote
+from pointe import door
+from pointe import relay_server
+from pointe import remote
 from ports import free_port
 
 OPEN_REQUEST = (b"GET /ws HTTP/1.1\r\nHost: x\r\nConnection: Upgrade\r\nUpgrade: websocket\r\nSec-WebSocket-Version: 13\r\n"

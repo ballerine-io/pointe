@@ -7,8 +7,8 @@ from pathlib import Path
 from websockets.exceptions import ConnectionClosedOK
 from websockets.frames import Close
 
-sys.path[0:0] = [str(Path(__file__).resolve().parents[1] / "pointe"), str(Path(__file__).resolve().parents[1])]
-import meeting as meetings  # noqa: E402
+sys.path[0:0] = [str(Path(__file__).resolve().parents[1])]
+from pointe import meeting as meetings  # noqa: E402
 
 CHUNK = 3200  # 100 ms of 16 kHz 16-bit audio
 

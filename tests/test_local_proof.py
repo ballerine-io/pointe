@@ -12,9 +12,9 @@ from fastapi import FastAPI, Request, WebSocket
 from fastapi.testclient import TestClient
 from starlette.websockets import WebSocketDisconnect
 
-sys.path[0:0] = [str(Path(__file__).resolve().parents[1] / "pointe"), str(Path(__file__).resolve().parents[1])]
-import local_proof  # noqa: E402
-from guards import LocalAuth  # noqa: E402
+sys.path[0:0] = [str(Path(__file__).resolve().parents[1])]
+from pointe import local_proof  # noqa: E402
+from pointe.guards import LocalAuth  # noqa: E402
 
 PAGE_KEY, TOKEN = "page-key-of-this-mac", "token-of-this-daemon-start"
 NOW = 1_800_000_000
@@ -29,8 +29,8 @@ def clock(monkeypatch):
 
 @pytest.fixture
 def daemon(tmp_path, clock):
-    import phone_pairing
-    from remote import Remote
+    from pointe import phone_pairing
+    from pointe.remote import Remote
 
     app = FastAPI()
     reached = []

@@ -15,17 +15,17 @@ from types import SimpleNamespace
 
 import pytest
 
-sys.path[0:0] = [str(Path(__file__).resolve().parents[1] / "pointe"), str(Path(__file__).resolve().parents[1])]
-import guards  # noqa: E402
-import guests  # noqa: E402
-import harnesses  # noqa: E402
-import hub_nodes  # noqa: E402
-from listener import ClosedOnce  # noqa: E402
-import machines  # noqa: E402
-import node  # noqa: E402
-import nodelink  # noqa: E402
-import sessions  # noqa: E402
-from sessions import Registry  # noqa: E402
+sys.path[0:0] = [str(Path(__file__).resolve().parents[1])]
+from pointe import guards  # noqa: E402
+from pointe import guests  # noqa: E402
+from pointe import harnesses  # noqa: E402
+from pointe import hub_nodes  # noqa: E402
+from pointe.listener import ClosedOnce  # noqa: E402
+from pointe import machines  # noqa: E402
+from pointe import node  # noqa: E402
+from pointe import nodelink  # noqa: E402
+from pointe import sessions  # noqa: E402
+from pointe.sessions import Registry  # noqa: E402
 from test_guests import FakeHarness, FakeVoice, add, line, linked, person, world  # noqa: E402,F401  (world: a fixture)
 from test_hub_nodes import Clock, run, settle  # noqa: E402
 
@@ -1101,7 +1101,7 @@ def test_the_settings_route_is_the_owners_and_says_what_a_setting_takes(box):
     from fastapi import FastAPI
     from fastapi.testclient import TestClient
 
-    from remote import TLS_PORT
+    from pointe.remote import TLS_PORT
 
     app = FastAPI()
     guests.install(app, box.host)

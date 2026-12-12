@@ -18,7 +18,7 @@ from aiohttp import web
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 ROOT = Path(__file__).resolve().parents[1]
 from page_rig import CHROME, Browser, StubMac, fixture, page_html, until  # noqa: E402
-from guards import page_csp  # noqa: E402
+from pointe.guards import page_csp  # noqa: E402
 
 pytestmark = pytest.mark.skipif(not os.path.exists(CHROME), reason="headless Chrome is not installed here")
 

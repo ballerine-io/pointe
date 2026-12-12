@@ -19,15 +19,15 @@ from types import SimpleNamespace
 
 import pytest
 
-sys.path[0:0] = [str(Path(__file__).resolve().parents[1] / "pointe"), str(Path(__file__).resolve().parents[1])]
+sys.path[0:0] = [str(Path(__file__).resolve().parents[1])]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import harnesses  # noqa: E402
-import harnesses.claude_code as claude_code  # noqa: E402
-import newsession  # noqa: E402
-from guards import start_intent, start_request  # noqa: E402
-from harnesses.base import StartError, refuse_bypass  # noqa: E402
-from harnesses.codex import Codex, bypasses  # noqa: E402
-from harnesses.opencode import OpenCode  # noqa: E402
+from pointe import harnesses  # noqa: E402
+from pointe.harnesses import claude_code as claude_code  # noqa: E402
+from pointe import newsession  # noqa: E402
+from pointe.guards import start_intent, start_request  # noqa: E402
+from pointe.harnesses.base import StartError, refuse_bypass  # noqa: E402
+from pointe.harnesses.codex import Codex, bypasses  # noqa: E402
+from pointe.harnesses.opencode import OpenCode  # noqa: E402
 from test_orchestrator import (Params, _consent_setup, add, client_for, d, fake_conn, model_says, verdicts)  # noqa: E402,F401
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -268,7 +268,7 @@ def test_opencode_creates_a_session_in_the_folder_with_no_permission_rules(tmp_p
 @pytest.mark.parametrize("error, words", [(ConnectionError("down"), "service is not running"),
                                           (FileNotFoundError("opencode"), "not installed")])
 def test_opencode_failures_have_words(monkeypatch, error, words):
-    monkeypatch.setattr("harnesses.opencode.shutil.which", lambda name: None)
+    monkeypatch.setattr("pointe.harnesses.opencode.shutil.which", lambda name: None)
     with pytest.raises(StartError, match=words):
         asyncio.run(OpenCode(FakeService(error=error)).start("/w/shop", "shop", "x"))
 
@@ -642,7 +642,7 @@ def test_a_name_that_cannot_be_used_is_refused_with_why(home):
 
 
 def test_meeting_and_challenge_modes_cannot_start_a_session():
-    import modes
+    from pointe import modes
 
     assert "start_session" not in modes.READ_ONLY_TOOLS
     for mode in (modes.MEETING_LISTENING, modes.MEETING_PARTICIPATING, modes.CHALLENGE):
@@ -860,7 +860,7 @@ def test_a_session_that_joins_makes_its_folder_recent(home):
 
 
 def test_the_phone_key_reaches_the_new_session_route():
-    from guards import _PHONE_PATHS
+    from pointe.guards import _PHONE_PATHS
 
     assert "/voice/new-session" in _PHONE_PATHS
 

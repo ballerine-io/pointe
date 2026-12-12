@@ -29,12 +29,12 @@ import subprocess
 import sys
 import urllib.request
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # run as a script in isolated mode (-I)
-import childenv  # noqa: E402
-import keyfile  # noqa: E402
-import vendors  # noqa: E402
-from vendors import KEYS  # noqa: E402
-from footprint import KEY_WINDOW as WINDOW, state  # noqa: E402
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))  # run as a script in isolated mode (-I)
+from pointe import childenv  # noqa: E402
+from pointe import keyfile  # noqa: E402
+from pointe import vendors  # noqa: E402
+from pointe.vendors import KEYS  # noqa: E402
+from pointe.footprint import KEY_WINDOW as WINDOW, state  # noqa: E402
 
 BIN = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "bin")
 WHERE = {
@@ -332,7 +332,7 @@ class CallLive(RuntimeError):
 def live_call() -> str | None:
     """The call a restart would end, in words ("A call from the iPhone is live, on lantern"), or None: asked of the
     Pointe running from this state folder (none running, or one that does not answer, has no call to end)."""
-    import doctor
+    from pointe import doctor
 
     status = doctor.running_status()
     if not isinstance(status, dict) or not status.get("connected") or status.get("node"):

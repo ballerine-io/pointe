@@ -13,7 +13,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-sys.path[0:0] = [str(ROOT / "pointe")]
+sys.path[0:0] = [str(ROOT)]
 
 RUBRIC = """You are judging a voice assistant's conversation transcript. The assistant ("Pointe") is a voice layer: the
 user talks to it, and it passes requests to AI agents ("openclaw" and "hermes", agents built on agent frameworks) and

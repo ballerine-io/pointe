@@ -23,10 +23,10 @@ from pathlib import Path
 
 import pytest
 
-sys.path[0:0] = [str(Path(__file__).resolve().parents[1] / "pointe"), str(Path(__file__).resolve().parents[1])]
+sys.path[0:0] = [str(Path(__file__).resolve().parents[1])]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import mute  # noqa: E402
-import scope  # noqa: E402
+from pointe import mute  # noqa: E402
+from pointe import scope  # noqa: E402
 from page_rig import CHROME, Browser, StubMac, fixture, until as _until  # noqa: E402
 
 pytestmark = pytest.mark.skipif(not os.path.exists(CHROME), reason="headless Chrome is not installed here")

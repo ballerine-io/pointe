@@ -20,9 +20,9 @@ from types import SimpleNamespace
 
 import pytest
 
-sys.path[0:0] = [str(Path(__file__).resolve().parents[1] / "pointe"), str(Path(__file__).resolve().parents[1])]
+sys.path[0:0] = [str(Path(__file__).resolve().parents[1])]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import sessions  # noqa: E402
+from pointe import sessions  # noqa: E402
 from test_held_send import FakeInbox  # noqa: E402
 from test_orchestrator import Params, add, d, open_gates  # noqa: E402,F401  (d is the daemon fixture)
 from test_relay_coding_sessions import BILLING_SAYS, _final, _relay, _user, coding  # noqa: E402,F401

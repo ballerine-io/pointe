@@ -33,21 +33,21 @@ from typing import Callable
 
 from loguru import logger
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # run as a script in isolated mode (-I)
-import childenv  # noqa: E402
-import guards  # noqa: E402
-import harnesses  # noqa: E402
-import hub_nodes  # noqa: E402
-import nodelink  # noqa: E402
-import sessions  # noqa: E402
-import shipping  # noqa: E402
-import skew  # noqa: E402
-from hub_nodes import (INVITE_SECS, NO_SUCH_INVITE, PAIR_WRONG_PER_INVITE, Invites, _close, _cut, _here, _maybe,  # noqa: E402
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))  # run as a script in isolated mode (-I)
+from pointe import childenv  # noqa: E402
+from pointe import guards  # noqa: E402
+from pointe import harnesses  # noqa: E402
+from pointe import hub_nodes  # noqa: E402
+from pointe import nodelink  # noqa: E402
+from pointe import sessions  # noqa: E402
+from pointe import shipping  # noqa: E402
+from pointe import skew  # noqa: E402
+from pointe.hub_nodes import (INVITE_SECS, NO_SUCH_INVITE, PAIR_WRONG_PER_INVITE, Invites, _close, _cut, _here, _maybe,  # noqa: E402
                        _peer, _write_private, network, pairing_body)
-from node import _config, _os, frames_of, masked_lines, precise_mask, recheck  # noqa: E402
-from nodelink import GRANTS, HUB_FRAMES, decode, encode  # noqa: E402
-from sessions import Registry, Session, speakable, terminal_wait, wait_state  # noqa: E402
-from shipping import Tail, size as _size  # noqa: E402
+from pointe.node import _config, _os, frames_of, masked_lines, precise_mask, recheck  # noqa: E402
+from pointe.nodelink import GRANTS, HUB_FRAMES, decode, encode  # noqa: E402
+from pointe.sessions import Registry, Session, speakable, terminal_wait, wait_state  # noqa: E402
+from pointe.shipping import Tail, size as _size  # noqa: E402
 
 HOST_MIN_PROTOCOL = 2  # this link exists from protocol 2: an older voice has no /voice/host
 POLL_SECS = 0.3  # as a node tails a transcript
@@ -105,14 +105,14 @@ def account() -> str:
 def owner_name(state_dir: Path) -> str:
     """Who owns this machine, as people's voices hear it: config.json "owner" (agents.owner), else the account Pointe
     runs as. Agents read "the owner" instead of an account name (sessions.speaker_prefix)."""
-    from agents import owner
+    from pointe.agents import owner
 
     return _cut(owner(state_dir), 40) or account() or "the owner"
 
 
 def qr(link: str) -> str:
     """The invite line as a QR code, drawn as the phone's invite is (phone_pairing._svg)."""
-    from phone_pairing import _svg
+    from pointe.phone_pairing import _svg
 
     return _svg(link)
 
@@ -1525,7 +1525,7 @@ class HostSide:
 def invite_line(code: str, name: str) -> str:
     """The line a person's voice takes: the listener the phone uses, its certificate's fingerprint, a one-time code
     and this machine's name. SystemExit with the fix when no address is paired (pair.invite_host)."""
-    from pair import TLS_PORT, fingerprint, invite_host
+    from pointe.pair import TLS_PORT, fingerprint, invite_host
 
     return nodelink.machine_invite(invite_host(), TLS_PORT, fingerprint(), code, name)
 
@@ -1536,7 +1536,7 @@ def install(app, host: HostSide, link: Callable[[str, str], str] | None = None, 
     from fastapi import Request, WebSocket
     from fastapi.responses import JSONResponse, PlainTextResponse
 
-    from remote import Remote
+    from pointe.remote import Remote
 
     link = link or invite_line
 
@@ -1595,7 +1595,7 @@ def install(app, host: HostSide, link: Callable[[str, str], str] | None = None, 
         try:
             return host.invite(name, same["grant"] if same else grant, link, of=same["id"] if same else None)
         except SystemExit as e:
-            from pair import NOT_SET_UP
+            from pointe.pair import NOT_SET_UP
             return PlainTextResponse(str(e), status_code=409,
                                      headers={"x-pointe-fix": "phone"} if str(e) == NOT_SET_UP else None)
 
@@ -1674,7 +1674,7 @@ def install(app, host: HostSide, link: Callable[[str, str], str] | None = None, 
 # ---------- the command line: pointe people, pointe share ----------
 
 def _people(argv: list[str]) -> None:
-    from hub_nodes import _daemon
+    from pointe.hub_nodes import _daemon
 
     command = argv[0] if argv else "list"
     if command == "list":
@@ -1756,7 +1756,7 @@ _SETTING_WORDS = {
 
 
 def _share(argv: list[str]) -> None:
-    from hub_nodes import _daemon
+    from pointe.hub_nodes import _daemon
 
     name = " ".join(a for a in argv if not a.startswith("--"))
     if not name or ("--private" in argv and "--shared" in argv):

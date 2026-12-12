@@ -18,11 +18,11 @@ from types import SimpleNamespace
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path[0:0] = [str(ROOT / "pointe"), str(ROOT)]
-import attention  # noqa: E402
-import mac  # noqa: E402
-import prefs as prefs_mod  # noqa: E402
-import sinks  # noqa: E402
+sys.path[0:0] = [str(ROOT)]
+from pointe import attention  # noqa: E402
+from pointe import mac  # noqa: E402
+from pointe import prefs as prefs_mod  # noqa: E402
+from pointe import sinks  # noqa: E402
 
 CREDENTIAL = "sk-proj-abcdefghijklmnop1234567890"
 BOT = "123456789:AAEbot-token-abcdefghijklmno"  # BotFather's shape
@@ -460,7 +460,8 @@ IMPORTS_ALLOWED = {"__future__", "asyncio", "contextlib", "hashlib", "hmac", "js
 def test_no_sink_imports_or_calls_the_answer_path():
     tree = ast.parse((ROOT / "pointe" / "sinks.py").read_text())
     imported = {a.name for n in ast.walk(tree) if isinstance(n, ast.Import) for a in n.names}
-    imported |= {n.module for n in ast.walk(tree) if isinstance(n, ast.ImportFrom)}
+    imported |= {n.module.removeprefix("pointe.") for n in ast.walk(tree) if isinstance(n, ast.ImportFrom) and n.module != "pointe"}
+    imported |= {a.name for n in ast.walk(tree) if isinstance(n, ast.ImportFrom) and n.module == "pointe" for a in n.names}
     assert imported <= IMPORTS_ALLOWED, f"a sink imports {sorted(imported - IMPORTS_ALLOWED)}"
     called = {n.func.attr if isinstance(n.func, ast.Attribute) else getattr(n.func, "id", "") for n in ast.walk(tree)
               if isinstance(n, ast.Call)}
@@ -493,7 +494,7 @@ def test_the_sink_routes_answer_nothing(tmp_path):
 
 
 def test_the_daemon_gives_the_sinks_a_reader_only():
-    import daemon as d
+    from pointe import daemon as d
 
     assert isinstance(d.SINKS.reader, attention.Reader)
 
@@ -557,7 +558,7 @@ def test_send_a_test_tries_each_sink_once(tmp_path):
 
 
 def test_uninstall_removes_every_sink_secret():
-    import uninstall
+    from pointe import uninstall
 
     assert set(uninstall.SINK_ITEMS) == set(sinks.ITEMS.values())
 
@@ -583,7 +584,7 @@ def test_no_post_leaves_a_test():
 # ---------- the daemon ----------
 
 def test_the_daemon_route_shows_every_sink_off_by_default():
-    import daemon as d
+    from pointe import daemon as d
     from test_orchestrator import client_for
 
     got = client_for(d).get("/voice/sinks")
@@ -594,7 +595,7 @@ def test_the_daemon_route_shows_every_sink_off_by_default():
 def test_the_general_prefs_route_never_changes_a_sink_nor_shows_the_topic_over_the_network(monkeypatch):
     """POST /voice/prefs would let any paired browser page point every message, and the saved token, at its own
     server; GET would hand it the topic."""
-    import daemon as d
+    from pointe import daemon as d
     from test_orchestrator import client_for
 
     monkeypatch.setitem(d.PREFS.values, "sinks.ntfy_topic", "pointe-the-secret-topic")
@@ -604,7 +605,7 @@ def test_the_general_prefs_route_never_changes_a_sink_nor_shows_the_topic_over_t
         assert r.status_code == 400 and "/voice/sinks" in r.json()["detail"], key
     assert d.PREFS.get("sinks.ntfy_server") == sinks.NTFY_SERVER
     assert client_for(d).get("/voice/prefs").json()["sinks.ntfy_topic"] == "pointe-the-secret-topic", "the owner's page"
-    monkeypatch.setattr("remote.Remote.on_tls_listener", staticmethod(lambda scope: True))
+    monkeypatch.setattr("pointe.remote.Remote.on_tls_listener", staticmethod(lambda scope: True))
     monkeypatch.setattr(d.REMOTE, "_remote_request", lambda request: True)
     monkeypatch.setattr(d.REMOTE, "_paired", lambda request: True)
     over_tls = client_for(d).get("/voice/prefs")
@@ -753,11 +754,11 @@ def test_the_view_says_whether_this_computer_can_tell_the_user_is_at_it(tmp_path
 # ---------- review round 2 ----------
 
 def test_the_general_prefs_route_answers_a_change_without_the_topic_over_the_network(monkeypatch):
-    import daemon as d
+    from pointe import daemon as d
     from test_orchestrator import client_for
 
     monkeypatch.setitem(d.PREFS.values, "sinks.ntfy_topic", "pointe-the-secret-topic")
-    monkeypatch.setattr("remote.Remote.on_tls_listener", staticmethod(lambda scope: True))
+    monkeypatch.setattr("pointe.remote.Remote.on_tls_listener", staticmethod(lambda scope: True))
     monkeypatch.setattr(d.REMOTE, "_remote_request", lambda request: True)
     monkeypatch.setattr(d.REMOTE, "_paired", lambda request: True)
     r = client_for(d).post("/voice/prefs", json={"replies.length": d.PREFS.get("replies.length")})

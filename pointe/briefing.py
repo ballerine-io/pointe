@@ -15,7 +15,7 @@ import time
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
-import readout
+from pointe import readout
 
 LENGTHS = {"short": 25, "normal": 60, "full": 120}  # words per session
 MAX_SESSIONS = 8

@@ -17,9 +17,9 @@ import numpy as np
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path[0:0] = [str(ROOT / "pointe"), str(ROOT)]
-import thinking  # noqa: E402
-import tones  # noqa: E402
+sys.path[0:0] = [str(ROOT)]
+from pointe import thinking  # noqa: E402
+from pointe import tones  # noqa: E402
 from test_orchestrator import add, client_for, d, fake_conn  # noqa: E402,F401  (d is the daemon fixture)
 
 RATE = 24000
@@ -106,9 +106,9 @@ class Front:
 
 def _finished(session, final: str) -> str:
     """A session ends its turn with `final`, as its harness's follower says it."""
-    import harnesses
-    from brief import FINAL_MARK
-    from harnesses import finished_tag
+    from pointe import harnesses
+    from pointe.brief import FINAL_MARK
+    from pointe.harnesses import finished_tag
 
     return f"{finished_tag(harnesses.get(session.harness).label)} {FINAL_MARK}{final}"
 
@@ -139,7 +139,7 @@ def _report(d, monkeypatch, on=True, mode="orchestrator", muted=False):
 
 
 def test_off_by_default_and_then_no_sound(d, monkeypatch):
-    import prefs
+    from pointe import prefs
 
     assert prefs.SCHEMA["reports.tones"] == (False, bool)
     docs, frames, fed = _report(d, monkeypatch, on=False)
@@ -181,7 +181,7 @@ def test_the_tone_is_kept_with_the_session_and_shown_in_the_status(d, monkeypatc
     docs, frames, _ = _report(d, monkeypatch)
     row = next(s for s in client_for(d).get("/voice/status").json()["sessions"] if s["name"] == "docs")
     assert row["tone"] == {"index": docs.tone, "name": tones.PALETTE[docs.tone].name}
-    import sessions
+    from pointe import sessions
 
     assert "tone" in sessions.PERSISTED, "a restart of the daemon does not change a session's tone"
 

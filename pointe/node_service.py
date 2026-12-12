@@ -18,8 +18,8 @@ import sys
 import time
 from pathlib import Path
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import childenv  # noqa: E402
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+from pointe import childenv  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
 LABEL = "io.ballerine.pointe.node"

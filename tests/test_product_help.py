@@ -16,8 +16,8 @@ from types import SimpleNamespace
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path[0:0] = [str(ROOT / "pointe"), str(ROOT)]
-import howto  # noqa: E402
+sys.path[0:0] = [str(ROOT)]
+from pointe import howto  # noqa: E402
 from test_orchestrator import Params, add, d, open_gates, record_dispatch  # noqa: E402,F401  (d is the daemon fixture)
 from generated import same_as_generated  # noqa: E402
 
@@ -139,7 +139,7 @@ def test_the_surface_is_the_app_the_call_is_from():
     else on that socket is the page."""
     import types
 
-    import daemon
+    from pointe import daemon
     was = (daemon.state.phone_socket, daemon.state.call_socket, daemon.state.call_client)
     try:
         daemon.state.phone_socket = daemon.state.call_socket = daemon.state.call_client = None
@@ -175,17 +175,17 @@ def test_nothing_found_points_to_the_settings_and_is_short():
 # ---------- the voice phrases it offers are the ones the code takes ----------
 
 def _voice_checks(daemon):
-    import braindump
-    import challenge
-    import meeting
-    import drive
-    import guards
-    import turns
-    import whisper
-    import briefing
-    import nightshift
-    import mute
-    import progress
+    from pointe import braindump
+    from pointe import challenge
+    from pointe import meeting
+    from pointe import drive
+    from pointe import guards
+    from pointe import turns
+    from pointe import whisper
+    from pointe import briefing
+    from pointe import nightshift
+    from pointe import mute
+    from pointe import progress
     return {
         "hold": lambda p: turns.hold_intent(p) or turns.release_intent(p),
         "brain-dump": lambda p: braindump.start_intent(p) or braindump.done_intent(p),
@@ -197,8 +197,8 @@ def _voice_checks(daemon):
         "drive": lambda p: drive.intent(p) is not None,
         "whisper": lambda p: whisper.intent(p) is not None,
         "mute-pointe": lambda p: mute.intent(p) is not None,
-        "skip": __import__("skip").intent,
-        "direct-conversation": lambda p: guards.switch_intent(p) or __import__("direct").command(p) is not None,
+        "skip": __import__("pointe.skip").skip.intent,
+        "direct-conversation": lambda p: guards.switch_intent(p) or __import__("pointe.direct").direct.command(p) is not None,
         "progress": lambda p: progress.intent(p) is not None,
         "briefing": lambda p: briefing.briefing_intent(p) is not None,
         "routing-mode": lambda p: guards.mode_intent(p) is not None,
@@ -214,7 +214,7 @@ def _voice_checks(daemon):
         "auto-join": lambda p: daemon.auto_join.setting_intent(p) is not None,
         "night-shift": lambda p: nightshift.shift_intent(p) is not None or nightshift.stop_intent(p),
         # "talk to hermes" is a switch; "give hermes's answer to openclaw" a relay, sent only on a spoken yes (agent_relay.py)
-        "agents": lambda p: guards.switch_intent(p) or __import__("agent_relay").asks_relay(p),
+        "agents": lambda p: guards.switch_intent(p) or __import__("pointe.agent_relay").agent_relay.asks_relay(p),
         "polish": lambda p: (daemon.quick.intent(p) or ("",))[0] == "polish",
         "reply-length": lambda p: (daemon.quick.intent(p) or ("",))[0] == "replies.length",
         "speaking-speed": lambda p: (daemon.quick.intent(p) or ("",))[0] == "voice.speed",
@@ -309,7 +309,7 @@ def test_every_menu_item_and_settings_section_has_an_entry():
 def _scripted_brain(d, monkeypatch, plan):
     """The daemon's own brain, with a model that follows `plan`: each item is a function of the history so far that
     returns the step's calls."""
-    import brain as brain_module
+    from pointe import brain as brain_module
 
     spoken = []
 
@@ -407,7 +407,7 @@ def test_the_help_costs_one_tool_and_one_rule_not_the_file(d):
 @pytest.mark.parametrize("question", ["How do I turn off push to talk?", "settings", "session", "how do I use pointe?",
                                       "איך משתמשים בזה?", "voice lock brain dump meeting challenge drive whisper"])
 def test_a_result_is_small_whatever_the_question(question):
-    import brain
+    from pointe import brain
     for surface in ("iphone", "page"):
         size = len(json.dumps(howto.answer(question, surface), ensure_ascii=False))
         assert size < 1800 < brain.MAX_RESULT_CHARS, (question, size)

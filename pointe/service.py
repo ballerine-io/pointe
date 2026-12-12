@@ -26,9 +26,9 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "pointe"))  # run with python -I
-import childenv  # noqa: E402
-import keyfile  # noqa: E402
+sys.path.insert(0, str(ROOT))  # run with python -I
+from pointe import childenv  # noqa: E402
+from pointe import keyfile  # noqa: E402
 
 UNIT = "pointe.service"
 MARK = "# Written by Pointe (pointe service install)"  # how a unit Pointe wrote is told: never touch another

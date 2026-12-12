@@ -17,9 +17,9 @@ from pathlib import Path
 
 import pytest
 
-sys.path[0:0] = [str(Path(__file__).resolve().parents[1] / "pointe"), str(Path(__file__).resolve().parents[1] / "tests")]
-import relay_client  # noqa: E402
-import relay_server as rs  # noqa: E402
+sys.path[0:0] = [str(Path(__file__).resolve().parents[1]), str(Path(__file__).resolve().parents[1] / "tests")]
+from pointe import relay_client  # noqa: E402
+from pointe import relay_server as rs  # noqa: E402
 from door_rig import self_signed  # noqa: E402
 
 FAST = dict(hello_secs=2.0, attach_secs=2.0, ping_secs=0.2, dead_secs=1.0)

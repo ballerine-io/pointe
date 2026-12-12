@@ -76,8 +76,8 @@ def followable(session) -> str | None:
     framework, or a Codex or OpenCode whose version is old or unknown, is not followed. On another machine only Claude
     Code is: its node ships the record to this hub's mirror whenever the link is up, and the ends are read there;
     Codex and OpenCode give theirs on a local link to the agent, which a node does not carry."""
-    import harnesses
-    from harnesses.remote import RemoteHarness
+    from pointe import harnesses
+    from pointe.harnesses.remote import RemoteHarness
 
     adapter = harnesses.of(session)
     if getattr(session, "machine", None):
@@ -85,11 +85,11 @@ def followable(session) -> str | None:
     if adapter.name == "claude-code":
         return None
     if adapter.name == "codex":
-        from harnesses.codex import HOLDS_FROM
+        from pointe.harnesses.codex import HOLDS_FROM
 
         version = adapter.link.version
     elif adapter.name == "opencode":
-        from harnesses.opencode import HOLDS_FROM
+        from pointe.harnesses.opencode import HOLDS_FROM
 
         version = adapter.version
     else:
@@ -103,7 +103,7 @@ def gate(session) -> str | None:
     writes turn_duration; a new record has written nothing yet, so it is tell_only until it does."""
     if followable(session) is not None:
         return None
-    import harnesses
+    from pointe import harnesses
 
     adapter = harnesses.of(session)
     if adapter.name != "claude-code":
@@ -546,7 +546,7 @@ class Follower:
         """Start and stop what each session's reasons need. `stores` are the daemon's own task maps (its night and
         approvals watchers), so what it reads of them stays true. A night shift beats a hold (its watcher brings the
         requests too); a call stops both, its workers follow from there."""
-        import harnesses
+        from pointe import harnesses
 
         stores = self._stores if stores is None else stores
         full, approvals = stores.setdefault("full", {}), stores.setdefault("approvals", {})
@@ -588,7 +588,7 @@ class Follower:
 
     async def _follow_ends(self, session) -> None:
         """The light watcher of one session, and its exit: an exit before its turn ended is `failed`."""
-        import harnesses
+        from pointe import harnesses
 
         adapter = harnesses.of(session)
         watch = {"claude-code": self._claude, "codex": self._codex, "opencode": self._opencode}.get(adapter.name)
@@ -654,7 +654,7 @@ class Follower:
                 f.close()
 
     async def _codex(self, session, adapter, track: _Track) -> None:
-        from harnesses.codex import RpcError
+        from pointe.harnesses.codex import RpcError
 
         link = adapter.link
         ends = track.ends = CodexEnds(session.id)
@@ -764,12 +764,12 @@ class Follower:
 
 async def _locked(session) -> str | None:
     """A Codex thread a plain `codex` holds cannot be followed: asked once when a handoff is armed, in words."""
-    import harnesses
+    from pointe import harnesses
 
     adapter = harnesses.of(session)
     if adapter.name != "codex":
         return None
-    from harnesses.codex import RpcError
+    from pointe.harnesses.codex import RpcError
 
     try:
         await adapter.link.ensure()
@@ -785,7 +785,7 @@ def _link_down(session) -> bool:
     """A session on another machine whose node's link is down: its record stops moving, and its end is not known."""
     if not getattr(session, "machine", None):
         return False
-    import sessions
+    from pointe import sessions
 
     return not sessions.online(session)
 

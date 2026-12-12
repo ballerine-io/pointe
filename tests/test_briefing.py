@@ -18,14 +18,14 @@ from types import SimpleNamespace
 
 import pytest
 
-sys.path[0:0] = [str(Path(__file__).resolve().parents[1] / "pointe"), str(Path(__file__).resolve().parents[1])]
+sys.path[0:0] = [str(Path(__file__).resolve().parents[1])]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from test_orchestrator import (Params, add, client_for, d, fake_conn, record_channel, verdicts,  # noqa: E402,F401
                                with_permission)
 
-import briefing  # noqa: E402
+from pointe import briefing  # noqa: E402
 from fake_secrets import AWS_KEY_ID, fake  # noqa: E402
-import readout  # noqa: E402
+from pointe import readout  # noqa: E402
 
 
 def at(hour: int, minute: int = 0, days_ago: int = 0) -> float:
@@ -433,7 +433,7 @@ def test_the_spoken_control_is_consumed_and_never_reaches_the_brain(d, b, tmp_pa
 
 
 def test_at_commands_another_voice_cannot_stop_it(d, b, tmp_path, monkeypatch):
-    import speaker
+    from pointe import speaker
     from test_speaker import OTHER_HZ, FakeEmbedder, enrol
     from test_voice_lock import _utter
 
@@ -592,7 +592,7 @@ def test_schedule_route_validates_and_persists(d, b):
 
 
 def test_the_phone_key_reaches_the_briefing_routes():
-    import guards
+    from pointe import guards
 
     assert {"/voice/briefings", "/voice/briefings/latest", "/voice/briefings/schedule"} <= guards._PHONE_PATHS
 
@@ -657,7 +657,7 @@ def test_the_call_end_is_remembered(d, b):
 
 
 def test_the_notes_stream_accepts_briefings():
-    import notes
+    from pointe import notes
 
     assert "briefing" in notes.KINDS
 

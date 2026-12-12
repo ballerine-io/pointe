@@ -16,13 +16,13 @@ from types import SimpleNamespace
 
 import pytest
 
-sys.path[0:0] = [str(Path(__file__).resolve().parents[1] / "pointe"), str(Path(__file__).resolve().parents[1])]
+sys.path[0:0] = [str(Path(__file__).resolve().parents[1])]
 
-import guards  # noqa: E402
-from guards import consent, mode_intent, switch_intent, valid_name  # noqa: E402
-from sessions import Registry, Session, match_session, named_sessions, pick_nudge, recent_history  # noqa: E402
+from pointe import guards  # noqa: E402
+from pointe.guards import consent, mode_intent, switch_intent, valid_name  # noqa: E402
+from pointe.sessions import Registry, Session, match_session, named_sessions, pick_nudge, recent_history  # noqa: E402
 
-from harnesses.base import finished_tag  # noqa: E402
+from pointe.harnesses.base import finished_tag  # noqa: E402
 
 CC_FINISHED = finished_tag("claude-code")  # how a Claude Code session's turn end reaches the feed
 
@@ -114,7 +114,7 @@ def d(tmp_path, monkeypatch):
     """The daemon module with an empty registry and fresh connection state."""
     (tmp_path / "token").write_text("secret")
     os.environ["CLAUDE_VOICE_STATE"] = str(tmp_path)  # read once, at the first import
-    import daemon
+    from pointe import daemon
 
     ORIGINALS.setdefault("_is_current_request", daemon._is_current_request)
     monkeypatch.setattr(daemon, "_setup", daemon.vendors.Setup(brain="gemini:b", reader="gemini:r", checker="gemini:c",
@@ -236,7 +236,7 @@ def fake_genai(monkeypatch, reply) -> None:
             self.aio = SimpleNamespace(models=Models())
 
     monkeypatch.setattr("google.genai.Client", Client)
-    monkeypatch.setattr("vendors._clients", {})
+    monkeypatch.setattr("pointe.vendors._clients", {})
     monkeypatch.setenv("GOOGLE_API_KEY", "not-a-real-key")
     monkeypatch.setenv("GOOGLE_API_KEY", "fake-key-for-tests")
 
@@ -1244,7 +1244,7 @@ def _entry(kind: str, content, stop_reason=None) -> str:
 
 
 async def _follow(s: Session, lines: list[str], until, path: Path):
-    from sessions import follow_transcript
+    from pointe.sessions import follow_transcript
 
     turn_ends: list[float] = []
 
@@ -1875,7 +1875,7 @@ def test_r06_a_replay_that_fits_a_sent_part_is_refused_even_if_it_fits_another(d
 
 
 def test_go_back_alone_switches_to_the_previous_session():
-    from guards import back_intent, switch_intent
+    from pointe.guards import back_intent, switch_intent
     assert back_intent("go back") and not switch_intent("go back")  # the switch gate must accept either
 
 
@@ -1918,7 +1918,7 @@ def _title_transcript(tmp_path, *records):
 
 
 def test_title_priority_rename_over_ai_title(tmp_path):
-    from sessions import session_title
+    from pointe.sessions import session_title
     t = _title_transcript(tmp_path, {"type": "ai-title", "aiTitle": "Add 2FA to the login page via the auth provider"},
                     {"type": "user", "message": {"content": "hi"}},
                     {"type": "custom-title", "customTitle": "acme sso"})
@@ -2082,13 +2082,13 @@ def test_o52_a_background_session_gets_its_short_line(d, monkeypatch):
                                    "<command-name>/status</command-name>",
                                    "This session is being continued from a previous conversation that ran out"])
 def test_o53_harness_text_is_not_the_user_typing(typed):
-    from brief import human_text
+    from pointe.brief import human_text
 
     assert human_text(typed) == ""
 
 
 def test_o53_a_reminder_in_front_of_real_words_keeps_the_words():
-    from brief import human_text
+    from pointe.brief import human_text
 
     assert human_text("<system-reminder>x</system-reminder>\nfix the build") == "fix the build"
 
@@ -2375,7 +2375,7 @@ def test_o69_a_holding_line_stays_silent(d, monkeypatch):
 
 
 def test_o70_a_background_agent_finding_is_kept_and_the_wrapper_dropped():
-    from brief import agent_finding, human_text
+    from pointe.brief import agent_finding, human_text
 
     n = "<task-notification><task-id>a1</task-id><summary>Audit done</summary><result>Double auth bug reproduced</result></task-notification>"
     assert "Double auth bug reproduced" in agent_finding(n) and human_text(n) == ""
@@ -2405,7 +2405,7 @@ def test_o73_a_thought_cut_off_is_not_a_request(said, cut):
 
 
 def test_o74_report_claims_the_message_does_not_contain():
-    from brief import unsupported
+    from pointe.brief import unsupported
 
     final = "PR 88 is open and needs a reviewer. Statement on the 28th."
     assert unsupported("The fix is live. May 28th. PR 88.", final) == ["live", "may"]
@@ -2461,7 +2461,7 @@ def test_o78_a_report_still_making_things_up_falls_back_to_the_excerpt(d, monkey
 
 
 def test_o79_the_follower_hands_over_the_whole_final_message_and_no_harness_text(tmp_path):
-    from sessions import follow_transcript
+    from pointe.sessions import follow_transcript
 
     t = tmp_path / "t.jsonl"
     t.write_text("")
@@ -2492,13 +2492,13 @@ def test_o79_the_follower_hands_over_the_whole_final_message_and_no_harness_text
     ("What is next on the list is the backfill.", "What is next on the list is the backfill."),
     ("הבנתי. מה הלאה?", "הבנתי.")])
 def test_o80_empty_closers_are_not_spoken(said, kept):
-    from brain import without_closer
+    from pointe.brain import without_closer
 
     assert without_closer(said) == kept
 
 
 def _brain(steps, tools=(), needs=None):
-    from brain import Brain
+    from pointe.brain import Brain
 
     spoken = []
 
@@ -2510,7 +2510,7 @@ def _brain(steps, tools=(), needs=None):
 
 
 def _scripted(monkeypatch, steps):
-    import vendors
+    from pointe import vendors
 
     seen = []
 
@@ -2523,7 +2523,7 @@ def _scripted(monkeypatch, steps):
 
 
 def _say(text, i="s"):
-    import vendors
+    from pointe import vendors
 
     return vendors.Step([{"id": i, "name": "speak", "args": {"text": text}}])
 
@@ -2550,7 +2550,7 @@ def test_o83_an_invented_figure_is_never_spoken(monkeypatch):
 
 
 def test_o84_a_model_failure_is_said_not_swallowed(monkeypatch):
-    import vendors
+    from pointe import vendors
 
     b, spoken = _brain([])
 
@@ -2563,7 +2563,7 @@ def test_o84_a_model_failure_is_said_not_swallowed(monkeypatch):
 
 
 def test_o85_tools_run_before_speech_in_one_step_and_history_stays_valid(monkeypatch):
-    import vendors
+    from pointe import vendors
 
     calls = []
 
@@ -2581,7 +2581,7 @@ def test_o85_tools_run_before_speech_in_one_step_and_history_stays_valid(monkeyp
 
 
 def test_o86_an_interrupted_reply_is_dropped_and_a_new_turn_goes_on(monkeypatch):
-    import vendors
+    from pointe import vendors
 
     b, spoken = _brain([])
     release = []
@@ -2614,8 +2614,8 @@ def test_o87_context_is_appended_only_when_it_changed(monkeypatch):
 
 
 def test_o88_a_slow_tool_gets_one_filler_and_is_never_cancelled(monkeypatch):
-    import brain as brain_module
-    import vendors
+    from pointe import brain as brain_module
+    from pointe import vendors
 
     monkeypatch.setattr(brain_module, "FILLER_AFTER_SECS", 0.01)
     done = []
@@ -2639,7 +2639,7 @@ def test_o88_a_slow_tool_gets_one_filler_and_is_never_cancelled(monkeypatch):
 
 
 def test_o89_words_arriving_during_a_turn_replace_what_it_was_about_to_say(monkeypatch):
-    import vendors
+    from pointe import vendors
 
     b, spoken = _brain([])
     first = asyncio.Event()
@@ -2677,7 +2677,7 @@ def test_o90_a_follow_up_about_the_session_just_discussed_is_not_off_topic(d, mo
 
 
 def test_o91_a_session_is_followed_to_the_file_it_really_writes(tmp_path, monkeypatch):
-    import sessions as sessions_module
+    from pointe import sessions as sessions_module
 
     (tmp_path / "sessions").mkdir()
     (tmp_path / "projects" / "p").mkdir(parents=True)
@@ -2719,7 +2719,7 @@ def test_a_pending_prompt_is_never_said_to_be_answered(said, refused):
 
 
 def test_what_runs_beside_a_waiting_request_is_not_a_claim_it_was_answered():
-    import brain as brain_module
+    from pointe import brain as brain_module
 
     for said in ("Harbor is running its import and needs your yes to run the tests.",
                  "Billing is running the build, and harbor waits for your yes."):
@@ -2727,15 +2727,15 @@ def test_what_runs_beside_a_waiting_request_is_not_a_claim_it_was_answered():
 
 
 def test_o93_a_report_saying_passed_of_a_message_saying_pass_is_fine():
-    from brief import unsupported
+    from pointe.brief import unsupported
 
     assert unsupported("All tests passed and it merged.", "All tests pass. Ready to merge.") == []
     assert unsupported("It is deployed.", "The PR is open.") == ["deployed"]
 
 
 def test_o96_a_stalled_model_falls_back_and_a_filler_covers_the_wait(monkeypatch):
-    import brain as brain_module
-    import vendors
+    from pointe import brain as brain_module
+    from pointe import vendors
 
     monkeypatch.setattr(brain_module, "FILLER_AFTER_SECS", 0.01)
     monkeypatch.setattr(brain_module, "STEP_TIMEOUT_SECS", 0.05)
@@ -2766,7 +2766,7 @@ def test_o97_a_truthful_hebrew_refusal_is_spoken(monkeypatch):
 
 
 def test_o98_an_old_constraint_is_found_by_its_words(tmp_path):
-    from sessions import session_record
+    from pointe.sessions import session_record
 
     t = tmp_path / "t.jsonl"
     lines = [{"type": "user", "message": {"content": "Sam says German tenants must stay in Frankfurt."}}]
@@ -2801,7 +2801,7 @@ def test_o100_a_yes_that_answered_a_permission_gets_one_reply(d, monkeypatch):
 
 
 def test_o101_a_feed_during_a_tool_waits_and_the_history_stays_valid(monkeypatch):
-    import vendors
+    from pointe import vendors
 
     async def slow(params):
         b.append("[notes arrived]")
@@ -2818,7 +2818,7 @@ def test_o101_a_feed_during_a_tool_waits_and_the_history_stays_valid(monkeypatch
 
 
 def test_o102_a_refused_history_is_repaired_not_repeated_forever(monkeypatch):
-    import vendors
+    from pointe import vendors
 
     b, spoken = _brain([])
     b.messages = [{"role": "user", "content": "a"}, {"role": "assistant", "calls": [{"id": "x", "name": "t", "args": {}}], "raw": "r"},
@@ -2868,13 +2868,13 @@ def test_o106_a_refused_request_stays_on_the_list_until_something_is_sent(d, mon
 
 
 def test_o107_markdown_is_spoken_as_sentences():
-    from brain import plain
+    from pointe.brain import plain
 
     assert plain("**Two things:**\n- first\n- second") == "Two things:\nfirst\nsecond"
 
 
 def test_o108_a_block_anywhere_is_harness_text():
-    from brief import human_text
+    from pointe.brief import human_text
 
     assert human_text("fix it<system-reminder>path /tmp/x</system-reminder>") == "fix it"
 
@@ -2899,7 +2899,7 @@ def test_a_short_answer_ending_in_nothing_pending_is_said(d, monkeypatch):
     """From the two-machine run on 1.13.2: "The deploy region is Frankfurt, according to FACT.md. Next: nothing pending
     from this request." is under 20 words and says "nothing pending", so it was taken for a holding line and never said:
     the user asked and heard nothing. A holding line is one with nothing else in it."""
-    from brief import holding_line
+    from pointe.brief import holding_line
 
     assert not holding_line("The deploy region is Frankfurt, according to `/srv/shop/FACT.md`.\n\nNext: nothing pending "
                             "from this request.")
@@ -2944,7 +2944,7 @@ def test_o113_leave_it_clears_what_was_refused(d):
 
 
 def test_o114_the_first_lines_a_session_had_are_ready_before_the_notes(tmp_path):
-    from sessions import how_it_began
+    from pointe.sessions import how_it_began
 
     t = tmp_path / "t.jsonl"
     lines = [{"type": "user", "message": {"content": "Get us to 3x by 1 March."}},
@@ -2974,7 +2974,7 @@ def test_o116_an_order_stays_unconfirmed_until_a_report_confirms_it(d, monkeypat
 
 
 def test_o117_the_same_closing_line_is_not_said_twice():
-    from brain import without_repeat
+    from pointe.brain import without_repeat
 
     last = "Tests passed. Still open: who signs the contract."
     assert without_repeat("The deploy finished. Still open: who signs the contract?", last) == "The deploy finished."
@@ -3159,7 +3159,7 @@ def test_o125_names_are_spoken_plainly_and_a_greeting_before_notes_is_fixed(d):
 
 
 def test_o126_a_refused_send_cannot_be_reported_as_sent_even_with_older_orders_open(monkeypatch):
-    import vendors
+    from pointe import vendors
 
     async def refuse(params):
         await params.result_callback({"error": "Not sent yet."})
@@ -3801,7 +3801,7 @@ def test_a_judgment_question_goes_to_a_locked_down_copy_and_comes_back_in_the_fe
 
     d.state.conn = SimpleNamespace(injector=SimpleNamespace(inject=inject))
     monkeypatch.setattr(d, "COPY_SESSIONS", True)
-    monkeypatch.setattr(__import__("harnesses.claude_code").claude_code.ClaudeCode, "side_questions", True)  # no claude binary needed
+    monkeypatch.setattr(__import__("pointe.harnesses.claude_code").harnesses.claude_code.ClaudeCode, "side_questions", True)  # no claude binary needed
     p = Params(question="what is the most obvious thing we are missing for the launch?")
 
     async def scenario():
@@ -3824,7 +3824,7 @@ def test_a_copy_that_fails_falls_back_to_the_record(d, monkeypatch, tmp_path):
     add(d, "abc-123", "quillfox", transcript=_transcript(tmp_path / "t.jsonl", "NOTE the reviewer wants load tests"))
     _fake_claude(monkeypatch, d, b"", code=1)
     monkeypatch.setattr(d, "COPY_SESSIONS", True)
-    monkeypatch.setattr(__import__("harnesses.claude_code").claude_code.ClaudeCode, "side_questions", True)  # no claude binary needed
+    monkeypatch.setattr(__import__("pointe.harnesses.claude_code").harnesses.claude_code.ClaudeCode, "side_questions", True)  # no claude binary needed
 
     async def reply(contents):
         return "The reviewer asked for load tests."
@@ -3849,7 +3849,7 @@ def test_a_quote_is_read_from_the_record_at_once(d, monkeypatch, tmp_path):
     add(d, "abc-123", "quillfox", transcript=_transcript(tmp_path / "t.jsonl", "NOTE the cache expires after seven days"))
     calls = _fake_claude(monkeypatch, d, b"{}")
     monkeypatch.setattr(d, "COPY_SESSIONS", True)
-    monkeypatch.setattr(__import__("harnesses.claude_code").claude_code.ClaudeCode, "side_questions", True)  # no claude binary needed
+    monkeypatch.setattr(__import__("pointe.harnesses.claude_code").harnesses.claude_code.ClaudeCode, "side_questions", True)  # no claude binary needed
 
     async def reply(contents):
         return "It said the cache expires after seven days."
@@ -3944,7 +3944,7 @@ def test_an_approval_that_waits_out_a_long_monologue_is_told_at_the_hand_off(d, 
     client.post("/voice/register", headers=auth, json={"id": "e", "name": "bluebell/dev", "cwd": "/tmp", "pid": os.getpid(), "transcript": "/tmp/none.jsonl"})
     d.state.conn = fake_conn(bot_started_at=2.0)
     monkeypatch.setattr(d, "_tone", lambda up: asyncio.sleep(0))
-    monkeypatch.setattr(__import__("harnesses.claude_code").claude_code.ClaudeCode, "permission_deadline", 0.5)
+    monkeypatch.setattr(__import__("pointe.harnesses.claude_code").harnesses.claude_code.ClaudeCode, "permission_deadline", 0.5)
     d._start_dump()
     hook = {"session_id": "e", "tool_name": "Bash", "tool_input": {"command": "rm -rf build", "description": "Clean the build"}}
     assert client.post("/voice/permission-hook", headers=auth, json=hook).json() == {}  # timed out: the terminal asks
@@ -4141,8 +4141,8 @@ def test_two_claude_accounts_each_find_their_own_transcripts_and_fork_in_their_o
     """A second account (CLAUDE_CONFIG_DIR) keeps its own transcripts: the daemon looked only in the first one's."""
     import asyncio as _asyncio
 
-    import sessions as sessions_module
-    from harnesses.claude_code import ClaudeCode
+    from pointe import sessions as sessions_module
+    from pointe.harnesses.claude_code import ClaudeCode
 
     homes = {}
     for account, pid in (("work", 71), ("personal", 72)):

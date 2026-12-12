@@ -28,8 +28,8 @@ from dataclasses import dataclass, field
 
 from loguru import logger
 
-import attention
-import readout
+from pointe import attention
+from pointe import readout
 
 MAX_QUESTION = 500  # characters: a question is read aloud; longer ones are refused, so the agent asks a shorter one
 MAX_OPTION = 80
@@ -537,7 +537,7 @@ def install(app, host) -> Asks:
     from fastapi import Request
     from fastapi.responses import JSONResponse
 
-    from remote import Remote
+    from pointe.remote import Remote
 
     asks = Asks(host.store, host.said, getattr(host, "sessions", None))
     asks.close_orphans()

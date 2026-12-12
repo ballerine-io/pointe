@@ -23,12 +23,12 @@ from typing import Awaitable, Callable
 
 from loguru import logger
 
-from agent_relay import RELAY_MARK
-from artifacts import Turn
-from brief import FINAL_MARK, agent_finding, excerpt, human_text
-from echo import NUMBERS
-from progress import step_of
-from guards import _NO, _WEAK_YES, _YES, strip_tasks
+from pointe.agent_relay import RELAY_MARK
+from pointe.artifacts import Turn
+from pointe.brief import FINAL_MARK, agent_finding, excerpt, human_text
+from pointe.echo import NUMBERS
+from pointe.progress import step_of
+from pointe.guards import _NO, _WEAK_YES, _YES, strip_tasks
 
 Feed = Callable[["Session", str, bool], Awaitable[None]]
 
@@ -157,7 +157,7 @@ class Session:
     step: tuple[float, str] | None = None  # (when, what): its newest tool use, in progress.step_of's fixed words
 
     def alive(self) -> bool:
-        import harnesses
+        from pointe import harnesses
 
         return harnesses.of(self).alive(self)
 
@@ -692,7 +692,7 @@ def _aliases(s: Session) -> list[tuple[str, int]]:
             and not (s.machine and set(_name_words(folder)) & set(_name_words(this_machine())))):
         out.append((folder, 0))
     if s.harness != "claude-code":  # "the opencode one": another harness's name picks its sessions out. Never "claude",
-        import harnesses             # which every "ask Claude Code to ..." would match
+        from pointe import harnesses             # which every "ask Claude Code to ..." would match
 
         out.append((harnesses.of(s).label, 0))
     if s.machine:  # "go to devbox", "the devbox one": scored only where the words say who it is for (_score)
@@ -1122,7 +1122,7 @@ def _ids(session: Session) -> list[str]:
 
 def current_transcript(session: Session) -> str:
     """Where this session writes now: its harness knows (Claude Code moves a session to a new file on /clear)."""
-    import harnesses
+    from pointe import harnesses
 
     return harnesses.of(session).transcript_path(session)
 
@@ -1139,8 +1139,8 @@ async def follow_transcript(session: Session, feed: Feed, on_turn_end: Callable[
 
 async def _follow_one(session: Session, feed: Feed, on_turn_end: Callable[[], None]) -> None:
     """Follows the session's current file; returns when the session has moved to another one."""
-    import harnesses
-    from harnesses.base import finished_tag
+    from pointe import harnesses
+    from pointe.harnesses.base import finished_tag
 
     harness = harnesses.of(session)
     who = harness.label  # "claude-code", "opencode": how the feed names the agent, read back by the daemon

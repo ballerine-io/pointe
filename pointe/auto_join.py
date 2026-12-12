@@ -71,7 +71,7 @@ def main(argv: list[str]) -> int:
     if what not in ("on", "off", "status") or len(argv) > 1:
         print("usage: pointe auto-join [on | off | status]", file=sys.stderr)
         return 2
-    from childenv import child_env
+    from pointe.childenv import child_env
 
     bin_dir = Path(__file__).resolve().parents[1] / "bin"
     running = subprocess.run([str(bin_dir / "voice-ours")], stdin=subprocess.DEVNULL, env=child_env()).returncode == 0
@@ -84,7 +84,7 @@ def main(argv: list[str]) -> int:
                 return 1
             on = json.loads(got.stdout).get(PREF, True) is not False
         else:
-            import prefs
+            from pointe import prefs
             on = prefs.Prefs(_state() / "prefs.json").get(PREF)
         print(f"{COPY['setting']}: {'on' if on else 'off'}. pointe auto-join {'off' if on else 'on'} turns it {'off' if on else 'on'}.")
         return 0
@@ -97,7 +97,7 @@ def main(argv: list[str]) -> int:
             print(got.stderr.strip() or "Not changed.", file=sys.stderr)
             return 1
     else:
-        import prefs
+        from pointe import prefs
         prefs.Prefs(_state() / "prefs.json").update({PREF: on}, by="pointe")
     print(ON if on else OFF)
     if on:
@@ -106,5 +106,5 @@ def main(argv: list[str]) -> int:
 
 
 if __name__ == "__main__":
-    sys.path.insert(0, str(Path(__file__).resolve().parent))  # run with python -I: its own folder is not on the path
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # run with python -I: its own folder is not on the path
     sys.exit(main(sys.argv[1:]))

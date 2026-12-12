@@ -13,7 +13,7 @@ import sys
 import time
 from pathlib import Path
 
-sys.path[0:0] = [str(Path(__file__).resolve().parents[1] / "pointe"), str(Path(__file__).resolve().parents[1])]
+sys.path[0:0] = [str(Path(__file__).resolve().parents[1])]
 sys.path.insert(0, str(Path(__file__).parent))
 
 from test_conversation_flow import QUICK_ANSWER, REPORT_DOCS, call  # noqa: E402,F401

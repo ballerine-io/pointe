@@ -9,8 +9,8 @@ RUN cd /build && UV_PROJECT_ENVIRONMENT=/opt/connector uv sync --locked --quiet 
 
 FROM python:3.12-slim
 COPY --from=build /opt/connector /opt/connector
-COPY pointe/connector.py pointe/agent_fleet.py pointe/nodelink.py /app/
-RUN printf '#!/bin/sh\nexec /opt/connector/bin/python -I /app/connector.py "$@"\n' > /usr/local/bin/pointe-connector \
+COPY pointe/__init__.py pointe/connector.py pointe/agent_fleet.py pointe/nodelink.py /app/pointe/
+RUN printf '#!/bin/sh\nexec /opt/connector/bin/python -I /app/pointe/connector.py "$@"\n' > /usr/local/bin/pointe-connector \
     && chmod 755 /usr/local/bin/pointe-connector \
     && useradd --system --uid 10001 --no-create-home connector
 USER 10001

@@ -16,11 +16,11 @@ from pathlib import Path
 
 import pytest
 
-sys.path[0:0] = [str(Path(__file__).resolve().parents[1] / "pointe"), str(Path(__file__).resolve().parents[1])]
+sys.path[0:0] = [str(Path(__file__).resolve().parents[1])]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import scale  # noqa: E402
-import sessions as sessions_mod  # noqa: E402
-from sessions import Session  # noqa: E402
+from pointe import scale  # noqa: E402
+from pointe import sessions as sessions_mod  # noqa: E402
+from pointe.sessions import Session  # noqa: E402
 from test_mixed_harnesses import node  # noqa: E402,F401  (a fixture)
 from test_no_silent_turn import _call  # noqa: E402
 from test_orchestrator import Params, add, client_for, d, fake_conn, no_classifier  # noqa: E402,F401
@@ -713,7 +713,7 @@ def test_a_burst_from_other_machines_ends_each_report_said_or_held_and_the_plans
     permission goes first, and the plan's lines are said by the daemon as planned, never reworded by the brain."""
     from types import SimpleNamespace
 
-    from brain import Brain
+    from pointe.brain import Brain
     voice, _ = call
     _reports(d, monkeypatch)
     spoken: list[str] = []
@@ -830,7 +830,7 @@ def test_a_route_on_a_big_fleet_reads_config_json_once_at_most(d, node, fleet_on
     """Tests track, 2026-11-28: name matching asked for this Mac's name (config.json) once per session, 900 reads and
     about 400 ms a send at 300 sessions."""
     everyone = build(d, node, 10, 30)
-    import vendors
+    from pointe import vendors
 
     reads = []
     real = vendors.json.loads

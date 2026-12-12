@@ -16,10 +16,10 @@ from pathlib import Path
 
 import pytest
 
-sys.path[0:0] = [str(Path(__file__).resolve().parents[1] / "pointe"), str(Path(__file__).resolve().parents[1])]
+sys.path[0:0] = [str(Path(__file__).resolve().parents[1])]
 sys.path.insert(0, str(Path(__file__).parent))
 
-import guards  # noqa: E402
+from pointe import guards  # noqa: E402
 from test_orchestrator import _read_out_setup, add, d, fake_conn, verdicts  # noqa: E402,F401  (d is the daemon fixture)
 
 
@@ -83,7 +83,7 @@ def test_the_other_one_of_two_sessions_is_the_one_they_were_not_talking_with(d):
 
 
 def test_the_voice_never_says_the_router_blocked_it():
-    import brain as brain_mod
+    from pointe import brain as brain_mod
     assert brain_mod._BACKSTAGE.search("i haven't sent that yet. the router blocked it twice.")
     assert not brain_mod._BACKSTAGE.search("billing is blocked until the tests pass.")
 

@@ -12,9 +12,9 @@ from types import SimpleNamespace
 
 import pytest
 
-sys.path[0:0] = [str(Path(__file__).resolve().parents[1] / "pointe"), str(Path(__file__).resolve().parents[1])]
+sys.path[0:0] = [str(Path(__file__).resolve().parents[1])]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import mute  # noqa: E402
+from pointe import mute  # noqa: E402
 from test_orchestrator import _read_out_setup, client_for, d, fake_conn, verdicts  # noqa: E402,F401  (d is a fixture)
 
 
@@ -345,7 +345,7 @@ def test_each_call_starts_with_its_devices_choice():
 
 
 def test_the_phone_key_reaches_the_two_routes():
-    from guards import _PHONE_PATHS
+    from pointe.guards import _PHONE_PATHS
     assert {"/voice/reading", "/voice/read"} <= _PHONE_PATHS
 
 

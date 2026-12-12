@@ -16,10 +16,10 @@ from pathlib import Path
 
 import pytest
 
-sys.path[0:0] = [str(Path(__file__).resolve().parents[1] / "pointe"), str(Path(__file__).resolve().parents[1])]
+sys.path[0:0] = [str(Path(__file__).resolve().parents[1])]
 sys.path.insert(0, str(Path(__file__).parent))
 
-import conversation as cv  # noqa: E402
+from pointe import conversation as cv  # noqa: E402
 from test_conversation_flow import QUICK_ANSWER, REPORT_DOCS, call  # noqa: E402,F401
 from test_orchestrator import d  # noqa: E402,F401
 

@@ -13,12 +13,12 @@ from pathlib import Path
 
 import pytest
 
-sys.path[0:0] = [str(Path(__file__).resolve().parents[1] / "pointe"), str(Path(__file__).resolve().parents[1])]
+sys.path[0:0] = [str(Path(__file__).resolve().parents[1])]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from test_orchestrator import _consent_setup, d, verdicts  # noqa: E402,F401
 
-import echo  # noqa: E402
-from echo import AudioClock, EchoGuard  # noqa: E402
+from pointe import echo  # noqa: E402
+from pointe.echo import AudioClock, EchoGuard  # noqa: E402
 from pipecat.frames.frames import TranscriptionFrame  # noqa: E402
 from pipecat.processors.frame_processor import FrameDirection  # noqa: E402
 

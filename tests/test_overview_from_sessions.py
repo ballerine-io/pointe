@@ -105,8 +105,8 @@ def test_asked_again_at_once_it_is_not_asked_of_the_sessions_twice(d, monkeypatc
 
 
 def test_the_overview_may_say_a_sentence_for_each_session():
-    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "pointe"))
-    import conversation as cv
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+    from pointe import conversation as cv
     assert cv.limit_for("[overview: the user asked…]\n- billing: x", "What's going on everywhere?") is cv.OVERVIEW
     assert cv.OVERVIEW.sentences >= 3 and cv.OVERVIEW.words <= 60
 

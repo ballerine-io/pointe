@@ -19,8 +19,8 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path[0:0] = [str(ROOT / "pointe"), str(ROOT), str(ROOT / "tests")]
-import nodelink  # noqa: E402
+sys.path[0:0] = [str(ROOT), str(ROOT / "tests")]
+from pointe import nodelink  # noqa: E402
 from fleet import Fleet, through, until  # noqa: E402
 
 PING, DEAD = 1.0, 5.0

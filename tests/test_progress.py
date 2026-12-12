@@ -14,10 +14,10 @@ from types import SimpleNamespace
 
 import pytest
 
-sys.path[0:0] = [str(Path(__file__).resolve().parents[1] / "pointe"), str(Path(__file__).resolve().parents[1])]
+sys.path[0:0] = [str(Path(__file__).resolve().parents[1])]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import drive  # noqa: E402
-import progress  # noqa: E402
+from pointe import drive  # noqa: E402
+from pointe import progress  # noqa: E402
 from test_orchestrator import add, client_for, d, fake_conn  # noqa: E402,F401  (d is a fixture)
 
 
@@ -361,7 +361,7 @@ def test_the_setting_is_saved(d):
 def test_the_follower_records_the_newest_step(tmp_path):
     import json
 
-    import sessions
+    from pointe import sessions
 
     path = tmp_path / "t.jsonl"
     path.write_text("")
@@ -372,7 +372,7 @@ def test_the_follower_records_the_newest_step(tmp_path):
         fed.append(text)
 
     async def run():
-        import harnesses
+        from pointe import harnesses
         task = asyncio.create_task(sessions.follow_transcript(s, feed, lambda: None))
         await asyncio.sleep(0.2)
         with path.open("a") as f:

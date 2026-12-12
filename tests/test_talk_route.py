@@ -15,7 +15,7 @@ from types import SimpleNamespace
 
 import pytest
 
-sys.path[0:0] = [str(Path(__file__).resolve().parents[1] / "pointe"), str(Path(__file__).resolve().parents[1])]
+sys.path[0:0] = [str(Path(__file__).resolve().parents[1])]
 
 from test_orchestrator import client_for, d  # noqa: E402,F401  (d is a fixture)
 from test_ptt import _gate  # noqa: E402
@@ -24,8 +24,8 @@ from test_ptt import _gate  # noqa: E402
 @pytest.fixture(autouse=True)
 def _always_on_after():
     yield
-    if "daemon" in sys.modules:
-        sys.modules["daemon"].PREFS.update({"microphone": "always"})
+    if "pointe.daemon" in sys.modules:
+        sys.modules["pointe.daemon"].PREFS.update({"microphone": "always"})
 
 
 class _Link:
@@ -54,7 +54,7 @@ def test_always_on_is_refused_in_plain_words(d, monkeypatch):
 
 def test_the_refusal_names_the_microphone_setting_in_use(d, monkeypatch):
     """Docs sweep: with "Only when I say Pointe" the 409 said the microphone was Always on."""
-    import addressed
+    from pointe import addressed
 
     _call_up(d, monkeypatch, mode=addressed.MODE)
     r = client_for(d).post("/voice/talk", json={"action": "toggle"})

@@ -30,13 +30,13 @@ import time
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-sys.path[:0] = [str(HERE.parent / "pointe"), str(HERE.parent), str(HERE)]
+sys.path[:0] = [str(HERE.parent), str(HERE)]
 
 import brain_bench as bb  # noqa: E402
 import brain_cases as bc  # noqa: E402
-import brain as brain_module  # noqa: E402
-import conversation  # noqa: E402
-import vendors  # noqa: E402
+from pointe import brain as brain_module  # noqa: E402
+from pointe import conversation  # noqa: E402
+from pointe import vendors  # noqa: E402
 
 OUT = bb.OUT / "first_word.jsonl"
 bb.PROMPTS = bb.OUT / "first_word_prompts.json"  # frozen here, apart from the brain bench's own

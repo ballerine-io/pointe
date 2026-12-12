@@ -18,7 +18,7 @@ from pathlib import Path
 runpy.run_path(str(Path(__file__).resolve().parents[2] / "tools" / "ui_guard.py"))["require"]("tests/e2e/ios_app.py")
 
 sys.path.insert(0, str(Path(__file__).parent))
-sys.path[0:0] = [str(Path(__file__).resolve().parents[2] / "pointe"), str(Path(__file__).resolve().parents[2])]
+sys.path[0:0] = [str(Path(__file__).resolve().parents[2])]
 from rig import DAEMON, ROOT, STATE, fresh_state, log_lines, stop_daemon  # noqa: E402
 
 assert os.environ.get("CLAUDE_VOICE_STATE") and os.environ.get("CLAUDE_VOICE_TLS_PORT"), "isolated state and TLS port"
@@ -39,7 +39,7 @@ def post(path: str, body: dict, timeout: float = 10) -> dict:
 
 def main() -> None:
     fresh_state()
-    import pair
+    from pointe import pair
 
     pair.STATE = STATE
     # A real name, not localhost: iOS exempts localhost from App Transport Security, which hid a -9802 refusal that every

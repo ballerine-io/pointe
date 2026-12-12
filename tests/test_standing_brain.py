@@ -12,10 +12,10 @@ from types import SimpleNamespace
 
 import pytest
 
-import memory
-import standing
-import vendors
-from brain import Brain
+from pointe import memory
+from pointe import standing
+from pointe import vendors
+from pointe.brain import Brain
 from test_orchestrator import d  # noqa: F401
 
 ROOT = Path(__file__).resolve().parents[1]

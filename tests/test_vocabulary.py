@@ -19,13 +19,13 @@ from types import SimpleNamespace
 
 import pytest
 
-sys.path[0:0] = [str(Path(__file__).resolve().parents[1] / "pointe"), str(Path(__file__).resolve().parents[1])]
+sys.path[0:0] = [str(Path(__file__).resolve().parents[1])]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from test_orchestrator import add, client_for, d, fake_conn  # noqa: E402,F401
 from fake_secrets import AWS_KEY_ID, GITHUB_PAT  # noqa: E402
 
-import vocabulary  # noqa: E402
-from vocabulary import Dictionary, candidates  # noqa: E402
+from pointe import vocabulary  # noqa: E402
+from pointe.vocabulary import Dictionary, candidates  # noqa: E402
 
 
 def terms(was: str, meant: str) -> list[str]:
@@ -104,8 +104,8 @@ def test_a_consent_or_interrupt_word_is_never_a_term(word):
 
 
 def test_every_guard_word_is_refused():
-    import echo
-    import guards
+    from pointe import echo
+    from pointe import guards
     for w in guards._YES | guards._NO | guards._WEAK_YES | echo.INTERRUPT_WORDS | echo.ANSWER_WORDS:
         assert vocabulary.refusal(w) is not None, w
     for p in guards._YES_PHRASES + guards._YES_DESPITE_NO:
@@ -144,13 +144,13 @@ def test_a_credential_cannot_be_added_by_hand(term):
 
 
 def test_the_credential_rule_is_readout_mask():
-    import readout
+    from pointe import readout
     assert vocabulary.mask is readout.mask
     assert not hasattr(vocabulary, "_SECRET_SHAPES")
 
 
 def test_the_widened_mask_hides_a_spoken_password_value_and_keeps_plain_words():
-    import readout
+    from pointe import readout
     assert "hunter22x" not in readout.mask("my password is hunter22x")
     assert "Kite-4412" not in readout.mask("הסיסמה היא Kite-4412")
     assert readout.mask("the token is expired") == "the token is expired"
@@ -412,7 +412,7 @@ def test_other_web_pages_cannot_change_the_dictionary(voc):
 
 
 def test_the_phone_key_reaches_the_dictionary():
-    import guards
+    from pointe import guards
     assert "/voice/dictionary" in guards._PHONE_PATHS
 
 
@@ -512,7 +512,7 @@ def test_status_counts_and_hits_from_what_the_user_says(voc):
 def test_a_learned_term_never_makes_a_non_answer_count_as_a_yes(voc):
     """Every learning path refuses consent words, so nothing in the dictionary can bias the ears toward one; and
     the consent rules themselves never read the dictionary."""
-    import guards
+    from pointe import guards
     d, client = voc
     for path in [lambda: client.post("/voice/dictionary", json={"action": "add", "term": "Yeah"}),
                  lambda: client.post("/voice/dictionary", json={"action": "add", "term": "תאשר", "lang": "he"})]:

@@ -21,8 +21,8 @@ import time
 from collections import deque
 from pathlib import Path
 
-import childenv
-from readout import _hidden, mask  # one rule for secrets: what is shown, said and notified
+from pointe import childenv
+from pointe.readout import _hidden, mask  # one rule for secrets: what is shown, said and notified
 
 MAX_ARTIFACTS = 8
 MAX_FILE_BYTES = 512 * 1024

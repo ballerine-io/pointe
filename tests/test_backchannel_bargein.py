@@ -14,10 +14,10 @@ import sys
 import time
 from pathlib import Path
 
-sys.path[0:0] = [str(Path(__file__).resolve().parents[1] / "pointe"), str(Path(__file__).resolve().parents[1])]
+sys.path[0:0] = [str(Path(__file__).resolve().parents[1])]
 sys.path.insert(0, str(Path(__file__).parent))
 
-from guards import ack_only  # noqa: E402
+from pointe.guards import ack_only  # noqa: E402
 from test_orchestrator import d  # noqa: E402,F401  (d is the daemon fixture)
 from test_turn_taking import _ears  # noqa: E402
 
@@ -164,7 +164,7 @@ def test_listener_words_with_anything_else_still_cut_at_once(d, monkeypatch, tex
 
 
 def test_listener_sounds_are_only_listener_sounds():
-    from guards import listener_sounds
+    from pointe.guards import listener_sounds
 
     assert all(listener_sounds(t) for t in ("Yeah, yeah.", "Yes, yes.", "Mm-h", "Okay, okay.", "mhm", "Right, right."))
     assert not any(listener_sounds(t) for t in ("Okay, stop.", "No, no.", "Yes, do it.", "Yeah, yeah, yeah, yeah, yeah.",

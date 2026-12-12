@@ -11,10 +11,10 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path[0:0] = [str(ROOT / "pointe"), str(ROOT)]
-import harnesses  # noqa: E402
-from harnesses import claude_code  # noqa: E402
-from harnesses.base import StartError  # noqa: E402
+sys.path[0:0] = [str(ROOT)]
+from pointe import harnesses  # noqa: E402
+from pointe.harnesses import claude_code  # noqa: E402
+from pointe.harnesses.base import StartError  # noqa: E402
 
 FAKE_TMUX = """#!/bin/sh
 printf '%s\\n' "$*" >> "$TMUX_LOG"
@@ -114,8 +114,8 @@ def test_the_words_say_where_it_opens(monkeypatch):
 
 
 def test_the_voice_says_tmux_when_it_starts_one_on_linux(monkeypatch):
-    import daemon
-    import newsession
+    from pointe import daemon
+    from pointe import newsession
 
     monkeypatch.setattr(claude_code.sys, "platform", "linux")
     start = newsession.Start(id="s1", harness="claude-code", folder="/tmp", name="shop")
@@ -124,7 +124,7 @@ def test_the_voice_says_tmux_when_it_starts_one_on_linux(monkeypatch):
 
 
 def test_the_new_session_sheet_gets_the_linux_note(monkeypatch):
-    import daemon
+    from pointe import daemon
 
     monkeypatch.setattr(claude_code.sys, "platform", "linux")
     monkeypatch.setattr(harnesses.get("claude-code"), "can_start", lambda: None)

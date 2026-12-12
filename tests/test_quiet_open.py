@@ -19,10 +19,10 @@ from types import SimpleNamespace
 from pipecat.frames.frames import LLMRunFrame, TTSSpeakFrame
 from pipecat.processors.frame_processor import FrameDirection
 
-sys.path[0:0] = [str(Path(__file__).resolve().parents[1] / "pointe"), str(Path(__file__).resolve().parents[1])]
+sys.path[0:0] = [str(Path(__file__).resolve().parents[1])]
 sys.path.insert(0, str(Path(__file__).parent))
 
-import quiet_open  # noqa: E402
+from pointe import quiet_open  # noqa: E402
 from test_orchestrator import add, d  # noqa: E402,F401  (d is the daemon fixture)
 
 NOTES = {"goal": "Ship the billing retry fix", "state": "Idle, the fix is merged", "open": []}

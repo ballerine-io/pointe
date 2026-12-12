@@ -8,8 +8,8 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-sys.path[0:0] = [str(Path(__file__).resolve().parents[1] / "pointe"), str(Path(__file__).resolve().parents[1])]
-from remote import COOKIE, Remote  # noqa: E402
+sys.path[0:0] = [str(Path(__file__).resolve().parents[1])]
+from pointe.remote import COOKIE, Remote  # noqa: E402
 
 HOST = "phone.example.internal"
 
@@ -52,7 +52,7 @@ def test_remote_needs_pairing(app):
 def test_an_unpaired_phone_browser_is_told_in_words_how_to_pair_again(app, monkeypatch, on_mac, here):
     """The page shows this text when the phone's browser is no longer paired: words, not "not paired" and a backtick.
     A Linux hub is no Mac."""
-    import phone_check
+    from pointe import phone_check
 
     monkeypatch.setattr(phone_check, "ON_MAC", on_mac)
     r = remote_client(app).get("/voice/status")
@@ -114,7 +114,7 @@ def test_the_listener_takes_no_websocket_message_larger_than_a_node_frame(app, t
     the node proves its key: the cap is the largest frame the link sends (nodelink.MAX_FRAME_BYTES)."""
     import asyncio
 
-    import nodelink
+    from pointe import nodelink
     import uvicorn
 
     configs = []
@@ -130,7 +130,7 @@ def test_the_listener_takes_no_websocket_message_larger_than_a_node_frame(app, t
     async def serve(self, sockets=None):
         return None
 
-    import remote as remote_module
+    from pointe import remote as remote_module
     from ports import free_port
 
     monkeypatch.setattr(remote_module, "TLS_PORT", free_port())  # it binds now: never the live 7443

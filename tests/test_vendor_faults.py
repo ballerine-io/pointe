@@ -8,10 +8,10 @@ import sys
 from pathlib import Path
 from types import SimpleNamespace
 
-sys.path[0:0] = [str(Path(__file__).resolve().parents[1] / "pointe"), str(Path(__file__).resolve().parents[1])]
+sys.path[0:0] = [str(Path(__file__).resolve().parents[1])]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import brain as brain_mod  # noqa: E402
-import vendors  # noqa: E402
+from pointe import brain as brain_mod  # noqa: E402
+from pointe import vendors  # noqa: E402
 from test_orchestrator import _brain, d  # noqa: E402,F401
 
 
@@ -206,7 +206,7 @@ def test_a_service_still_reconnecting_changes_nothing(d, monkeypatch):
 def test_a_brain_error_logged_with_no_setup_names_no_vendor_and_raises_nothing(monkeypatch):
     """The log sink asks which vendor the brain is. With no key at all, setup() raises SystemExit (for the daemon's
     start); from a log line it ended the test run on CI's keyless machine."""
-    import daemon
+    from pointe import daemon
 
     def no_setup():
         raise vendors.MissingKey("CLAUDE_VOICE_READER: no key found")
@@ -218,7 +218,7 @@ def test_a_brain_error_logged_with_no_setup_names_no_vendor_and_raises_nothing(m
 def test_a_fault_or_a_refused_key_shown_with_no_setup_still_answers_the_status(monkeypatch, tmp_path):
     """/voice/status reads both while their line is shown. With no key at all, setup() raised SystemExit there: on CI's
     keyless machine a fault an earlier test left within its 90 s made test_http's status calls answer 500 (v0.11.0's tag)."""
-    import daemon
+    from pointe import daemon
 
     def no_setup():
         raise vendors.MissingKey("CLAUDE_VOICE_READER: no key found")

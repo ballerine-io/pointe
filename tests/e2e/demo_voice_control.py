@@ -22,7 +22,7 @@ from collections import defaultdict
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
-sys.path[0:0] = [str(Path(__file__).resolve().parents[2] / "pointe"), str(Path(__file__).resolve().parents[2])]
+sys.path[0:0] = [str(Path(__file__).resolve().parents[2])]
 from demo_rig import (greeted, reply_audio, words, keep_log, owner_heard, ROWS, PageWindow, cleanup, heard_reply, names, owner_says, plain, start_daemon,  # noqa: E402
                       start_sessions, status, stop_daemon, stop_sessions, until, workspace)
 from rig import Browser  # noqa: E402
@@ -49,7 +49,7 @@ def codex_ids() -> list[str]:
 
 async def archive(thread_ids: list[str]) -> None:
     """The Codex threads this run started: archived, so the user's Codex keeps no test thread."""
-    from harnesses.codex import Connection
+    from pointe.harnesses.codex import Connection
 
     link = Connection()
     try:

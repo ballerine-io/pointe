@@ -15,13 +15,18 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
-import no_telemetry  # noqa: F401  (before anything imports onnxruntime)
-import childenv
-import local
-import setups
-import skew
-import vendors
-import voice_matrix
+if not __package__:  # run as a file (python pointe/doctor.py): the package is in the folder above this one
+    import os
+    import sys
+
+    sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+from pointe import no_telemetry  # noqa: F401  (before anything imports onnxruntime)
+from pointe import childenv
+from pointe import local
+from pointe import setups
+from pointe import skew
+from pointe import vendors
+from pointe import voice_matrix
 
 ROLES = [("brain", "CLAUDE_VOICE_BRAIN", vendors.BRAIN_ORDER), ("reader", "CLAUDE_VOICE_READER", vendors.READER_ORDER),
          ("checker", "CLAUDE_VOICE_CHECKER", vendors.CHECKER_ORDER), ("ears", "CLAUDE_VOICE_EARS", vendors.EARS_ORDER),
@@ -184,7 +189,7 @@ def recheck_refused() -> None:
         return
     from concurrent.futures import ThreadPoolExecutor
 
-    import keys
+    from pointe import keys
 
     if gone := [v for v in vendors.refused() if vendors.has(v)]:
         with ThreadPoolExecutor(len(gone)) as pool:
@@ -199,7 +204,7 @@ def check_keys(resolved) -> int:
         return 0
     from concurrent.futures import ThreadPoolExecutor
 
-    import keys
+    from pointe import keys
 
     roles = (resolved.brain, resolved.reader, resolved.checker, resolved.ears, resolved.mouth)
     used = sorted({c.split(":")[0] for c in roles if c} & set(vendors.KEYS))
@@ -326,7 +331,7 @@ def release_lines() -> list[str]:
 
 def footprint_lines() -> list[str]:
     """What Pointe placed outside its folder: the list `pointe footprint` shows and `pointe uninstall` removes."""
-    import footprint
+    from pointe import footprint
 
     try:
         return footprint.summary()
@@ -361,14 +366,14 @@ def running_line(running: dict) -> str:
 
 
 def phone_port() -> int:
-    from remote import TLS_PORT
+    from pointe.remote import TLS_PORT
 
     return TLS_PORT
 
 
 def phone_lines() -> list[str]:
     """The phone's route, checked from this Mac as the page checks it before showing a pairing code (phone_check.py)."""
-    import phone_check
+    from pointe import phone_check
 
     try:
         host = json.loads((state_dir() / "remote.json").read_text()).get("host") or ""
@@ -376,7 +381,7 @@ def phone_lines() -> list[str]:
         host = ""
     wifi = None
     if host and phone_check.route_kind(host) == "wifi":
-        import pair
+        from pointe import pair
 
         try:
             wifi = pair._wifi()[0]
@@ -389,11 +394,11 @@ def phone_lines() -> list[str]:
 def _bridge_lines(host: str) -> list[str]:
     """Off a Mac, a Twingate connector on Docker's bridge reaches this machine at the bridge's address, never at
     127.0.0.1: say so when the listener is not on it. Best effort, from `docker ps` and `ip` without sudo."""
-    import phone_check
+    from pointe import phone_check
 
     if phone_check.ON_MAC or not host or phone_check.route_kind(host) != "name":
         return []
-    import pair
+    from pointe import pair
 
     connector, bridge = pair._bridged_connector(), pair._docker_bridge()
     try:
@@ -421,7 +426,7 @@ def node_lines() -> list[str] | None:
             unpaired = (state_dir() / "role").read_text().strip() == "node"
         except OSError:
             unpaired = False
-        import nodelink
+        from pointe import nodelink
 
         if unpaired and (revoked := nodelink.revoked_line(state_dir())):
             return [f"{revoked} This machine is a node, not paired with a hub.",
@@ -444,7 +449,7 @@ def node_lines() -> list[str] | None:
 def _refused(vendor: str) -> bool:
     if os.environ.get("CLAUDE_VOICE_SKIP_KEY_CHECK") == "1":
         return False
-    import keys
+    from pointe import keys
 
     return keys.check(vendor)[0] is False
 
@@ -476,7 +481,7 @@ def verdict(problems: int, status: dict, setup, refused: list[str], faults: list
 
 
 def keys_where(vendor: str) -> str:
-    import keys
+    from pointe import keys
 
     return keys.WHERE.get(vendor, "")
 

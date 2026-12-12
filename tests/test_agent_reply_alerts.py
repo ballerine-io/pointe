@@ -14,12 +14,12 @@ from pathlib import Path
 
 import pytest
 
-sys.path[0:0] = [str(Path(__file__).resolve().parents[1] / "pointe"), str(Path(__file__).resolve().parents[1])]
+sys.path[0:0] = [str(Path(__file__).resolve().parents[1])]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import harnesses  # noqa: E402
+from pointe import harnesses  # noqa: E402
 from fake_secrets import SK_LIVE  # noqa: E402
-from harnesses import agent as base  # noqa: E402
-from sessions import Session  # noqa: E402
+from pointe.harnesses import agent as base  # noqa: E402
+from pointe.sessions import Session  # noqa: E402
 from test_agents_daemon import Stub, _add, world  # noqa: E402,F401
 from test_orchestrator import client_for, d  # noqa: E402,F401
 
@@ -169,7 +169,7 @@ def test_a_colleague_is_never_told_and_cannot_read_it(world, hermes, monkeypatch
     world.d.REGISTRY.add(there)
     assert [a["session"] for a in world.d._attention() if a["kind"] == "agent_reply"] == ["hermes"]
     # A page paired over the private network gets through the listener's guard; the agent's words are still not its.
-    monkeypatch.setattr("remote.Remote.on_tls_listener", staticmethod(lambda scope: True))
+    monkeypatch.setattr("pointe.remote.Remote.on_tls_listener", staticmethod(lambda scope: True))
     monkeypatch.setattr(world.d.REMOTE, "_remote_request", lambda request: True)
     monkeypatch.setattr(world.d.REMOTE, "_paired", lambda request: True)
     refused = client_for(world.d).post("/voice/agents/hermes/replies", json={})

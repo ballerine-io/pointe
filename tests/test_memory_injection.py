@@ -12,9 +12,9 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-import memory
-from api import memory as memory_api
-from guards import LOCAL_COOKIE, LocalAuth
+from pointe import memory
+from pointe.api import memory as memory_api
+from pointe.guards import LOCAL_COOKIE, LocalAuth
 from test_memory import TZ, WED, Prefs
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -272,7 +272,7 @@ def test_no_consent_module_imports_memory(name):
     ({}, ("127.0.0.1", 7860), PAGE_KEY, "page"),
     ({"pointe_page": True}, ("127.0.0.1", 7860), "", "mac"),
     ({"pointe_phone": "p1"}, ("127.0.0.1", 7860), PAGE_KEY, None),  # the phone's key proves no more than the page's
-    ({"pointe_page": True}, ("192.168.1.5", __import__("remote").TLS_PORT), PAGE_KEY, None),  # the TLS listener: never a screen here
+    ({"pointe_page": True}, ("192.168.1.5", __import__("pointe.remote").remote.TLS_PORT), PAGE_KEY, None),  # the TLS listener: never a screen here
     ({}, ("127.0.0.1", 7860), "not-the-key", None),
     ({}, ("127.0.0.1", 7860), "", None),  # the daemon's token alone
 ])

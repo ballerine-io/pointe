@@ -13,9 +13,9 @@ from pathlib import Path
 
 import pytest
 
-sys.path[0:0] = [str(Path(__file__).resolve().parents[1] / "pointe"), str(Path(__file__).resolve().parents[1])]
+sys.path[0:0] = [str(Path(__file__).resolve().parents[1])]
 
-from brain import Brain  # noqa: E402
+from pointe.brain import Brain  # noqa: E402
 
 
 def _brain(asked: str) -> Brain:

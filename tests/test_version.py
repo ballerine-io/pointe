@@ -10,8 +10,8 @@ import tarfile
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
-sys.path[0:0] = [str(Path(__file__).resolve().parents[1] / "pointe")]
-import skew  # noqa: E402
+sys.path[0:0] = [str(Path(__file__).resolve().parents[1])]
+from pointe import skew  # noqa: E402
 from test_footprint import box  # noqa: E402,F401  (a fixture)
 from test_orchestrator import client_for, d  # noqa: E402,F401  (d is a fixture)
 
@@ -52,7 +52,7 @@ def test_status_carries_the_manifest_version(d):
 def test_status_names_the_call_protocol_so_the_app_can_tell_a_mac_too_old_or_too_new(d):
     """The app compares these with its own (PhoneProtocol in ConnectionProblem.swift): a Mac older than the oldest it
     works with says "update the plugin", one that no longer serves this app says "update the app"."""
-    import phone
+    from pointe import phone
 
     got = client_for(d).get("/voice/status").json()
     assert got["phone_protocol"] == phone.PROTOCOL and got["oldest_phone_protocol"] == phone.OLDEST_APP_PROTOCOL
@@ -202,7 +202,7 @@ def test_pointe_status_of_a_stopped_pointe_is_one_line(tmp_path):
 
 
 def test_doctor_says_the_build_that_runs(tmp_path, monkeypatch):
-    import doctor
+    from pointe import doctor
 
     assert doctor.running_line({"version": "0.12.6", "build": "+gabcdef1"}).startswith("Running Pointe 0.12.6+gabcdef1: ")
     assert doctor.running_line({"version": "0.12.6", "build": ""}).startswith("Running Pointe 0.12.6: ")
@@ -224,7 +224,7 @@ def test_doctor_says_the_build_that_runs(tmp_path, monkeypatch):
 def test_doctor_names_the_build_the_process_runs_not_the_files_on_disk(tmp_path, monkeypatch):
     """After a git pull with no restart the folder holds a newer commit than the running Pointe: the doctor said the
     files' build as the one running."""
-    import doctor
+    from pointe import doctor
 
     copy = tmp_path / "copy"
     (copy / "pointe").mkdir(parents=True)
@@ -246,7 +246,7 @@ def test_doctor_names_the_build_the_process_runs_not_the_files_on_disk(tmp_path,
     assert f"  running: {copy.resolve()}, build +gabcdef1" in lines and not any("pointe restart" in x for x in lines)
 
 def test_footprint_names_this_copy_and_its_build(box):
-    import footprint
+    from pointe import footprint
 
     assert footprint.report()[-1] == f"This copy: Pointe {skew.version()}{skew.build()}, in {ROOT}"
 
@@ -294,7 +294,7 @@ def test_a_test_release_is_stamped_as_git_archive_stamps_its_commit(tmp_path):
 
 def test_pointe_status_says_the_build_whatever_the_rest_of_the_answer_holds():
     """A name with a newline would forge a line; an odd field must not cost the build line."""
-    import status_cli
+    from pointe import status_cli
 
     odd = {"version": "0.13.0", "build": "", "sessions": [
         {"name": "a\nPointe is not running", "machine": ["x"]}, {"name": "b\u202eexe.txt\u200f", "machine": "devbox"}],

@@ -30,9 +30,9 @@ def check(ok: bool, what: str, detail: str = "") -> None:
 def main() -> None:
     assert sys.platform == "linux" and os.environ.get("CI") == "true", "CI on Linux only: this writes to the login keyring"
     assert os.environ.get("DBUS_SESSION_BUS_ADDRESS"), "run inside dbus-run-session, with gnome-keyring unlocked"
-    sys.path[0:0] = [str(TREE / "pointe"), str(TREE)]
-    import keys
-    import vendors
+    sys.path[0:0] = [str(TREE)]
+    from pointe import keys
+    from pointe import vendors
 
     env = {k: v for k, v in os.environ.items() if k not in vendors.KEY_ENVS}
     os.environ.clear()

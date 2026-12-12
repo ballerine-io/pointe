@@ -37,11 +37,11 @@ import aiohttp
 import numpy as np
 import websockets
 
-sys.path[:0] = [str(Path(__file__).parent), str(Path(__file__).parent.parent / "pointe"), str(Path(__file__).parent.parent)]
-import no_telemetry  # noqa: E402,F401  (before pipecat's Silero loads onnxruntime)
+sys.path[:0] = [str(Path(__file__).parent), str(Path(__file__).parent.parent)]
+from pointe import no_telemetry  # noqa: E402,F401  (before pipecat's Silero loads onnxruntime)
 import stt_bench as sb  # noqa: E402
-import turns  # noqa: E402
-import turnsound  # noqa: E402
+from pointe import turns  # noqa: E402
+from pointe import turnsound  # noqa: E402
 from pause_bench import SENTENCES as PAUSED  # noqa: E402
 from pause_bench import clip_audio  # noqa: E402
 from stt_extra import DAEMON_ENDPOINT, VAD_STOP_SECS  # noqa: E402

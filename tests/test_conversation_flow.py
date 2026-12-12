@@ -16,10 +16,10 @@ from types import SimpleNamespace
 
 import pytest
 
-sys.path[0:0] = [str(Path(__file__).resolve().parents[1] / "pointe"), str(Path(__file__).resolve().parents[1])]
+sys.path[0:0] = [str(Path(__file__).resolve().parents[1])]
 sys.path.insert(0, str(Path(__file__).parent))
 
-import conversation as cv  # noqa: E402
+from pointe import conversation as cv  # noqa: E402
 from test_orchestrator import add, d  # noqa: E402,F401  (d is the daemon fixture)
 
 SPOKEN_CHARS_PER_SEC = 14
@@ -424,7 +424,7 @@ def test_the_limit_follows_what_started_the_turn():
 def test_a_brain_dump_read_back_is_read_whole(monkeypatch):
     """From a live call: "Read it back" stopped after the Context lines with "There's more if you want it."; the
     Constraints were never read. The read-back is the user's own prompt: it has no limit."""
-    import braindump
+    from pointe import braindump
 
     prompt = ("Context\n- The checkout keeps timing out for some customers.\n- I think the retry loop around the payment "
               "provider has no backoff.\n\nConstraints\n- We must not touch the tax service this sprint.")
@@ -487,7 +487,7 @@ def test_a_list_is_said_whole_when_the_user_asked_for_all_of_it():
 # ---------- the brain: the limit, one reply per step, and no filler on a turn nobody asked for ----------
 
 def _brain(monkeypatch, replies: list, limit=None, filler=None):
-    import brain as brain_module
+    from pointe import brain as brain_module
 
     spoken, steps = [], []
 
@@ -580,7 +580,7 @@ def test_two_speak_calls_in_one_step_are_one_reply_the_last(monkeypatch):
 
 
 def test_no_filler_and_no_say_that_again_on_a_turn_the_user_did_not_start(monkeypatch):
-    import brain as brain_module
+    from pointe import brain as brain_module
 
     fillers = []
 
@@ -611,7 +611,7 @@ def test_no_filler_and_no_say_that_again_on_a_turn_the_user_did_not_start(monkey
     ("Billing is waiting on your yes to merge.", "Billing is waiting on your yes to merge."),
 ])
 def test_a_closing_promise_to_report_later_is_dropped(said, kept):
-    from brain import without_closer
+    from pointe.brain import without_closer
 
     assert without_closer(said) == kept
 
@@ -1117,7 +1117,7 @@ def test_the_floor_is_fed_by_the_call(d, monkeypatch):  # noqa: F811
 
 
 def test_the_prompts_ask_for_the_same_limits_the_code_enforces(d):  # noqa: F811
-    import brief
+    from pointe import brief
 
     assert f"under {cv.REPLY.words} words" in d.BRAIN_RULES and "tell me more" in d.BRAIN_RULES
     assert "three" in d.BRAIN_RULES and "never follow your own question" in d.INSTRUCTIONS

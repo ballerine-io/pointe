@@ -9,14 +9,14 @@ from pathlib import Path
 
 import pytest
 
-sys.path[0:0] = [str(Path(__file__).resolve().parents[1] / "pointe"), str(Path(__file__).resolve().parents[1])]
+sys.path[0:0] = [str(Path(__file__).resolve().parents[1])]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import harnesses  # noqa: E402
-from guards import readable_request, spoken_request, verbatim_request  # noqa: E402
-from harnesses.codex import Codex, Connection  # noqa: E402
-from harnesses.codex import tool_request as codex_request  # noqa: E402
-from harnesses.opencode import Service  # noqa: E402
-from harnesses.opencode import tool_request as opencode_request  # noqa: E402
+from pointe import harnesses  # noqa: E402
+from pointe.guards import readable_request, spoken_request, verbatim_request  # noqa: E402
+from pointe.harnesses.codex import Codex, Connection  # noqa: E402
+from pointe.harnesses.codex import tool_request as codex_request  # noqa: E402
+from pointe.harnesses.opencode import Service  # noqa: E402
+from pointe.harnesses.opencode import tool_request as opencode_request  # noqa: E402
 from test_codex import THREAD  # noqa: E402
 from test_hold_agents import (Service2, _close, _close_codex, _codex, _inbox, _item, _opencode, cx_fake,  # noqa: E402,F401
                               h, oc_fast)
@@ -228,7 +228,7 @@ def test_a_tool_call_that_does_not_contain_what_opencode_asks_about_is_not_trust
 
 def test_on_a_call_an_opencode_shell_request_is_put_with_its_whole_command_and_its_folder(monkeypatch, tmp_path):
     from test_opencode import FakeOpenCode, _serve
-    from sessions import Session
+    from pointe.sessions import Session
 
     fake = FakeOpenCode()
     fake.messages.append({"id": "msg_a", "type": "assistant", "time": {"created": 5}, "content": [
@@ -300,7 +300,7 @@ def test_a_request_with_an_argument_that_cannot_be_said_takes_a_tap():
 # ---------- a node leaves the daemon's wiring as it found it ----------
 
 def test_a_stopped_node_puts_back_the_harness_host_it_found(tmp_path):
-    import node
+    from pointe import node
 
     before = {k: getattr(harnesses.HOST, k) for k in node.HOST_FIELDS}
 
@@ -315,7 +315,7 @@ def test_a_stopped_node_puts_back_the_harness_host_it_found(tmp_path):
 
 
 def test_a_node_a_test_never_stopped(tmp_path):
-    import node
+    from pointe import node
 
     async def go():
         await node.Node(tmp_path, port=0).start()  # left running: the loop ends with the test
@@ -352,7 +352,7 @@ def test_the_opencode_service_is_not_looked_up_again_and_again_while_it_is_down(
         runs.append(a)
         return subprocess.CompletedProcess(a, 1, "", "not running")
 
-    monkeypatch.setattr("harnesses.opencode.subprocess.run", run)
+    monkeypatch.setattr("pointe.harnesses.opencode.subprocess.run", run)
     service = Service()
     for _ in range(20):
         with pytest.raises(ConnectionError):
@@ -364,14 +364,14 @@ def test_the_opencode_service_is_not_looked_up_again_and_again_while_it_is_down(
 
 def test_the_approvals_watcher_tries_a_locked_thread_again_later(h, monkeypatch, cx_fake):
     fake = cx_fake()
-    monkeypatch.setattr("harnesses.codex.LOCKED_RETRY_SECS", 0.3)
+    monkeypatch.setattr("pointe.harnesses.codex.LOCKED_RETRY_SECS", 0.3)
 
     async def go():
         await fake.start()
         fake.plain_tui = True
         cx = Codex(Connection(fake.path))
         await cx.link.ensure()
-        from sessions import Session
+        from pointe.sessions import Session
 
         s = Session(id=THREAD, name="harbor", cwd="/repo", pid=0, transcript=str(cx.mirror_path(THREAD)), harness="codex")
         task = asyncio.create_task(cx.watch_approvals(s)[0])
@@ -390,7 +390,7 @@ def test_the_approvals_watcher_tries_a_locked_thread_again_later(h, monkeypatch,
 
 
 def test_rpc_error_retries_back_off():
-    from harnesses.codex import retry_after
+    from pointe.harnesses.codex import retry_after
 
     waits = [retry_after(n) for n in range(8)]
     assert waits[0] <= 3 and waits == sorted(waits) and waits[-1] == 60

@@ -7,11 +7,11 @@ from pathlib import Path
 
 import numpy as np
 
-sys.path[0:0] = [str(Path(__file__).resolve().parent.parent / "pointe"), str(Path(__file__).resolve().parent.parent)]
+sys.path[0:0] = [str(Path(__file__).resolve().parent.parent)]
 
 from pipecat.frames.frames import InputAudioRawFrame, InterruptionFrame, OutputAudioRawFrame, TextFrame  # noqa: E402
 
-from phone import IN_RATE, OUT_RATE, PhoneSerializer, phone_allowed, phone_key  # noqa: E402
+from pointe.phone import IN_RATE, OUT_RATE, PhoneSerializer, phone_allowed, phone_key  # noqa: E402
 
 
 def run(c):
@@ -67,7 +67,7 @@ def test_only_the_phone_key_is_allowed(tmp_path):
 def test_the_heartbeat_measures_the_round_trip_and_spots_a_silent_client(monkeypatch):
     import json as _json
 
-    import phone
+    from pointe import phone
 
     beat = phone.Heartbeat()
     assert not beat.dead()  # a client that never answered (an old one) is never closed for silence
@@ -83,7 +83,7 @@ def test_a_pong_from_the_client_reaches_the_heartbeat():
     import asyncio as _asyncio
     import json as _json
 
-    import phone
+    from pointe import phone
 
     serializer = phone.PhoneSerializer()
     ping = _json.loads(serializer.heartbeat.ping())
@@ -98,7 +98,7 @@ def test_a_phone_whose_pings_wait_behind_the_bots_voice_is_behind_not_gone(monke
     import asyncio as _asyncio
     import json as _json
 
-    import phone
+    from pointe import phone
 
     clock = [1000.0]
     monkeypatch.setattr(phone.time, "monotonic", lambda: clock[0])
@@ -120,7 +120,7 @@ def test_a_phone_whose_pings_wait_behind_the_bots_voice_is_behind_not_gone(monke
 
 
 def test_a_client_that_never_answered_is_never_behind():
-    import phone
+    from pointe import phone
 
     beat = phone.Heartbeat()
     for _ in range(12):
@@ -132,7 +132,7 @@ def test_audio_from_a_client_that_answered_before_keeps_the_call(monkeypatch):
     """Over a slow uplink the pongs wait behind the microphone's audio: arriving audio proves the client is there."""
     import asyncio as _asyncio
 
-    import phone
+    from pointe import phone
 
     clock = [1000.0]
     monkeypatch.setattr(phone.time, "monotonic", lambda: clock[0])
@@ -162,7 +162,7 @@ VECTOR = [-900, 1276, 3369, 5302, 7001, 8406, 9468, 8054, 8346, 8245, 7768, 6951
 def test_adpcm_messages_are_what_the_app_decodes_and_each_stands_alone():
     import struct
 
-    import phone
+    from pointe import phone
 
     pcm = struct.pack("<40h", *VECTOR)
     first, state = phone.adpcm_encode(pcm[:40], None)
@@ -179,7 +179,7 @@ def test_adpcm_messages_are_what_the_app_decodes_and_each_stands_alone():
 def test_the_codec_follows_the_call_down_and_the_clients_word_up():
     import struct
 
-    import phone
+    from pointe import phone
 
     s = phone.PhoneSerializer()
     tone = (np.sin(np.arange(960) / 3) * 8000).astype(np.int16).tobytes()  # 40 ms at 24 kHz
@@ -199,7 +199,7 @@ def test_the_codec_follows_the_call_down_and_the_clients_word_up():
 def test_each_ping_says_how_much_of_the_clients_audio_this_socket_delivered():
     import json as _json
 
-    import phone
+    from pointe import phone
 
     s = phone.PhoneSerializer()
     # Not before the pipeline reads the socket: a 0 then told the app its first seconds of speech were stuck on the way,
@@ -219,7 +219,7 @@ def test_a_lossy_path_that_catches_up_sheds_nothing_and_a_path_slower_than_the_v
     seconds of the reply are no reason to drop it; a client that ran dry on a path that keeps falling behind is."""
     import json as _json
 
-    import phone
+    from pointe import phone
 
     clock = [50.0]
     monkeypatch.setattr(phone.time, "monotonic", lambda: clock[0])

@@ -11,10 +11,10 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path[0:0] = [str(ROOT / "pointe"), str(ROOT)]
-import harnesses  # noqa: E402
-import skew  # noqa: E402
-from harnesses import join, opencode  # noqa: E402
+sys.path[0:0] = [str(ROOT)]
+from pointe import harnesses  # noqa: E402
+from pointe import skew  # noqa: E402
+from pointe.harnesses import join, opencode  # noqa: E402
 
 BODY = {"id": "ses_abc", "name": "shop", "cwd": "/repos/shop", "harness_data": {"title": "Shop checkout"}}
 
@@ -204,7 +204,7 @@ def test_the_opencode_service_is_reached_without_a_proxy(monkeypatch, tmp_path):
 
 def test_joining_codex_where_it_is_not_installed_says_so(monkeypatch):
     """Not "Codex's shared daemon is not running (FileNotFoundError)": the daemon is not the problem."""
-    from harnesses import codex
+    from pointe.harnesses import codex
 
     monkeypatch.setattr(codex.shutil, "which", lambda name: None)
     with pytest.raises(SystemExit) as said:

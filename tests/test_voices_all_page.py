@@ -20,13 +20,13 @@ import pytest
 from aiohttp import web
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path[0:0] = [str(ROOT / "pointe"), str(ROOT), str(Path(__file__).resolve().parent)]
-import vendors  # noqa: E402
-import voice_matrix  # noqa: E402
-import voices  # noqa: E402
+sys.path[0:0] = [str(ROOT), str(Path(__file__).resolve().parent)]
+from pointe import vendors  # noqa: E402
+from pointe import voice_matrix  # noqa: E402
+from pointe import voices  # noqa: E402
 from page_rig import CHROME, Browser, StubMac, fixture, until  # noqa: E402
-from prefs import Prefs  # noqa: E402
-from voice_casts import Voice  # noqa: E402
+from pointe.prefs import Prefs  # noqa: E402
+from pointe.voice_casts import Voice  # noqa: E402
 
 pytestmark = pytest.mark.skipif(not os.path.exists(CHROME), reason="headless Chrome is not installed here")
 

@@ -35,98 +35,103 @@ from types import SimpleNamespace
 from difflib import SequenceMatcher
 from pathlib import Path
 
-import no_telemetry  # noqa: F401  (before anything imports onnxruntime)
-import addressed
-import agent_profile
+if not __package__:  # run as a file (python pointe/daemon.py): the package is in the folder above this one
+    import os
+    import sys
+
+    sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+from pointe import no_telemetry  # noqa: F401  (before anything imports onnxruntime)
+from pointe import addressed
+from pointe import agent_profile
 import aiohttp
-import alerts
-import approvals
-import arbiter
-import attention
-import inbox
-import artifacts
-import asks
-import briefing
-import braindump
-import callrecord
-import challenge
-import childenv
-import conversation as flow  # State has a field named conversation
-import conflicts
-import direct
-import discovery
-import matching
-import drive as drives
-import scale
-import ratelimit
-import remote
-import door
-import agent_fleet as fleet
-import relay_client
-import harnesses
-import relay
-import howto
-import latency
-import mac
-import newsession
-import nightshift
-import follow
-import handoffs
-import agent_relay
-import agent_routes
-import agents
-import auto_join
-import guests
-import hub_nodes
-import labs
-import machines
-import phone_pairing
-import presence
-import nodelink
-from harnesses import FINISHED_MARK, claude_code
-import local
-import meeting as meetings
-import memory
-from api import memory as memory_api
-import standing
-import modes
-import mute
-import phrases
-import callmove
-from api import handoffs as handoffs_api
-import pair
-import progress
-import quick
-import quiet_open
-import scope
-import scoped_yes
-import receipt
-import since
-from api import since as since_api
-import sinks
-import skip
-import thinking
-import timestretch
-import tones
-import voices
-import speaker
-import turns
-import turnsound
-from ptt import COMMIT_WAIT_SECS, FINAL_WAIT_SECS, Ptt
-import phone_check
-import setups
-import skew
-import vendors
-import voice_routes
-import voices
-import vocabulary
-import voice_invite
-import voice_lines
-import watchdog
-import whisper
-from jobs import JobRunner
-from notes import Notes
-from prefs import Prefs
+from pointe import alerts
+from pointe import approvals
+from pointe import arbiter
+from pointe import attention
+from pointe import inbox
+from pointe import artifacts
+from pointe import asks
+from pointe import briefing
+from pointe import braindump
+from pointe import callrecord
+from pointe import challenge
+from pointe import childenv
+from pointe import conversation as flow  # State has a field named conversation
+from pointe import conflicts
+from pointe import direct
+from pointe import discovery
+from pointe import matching
+from pointe import drive as drives
+from pointe import scale
+from pointe import ratelimit
+from pointe import remote
+from pointe import door
+from pointe import agent_fleet as fleet
+from pointe import relay_client
+from pointe import harnesses
+from pointe import relay
+from pointe import howto
+from pointe import latency
+from pointe import mac
+from pointe import newsession
+from pointe import nightshift
+from pointe import follow
+from pointe import handoffs
+from pointe import agent_relay
+from pointe import agent_routes
+from pointe import agents
+from pointe import auto_join
+from pointe import guests
+from pointe import hub_nodes
+from pointe import labs
+from pointe import machines
+from pointe import phone_pairing
+from pointe import presence
+from pointe import nodelink
+from pointe.harnesses import FINISHED_MARK, claude_code
+from pointe import local
+from pointe import meeting as meetings
+from pointe import memory
+from pointe.api import memory as memory_api
+from pointe import standing
+from pointe import modes
+from pointe import mute
+from pointe import phrases
+from pointe import callmove
+from pointe.api import handoffs as handoffs_api
+from pointe import pair
+from pointe import progress
+from pointe import quick
+from pointe import quiet_open
+from pointe import scope
+from pointe import scoped_yes
+from pointe import receipt
+from pointe import since
+from pointe.api import since as since_api
+from pointe import sinks
+from pointe import skip
+from pointe import thinking
+from pointe import timestretch
+from pointe import tones
+from pointe import voices
+from pointe import speaker
+from pointe import turns
+from pointe import turnsound
+from pointe.ptt import COMMIT_WAIT_SECS, FINAL_WAIT_SECS, Ptt
+from pointe import phone_check
+from pointe import setups
+from pointe import skew
+from pointe import vendors
+from pointe import voice_routes
+from pointe import voices
+from pointe import vocabulary
+from pointe import voice_invite
+from pointe import voice_lines
+from pointe import watchdog
+from pointe import whisper
+from pointe.jobs import JobRunner
+from pointe.notes import Notes
+from pointe.prefs import Prefs
 from urllib.parse import unquote, urlparse
 import numpy as np
 from fastapi import FastAPI, Header, HTTPException, Request, WebSocket
@@ -135,8 +140,8 @@ from fastapi.responses import HTMLResponse, JSONResponse, Response
 from loguru import logger
 from starlette.requests import HTTPConnection
 
-from brain import Brain, plain as _plain_speech, spoken_code
-from brief import (
+from pointe.brain import Brain, plain as _plain_speech, spoken_code
+from pointe.brief import (
     BRIEF_SYSTEM,
     for_agent,
     FINAL_MARK,
@@ -148,14 +153,14 @@ from brief import (
     unsupported,
     report_prompt,
 )
-from brief import parse as parse_reply
-from brief import prune_notes as prune_session_notes
-from echo import AudioClock, EchoGuard, LevelGate, lone_stop, spoken_form, words as echo_words
-import calllink
-import phone
-import readout
-from readout import mask
-from guards import (relays_approval, remote_readable, 
+from pointe.brief import parse as parse_reply
+from pointe.brief import prune_notes as prune_session_notes
+from pointe.echo import AudioClock, EchoGuard, LevelGate, lone_stop, spoken_form, words as echo_words
+from pointe import calllink
+from pointe import phone
+from pointe import readout
+from pointe.readout import mask
+from pointe.guards import (relays_approval, remote_readable, 
     JsonPosts,
     NoExit,
     LocalAuth,
@@ -233,9 +238,9 @@ from pipecat.processors.frame_processor import FrameDirection, FrameProcessor
 from pipecat.services.llm_service import FunctionCallParams
 from pipecat.workers.base_worker import BaseWorker
 from pipecat.workers.runner import WorkerRunner
-import sessions as sessions_module
-from harnesses import agent as agent_harness_module
-from sessions import (
+from pointe import sessions as sessions_module
+from pointe.harnesses import agent as agent_harness_module
+from pointe.sessions import (
     NUDGE_REPEAT_SECS,
     apply_wait_state,
     REGISTRY,
@@ -310,7 +315,7 @@ VERSION = _version()
 
 def _changelog_view() -> dict | None:
     """{version, subject, anchor}: the running version's line from the shipped CHANGELOG.md; None with no line for it."""
-    import changelog
+    from pointe import changelog
 
     return changelog.running(VERSION)
 BETA = VERSION.split(".")[0] == "0"  # major version 0 is the beta: the page and the apps say so next to the version
@@ -637,7 +642,7 @@ def _start_journal() -> None:
         logger.configure(patcher=_patch_record)
         logger.add(_note_problem, level="ERROR", format="{message}", diagnose=False, backtrace=False)
         _journal_sink = logger.add(_journal, level="INFO", diagnose=False, backtrace=False,
-                                   filter=lambda r: r["name"] in ("__main__", "daemon", "sessions", "remote"))
+                                   filter=lambda r: r["name"] in ("__main__", "pointe.daemon", "pointe.sessions", "pointe.remote"))
 
 
 _MEETING_QUIET = ("bot said:", "mirror heard:", "user said:", "speech refused:", "repeat cut:", "copy of ", "barge-in: ",
@@ -8450,7 +8455,7 @@ def _focus_links(now: float) -> list:
     """The Focus lines and the sessions they link (memory.py). With none, the order is the one before it: an
     error there (a locked store, a bad row) costs the Focus order for this gap, never the spoken updates."""
     try:
-        import memory
+        from pointe import memory
         return memory.focus_links(now)
     except ImportError:  # a build without memory.py
         return []
@@ -9920,7 +9925,7 @@ def _picked_by_name() -> Session | None:
     """The user's words are one session's name and nothing else that says anything ("No, why atlas?" ... "The quarry."):
     a pick of it, after a misroute, a question or a correction. A switch approves nothing and sends nothing, so a pick
     may switch; "the quarry is slow today" says something about it, and does not."""
-    from sessions import _similar
+    from pointe.sessions import _similar
 
     said = state.last_utterance or ""
     groups = name_groups(said, list(REGISTRY.sessions.values()))
@@ -10977,7 +10982,7 @@ def _apply_mode(mode: str) -> dict:
 
 def _said(name: str, utterance: str) -> bool:
     """The new name must come from the user's words, not the model's imagination."""
-    from sessions import _similar, _words
+    from pointe.sessions import _similar, _words
 
     said, wanted = _words(utterance), _words(name)
     return bool(wanted) and all(max((_similar(w, x) for x in said), default=0) >= 0.8 for w in wanted)
@@ -10985,7 +10990,7 @@ def _said(name: str, utterance: str) -> bool:
 
 def _rename_target_words(utterance: str, new_name: str) -> str:
     """The part of the words that says which session: before " to ", else without the new name's words."""
-    from sessions import _similar, _words
+    from pointe.sessions import _similar, _words
 
     to = re.search(r"\bto\b", utterance, re.IGNORECASE)
     if to:
@@ -11654,7 +11659,7 @@ async def _with_housekeeping(_app):
         asyncio.create_task(asyncio.to_thread(vendors.warm, [getattr(s, role, "") for role in ("brain", "reader", "checker")]))
     mouth = getattr(s, "mouth", "")
     if mouth.startswith(f"{vendors.LOCAL}:kokoro-mlx"):  # its first sentence builds a pipeline: not the greeting's wait
-        import kokoro_mlx
+        from pointe import kokoro_mlx
 
         asyncio.create_task(asyncio.to_thread(kokoro_mlx.warm, (mouth.split(":") + [""])[2] or kokoro_mlx.DEFAULT_VOICE))
     watch = watchdog.start(threading.get_ident())  # logs where the loop is stuck when it freezes, which delays every reply
@@ -13910,7 +13915,7 @@ def _during_call(body) -> list[str]:
     if isinstance(body, dict) and body.get("during_call") is True:
         return ["--during-call"]
     if state.conn is not None:
-        import keys  # the CLI's guard: one sentence for a live call, wherever the restart was asked
+        from pointe import keys  # the CLI's guard: one sentence for a live call, wherever the restart was asked
 
         call = keys.call_words(_surface(), REGISTRY.active.name if REGISTRY.active else None)
         raise HTTPException(status_code=409, detail=keys.during_call_line(call))
@@ -15648,7 +15653,7 @@ def main(record_hosts: bool = False) -> None:
 
     import uvicorn
 
-    from listener import ClosedOnce
+    from pointe.listener import ClosedOnce
 
     parser = argparse.ArgumentParser(description="Pointe voice daemon")
     parser.add_argument("--port", type=int, default=7860)
@@ -15664,7 +15669,7 @@ def main(record_hosts: bool = False) -> None:
                          f"CLAUDE_VOICE_DAEMON_PORT=7870")
     logger.info(f"listening on 127.0.0.1:{port}" + (f" and [::1]:{port}" if len(sockets) > 1 else ", no IPv6 loopback here"))
     if record_hosts:
-        import footprint
+        from pointe import footprint
         footprint.record_hosts(STATE_DIR)
     claude_code.clear_stops(STATE_DIR)  # a stop the last run left must not end a turn of this one
     # proxy_headers off: uvicorn trusts X-Forwarded-For from loopback, where another account can send it

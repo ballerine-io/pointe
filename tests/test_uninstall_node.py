@@ -8,9 +8,9 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path[0:0] = [str(ROOT / "pointe"), str(ROOT)]
-import footprint  # noqa: E402
-import uninstall  # noqa: E402
+sys.path[0:0] = [str(ROOT)]
+from pointe import footprint  # noqa: E402
+from pointe import uninstall  # noqa: E402
 
 
 @pytest.fixture

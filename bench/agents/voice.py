@@ -47,8 +47,8 @@ def write(row: dict) -> None:
 def install():
     assert ".claude-voice" not in str(STATE) and str(STATE).startswith(("/tmp/", "/private/tmp/")), "never the live state"
     os.environ.pop("POINTE_AGENTS", None)  # the saved setting decides, as on the owner's Mac
-    sys.path[0:0] = [str(ROOT / "pointe"), str(ROOT)]
-    import vendors
+    sys.path[0:0] = [str(ROOT)]
+    from pointe import vendors
 
     assert not (set(os.environ) & vendors.KEY_ENVS - {"GOOGLE_API_KEY"}), "no key in this process's environment"
     os.environ.pop("GOOGLE_API_KEY", None)
@@ -71,15 +71,15 @@ def install():
         return reply
 
     vendors.step, vendors.text = step, text
-    import harnesses.claude_code
-    import mac
+    from pointe import harnesses; import pointe.harnesses.claude_code
+    from pointe import mac
 
     harnesses.claude_code.ROSTER = False
     harnesses.claude_code.DEFAULT_HOME = STATE / "claude-home"
     harnesses.claude_code.MANAGED_SETTINGS = STATE / "managed-settings.json"
     mac.SYSTEM = False
-    import daemon
-    from harnesses import agent as agent_harness
+    from pointe import daemon
+    from pointe.harnesses import agent as agent_harness
 
     daemon.COPY_SESSIONS = False
     daemon._call_ears = lambda terms=None: ([], [], None)  # no ears: words come in as text (/bench/heard)
@@ -87,7 +87,7 @@ def install():
     # Nothing is ever written to a Keychain from here. This process runs with a throwaway HOME that has no keychain:
     # an OpenClaw agent's device key, made on first use, was being saved there, and macOS answered with its "Keychain
     # Not Found / Reset To Defaults" dialog on the owner's screen. The lab's gateway is on loopback and needs no device.
-    import keys
+    from pointe import keys
 
     agent_harness.DEVICE = lambda agent: None
     keys.save = lambda item, secret, keychain=None: "this run saves nothing to a Keychain"

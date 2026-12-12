@@ -29,7 +29,7 @@ from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from urllib.parse import quote, urlparse
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # run as a script in isolated mode (-I)
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))  # run as a script in isolated mode (-I)
 
 FLAG = "POINTE_AGENTS"
 PREF = "agents.on"
@@ -57,7 +57,7 @@ def forced() -> bool | None:
 
 def _saved_in_file() -> bool:
     """The saved setting, read from the state folder: before the daemon has its own prefs, and in other processes."""
-    from prefs import Prefs
+    from pointe.prefs import Prefs
 
     return bool(Prefs(Path(os.environ.get("CLAUDE_VOICE_STATE", Path.home() / ".claude-voice")) / "prefs.json").get(PREF))
 
@@ -194,7 +194,7 @@ def url_problem(url, fleets: bool = True) -> str | None:
     if url.startswith("fleet://"):  # kept as typed: dialled at that target's port on this hub (harnesses/agent.py)
         if not fleets:  # an agent already added stays listed when its fleet goes: offline, never dropped unseen
             return None
-        import agent_fleet as fleet
+        from pointe import agent_fleet as fleet
 
         try:
             fleet.resolve(url, Path(os.environ.get("CLAUDE_VOICE_STATE") or Path.home() / ".claude-voice"))
@@ -221,7 +221,7 @@ def secret_problem(secret) -> str | None:
 
 def read_secret(agent: Agent) -> str | None:
     """The agent's credential from the Keychain (the Secret Service on Linux), or None. Never cached on disk."""
-    import vendors
+    from pointe import vendors
 
     try:
         return vendors.from_store(agent.item)
@@ -231,7 +231,7 @@ def read_secret(agent: Agent) -> str | None:
 
 def save_secret(agent: Agent, secret: str) -> str | None:
     """Into the Keychain as pointe.agent.<name> (item_prefix); None when saved and read back, else why not (no part of the secret)."""
-    import keys
+    from pointe import keys
 
     return keys.save(agent.item, secret.strip())
 
@@ -244,9 +244,9 @@ def device_key(agent: Agent) -> str | None:
     saved there the first time; None when it can be neither read nor saved (the agent is then reached without one).
     Never replaced while it may exist: a locked or slow Keychain is not an absent key, and a new key would undo the
     approval its gateway gave the old one."""
-    import keys
-    import vendors
-    from harnesses.openclaw_device import new_key
+    from pointe import keys
+    from pointe import vendors
+    from pointe.harnesses.openclaw_device import new_key
 
     with _device_lock:
         try:
@@ -262,7 +262,7 @@ def device_key(agent: Agent) -> str | None:
 
 def _absent(item: str) -> bool:
     """The store says there is no such item (not: it did not answer)."""
-    import childenv
+    from pointe import childenv
 
     if sys.platform != "darwin":
         return True  # secret-tool cannot tell; saving fails anyway while the keyring is locked
@@ -273,7 +273,7 @@ def _absent(item: str) -> bool:
 
 def delete_secret(agent: Agent) -> None:
     """Its credential and its device key."""
-    import childenv
+    from pointe import childenv
 
     for item in (agent.item, agent.device_item):
         command = (["/usr/bin/security", "delete-generic-password", "-s", item] if sys.platform == "darwin"
@@ -321,7 +321,7 @@ def _ask_secret(kind: str) -> str | None:
     """Hidden typing: a Mac dialog, as `pointe key` asks; the terminal's own hidden prompt elsewhere."""
     import getpass
 
-    import childenv
+    from pointe import childenv
 
     what = {"openclaw": "the gateway token (or password)", "hermes": "the API server key (API_SERVER_KEY)",
             "a2a": "the bearer token this agent gave you", "openai": "the API key"}[kind]
@@ -341,7 +341,7 @@ def _ask_secret(kind: str) -> str | None:
 
 def _ask_owner(state_dir: Path) -> None:
     """Once, at the first agent: the name the owner's agents read on each spoken request (sessions.speaker_prefix)."""
-    from sessions import OWNER_FALLBACK
+    from pointe.sessions import OWNER_FALLBACK
 
     if "owner" in _config(state_dir) or not sys.stdin.isatty():
         return
@@ -354,7 +354,7 @@ def _ask_owner(state_dir: Path) -> None:
 
 
 def main(argv: list[str]) -> None:
-    from hub_nodes import _daemon
+    from pointe.hub_nodes import _daemon
 
     command = argv[0] if argv else "list"
     if command in ("list", "ls"):

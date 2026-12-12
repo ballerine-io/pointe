@@ -12,7 +12,7 @@ import sys
 import time
 from pathlib import Path
 
-sys.path[0:0] = [str(Path(__file__).resolve().parents[1] / "pointe"), str(Path(__file__).resolve().parents[1])]
+sys.path[0:0] = [str(Path(__file__).resolve().parents[1])]
 sys.path.insert(0, str(Path(__file__).parent))
 
 from test_orchestrator import add, d, fake_conn  # noqa: E402,F401  (d is the daemon fixture)
@@ -74,7 +74,7 @@ def test_an_agents_reply_that_came_while_away_is_not_greeted_as_no_answer_yet(d)
     """e2e-0120 live: hermes answered while no call was up, the call came back 1.5 s later, and the greeting said
     "Hermes still has no answer on the three moons of Jupiter." then read the answer. Its notes were read before the
     reply reached its record; the daemon already knew the reply was there, unheard (harnesses/agent.UNHEARD)."""
-    from harnesses.agent import UNHEARD
+    from pointe.harnesses.agent import UNHEARD
 
     a, h = add(d, "a", "openclaw"), add(d, "h", "hermes")
     d.REGISTRY.active_id = a.id

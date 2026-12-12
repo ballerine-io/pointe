@@ -12,9 +12,9 @@ from pathlib import Path
 
 import pytest
 
-sys.path[0:0] = [str(Path(__file__).resolve().parents[1] / "pointe"), str(Path(__file__).resolve().parents[1])]
+sys.path[0:0] = [str(Path(__file__).resolve().parents[1])]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from brain import without_recent_repeats  # noqa: E402
+from pointe.brain import without_recent_repeats  # noqa: E402
 from test_orchestrator import _brain, _say, _scripted  # noqa: E402
 
 WARNING = "Alpha's answer has not arrived yet."

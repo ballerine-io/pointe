@@ -10,9 +10,9 @@ uv run pytest -q tests/test_trim_keeps_question_context.py
 import sys
 from pathlib import Path
 
-sys.path[0:0] = [str(Path(__file__).resolve().parents[1] / "pointe"), str(Path(__file__).resolve().parents[1])]
+sys.path[0:0] = [str(Path(__file__).resolve().parents[1])]
 
-import conversation as cv  # noqa: E402
+from pointe import conversation as cv  # noqa: E402
 
 
 def test_a_short_question_whose_sentence_was_cut_is_not_said_alone():

@@ -316,7 +316,7 @@ def test_the_memory_page_reads_by_keyboard_screen_reader_and_eye(width, dark, st
     yet; and with a line changed outside Pointe (the banner card, Keep or Go back). Escape closes it."""
     import json as _json
 
-    import memory
+    from pointe import memory
     import test_memory_page as mem
 
     if state == "empty":

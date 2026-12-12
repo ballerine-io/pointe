@@ -16,13 +16,13 @@ from pathlib import Path
 import pytest
 from aiohttp import WSMsgType, web
 
-sys.path[0:0] = [str(Path(__file__).resolve().parents[1] / "pointe"), str(Path(__file__).resolve().parents[1])]
+sys.path[0:0] = [str(Path(__file__).resolve().parents[1])]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import hub_nodes  # noqa: E402
-import machines  # noqa: E402
-import nodelink  # noqa: E402
-import sessions  # noqa: E402
-from nodelink import HUB_FRAMES, decode, encode  # noqa: E402
+from pointe import hub_nodes  # noqa: E402
+from pointe import machines  # noqa: E402
+from pointe import nodelink  # noqa: E402
+from pointe import sessions  # noqa: E402
+from pointe.nodelink import HUB_FRAMES, decode, encode  # noqa: E402
 from test_hub_nodes import FakeNode, _line, entry, paired, world  # noqa: E402,F401  (world is a fixture)
 from test_node import _certificate  # noqa: E402
 
@@ -642,8 +642,8 @@ def test_the_route_adds_a_machine_for_the_owner_only(world, tmp_path, monkeypatc
     from fastapi import FastAPI
     from fastapi.testclient import TestClient
 
-    import guards
-    from remote import TLS_PORT
+    from pointe import guards
+    from pointe.remote import TLS_PORT
 
     hub, host, *_ = world
     assert "/voice/machines/add" in guards._PHONE_PATHS  # the phone app adds a machine with its own key
@@ -664,7 +664,7 @@ def test_the_route_adds_a_machine_for_the_owner_only(world, tmp_path, monkeypatc
         assert client.post("/voice/machines/add", json={"seen": "avi-box"}).json() == {"ok": True}
         assert calls == [("good", "lake"), ("bad", None)]
     with TestClient(app, base_url=f"https://studio.example:{TLS_PORT}") as browser:  # a page over the TLS listener
-        monkeypatch.setattr("remote.Remote.on_tls_listener", staticmethod(lambda scope: True))
+        monkeypatch.setattr("pointe.remote.Remote.on_tls_listener", staticmethod(lambda scope: True))
         assert browser.post("/voice/machines/add", json={"line": "good"}).status_code == 403
         assert len(calls) == 2
 
@@ -710,7 +710,7 @@ def test_a_new_certificate_here_signs_out_this_voices_own_machines_and_keeps_the
     import importlib
 
     monkeypatch.setenv("CLAUDE_VOICE_STATE", str(tmp_path))
-    import pair
+    from pointe import pair
     importlib.reload(pair)
     pair.setup("pointe.example.internal", "127.0.0.1")
     nodes = hub_nodes.NodesRegistry(tmp_path / "nodes.json")

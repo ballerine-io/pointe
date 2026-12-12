@@ -15,10 +15,10 @@ from pathlib import Path
 
 import pytest
 
-sys.path[0:0] = [str(Path(__file__).resolve().parents[1] / "pointe"), str(Path(__file__).resolve().parents[1])]
+sys.path[0:0] = [str(Path(__file__).resolve().parents[1])]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from guards import close_request, disconnect_intent  # noqa: E402
-from sessions import Session  # noqa: E402
+from pointe.guards import close_request, disconnect_intent  # noqa: E402
+from pointe.sessions import Session  # noqa: E402
 from test_orchestrator import (Params, _consent_setup, add, d, fake_conn, model_says, verdicts,  # noqa: E402,F401
                                with_permission)
 

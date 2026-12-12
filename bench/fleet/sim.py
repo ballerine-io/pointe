@@ -45,8 +45,8 @@ class Voice(Daemon):
 
     def listen(self) -> None:
         """Daemon.listen, with the checkout under test's own pair.py."""
-        made = subprocess.run([sys.executable, "-I", "-c", "import sys; sys.path.insert(0, sys.argv[1]); import pair; "
-                               "pair.setup('127.0.0.1', '127.0.0.1')", str(self.checkout / "pointe")],
+        made = subprocess.run([sys.executable, "-I", "-c", "import sys; sys.path.insert(0, sys.argv[1]); from pointe import pair; "
+                               "pair.setup('127.0.0.1', '127.0.0.1')", str(self.checkout)],
                               env=self.env(), capture_output=True, text=True, timeout=60)
         assert made.returncode == 0, made.stderr[-2000:]
 

@@ -14,8 +14,8 @@ import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
-sys.path[0:0] = [str(Path(__file__).resolve().parents[2] / "pointe"), str(Path(__file__).resolve().parents[2])]
-import phone  # noqa: E402
+sys.path[0:0] = [str(Path(__file__).resolve().parents[2])]
+from pointe import phone  # noqa: E402
 from rig import DAEMON, ROOT, STATE, fresh_state, log_lines, stop_daemon  # noqa: E402
 from scenarios import check, results  # noqa: E402
 

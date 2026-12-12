@@ -17,12 +17,12 @@ from pathlib import Path
 
 import pytest
 
-sys.path[0:0] = [str(Path(__file__).resolve().parents[1] / "pointe"), str(Path(__file__).resolve().parents[1])]
+sys.path[0:0] = [str(Path(__file__).resolve().parents[1])]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-import guards  # noqa: E402
-import harnesses  # noqa: E402
-from harnesses.claude_code import ClaudeCode, stop_flag  # noqa: E402
+from pointe import guards  # noqa: E402
+from pointe import harnesses  # noqa: E402
+from pointe.harnesses.claude_code import ClaudeCode, stop_flag  # noqa: E402
 from test_orchestrator import add, d, fake_conn, record_dispatch  # noqa: E402,F401  (d is a fixture)
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -178,8 +178,8 @@ def test_only_the_daemon_leaves_stops_so_the_hook_honours_only_its_pid():
     """bin/voice-stop-hook keeps a stop only while the process that left it is pointe/daemon.py. A node (pointe/node.py)
     leaves none: a session on another machine is driven through RemoteHarness, which takes no stop. Give it one, and the
     hook's rule must name the node too, or every stop on a node is dropped as stale."""
-    from harnesses.base import Harness
-    from harnesses.remote import RemoteHarness
+    from pointe.harnesses.base import Harness
+    from pointe.harnesses.remote import RemoteHarness
 
     assert RemoteHarness.interrupts == "" and RemoteHarness.interrupt is Harness.interrupt
     assert "pointe/daemon\\.py" in HOOK.read_text()
@@ -279,7 +279,7 @@ def test_a_stop_left_by_a_pointe_that_ended_never_ends_a_later_turn(tmp_path, le
 
 
 def test_the_daemon_clears_stops_at_its_start_and_its_end(tmp_path):
-    from harnesses.claude_code import clear_stops
+    from pointe.harnesses.claude_code import clear_stops
 
     for folder in ("stop", "stop-taken", "stop-new"):  # stop-new: a write cut short
         (tmp_path / folder).mkdir()

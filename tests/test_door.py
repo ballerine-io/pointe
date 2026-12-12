@@ -12,15 +12,15 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-sys.path[0:0] = [str(Path(__file__).resolve().parents[1] / "pointe"), str(Path(__file__).resolve().parents[1] / "tests")]
-import door  # noqa: E402
-import hub_nodes  # noqa: E402
-import link_cli  # noqa: E402
-import node as node_module  # noqa: E402
-import nodelink  # noqa: E402
-import phone_pairing  # noqa: E402
-import relay_server  # noqa: E402
-import remote  # noqa: E402
+sys.path[0:0] = [str(Path(__file__).resolve().parents[1]), str(Path(__file__).resolve().parents[1] / "tests")]
+from pointe import door  # noqa: E402
+from pointe import hub_nodes  # noqa: E402
+from pointe import link_cli  # noqa: E402
+from pointe import node as node_module  # noqa: E402
+from pointe import nodelink  # noqa: E402
+from pointe import phone_pairing  # noqa: E402
+from pointe import relay_server  # noqa: E402
+from pointe import remote  # noqa: E402
 from test_hub_nodes import FakeNode, paired, run, world  # noqa: E402,F401  (world is a fixture)
 
 FP = "ab" * 32
@@ -52,7 +52,7 @@ def test_a_route_list_round_trips_and_one_bad_route_refuses_the_whole_list():
 
 
 def test_codes_carry_the_relay_route_only_while_the_relay_is_on_and_an_old_invite_still_reads(tmp_path, monkeypatch):
-    import pair
+    from pointe import pair
 
     monkeypatch.setattr(pair, "STATE", tmp_path)
     pair.setup("studio.example.internal", "127.0.0.1")
@@ -146,7 +146,7 @@ def test_a_waiting_phone_is_deleted_after_ten_minutes(tmp_path):
 
 
 def test_the_phone_routes_answer_a_waiting_key_with_the_words_and_refuse_its_call(tmp_path):
-    from guards import LocalAuth
+    from pointe.guards import LocalAuth
 
     phones = phone_pairing.Phones(tmp_path, clock=Clock())
     link = phone_pairing.PhoneLink(tmp_path, phones)
@@ -351,9 +351,9 @@ def test_link_off_removes_the_relay_and_keeps_the_door_certificate(tmp_path, mon
 def test_through_the_door_the_browser_pairing_cookie_opens_no_phone_route(tmp_path, monkeypatch):
     """The `pointe pair link` cookie works on the private listener only: through a relay it would let anyone who saw
     that link approve and speak from the internet, with no Allow."""
-    from guards import LocalAuth
+    from pointe.guards import LocalAuth
 
-    import pair
+    from pointe import pair
 
     monkeypatch.setattr(pair, "STATE", tmp_path)
     pair.setup("127.0.0.1", "127.0.0.1")
@@ -426,7 +426,7 @@ def test_link_on_refuses_a_relay_address_no_code_could_carry_and_changes_nothing
 
 
 def test_a_route_the_codes_could_not_carry_is_left_out_rather_than_breaking_every_code(tmp_path, monkeypatch):
-    import pair
+    from pointe import pair
 
     monkeypatch.setattr(pair, "STATE", tmp_path)
     pair.setup("studio.example.internal", "127.0.0.1")
@@ -479,7 +479,7 @@ from test_orchestrator import d  # noqa: E402,F401  (a fixture: the daemon)
 def test_the_status_routes_name_the_certificate_each_pins(d, tmp_path, monkeypatch):
     """An app that is on the relay's route pins the door: a direct route it learns from the status must carry the
     listener's own certificate, or the app would pin the door's on it."""
-    import pair
+    from pointe import pair
 
     monkeypatch.setattr(pair, "STATE", tmp_path)
     monkeypatch.setattr(d, "STATE_DIR", tmp_path)
@@ -530,7 +530,7 @@ def test_wrong_codes_through_the_relay_are_counted_per_client(tmp_path, monkeypa
 
 
 def test_one_code_carries_every_route_the_direct_ones_first_then_the_relays(tmp_path, monkeypatch):
-    import pair
+    from pointe import pair
 
     monkeypatch.setattr(pair, "STATE", tmp_path)
     pair.setup("192.168.1.20", "192.168.1.20", kind="wifi")

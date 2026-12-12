@@ -51,9 +51,9 @@ def sha_file(p: Path) -> str:
 def resolve_setup(state: Path) -> dict:
     """What an isolated daemon with no setup chosen will run, from the keys present (vendors.resolve), in a child."""
     state.mkdir(parents=True, exist_ok=True)
-    code = ("import vendors, json; s = vendors.resolve(); "
+    code = ("from pointe import vendors; import json; s = vendors.resolve(); "
             "print(json.dumps({k: getattr(s, k) for k in ('brain', 'reader', 'checker', 'ears', 'mouth')}))")
-    out = subprocess.run(["uv", "run", "--no-sync", "python", "-c", code], cwd=ROOT / "pointe", capture_output=True, text=True,
+    out = subprocess.run(["uv", "run", "--no-sync", "python", "-c", code], cwd=ROOT, capture_output=True, text=True,
                          env=agent.clean_env({"CLAUDE_VOICE_STATE": str(state)}))
     return json.loads(out.stdout.strip().splitlines()[-1])
 

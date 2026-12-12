@@ -18,9 +18,9 @@ from pathlib import Path
 
 from loguru import logger
 
-import agents
-import harnesses
-from harnesses import agent as agent_harness
+from pointe import agents
+from pointe import harnesses
+from pointe.harnesses import agent as agent_harness
 
 
 class Agents:
@@ -130,12 +130,12 @@ class Agents:
         return True
 
     def profile(self, agent):
-        import agent_profile
+        from pointe import agent_profile
 
         return agent_profile.Profile.of(agent.profile)
 
     def profile_view(self, agent) -> dict:
-        import agent_profile
+        from pointe import agent_profile
 
         session = self.session(agent)
         return agent_profile.public(self.profile(agent), agent.kind, agents.owner(Path(self.host.state_dir)),
@@ -144,7 +144,7 @@ class Agents:
     def set_profile(self, agent, changes: dict) -> list[str]:
         """Change fields of an agent's profile and keep it. Returns the fields changed; raises ValueError with words for
         the user, and then nothing is kept."""
-        import agent_profile
+        from pointe import agent_profile
 
         profile = self.profile(agent)
         changed = []
@@ -155,7 +155,7 @@ class Agents:
         agent.profile = profile.saved()
         self.store.put(agent)
         if "voice" in changed:  # the Voices screen and the profile name one voice: the latest choice
-            import voices
+            from pointe import voices
 
             with suppress(ValueError):
                 voices.choose(agent.name, profile.voice)
@@ -172,7 +172,7 @@ def install(app, host) -> Agents:
     from fastapi import Request
     from fastapi.responses import PlainTextResponse
 
-    from remote import Remote
+    from pointe.remote import Remote
 
     hub = Agents(host)
     agent_harness.CONFIG = hub.store.by_session if agents.enabled() else (lambda _sid: None)

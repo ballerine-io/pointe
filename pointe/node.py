@@ -23,24 +23,24 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]  # the checkout
-sys.path.insert(0, str(ROOT / "pointe"))
+sys.path.insert(0, str(ROOT))
 
 import aiohttp  # noqa: E402
 from loguru import logger  # noqa: E402
 
-import auto_join  # noqa: E402
-import childenv  # noqa: E402
-import guards  # noqa: E402
-import harnesses  # noqa: E402
-import nodelink  # noqa: E402
-import prefs  # noqa: E402
-import readout  # noqa: E402
-import shipping  # noqa: E402
-from harnesses.base import HOST  # noqa: E402
+from pointe import auto_join  # noqa: E402
+from pointe import childenv  # noqa: E402
+from pointe import guards  # noqa: E402
+from pointe import harnesses  # noqa: E402
+from pointe import nodelink  # noqa: E402
+from pointe import prefs  # noqa: E402
+from pointe import readout  # noqa: E402
+from pointe import shipping  # noqa: E402
+from pointe.harnesses.base import HOST  # noqa: E402
 
 HOST_FIELDS = ("hold_permission", "post_channel", "state_dir", "known_homes")  # what a node wires in the harness host
-from sessions import Registry, Session, wait_state  # noqa: E402
-from shipping import Tail, size as _size  # noqa: E402
+from pointe.sessions import Registry, Session, wait_state  # noqa: E402
+from pointe.shipping import Tail, size as _size  # noqa: E402
 
 # loguru's default sink prints each frame's variables under a traceback (diagnose): a key, a URL with ?key=, in a log a
 # failure shows. Replaced by one that does not, before Pointe logs anything (tests/test_log_tracebacks.py).
@@ -1148,7 +1148,7 @@ def _netloc(host: str, port: int) -> str:
 
 def _session_name(body: dict) -> str:
     """As the daemon names a session: the one given or the folder's, cleaned and cut; else from the id."""
-    from sessions import speakable
+    from pointe.sessions import speakable
 
     raw = str(body.get("name") or Path(str(body["cwd"])).name)
     name = " ".join(re.sub(r"[^\w ./-]+", " ", raw).split())[:40].strip(" ./-")
@@ -1184,7 +1184,7 @@ class _LocalOnly:
 
 def _local_health(port: int) -> dict | None:
     try:
-        import skew  # here: a node's health check reaches this machine, never a proxy
+        from pointe import skew  # here: a node's health check reaches this machine, never a proxy
 
         return json.loads(skew.local_open(f"http://127.0.0.1:{port}/voice/health", timeout=2).read())
     except (OSError, ValueError):
@@ -1214,7 +1214,7 @@ def serve(port: int = PORT, state: Path = STATE, record_hosts: bool = False) -> 
     except OSError as e:
         raise SystemExit(f"voice-node: cannot listen on 127.0.0.1:{port} and [::1]:{port} ({e.strerror})")
     if record_hosts:
-        import footprint
+        from pointe import footprint
         footprint.record_hosts(state, who="node")
     server = uvicorn.Server(uvicorn.Config(node.app(), port=port, log_level="warning", proxy_headers=False,
                                            access_log=False))

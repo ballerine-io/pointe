@@ -10,14 +10,14 @@ from pathlib import Path
 
 import pytest
 
-sys.path[0:0] = [str(Path(__file__).resolve().parents[1] / "pointe"), str(Path(__file__).resolve().parents[1])]
+sys.path[0:0] = [str(Path(__file__).resolve().parents[1])]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import harnesses  # noqa: E402
-import scale  # noqa: E402
+from pointe import harnesses  # noqa: E402
+from pointe import scale  # noqa: E402
 from bench_fleet import load  # noqa: E402
-from harnesses.codex import Codex, Connection  # noqa: E402
-from harnesses.opencode import OpenCode, Service  # noqa: E402
-from sessions import Session  # noqa: E402
+from pointe.harnesses.codex import Codex, Connection  # noqa: E402
+from pointe.harnesses.opencode import OpenCode, Service  # noqa: E402
+from pointe.sessions import Session  # noqa: E402
 
 dialogue, vendors, gen = load("dialogue", "vendors", "gen")
 
@@ -115,7 +115,7 @@ def test_the_codex_daemon_keeps_each_thread_apart_through_pointes_adapter(tmp_pa
 
 def test_the_opencode_service_keeps_each_session_apart_through_pointes_adapter(tmp_path, monkeypatch):
     monkeypatch.setattr(harnesses.HOST, "state_dir", tmp_path)
-    monkeypatch.setattr("harnesses.opencode.RESYNC_SECS", 0.2)
+    monkeypatch.setattr("pointe.harnesses.opencode.RESYNC_SECS", 0.2)
     asked = []
 
     async def hold(session, tool_name, tool_input, gone, run_in=None):

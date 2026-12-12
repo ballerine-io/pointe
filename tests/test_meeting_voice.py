@@ -13,9 +13,9 @@ from types import SimpleNamespace
 
 import pytest
 
-sys.path[0:0] = [str(Path(__file__).resolve().parents[1] / "pointe"), str(Path(__file__).resolve().parents[1])]
+sys.path[0:0] = [str(Path(__file__).resolve().parents[1])]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import meeting as m  # noqa: E402
+from pointe import meeting as m  # noqa: E402
 from test_meeting_daemon import FakeEars, _meeting_ready, _say, _start  # noqa: E402
 from test_orchestrator import add, client_for, d  # noqa: E402,F401  (d is a fixture)
 

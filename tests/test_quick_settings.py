@@ -13,12 +13,12 @@ from types import SimpleNamespace
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path[0:0] = [str(ROOT / "pointe"), str(ROOT)]
+sys.path[0:0] = [str(ROOT)]
 
-import conversation as cv  # noqa: E402
-import quick  # noqa: E402
-import whisper  # noqa: E402
-from prefs import Prefs  # noqa: E402
+from pointe import conversation as cv  # noqa: E402
+from pointe import quick  # noqa: E402
+from pointe import whisper  # noqa: E402
+from pointe.prefs import Prefs  # noqa: E402
 from test_orchestrator import client_for, d, fake_conn  # noqa: E402,F401  (d is a fixture)
 
 KEYS = {"GOOGLE_API_KEY": "g", "OPENAI_API_KEY": "o", "SONIOX_API_KEY": "s", "ELEVENLABS_API_KEY": "e"}
@@ -27,8 +27,8 @@ KEYS = {"GOOGLE_API_KEY": "g", "OPENAI_API_KEY": "o", "SONIOX_API_KEY": "s", "EL
 @pytest.fixture(autouse=True)
 def _defaults_after():
     yield
-    if "daemon" in sys.modules:
-        sys.modules["daemon"].PREFS.update({"replies.length": "concise", "voice.speed": {}, "polish": False, "whisper": False})
+    if "pointe.daemon" in sys.modules:
+        sys.modules["pointe.daemon"].PREFS.update({"replies.length": "concise", "voice.speed": {}, "polish": False, "whisper": False})
 
 
 # ---------- the phrases ----------
@@ -180,7 +180,7 @@ def test_the_change_log_stays_on_this_mac():
 
 
 def test_the_change_log_keeps_its_newer_half(tmp_path, monkeypatch):
-    import prefs as prefs_module
+    from pointe import prefs as prefs_module
     monkeypatch.setattr(prefs_module, "CHANGES_MAX_BYTES", 200)
     prefs = Prefs(tmp_path / "prefs.json")
     for i in range(20):
@@ -333,7 +333,7 @@ def test_clean_up_my_words_is_a_saved_setting_and_the_old_route_still_works(d):
 
 def test_no_voice_is_asked_for_a_speed(monkeypatch):
     """Each vendor's own speed setting is left alone: they differ, stop at 1.2 or are ignored (timestretch.py)."""
-    import vendors
+    from pointe import vendors
     for env, value in KEYS.items():
         monkeypatch.setenv(env, value)
     for choice in ("elevenlabs:eleven_v4_turbo", "soniox:tts-rt-v2", "openai:gpt-4o-mini-tts"):

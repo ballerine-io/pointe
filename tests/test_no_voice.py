@@ -9,10 +9,10 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path[0:0] = [str(ROOT / "pointe"), str(ROOT)]
+sys.path[0:0] = [str(ROOT)]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import doctor  # noqa: E402
-import vendors  # noqa: E402
+from pointe import doctor  # noqa: E402
+from pointe import vendors  # noqa: E402
 
 ENVS = {vendor: env for vendor, (env, _) in vendors.KEYS.items()}
 
@@ -129,8 +129,8 @@ import asyncio  # noqa: E402
 import time  # noqa: E402
 
 import httpx  # noqa: E402
-import presence  # noqa: E402
-import skew  # noqa: E402
+from pointe import presence  # noqa: E402
+from pointe import skew  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
 from starlette.websockets import WebSocketDisconnect  # noqa: E402
 from test_orchestrator import add, client_for, d  # noqa: E402,F401  (d is a fixture)

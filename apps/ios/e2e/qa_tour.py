@@ -66,7 +66,7 @@ def say_all(lines: list[str]) -> None:
 
 def main() -> None:
     fresh_state()
-    import pair
+    from pointe import pair
 
     pair.STATE = STATE
     pair.setup(os.environ.get("IOS_E2E_HOST", "pointe.localtest.me"), "127.0.0.1")

@@ -20,9 +20,9 @@ from fastapi import Request
 from fastapi.responses import PlainTextResponse, RedirectResponse
 from loguru import logger
 
-import nodelink
-from guards import is_local_request
-from phone_check import _here
+from pointe import nodelink
+from pointe.guards import is_local_request
+from pointe.phone_check import _here
 
 TLS_PORT = int(os.environ.get("CLAUDE_VOICE_TLS_PORT", "7443"))  # a second daemon (tests) needs its own
 DOOR_PORT = int(os.environ.get("CLAUDE_VOICE_DOOR_PORT", "7442"))  # door.py: loopback only, behind a relay
@@ -250,7 +250,7 @@ class Remote:
 
         import uvicorn
 
-        from listener import ClosedOnce
+        from pointe.listener import ClosedOnce
 
         class Quiet(uvicorn.Server):
             def capture_signals(self):  # the main server owns Ctrl-C and SIGTERM

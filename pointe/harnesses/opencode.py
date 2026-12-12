@@ -36,8 +36,8 @@ from pathlib import Path
 import aiohttp
 from loguru import logger
 
-import childenv
-import skew
+from pointe import childenv
+from pointe import skew
 
 from .base import HOST, Harness, StartError, refuse_bypass
 
@@ -330,7 +330,7 @@ class OpenCode(Harness):
         """Every session on the service (`/api/session`, newest first) and the ones running a turn (`/api/session/active`).
         All of them are driven through the service, so none needs reopening: active ones, and ones updated in the last
         OPEN_SECS, are listed as open, older ones as recent. Child sessions are left out."""
-        from discovery import Found, keywords
+        from pointe.discovery import Found, keywords
 
         try:
             listed = (await self.service.call("GET", f"/api/session?limit={max(1, cap * 2)}", timeout=10) or {}).get("data") or []
@@ -368,7 +368,7 @@ class OpenCode(Harness):
                 "transcript": str(self.mirror_path(found.id)), "harness_data": {"title": found.title}}
 
     def watch(self, session, feed):
-        from sessions import follow_transcript
+        from pointe.sessions import follow_transcript
 
         async def run():
             self._let_go.pop(session.id, None)  # a call (or a night shift) is asked again what waits at its prompt now
@@ -544,7 +544,7 @@ class OpenCode(Harness):
             self._asking.discard(request_id)
 
     async def send(self, session, text: str) -> bool:
-        from sessions import voice_message
+        from pointe.sessions import voice_message
 
         try:
             await self.service.call("POST", f"/api/session/{session.id}/prompt",

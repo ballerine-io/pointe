@@ -20,7 +20,7 @@ from pipecat.services.settings import TTSSettings
 from pipecat.services.tts_service import TTSService
 from pipecat.utils.types import NOT_GIVEN, NotGiven
 
-import assets
+from pointe import assets
 
 MODEL = "mlx-community/Kokoro-82M-bf16"  # Apache-2.0 (hexgrad/Kokoro-82M)
 DEFAULT_VOICE = "af_heart"  # the voice Kokoro's own card grades highest; samples of the others: docs/features/voice-stays-local.md

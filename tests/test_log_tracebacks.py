@@ -61,8 +61,8 @@ def test_a_key_the_daemon_holds_is_masked_in_every_log_line(tmp_path, monkeypatc
     daemon.log or the journal: /pointe:voice shows daemon.log's last lines in a transcript on a failure."""
     from loguru import logger
 
-    import daemon
-    import vendors
+    from pointe import daemon
+    from pointe import vendors
 
     key = "synthetic-vendor-key-9f8e7d6c5b4a3210"
     monkeypatch.setitem(vendors._found, "gemini", ("pointe.gemini-api-key", key))
@@ -72,7 +72,7 @@ def test_a_key_the_daemon_holds_is_masked_in_every_log_line(tmp_path, monkeypatc
     lines = []
     sink = logger.add(lambda m: lines.append(m.record["message"]), level="DEBUG", diagnose=False)
     try:
-        as_daemon = logger.patch(lambda r: r.update(name="daemon"))  # the journal keeps the daemon's own lines
+        as_daemon = logger.patch(lambda r: r.update(name="pointe.daemon"))  # the journal keeps the daemon's own lines
         as_daemon.info(f"gemini refused wss://example.invalid/ws?key={key}")
         logger.debug(f"a library's request: key={key} page={daemon.PAGE_KEY}")
     finally:

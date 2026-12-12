@@ -8,7 +8,7 @@ from types import SimpleNamespace
 
 import pytest
 
-import vendors
+from pointe import vendors
 from pipecat.frames.frames import VADUserStartedSpeakingFrame, VADUserStoppedSpeakingFrame
 from pipecat.processors.frame_processor import FrameDirection
 from test_orchestrator import d, fake_conn  # noqa: F401  (d is the daemon fixture)

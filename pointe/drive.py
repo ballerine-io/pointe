@@ -22,7 +22,7 @@ import re
 import shlex
 import time
 
-import readout
+from pointe import readout
 
 DROP_GRACE_SECS = 5 * 60  # a dropped link (a tunnel) keeps the mode this long; a hang-up ends it at once
 MAX_WORDS = 25  # a reply longer than this is sent back: "Shorter: they are driving"

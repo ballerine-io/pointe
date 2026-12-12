@@ -8,12 +8,12 @@ from pathlib import Path
 
 import pytest
 
-sys.path[0:0] = [str(Path(__file__).resolve().parents[1] / "pointe"), str(Path(__file__).resolve().parents[1])]
-import harnesses  # noqa: E402
-import hub_nodes  # noqa: E402
-import nodelink  # noqa: E402
-import sessions  # noqa: E402
-from sessions import Session  # noqa: E402
+sys.path[0:0] = [str(Path(__file__).resolve().parents[1])]
+from pointe import harnesses  # noqa: E402
+from pointe import hub_nodes  # noqa: E402
+from pointe import nodelink  # noqa: E402
+from pointe import sessions  # noqa: E402
+from pointe.sessions import Session  # noqa: E402
 from test_hub_nodes import FakeNode, _request, entry, paired, real, run, settle  # noqa: E402,F401  (real is a fixture)
 from test_hub_nodes import world  # noqa: E402,F401
 import test_node  # noqa: E402

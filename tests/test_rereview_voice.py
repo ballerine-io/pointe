@@ -4,9 +4,9 @@ import os
 
 import pytest
 
-import drive
-import guards
-import readout
+from pointe import drive
+from pointe import guards
+from pointe import readout
 
 CWD = "/p/repo"
 

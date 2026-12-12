@@ -9,7 +9,7 @@ from types import SimpleNamespace
 
 import pytest
 
-import attention
+from pointe import attention
 from test_orchestrator import client_for, d, fake_conn  # noqa: F401
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -391,7 +391,7 @@ def test_the_daemon_starts_with_a_malformed_memory_file(tmp_path, bad):
     (tmp_path / "memory.json").write_text(json.dumps(body))
     env = {**os.environ, "CLAUDE_VOICE_STATE": str(tmp_path), "POINTE_LINK_DIR": str(tmp_path / "link"),
            "POINTE_SYSTEM_APPLICATIONS": str(tmp_path / "Applications"), "CLAUDE_VOICE_SKIP_KEY_CHECK": "1"}
-    code = ("import sys; sys.path[:0] = ['pointe', '.']; import daemon\n"
+    code = ("import sys; sys.path[:0] = ['pointe', '.']; from pointe import daemon\n"
             "print('outside' if daemon.MEMORY.outside is not None else 'loaded')")
     got = subprocess.run([sys.executable, "-c", code], cwd=ROOT, env=env, capture_output=True, text=True, timeout=120)
     assert got.returncode == 0 and got.stdout.strip().endswith("outside"), got.stderr[-1500:]
@@ -407,14 +407,14 @@ def test_the_daemon_starts_with_bytes_that_are_not_utf8(tmp_path, name):
     (tmp_path / name).write_bytes(b"\xff\xfe\x00junk")
     env = {**os.environ, "CLAUDE_VOICE_STATE": str(tmp_path), "POINTE_LINK_DIR": str(tmp_path / "link"),
            "POINTE_SYSTEM_APPLICATIONS": str(tmp_path / "Applications"), "CLAUDE_VOICE_SKIP_KEY_CHECK": "1"}
-    code = ("import sys; sys.path[:0] = ['pointe', '.']; import daemon\n"
+    code = ("import sys; sys.path[:0] = ['pointe', '.']; from pointe import daemon\n"
             "print('outside' if daemon.MEMORY.outside is not None else 'loaded')")
     got = subprocess.run([sys.executable, "-c", code], cwd=ROOT, env=env, capture_output=True, text=True, timeout=120)
     assert got.returncode == 0 and got.stdout.strip().endswith("outside"), got.stderr[-1500:]
 
 
 def test_a_card_for_want_of_a_voiceprint_offers_the_voice_invite_once_more(m, monkeypatch, tmp_path):
-    import voice_invite
+    from pointe import voice_invite
     monkeypatch.setattr(m.d, "INVITE", voice_invite.Invite(tmp_path / "voice-invite.json"))
     m.d.INVITE.answer("first", "not_now", 1.0)
     m.d.state.connected_at = 2.0
@@ -423,7 +423,7 @@ def test_a_card_for_want_of_a_voiceprint_offers_the_voice_invite_once_more(m, mo
 
 
 def test_with_soniox_ears_the_read_back_is_not_a_fallback(m, monkeypatch, tmp_path):
-    import voice_invite
+    from pointe import voice_invite
     monkeypatch.setattr(m.d, "INVITE", voice_invite.Invite(tmp_path / "voice-invite.json"))
     monkeypatch.setattr(m.d, "_soniox_ears", lambda: True)
     m.d.INVITE.answer("first", "not_now", 1.0)

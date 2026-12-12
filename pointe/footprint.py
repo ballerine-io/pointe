@@ -29,8 +29,8 @@ from dataclasses import dataclass
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]  # the checkout
-sys.path.insert(0, str(ROOT / "pointe"))  # run with python -I
-import shell_alias  # noqa: E402  (standard library only too)
+sys.path.insert(0, str(ROOT))  # run with python -I
+from pointe import shell_alias  # noqa: E402  (standard library only too)
 
 LINK_MARK = "# Written by Pointe (bin/link-pointe)"
 RC_MARK = "# Pointe: codex runs on Codex's shared app-server"  # terminal_setup.RC_MARK starts so (tests/test_install.py)
@@ -357,7 +357,7 @@ def login_items(apps: list[Path]) -> list[Item]:
 def service_items() -> list[Item]:
     """The systemd user unit `pointe service install` wrote (service.py), with the link systemd made to enable it.
     Removed by `pointe service uninstall`: it stops Pointe through systemd and deletes both."""
-    import service
+    from pointe import service
 
     unit, wants = service.unit_path(), service.wants_link()
     if not service.ours(unit):
@@ -369,7 +369,7 @@ def service_items() -> list[Item]:
 def key_file_items() -> list[Item]:
     """The key file (keyfile.py, `pointe key <vendor> --file`), named by the variables it holds, never their values;
     its folder with it when nothing else is there."""
-    import keyfile
+    from pointe import keyfile
 
     file = keyfile.path()
     if not (file.exists() or file.is_symlink()):
@@ -1076,7 +1076,7 @@ def report(keys: bool = True) -> list[str]:
             "processes the daemon starts (the local text model's server; claude -p, for a side question; git). "
             "docs/security/egress-allowlist.txt lists every host any part can reach."]
     out += ["", "Elsewhere, and left by pointe uninstall (the steps are yours):"] + [f"  {line}" for line in ELSEWHERE]
-    import skew  # standard library only too
+    from pointe import skew  # standard library only too
 
     out += ["", f"This copy: Pointe {skew.version()}{skew.build()}, in {ROOT}"]  # the build: a release and main share a version
     return out

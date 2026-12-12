@@ -42,7 +42,7 @@ from typing import Callable, ClassVar
 
 from loguru import logger
 
-import local_proof
+from pointe import local_proof
 
 FILE = "attention.jsonl"
 KEY_FILE = "attention.key"  # the per-install key of the action digests, 0600
@@ -578,7 +578,7 @@ def source(session) -> str:
     itself when there is no session)."""
     if session is None or session.machine:
         return "machine"
-    import harnesses
+    from pointe import harnesses
     return "agent" if getattr(harnesses.of(session), "framework", False) else "session"
 
 

@@ -12,13 +12,13 @@ from pathlib import Path
 import httpx
 import pytest
 
-sys.path[0:0] = [str(Path(__file__).resolve().parents[1] / "pointe"), str(Path(__file__).resolve().parents[1])]
+sys.path[0:0] = [str(Path(__file__).resolve().parents[1])]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import attention  # noqa: E402
-import guards  # noqa: E402
-import presence  # noqa: E402
-import skew  # noqa: E402
-from sessions import Session  # noqa: E402
+from pointe import attention  # noqa: E402
+from pointe import guards  # noqa: E402
+from pointe import presence  # noqa: E402
+from pointe import skew  # noqa: E402
+from pointe.sessions import Session  # noqa: E402
 from test_orchestrator import add as _add, d, fake_conn  # noqa: E402,F401  (d is a fixture)
 
 
@@ -128,7 +128,7 @@ def test_the_rule(setting, live, phone, held):
 ])
 def test_which_agents_can_be_held(harness, data, held):
     """Codex and OpenCode by their version: tests/test_hold_agents.py."""
-    import harnesses
+    from pointe import harnesses
 
     s = Session(id="x", name="x", cwd="/tmp", pid=0, transcript="", harness=harness, harness_data=dict(data))
     assert harnesses.of(s).held_without_call(s) is held
@@ -376,7 +376,7 @@ def test_opencode_with_no_call_keeps_its_own_prompt_even_with_a_screen_live(h, t
     from test_opencode import FakeOpenCode, _serve
 
     monkeypatch.setattr(h.harnesses.HOST, "state_dir", tmp_path)
-    monkeypatch.setattr("harnesses.opencode.RESYNC_SECS", 0.2)
+    monkeypatch.setattr("pointe.harnesses.opencode.RESYNC_SECS", 0.2)
     fake = FakeOpenCode()
     s = Session(id="ses_live", name="shop", cwd=str(tmp_path), pid=0, transcript=str(tmp_path / "oc.jsonl"),
                 harness="opencode")
@@ -409,7 +409,7 @@ def test_codex_with_no_call_keeps_its_own_prompt_even_with_a_screen_live(h, tmp_
     """A Codex daemon whose version is unknown (this fake): the same, its TUI keeps it."""
     import tempfile
 
-    from harnesses.codex import Codex, Connection
+    from pointe.harnesses.codex import Codex, Connection
     from test_codex import THREAD, FakeCodex
 
     monkeypatch.setattr(h.harnesses.HOST, "state_dir", tmp_path)

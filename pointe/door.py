@@ -21,10 +21,10 @@ from pathlib import Path
 
 from loguru import logger
 
-import relay_server
-from nodelink import decode_routes, encode_routes  # noqa: F401  (the join code's `r`: pair.py, node_cli.py)
-import remote
-from remote import DOOR_PORT, _bind_on
+from pointe import relay_server
+from pointe.nodelink import decode_routes, encode_routes  # noqa: F401  (the join code's `r`: pair.py, node_cli.py)
+from pointe import remote
+from pointe.remote import DOOR_PORT, _bind_on
 
 LOOPBACK = "127.0.0.1"
 CERT_NAME = "pointe"
@@ -89,13 +89,13 @@ def client_of(scope) -> str:
     client = (scope.get("client") or ("", 0))
     if not on_door(scope):
         return str(client[0] or "")
-    from hub_nodes import DOOR
+    from pointe.hub_nodes import DOOR
 
     return PEERS.get((client[0], client[1]), DOOR)
 
 
 def door_path(path: str) -> bool:
-    from guards import phone_path
+    from pointe.guards import phone_path
 
     return path in DOOR_PATHS or phone_path(path)
 
@@ -166,8 +166,8 @@ class Door:
             def capture_signals(self):  # the main server owns Ctrl-C and SIGTERM
                 return contextlib.nullcontext()
 
-        import nodelink
-        from listener import ClosedOnce
+        from pointe import nodelink
+        from pointe.listener import ClosedOnce
 
         cert, key = cert_paths(self.state_dir)
         settings = uvicorn.Config(app, host=LOOPBACK, port=DOOR_PORT, log_level="warning", lifespan="off",
@@ -236,7 +236,7 @@ def install_routes(app, door: Door, link, phones, hub, fleets=None) -> None:
     from fastapi import Request
     from fastapi.responses import PlainTextResponse
 
-    from remote import Remote
+    from pointe.remote import Remote
 
     refused = PlainTextResponse("forbidden", status_code=403)
 

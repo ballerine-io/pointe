@@ -6,9 +6,9 @@ import asyncio
 import sys
 from pathlib import Path
 
-sys.path[0:0] = [str(Path(__file__).resolve().parents[1] / "pointe"), str(Path(__file__).resolve().parents[1])]
+sys.path[0:0] = [str(Path(__file__).resolve().parents[1])]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import meeting as m  # noqa: E402
+from pointe import meeting as m  # noqa: E402
 from test_meeting_daemon import _meeting_ready, _start  # noqa: E402
 from test_meeting_voice import _copy_answers  # noqa: E402
 from test_orchestrator import add, d  # noqa: E402,F401

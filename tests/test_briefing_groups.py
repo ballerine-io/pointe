@@ -8,7 +8,7 @@ other, and its record is read out as that session's past."""
 import sys
 from pathlib import Path
 
-sys.path[0:0] = [str(Path(__file__).resolve().parents[1] / "pointe"), str(Path(__file__).resolve().parents[1])]
+sys.path[0:0] = [str(Path(__file__).resolve().parents[1])]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from test_mixed_harnesses import _join, node  # noqa: E402,F401  (node is a fixture)
 from test_orchestrator import add, d  # noqa: E402,F401  (d is a fixture)

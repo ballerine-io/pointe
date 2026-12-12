@@ -24,8 +24,8 @@ from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass, field, replace
 from datetime import datetime
 
-import conversation as flow
-import scale
+from pointe import conversation as flow
+from pointe import scale
 
 # The order things are said in. scale.py's four ranks, with Focus between the thread and the rest, and the line of what
 # was outside the Focus after everything.

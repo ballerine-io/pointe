@@ -23,7 +23,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import anthropic  # noqa: F401  (the daemon loads it at start, off the loop: vendors.warm. Here a first use would stall it)
-import turns
+from pointe import turns
 
 ROOT = Path(__file__).resolve().parents[1]
 RECORDED = ROOT / "bench/results/2026-11-25-v0.8.5/dialogues"

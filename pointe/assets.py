@@ -8,7 +8,7 @@ Adding a download: its hash or commit here, its host in docs/security/egress-all
 tests/test_supply_chain.py checks that every fetch in the source goes through here. Why: docs/security/supply-chain.md.
 """
 
-import no_telemetry  # noqa: F401  (kokoro_paths imports a Pipecat module that loads onnxruntime)
+from pointe import no_telemetry  # noqa: F401  (kokoro_paths imports a Pipecat module that loads onnxruntime)
 import hashlib
 import os
 import urllib.request

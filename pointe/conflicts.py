@@ -15,10 +15,10 @@ import uuid
 from dataclasses import dataclass, field
 from pathlib import Path
 
-import childenv
-from brief import unsupported
-from notes import mostly_same
-from readout import mask
+from pointe import childenv
+from pointe.brief import unsupported
+from pointe.notes import mostly_same
+from pointe.readout import mask
 
 WINDOW_SECS = 4 * 3600  # the other session's report must be this recent
 PAIR_GAP_SECS = 30 * 60  # at most one alarm per pair in this long

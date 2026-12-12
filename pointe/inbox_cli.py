@@ -40,7 +40,7 @@ def _clean(text) -> str:
 
 def _ask(route: str, body: dict | None = None) -> tuple[dict | None, str]:
     """One call to the running Pointe through bin/voice-ask (its token, never on a command line). (reply, why not)."""
-    from childenv import child_env
+    from pointe.childenv import child_env
 
     ask = Path(__file__).resolve().parents[1] / "bin" / "voice-ask"
     args = [str(ask), "cli", route]
@@ -73,7 +73,7 @@ def _since(arg: str, now: float) -> float | None:
 def render(view: dict) -> str:
     """The three groups in words (inbox.COPY, the page's and the Mac's words). A held request says what runs and how to
     answer it; nothing else says approve."""
-    from inbox import COPY
+    from pointe.inbox import COPY
 
     out = [COPY["needs_you"]]
     needs = view.get("needs_you") or []
@@ -212,5 +212,5 @@ def main(argv: list[str]) -> int:
 
 
 if __name__ == "__main__":
-    sys.path.insert(0, str(Path(__file__).resolve().parent))  # run with python -I: its own folder is not on the path
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # run with python -I: its own folder is not on the path
     sys.exit(main(sys.argv[1:]))

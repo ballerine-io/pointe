@@ -4,12 +4,12 @@ import asyncio
 import sys
 from pathlib import Path
 
-sys.path[0:0] = [str(Path(__file__).resolve().parents[1] / "pointe"), str(Path(__file__).resolve().parents[1])]
+sys.path[0:0] = [str(Path(__file__).resolve().parents[1])]
 
 from starlette.requests import Request  # noqa: E402
 
-from guards import consent, is_local_request, mode_intent, rename_intent, switch_intent, valid_name  # noqa: E402
-from sessions import Registry, Session, match_session, named_sessions, pick_nudge, voice_message  # noqa: E402
+from pointe.guards import consent, is_local_request, mode_intent, rename_intent, switch_intent, valid_name  # noqa: E402
+from pointe.sessions import Registry, Session, match_session, named_sessions, pick_nudge, voice_message  # noqa: E402
 
 
 def session(name: str, sid: str | None = None) -> Session:
@@ -203,7 +203,7 @@ def test_rename_keeps_names_unique():
 # ---------- echo: the bot's own voice coming back through the speakers ----------
 
 def _guard(bot_text: str, speaking: bool = True):
-    from echo import EchoGuard
+    from pointe.echo import EchoGuard
     g = EchoGuard()
     g.bot_started()
     g.bot_said(bot_text)
@@ -243,7 +243,7 @@ def test_echo_tail_after_the_bot_stops():
 
 
 def test_bot_yes_cannot_become_consent():
-    from guards import consent
+    from pointe.guards import consent
     g = _guard("Yes, go ahead.")
     assert consent(g.user_part("Yes, go ahead.") or "") is None
     g2 = _guard("Claude Code wants to delete the README. Should I allow it?")
@@ -268,7 +268,7 @@ def test_a_misheard_echo_word_is_still_echo():
 
 
 def test_a_quick_answer_after_the_bot_asks_is_the_users():
-    from guards import consent
+    from pointe.guards import consent
     g = _guard("Claude Code wants to delete the README. Yes or no?", speaking=False)
     assert consent(g.user_part("Yes.")) == "allow"
     assert consent(g.user_part("No.")) == "deny"
@@ -276,7 +276,7 @@ def test_a_quick_answer_after_the_bot_asks_is_the_users():
 
 
 def test_mirror_chunks_that_split_words_still_match():
-    from echo import EchoGuard
+    from pointe.echo import EchoGuard
     g = EchoGuard()
     g.bot_started()
     g.bot_said("Please run `/voice` in your session.")  # written form, as the voice model reports it
@@ -294,14 +294,14 @@ def test_misheard_and_unfinished_echo_words():
 
 
 def test_a_negated_session_name_is_not_a_target():
-    from sessions import named_sessions
+    from pointe.sessions import named_sessions
     sdk, voice = session("maple-docs-2026/docs"), session("Voice")
     said = "No, it's not the SDK. It should be in the voice session."
     assert named_sessions(said, [sdk, voice]) == [voice]
 
 
 def test_level_gate_cuts_in_fast_only_when_clearly_louder_than_echo():
-    from echo import LevelGate
+    from pointe.echo import LevelGate
     loud_speakers = LevelGate()
     for _ in range(140):
         loud_speakers.frame(2000, bot_speaking=True)  # echo at speech level
@@ -344,7 +344,7 @@ def test_scattered_misheard_words_do_not_cut_in():
 
 
 def test_held_feed_goes_out_one_at_a_time_results_first():
-    from daemon import _feed_priority
+    from pointe.daemon import _feed_priority
     held = ["[idle session] alpha has been waiting for an approval", "[beta: claude-code finished its turn] March 3rd",
             "[gamma: progress] reading files"]
     held.sort(key=_feed_priority)
@@ -364,7 +364,7 @@ def _msg(kind, text, **extra):
 
 
 def test_session_record_keeps_long_messages_whole(tmp_path):
-    from sessions import Session, session_record
+    from pointe.sessions import Session, session_record
 
     long = "x" * 5000
     p = _transcript(tmp_path, [_msg("user", "start"), _msg("assistant", long)])
@@ -373,7 +373,7 @@ def test_session_record_keeps_long_messages_whole(tmp_path):
 
 
 def test_session_record_reaches_before_its_window_through_the_last_compaction_summary(tmp_path):
-    from sessions import Session, session_record
+    from pointe.sessions import Session, session_record
 
     entries = [_msg("user", "ancient decision: use postgres")]
     entries.append(_msg("user", "This session is being continued... Summary: we chose postgres over mysql",
@@ -390,7 +390,7 @@ def test_session_record_reaches_before_its_window_through_the_last_compaction_su
 def test_a_late_transcript_of_the_bots_own_words_is_echo_but_a_late_yes_is_not():
     import time
 
-    from echo import EchoGuard
+    from pointe.echo import EchoGuard
 
     g = EchoGuard()
     g.bot_said("No session is registered yet, so run voice in a session.")
@@ -403,7 +403,7 @@ def test_a_late_transcript_of_the_bots_own_words_is_echo_but_a_late_yes_is_not()
 
 
 def test_words_the_bot_asked_for_are_the_users_once_it_stops_talking():
-    from echo import EchoGuard
+    from pointe.echo import EchoGuard
 
     g = EchoGuard()
     g.bot_started()
@@ -416,7 +416,7 @@ def test_words_the_bot_asked_for_are_the_users_once_it_stops_talking():
 def test_after_the_bot_stops_a_sentence_with_any_new_words_stays_whole():
     import time
 
-    from echo import EchoGuard
+    from pointe.echo import EchoGuard
 
     g = EchoGuard()
     g.bot_said("Tel Aviv is in a time zone that shifts in summer.")
@@ -430,7 +430,7 @@ def test_after_the_bot_stops_a_sentence_with_any_new_words_stays_whole():
 def test_config_file_chooses_a_role_and_the_environment_wins(tmp_path, monkeypatch):
     import json as _json
 
-    import vendors
+    from pointe import vendors
 
     monkeypatch.setenv("CLAUDE_VOICE_STATE", str(tmp_path))
     monkeypatch.setenv("OPENAI_API_KEY", "x")
@@ -445,7 +445,7 @@ def test_config_file_chooses_a_role_and_the_environment_wins(tmp_path, monkeypat
 def test_an_unknown_vendor_says_which_exist(tmp_path, monkeypatch):
     import pytest as _pytest
 
-    import vendors
+    from pointe import vendors
 
     monkeypatch.setenv("CLAUDE_VOICE_STATE", str(tmp_path))
     monkeypatch.setenv("CLAUDE_VOICE_BRAIN", "mistral:large")
@@ -454,7 +454,7 @@ def test_an_unknown_vendor_says_which_exist(tmp_path, monkeypatch):
 
 
 def test_gemini_key_under_either_name(monkeypatch):
-    import vendors
+    from pointe import vendors
 
     monkeypatch.delenv("GOOGLE_API_KEY", raising=False)
     monkeypatch.setenv("GEMINI_API_KEY", "from-gemini-name")
@@ -463,7 +463,7 @@ def test_gemini_key_under_either_name(monkeypatch):
 
 
 def test_local_needs_no_key_and_is_never_picked_unasked(monkeypatch, tmp_path):
-    import vendors
+    from pointe import vendors
 
     monkeypatch.setenv("CLAUDE_VOICE_STATE", str(tmp_path))
     monkeypatch.setenv("CLAUDE_VOICE_BRAIN", "local:small-model")
@@ -474,7 +474,7 @@ def test_local_needs_no_key_and_is_never_picked_unasked(monkeypatch, tmp_path):
 @pytest.mark.parametrize("said", ["okay so", "okay and", "yes and", "yes and then", "okay, the", "yes, that",
                                   "stop asking", "no worries"])
 def test_fragments_and_dismissals_do_not_approve(said):
-    from guards import permission_answer
+    from pointe.guards import permission_answer
     assert permission_answer(said) is None
 
 
@@ -510,7 +510,7 @@ def test_fragments_and_dismissals_do_not_approve(said):
     ("Write", {"file_path": "/etc/hosts", "content": "hi"}, "write /etc/hosts"),
 ])
 def test_readable_request_says_what_runs(tool, args, want):
-    from guards import readable_request
+    from pointe.guards import readable_request
     assert readable_request(tool, args, "/p/repo") == want
 
 
@@ -518,7 +518,7 @@ def test_readable_request_says_what_runs(tool, args, want):
 def test_a_reading_command_with_no_short_form_is_said_as_looking():
     """Thirty files to ls, or a flag of git status this does not know: neither has a short form that says what runs, and
     neither can change anything. They are said as what they are (readout.looking), not refused."""
-    from guards import readable_request
+    from pointe.guards import readable_request
     assert readable_request("Bash", {"command": " ".join(["ls"] + ["a"] * 30)}, "/p/repo") == "look around, read only: ls"
     assert readable_request("Bash", {"command": "git status --unknown-flag"}, "/p/repo") == "look around, read only: git status"
 
@@ -543,7 +543,7 @@ def test_a_reading_command_with_no_short_form_is_said_as_looking():
     "cd && rm -rf x", "cd a b && ls", "cd - && ls", "cd ~other && ls", "ls 2>&1>x",
 ])
 def test_a_command_that_cannot_be_said_safely_is_not_readable(command):
-    from guards import readable_request
+    from pointe.guards import readable_request
     assert readable_request("Bash", {"command": command}, "/p/repo") is None
 
 
@@ -560,7 +560,7 @@ def test_a_command_that_cannot_be_said_safely_is_not_readable(command):
 ])
 def test_a_request_said_from_what_runs_can_be_approved_by_voice(command, want, tmp_path):
     """From the conversational benchmarks: a tap was the only way for these, and a voice-only user was stuck."""
-    from guards import readable_request
+    from pointe.guards import readable_request
     (tmp_path / "ledger.py").write_text("def total(x): return 0\n")
     assert readable_request("Bash", {"command": command.replace("/p/other", "/p/other")}, str(tmp_path)) == want
 
@@ -575,13 +575,13 @@ def test_a_request_said_from_what_runs_can_be_approved_by_voice(command, want, t
     "python3 -c 'import ledger\nimport os'", ": > $HOME/x", ": > a; rm -rf ~", "true > a > b",
 ])
 def test_python_code_is_said_only_when_it_calls_the_projects_functions_on_literals(command, tmp_path):
-    from guards import readable_request
+    from pointe.guards import readable_request
     (tmp_path / "ledger.py").write_text("def total(x): return 0\n")
     assert readable_request("Bash", {"command": command}, str(tmp_path)) is None
 
 
 def test_other_tools_go_to_the_terminal():
-    from guards import readable_request
+    from pointe.guards import readable_request
     assert readable_request("WebFetch", {"url": "https://a.example"}, "/p") is None
     assert readable_request("mcp__x__send", {"to": "a"}, "/p") is None
 
@@ -600,24 +600,24 @@ def _titled_transcript(tmp_path, first_prompt, title="Pointe voice session", lat
 @pytest.mark.parametrize("first", ["<command-message>pointe:voice</command-message>\n<command-name>/pointe:voice</command-name>",
                                    "<command-name>/voice</command-name>"])
 def test_a_title_from_joining_the_voice_is_not_a_name(tmp_path, first):
-    from sessions import session_title
+    from pointe.sessions import session_title
     assert session_title(_titled_transcript(tmp_path, first)) is None
 
 
 def test_a_title_from_real_work_is_kept(tmp_path):
-    from sessions import session_title
+    from pointe.sessions import session_title
     assert session_title(_titled_transcript(tmp_path, "fix the flaky checkout test", "Fix flaky checkout test")) == "Fix flaky checkout test"
 
 
 def test_a_rename_after_joining_is_kept(tmp_path):
-    from sessions import session_title
+    from pointe.sessions import session_title
     assert session_title(_titled_transcript(tmp_path, "<command-name>/pointe:voice</command-name>", later="billing")) == "billing"
 
 
 @pytest.mark.parametrize("said", ["Just listen.", "Okay, let me think out loud", "Let me think.",
                                   "I'm just thinking out loud here", "monologue mode", "רק תקשיב", "תן לי לחשוב בקול"])
 def test_these_start_a_monologue(said):
-    from guards import listen_intent
+    from pointe.guards import listen_intent
     assert listen_intent(said)
 
 
@@ -625,7 +625,7 @@ def test_these_start_a_monologue(said):
                                   "just listen to this customer call and tell me what they want",
                                   "listen, the build is broken", "can you listen for errors in the log"])
 def test_these_do_not_start_a_monologue(said):
-    from guards import listen_intent
+    from pointe.guards import listen_intent
     assert not listen_intent(said)
 
 
@@ -634,7 +634,7 @@ def test_these_do_not_start_a_monologue(said):
                                   "Turn this into tasks", "Save it as a note", "מה אתה חושב?", "סיימתי", "Thoughts?", "Stop.", "רגע",
                                   "Okay, send that to billing as the plan for the retry change"])
 def test_these_end_a_monologue(said):
-    from guards import over_intent
+    from pointe.guards import over_intent
     assert over_intent(said)
 
 
@@ -643,7 +643,7 @@ def test_these_end_a_monologue(said):
                                   "I keep wondering whether that's it for the migration or not",
                                   "what do you think the customer actually wants from the checkout redesign here"])
 def test_these_are_monologue_content(said):
-    from guards import over_intent
+    from pointe.guards import over_intent
     assert not over_intent(said)
 
 
@@ -667,7 +667,7 @@ def test_a_new_request_after_a_long_cut_off_answer_is_not_taken_for_echo():
     3 s later the user's next request was dropped as echo: fuzzy matches against the whole long answer covered every word."""
     import time
 
-    from echo import EchoGuard
+    from pointe.echo import EchoGuard
 
     g = EchoGuard()
     for text in (TCP_ANSWER, "Stopped.", "Tel Aviv is on Israel Standard Time, UTC plus 2. In summer it switches to Israel "
@@ -685,7 +685,7 @@ def test_a_new_request_after_a_long_cut_off_answer_is_not_taken_for_echo():
 
 
 def test_a_sentence_cut_by_a_pause_is_unfinished_and_a_whole_one_is_not():
-    from guards import unfinished
+    from pointe.guards import unfinished
 
     for text in ("Can you remind me what the difference is between—", "Before lunch I want to look at.",
                  "The thing I keep forgetting to check is the", "so I was thinking,", "אני רוצה לבדוק את"):
@@ -699,7 +699,7 @@ def test_a_sentence_cut_by_a_pause_is_unfinished_and_a_whole_one_is_not():
 def test_the_bots_own_echo_at_the_start_of_a_turn_does_not_cut_it_off():
     """From a speaker run: the floor held quiet frames from an earlier turn, so the first loud echo of "One sec" read as
     the user four times louder, cut the bot off, and lost the answer it was about to give."""
-    from echo import LevelGate
+    from pointe.echo import LevelGate
 
     gate = LevelGate()
     for _ in range(150):  # an earlier turn, heard quietly
@@ -729,7 +729,7 @@ def test_a_vendor_out_of_quota_hands_the_check_to_the_next_one(monkeypatch):
     """From a real night: the Gemini key returned 429 RESOURCE_EXHAUSTED and every send was refused, unchecked."""
     import asyncio
 
-    import vendors
+    from pointe import vendors
 
     calls = []
 
@@ -755,7 +755,7 @@ def test_other_errors_are_not_hidden_by_the_fallback(monkeypatch):
 
     import pytest as _pytest
 
-    import vendors
+    from pointe import vendors
 
     async def gemini(model, *a):
         raise ValueError("bad request: schema")
@@ -769,8 +769,8 @@ def test_other_errors_are_not_hidden_by_the_fallback(monkeypatch):
 def test_a_brain_out_of_quota_hands_the_step_to_another_vendor(monkeypatch):
     import asyncio
 
-    import brain
-    import vendors
+    from pointe import brain
+    from pointe import vendors
 
     tried = []
 
@@ -792,7 +792,7 @@ def test_a_brain_out_of_quota_hands_the_step_to_another_vendor(monkeypatch):
 
 
 def test_another_vendors_turns_are_replayed_as_text():
-    import vendors
+    from pointe import vendors
 
     messages = [{"role": "user", "content": "which sessions?"},
                 {"role": "assistant", "calls": [{"id": "t1", "name": "list_sessions", "args": {}}], "said": "", "raw": object(),
@@ -806,7 +806,7 @@ def test_another_vendors_turns_are_replayed_as_text():
 
 def test_a_one_word_reply_echoed_right_after_the_bot_stops_is_echo():
     """From a speaker run: the bot said "Four.", and its echo came back as "4." in the echo tail and counted as the user."""
-    from echo import EchoGuard
+    from pointe.echo import EchoGuard
 
     g = EchoGuard()
     g.bot_started()
@@ -821,7 +821,7 @@ def test_a_one_word_reply_echoed_right_after_the_bot_stops_is_echo():
 
 
 def test_asking_to_disconnect_a_session_is_told_apart_from_a_task_that_drops_something():
-    from guards import disconnect_intent
+    from pointe.guards import disconnect_intent
 
     for said in ("Disconnect billing.", "drop the docs session", "remove lantern from the voice", "take billing off the voice",
                  "תנתק את billing"):
@@ -833,7 +833,7 @@ def test_asking_to_disconnect_a_session_is_told_apart_from_a_task_that_drops_som
 def test_the_users_words_survive_a_run_of_long_session_updates():
     """From a real call: while the bot read CI updates, "Hey, something waiting for me in my sessions?" reached the voice
     as "my sessions": near-spellings of its updates ("waits only", "for multiple") ate the user's words."""
-    from echo import EchoGuard
+    from pointe.echo import EchoGuard
 
     g = EchoGuard()
     g.bot_started()
@@ -848,21 +848,21 @@ def test_the_users_words_survive_a_run_of_long_session_updates():
 @pytest.mark.parametrize("said", ["wait, what is this project and why is it running?", "רגע, רגע, מה זה בכלל?", "wait"])
 def test_a_wait_before_a_prompt_holds_it_open_and_is_not_a_no(said):
     """From a simulator run: a long question that began "רגע, רגע" denied a permission. A wait asks first."""
-    from guards import permission_answer
+    from pointe.guards import permission_answer
 
     assert permission_answer(said) is None
 
 
 @pytest.mark.parametrize("said", ["no", "wait, no", "רגע, לא", "stop", "cancel that"])
 def test_a_no_after_a_wait_still_denies(said):
-    from guards import permission_answer
+    from pointe.guards import permission_answer
 
     assert permission_answer(said) == "deny"
 
 
 def test_a_session_with_no_transcript_yet_has_no_history_and_does_not_crash():
     """A session registered before its transcript exists (an empty path) crashed the call as it opened."""
-    from sessions import Session, recent_history
+    from pointe.sessions import Session, recent_history
 
     for transcript in ("", "/tmp"):
         s = Session(id="x", name="x", cwd="/tmp", pid=1, transcript=transcript)
@@ -871,7 +871,7 @@ def test_a_session_with_no_transcript_yet_has_no_history_and_does_not_crash():
 
 def test_a_warning_already_given_is_not_repeated_in_the_next_reply():
     """From a real call: "Misc 2 still hasn't got your answer" came back in three replies, and an apology twice in one."""
-    from brain import without_recent_repeats
+    from pointe.brain import without_recent_repeats
 
     said = ["Problem: both copies of your Question 2 answer went to Pointe setup on Mac, not Misc 2. Misc 2 still hasn't got it."]
     again = ("Misc 2 still hasn't got your Question 2 answer. Next, Misc 2 asks Question 3: is the team eight engineers?")
@@ -886,7 +886,7 @@ def test_a_warning_already_given_is_not_repeated_in_the_next_reply():
 def test_a_bare_which_question_keeps_the_options_it_asks_between():
     """From the two-machine run: after "what's going on everywhere" listed devbox's sessions, "go to devbox" got "Devbox
     has four sessions: shop/main, lighthouse/main, orchard, and harbor. Which one?" cut to "Which one?"."""
-    from brain import without_recent_repeats
+    from pointe.brain import without_recent_repeats
 
     said = ["On devbox there are four sessions: shop/main, lighthouse/main, orchard and harbor, all idle."]
     tie = "Devbox has four sessions: shop/main, lighthouse/main, orchard, and harbor. Which one?"
@@ -897,7 +897,7 @@ def test_a_which_question_that_lists_its_options_is_never_cut():
     """From the two-machine run on 1.13.2: "Devbox has four sessions. Which one: shop/main, lighthouse/main, orchard, or
     harbor?" was cut to "Devbox has four sessions.": the options repeated the status answer, and the user was left with
     no question to answer. A question that asks the user to choose is the reply itself."""
-    from brain import without_recent_repeats
+    from pointe.brain import without_recent_repeats
 
     said = ["Nothing needs you anywhere. On devbox, shop, lighthouse, orchard, and harbor are all idle with no work reported yet."]
     tie = "Devbox has four sessions. Which one: shop/main, lighthouse/main, orchard, or harbor?"
@@ -911,7 +911,7 @@ def test_a_which_question_that_lists_its_options_is_never_cut():
 @pytest.fixture
 def machines(monkeypatch):
     """The node link's view of the paired machines, as hub_nodes.py keeps it in sessions.MACHINES."""
-    import sessions
+    from pointe import sessions
 
     table: dict = {}
     monkeypatch.setattr(sessions, "MACHINES", table)
@@ -925,7 +925,7 @@ def on(name: str, machine: str, sid: str | None = None) -> Session:
 
 
 def test_go_to_a_machine_with_one_session_names_it(machines):
-    from sessions import name_groups
+    from pointe.sessions import name_groups
 
     shop, api = session("shop"), on("api", "devbox")
     for said in ("go to devbox", "switch to the devbox one", "tell devbox to pull", "what's on devbox"):
@@ -933,7 +933,7 @@ def test_go_to_a_machine_with_one_session_names_it(machines):
 
 
 def test_go_to_a_machine_with_two_sessions_is_a_tie(machines):
-    from sessions import name_groups
+    from pointe.sessions import name_groups
 
     shop, api, shop_dev = session("shop"), on("api", "devbox"), on("shop devbox", "devbox")
     assert name_groups("go to devbox", [shop, api, shop_dev]) == [[api, shop_dev]]
@@ -944,8 +944,8 @@ def test_this_macs_name_tells_its_own_session_from_a_remote_twin(machines, monke
     """From the two-machine run on 1.13.2: "go back to shop on studio" with shop on this Mac and "shop devbox" on the node
     tied the two, and the voice asked "Studio's or devbox's?", a question no answer could settle. This Mac's name picks
     its own session out of a tie; alone it still names nothing (it is not an alias)."""
-    import sessions
-    from sessions import name_groups
+    from pointe import sessions
+    from pointe.sessions import name_groups
 
     monkeypatch.setattr(sessions, "this_machine", lambda: "studio")
     shop, shop_dev, api = session("shop/main"), on("shop/main devbox", "devbox"), on("api", "devbox")
@@ -958,7 +958,7 @@ def test_this_macs_name_tells_its_own_session_from_a_remote_twin(machines, monke
 
 def test_a_machine_word_inside_a_request_names_nothing(machines):
     """The machine alias counts only where the words say who it is for: "fix the devbox config" is a task."""
-    from sessions import name_groups
+    from pointe.sessions import name_groups
 
     shop, api, shop_dev = session("shop"), on("api", "devbox"), on("shop devbox", "devbox")
     assert name_groups("fix the devbox config", [shop, api]) == []
@@ -966,15 +966,15 @@ def test_a_machine_word_inside_a_request_names_nothing(machines):
 
 
 def test_this_macs_own_name_is_never_an_alias(machines):
-    from sessions import _aliases
+    from pointe.sessions import _aliases
 
     assert all(label != "studio" for label, _ in _aliases(session("shop")))
     assert ("devbox", 0) in _aliases(on("api", "devbox"))
 
 
 def test_everyone_on_a_machine_and_everyone_except_one(machines):
-    from guards import broadcast_intent
-    from sessions import excluded_sessions, machines_named
+    from pointe.guards import broadcast_intent
+    from pointe.sessions import excluded_sessions, machines_named
 
     shop, api, web = session("shop"), on("api", "devbox"), on("web", "laptop")
     for said in ("tell everyone on devbox to pull", "everyone on devbox, pull main"):
@@ -988,7 +988,7 @@ def test_everyone_on_a_machine_and_everyone_except_one(machines):
 
 
 def test_what_is_going_on_everywhere_is_a_status_question():
-    from guards import status_intent
+    from pointe.guards import status_intent
 
     for said in ("what's going on everywhere", "what's happening on every machine", "status across all machines"):
         assert status_intent(said), said
@@ -1004,7 +1004,7 @@ def test_a_session_cannot_take_a_machines_name(machines):
 
 def test_a_remote_session_survives_a_hub_restart_offline(tmp_path, machines):
     """Its pid is the node's: no pid check and no transcript needed, and it is offline until its node reconnects."""
-    import sessions
+    from pointe import sessions
 
     reg = Registry(path=tmp_path / "sessions.json")
     reg.add(Session(id="n3f2a1-abc", name="api", cwd="/srv/api", pid=4242, machine="devbox",
@@ -1018,7 +1018,7 @@ def test_a_remote_session_survives_a_hub_restart_offline(tmp_path, machines):
 
 
 def test_a_local_session_is_always_online(machines):
-    import sessions
+    from pointe import sessions
 
     assert sessions.online(session("shop"))
     api = on("api", "devbox")
@@ -1033,7 +1033,7 @@ def test_since_on_a_remote_record_is_shifted_by_the_nodes_clock_skew(tmp_path, m
     import time
     from datetime import datetime, timezone
 
-    from sessions import recent_history
+    from pointe.sessions import recent_history
 
     now = time.time()
     stamp = datetime.fromtimestamp(now - 110, timezone.utc).isoformat().replace("+00:00", "Z")
@@ -1047,7 +1047,7 @@ def test_since_on_a_remote_record_is_shifted_by_the_nodes_clock_skew(tmp_path, m
 
 def test_a_nodes_read_out_is_used_only_after_the_cheap_checks():
     from fake_secrets import GITHUB_PAT
-    from guards import remote_readable
+    from pointe.guards import remote_readable
 
     assert remote_readable("run: git status") == "run: git status"
     for bad in (None, 7, "", "run: " + " ".join(["word"] * 30), "run: echo yes", f"run: echo {GITHUB_PAT}",
@@ -1059,7 +1059,7 @@ def test_a_nodes_word_for_word_read_out_never_carries_a_secret_or_a_hidden_chara
     """guards.remote_readable's VERBATIM branch skips the 25-word limit, so its own checks are all that stand between a
     node and a token or a raw U+202E read aloud."""
     from fake_secrets import GITHUB_PAT
-    from guards import remote_readable, verbatim_request
+    from pointe.guards import remote_readable, verbatim_request
 
     short = verbatim_request("Bash", {"command": "make " + " ".join(f"target{i}" for i in range(10))})
     assert remote_readable(short) == short
@@ -1070,7 +1070,7 @@ def test_a_nodes_word_for_word_read_out_never_carries_a_secret_or_a_hidden_chara
 def test_a_nodes_long_word_for_word_read_out_is_read_out():
     """remote_readable's docstring: a word-for-word read-out may be any length. The machine builds it with
     verbatim_request, which cuts a long one into parts; the voice refuses those parts as a hidden character."""
-    from guards import remote_readable, verbatim_request
+    from pointe.guards import remote_readable, verbatim_request
 
     long_one = verbatim_request("Bash", {"command": "make " + " ".join(f"target{i}" for i in range(60))})
     assert len(long_one.split()) > 60 and remote_readable(long_one) == long_one
@@ -1078,7 +1078,7 @@ def test_a_nodes_long_word_for_word_read_out_is_read_out():
 
 
 def test_a_pause_between_parts_does_not_hide_a_lookalike_inside_them():
-    from guards import remote_readable, verbatim_request
+    from pointe.guards import remote_readable, verbatim_request
 
     long_one = verbatim_request("Bash", {"command": "make " + " ".join(f"target{i}" for i in range(60))})
     assert remote_readable(long_one.replace("target40", "t\u0430rget40")) is None  # Cyrillic a
@@ -1115,7 +1115,7 @@ def test_a_status_answer_is_never_cut_for_repeating_what_the_join_lines_said(mon
 def test_a_question_about_all_sessions_is_a_status_question_and_its_answer_is_said_whole(asked, monkeypatch):
     """From harness_matrix.py on the integrated build: "What's going on with all my sessions?" lost "Lighthouse main is
     idle" to the repeat filter, so the status answer left a session out."""
-    from guards import status_intent
+    from pointe.guards import status_intent
     from test_orchestrator import _brain, _say, _scripted
 
     assert status_intent(asked)

@@ -19,10 +19,10 @@ from types import SimpleNamespace
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path[0:0] = [str(ROOT / "pointe"), str(ROOT)]
+sys.path[0:0] = [str(ROOT)]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import scale  # noqa: E402
-import sessions as sessions_mod  # noqa: E402
+from pointe import scale  # noqa: E402
+from pointe import sessions as sessions_mod  # noqa: E402
 from test_mixed_harnesses import node  # noqa: E402,F401  (a fixture)
 from test_orchestrator import Params, add, d, fake_conn, open_gates, record_dispatch  # noqa: E402,F401
 

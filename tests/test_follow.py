@@ -18,15 +18,15 @@ from types import SimpleNamespace
 import pytest
 from aiohttp import web
 
-sys.path[0:0] = [str(Path(__file__).resolve().parents[1] / "pointe"), str(Path(__file__).resolve().parents[1])]
+sys.path[0:0] = [str(Path(__file__).resolve().parents[1])]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import follow  # noqa: E402
-import harnesses  # noqa: E402
-from harnesses.base import Harness  # noqa: E402
-from harnesses.claude_code import ClaudeCode  # noqa: E402
-from harnesses.codex import Codex, Connection  # noqa: E402
-from harnesses.opencode import OpenCode, Service  # noqa: E402
-from sessions import Session  # noqa: E402
+from pointe import follow  # noqa: E402
+from pointe import harnesses  # noqa: E402
+from pointe.harnesses.base import Harness  # noqa: E402
+from pointe.harnesses.claude_code import ClaudeCode  # noqa: E402
+from pointe.harnesses.codex import Codex, Connection  # noqa: E402
+from pointe.harnesses.opencode import OpenCode, Service  # noqa: E402
+from pointe.sessions import Session  # noqa: E402
 from test_codex import THREAD, FakeCodex  # noqa: E402
 from test_opencode import FakeOpenCode  # noqa: E402
 
@@ -895,7 +895,7 @@ def test_dropping_the_last_reason_stops_every_follower_within_5_seconds(state, m
 def test_light_mode_reads_nothing_for_a_model_and_pays_for_nothing(state, monkeypatch, cx_path):
     """Counted: no feed line (what a model reads), no key asked for (every paid call needs one), no connection off
     this machine, no name looked up, no process started, no record written for a reader."""
-    import vendors
+    from pointe import vendors
 
     keys, remote, looked_up, started = [], [], [], []
     monkeypatch.setattr(vendors, "key", lambda vendor: keys.append(vendor))
@@ -1100,8 +1100,8 @@ class FakeHub:
 @pytest.fixture
 def remote(state, monkeypatch):
     """A Claude Code session on node "studio", its record mirrored on this hub, the link wired as the daemon wires it."""
-    import sessions
-    from harnesses.remote import RemoteHarness
+    from pointe import sessions
+    from pointe.harnesses.remote import RemoteHarness
 
     mirror = state / "mirrors" / "studio" / "cc-1.jsonl"
     mirror.parent.mkdir(parents=True)

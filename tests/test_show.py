@@ -17,14 +17,14 @@ from pathlib import Path
 
 import pytest
 
-sys.path[0:0] = [str(Path(__file__).resolve().parents[1] / "pointe"), str(Path(__file__).resolve().parents[1])]
+sys.path[0:0] = [str(Path(__file__).resolve().parents[1])]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from test_orchestrator import TURN_DURATION_ENTRY, _entry, add, client_for, d, fake_conn  # noqa: E402,F401  (d is a fixture)
 
-import artifacts  # noqa: E402
+from pointe import artifacts  # noqa: E402
 from fake_secrets import fake  # noqa: E402
-from harnesses import codex, opencode  # noqa: E402
-from sessions import Session  # noqa: E402
+from pointe.harnesses import codex, opencode  # noqa: E402
+from pointe.sessions import Session  # noqa: E402
 
 PRICING = "\n".join(f"line {n}" for n in range(1, 101)) + "\n"
 FAILING = ("tests/test_pricing.py::test_discount FAILED\n"
@@ -168,7 +168,7 @@ def test_the_follower_collects_a_claude_code_turn(d, tmp_path):
              _entry("assistant", [{"type": "text", "text": "One test fails."}], "end_turn"), json.dumps(TURN_DURATION_ENTRY) + "\n"]
 
     async def scenario():
-        from sessions import follow_transcript
+        from pointe.sessions import follow_transcript
         task = asyncio.create_task(follow_transcript(s, feed, lambda: None))
         await asyncio.sleep(0.4)
         with path.open("a") as f:
@@ -397,7 +397,7 @@ def test_the_spoken_line_names_files_and_ranges(tmp_path):
 
 def _report(d, monkeypatch, root: Path, watching: str | None = "page"):
     """The active session finishes a turn that touched pricing.py and a failing test."""
-    from harnesses.base import finished_tag
+    from pointe.harnesses.base import finished_tag
 
     async def read(*_a, **_k):
         return {"say": "The retry fix is in and one test still fails.", "urgency": "normal"}
@@ -510,7 +510,7 @@ def test_the_artifact_route_needs_a_key(show, monkeypatch, tmp_path):
 
 
 def test_the_phone_key_reaches_the_artifact_route_and_the_pref_defaults_off(show):
-    import guards
+    from pointe import guards
 
     assert "/voice/artifact" in guards._PHONE_PATHS
     assert show.PREFS.get("show.on_phone") is False

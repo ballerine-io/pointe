@@ -14,10 +14,10 @@ from test_guests import MACHINE_FRAMES
 from test_orchestrator import d  # noqa: F401  (a fixture)
 from uvicorn.protocols.websockets.websockets_sansio_impl import WebSocketsSansIOProtocol
 
-import listener
-import nodelink
-import pair
-import remote
+from pointe import listener
+from pointe import nodelink
+from pointe import pair
+from pointe import remote
 from ports import free_port
 
 SOON = 3.0  # a check that ran has closed the connection by then

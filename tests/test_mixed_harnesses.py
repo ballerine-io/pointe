@@ -11,12 +11,12 @@ from types import SimpleNamespace
 
 import pytest
 
-sys.path[0:0] = [str(Path(__file__).resolve().parents[1] / "pointe"), str(Path(__file__).resolve().parents[1])]
+sys.path[0:0] = [str(Path(__file__).resolve().parents[1])]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import harnesses  # noqa: E402
-import nodelink  # noqa: E402
-from harnesses.base import finished_tag  # noqa: E402
-from sessions import Session  # noqa: E402
+from pointe import harnesses  # noqa: E402
+from pointe import nodelink  # noqa: E402
+from pointe.harnesses.base import finished_tag  # noqa: E402
+from pointe.sessions import Session  # noqa: E402
 from test_opencode import FakeOpenCode, _serve  # noqa: E402
 from test_orchestrator import _async, add, client_for, d, fake_conn, send  # noqa: E402,F401  (d is a fixture)
 
@@ -92,7 +92,7 @@ def test_a_report_from_each_harness_is_read_with_its_own_label(d):
     assert d._report_of(f"[billing/main: {finished_tag('claude-code')[1:]} done") == "billing/main"
     assert d._report_of(f"[shop: {finished_tag('opencode')[1:]} done") == "shop"
     assert d._report_of(finished_tag("opencode") + " done") == "opencode"
-    from brief import REPORT_SYSTEM, for_agent
+    from pointe.brief import REPORT_SYSTEM, for_agent
 
     assert "Claude" not in for_agent(REPORT_SYSTEM, harnesses.get("opencode").agent)
     assert for_agent(REPORT_SYSTEM, harnesses.get("claude-code").agent) == REPORT_SYSTEM
@@ -183,7 +183,7 @@ def test_the_probe_takes_opencodes_own_title(tmp_path, monkeypatch):
 
 
 def test_pointe_join_asks_the_harness_for_its_session_and_registers_it(monkeypatch, tmp_path):
-    from harnesses import join, opencode
+    from pointe.harnesses import join, opencode
 
     monkeypatch.setattr(opencode, "pick_session", lambda cwd, wanted: {
         "id": "ses_abc", "title": "Shop checkout", "location": {"directory": "/repos/shop"}})
@@ -297,7 +297,7 @@ def test_a_remote_session_with_no_remote_adapter_is_never_driven_locally():
 
 
 def test_the_sessions_module_sites_go_through_of(remote):
-    import sessions
+    from pointe import sessions
 
     s = _on_devbox("opencode")
     assert s.alive()  # the local Claude Code check would be a pid check, and pid 0 is never alive
@@ -367,7 +367,7 @@ class FakeNode(harnesses.Harness):
 
 @pytest.fixture
 def node(d, monkeypatch, tmp_path):
-    import sessions
+    from pointe import sessions
 
     link = SimpleNamespace(sent=[], answers=[], left=set(), ok=True, calls=[], refusals={})
     harnesses.set_remote(lambda session, inner: FakeNode(link, inner))
@@ -436,7 +436,7 @@ def test_a_session_is_never_named_after_a_machine(d, node):
 
 
 def test_the_invite_goes_only_to_the_page_on_this_mac_and_the_phone_key(d, node, monkeypatch):
-    import remote
+    from pointe import remote
 
     invite = {"code": "K7PQ-2MXD", "expires_in": 540}
     monkeypatch.setattr(harnesses.HOST, "invite", lambda: invite)
@@ -447,7 +447,7 @@ def test_the_invite_goes_only_to_the_page_on_this_mac_and_the_phone_key(d, node,
 
 
 def test_the_page_over_tls_is_told_it_cannot_invite_and_hides_the_button(d, node, monkeypatch):
-    import remote
+    from pointe import remote
 
     monkeypatch.setattr(harnesses.HOST, "invite", lambda: None, raising=False)
     assert client_for(d).get("/voice/status").json()["can_invite"] is True
@@ -607,7 +607,7 @@ def test_a_newer_machines_wording_is_read_out_and_sent_back_as_it_came(d, node):
     only read-out text). A newer machine words a request differently from this voice's readout.py: the voice says the
     machine's words and its yes carries them back unchanged, never its own rebuild from the masked preview, so a newer
     machine's exact check (node.recheck) matches."""
-    from guards import spoken_request
+    from pointe.guards import spoken_request
 
     newer = "run: git status, read only"
     assert spoken_request("Bash", {"command": "git status"}) != newer  # what this voice would have built itself
@@ -705,7 +705,7 @@ def test_the_node_link_hears_when_the_call_or_the_approvals_setting_changes(d, n
 def test_a_by_the_way_question_about_a_remote_session_is_answered_from_its_record(d, node, monkeypatch):
     api = _join(d, "devbox", "abc", "api")
     monkeypatch.setattr(d, "COPY_SESSIONS", True)
-    monkeypatch.setattr(__import__("harnesses.claude_code").claude_code.ClaudeCode, "side_questions", True)  # no claude binary needed
+    monkeypatch.setattr(__import__("pointe.harnesses.claude_code").harnesses.claude_code.ClaudeCode, "side_questions", True)  # no claude binary needed
     assert harnesses.of(api).side_questions  # the inner adapter could fork; the node cannot
 
     async def from_record(target, question):
@@ -838,7 +838,7 @@ def test_a_hub_shutting_down_does_not_tell_its_nodes_the_call_ended(d, node, mon
 
 def test_the_real_remote_adapter_keeps_why_its_machine_refused_for_the_next_call_to_of(monkeypatch):
     """harnesses.of builds a new RemoteHarness per call, so the reason must outlive the instance that heard it."""
-    from harnesses.remote import RemoteHarness
+    from pointe.harnesses.remote import RemoteHarness
 
     class Hub:
         async def answer(self, *_a):

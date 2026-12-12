@@ -13,8 +13,8 @@ from pathlib import Path
 
 import pytest
 
-sys.path[0:0] = [str(Path(__file__).resolve().parents[1] / "pointe"), str(Path(__file__).resolve().parents[1])]
-import inbox_cli  # noqa: E402
+sys.path[0:0] = [str(Path(__file__).resolve().parents[1])]
+from pointe import inbox_cli  # noqa: E402
 
 HELD = {"n": 1, "kind": "permission", "trust": "held", "item": "i1", "action_digest": "a" * 64, "session": "billing",
         "title": "billing needs approval", "at": 1.0, "request_id": "r1", "request": "Bash\n{\"command\": \"rm -rf build\"}",
@@ -179,9 +179,9 @@ def test_the_command_runs_on_python_3_9(state):
     got = subprocess.run([py, "-I", str(Path(inbox_cli.__file__)), "approve", "x"], capture_output=True, text=True,
                          env={**os.environ, "CLAUDE_VOICE_STATE": str(state)})
     assert got.returncode == 2 and "usage: pointe approve" in got.stderr, got.stderr
-    got = subprocess.run([py, "-I", "-c", "import sys; sys.path.insert(0, sys.argv[1]); import inbox_cli, inbox, childenv; "
+    got = subprocess.run([py, "-I", "-c", "import sys; sys.path.insert(0, sys.argv[1]); from pointe import inbox_cli, inbox, childenv; "
                           "print(inbox_cli.render({'needs_you': [], 'working': [], 'since': 0, 'done': []}))",
-                          str(Path(inbox_cli.__file__).parent)], capture_output=True, text=True)
+                          str(Path(inbox_cli.__file__).parent.parent)], capture_output=True, text=True)
     assert got.returncode == 0 and "Nothing needs you." in got.stdout, got.stderr
 
 

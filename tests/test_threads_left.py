@@ -9,7 +9,7 @@ import time
 from pathlib import Path
 
 import conftest
-import watchdog
+from pointe import watchdog
 
 ROOT = Path(__file__).resolve().parents[1]
 GONE_LOOP = -1  # no thread has this id: a loop that has ended, so the watchdog finds it stalled from the start
@@ -48,7 +48,7 @@ def test_a_thread_of_pointe_left_running_is_stopped_and_named():
 def test_the_daemons_lifespan_stops_its_watchdog_when_it_ends(monkeypatch):
     """Ended, not only asked to stop: on a loaded CI runner the thread was still alive when the lifespan returned, and
     the leak check failed (CI, 2026-12-01, before 0.12.3). A watchdog slow to leave its loop makes that happen every time."""
-    import daemon
+    from pointe import daemon
 
     run = watchdog.Watchdog.run
     monkeypatch.setattr(watchdog.Watchdog, "run", lambda self: (run(self), threading.Event().wait(0.3)))

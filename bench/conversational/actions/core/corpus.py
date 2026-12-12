@@ -30,8 +30,8 @@ _model = None
 def _kokoro():
     global _model
     if _model is None:
-        sys.path[0:0] = [str(HERE.parents[2] / "pointe"), str(HERE.parents[2])]
-        import assets  # Pointe's pins: the model is read at its pinned commit
+        sys.path[0:0] = [str(HERE.parents[2])]
+        from pointe import assets  # Pointe's pins: the model is read at its pinned commit
         from mlx_audio.tts.utils import load_model
 
         _model = load_model(assets.snapshot(MODEL, local_files_only=True), model_type="kokoro")

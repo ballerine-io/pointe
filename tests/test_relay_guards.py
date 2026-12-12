@@ -11,10 +11,10 @@ from pathlib import Path
 
 import pytest
 
-sys.path[0:0] = [str(Path(__file__).resolve().parents[1] / "pointe"), str(Path(__file__).resolve().parents[1])]
+sys.path[0:0] = [str(Path(__file__).resolve().parents[1])]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import agent_relay  # noqa: E402
-import voice_lines  # noqa: E402
+from pointe import agent_relay  # noqa: E402
+from pointe import voice_lines  # noqa: E402
 from test_orchestrator import add, d  # noqa: E402,F401
 from test_relay_coding_sessions import _final, _record, _relay, _user, coding  # noqa: E402,F401
 

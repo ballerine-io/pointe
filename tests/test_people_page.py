@@ -35,7 +35,7 @@ pytestmark = [pytest.mark.slow, pytest.mark.chrome]
 needs_chrome = pytest.mark.skipif(not os.path.exists(CHROME), reason="headless Chrome is not installed here")
 PAGE = (ROOT / "pointe" / "ui.html").read_text()
 LINE = "pointe://machine?v=1&host=avi-box.example&port=7443&fp=" + "ab" * 32 + "&code=K7PQ-2MXD&name=avi-box"
-from phone_pairing import _svg  # noqa: E402  (page_rig put pointe/ on the path)
+from pointe.phone_pairing import _svg  # noqa: E402  (page_rig put pointe/ on the path)
 
 QR = _svg(LINE)  # as guests.qr draws the invite
 
@@ -750,8 +750,8 @@ def test_on_the_real_daemon_an_invite_shows_its_line_and_code_and_cancel_ends_it
         token = secrets.token_hex(24)
         (box.hub / "token").write_text(token)
         (box.hub / "first-hello").write_text("")
-        made = subprocess.run([sys.executable, "-I", "-c", "import sys; sys.path.insert(0, sys.argv[1]); import pair; "
-                               "pair.setup('127.0.0.1', '127.0.0.1')", str(ROOT / "pointe")],
+        made = subprocess.run([sys.executable, "-I", "-c", "import sys; sys.path.insert(0, sys.argv[1]); from pointe import pair; "
+                               "pair.setup('127.0.0.1', '127.0.0.1')", str(ROOT)],
                               env=box.env(box.hub, box.hub_port), capture_output=True, text=True, timeout=60)
         assert made.returncode == 0, made.stderr[-2000:]
         hub = box.start([sys.executable, "-I", str(ROOT / "tests" / "join_hub.py"), str(box.hub_port)], box.hub, box.hub_port, "hub.log")

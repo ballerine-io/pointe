@@ -13,7 +13,7 @@ A notification sits on a lock screen and a wrist, so it shows less than the page
 
 import re
 
-import readout
+from pointe import readout
 
 KEEP = 64  # recent requests remembered; a request older than that is no longer pending anyway
 

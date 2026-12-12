@@ -8,9 +8,9 @@ from types import SimpleNamespace
 
 import aiohttp
 
-sys.path[0:0] = [str(Path(__file__).resolve().parents[1] / "pointe"), str(Path(__file__).resolve().parents[1])]
-import node  # noqa: E402
-import node_cli  # noqa: E402
+sys.path[0:0] = [str(Path(__file__).resolve().parents[1])]
+from pointe import node  # noqa: E402
+from pointe import node_cli  # noqa: E402
 
 
 def test_unreachable_is_said_in_words():

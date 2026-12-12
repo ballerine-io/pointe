@@ -10,8 +10,8 @@ from pathlib import Path
 
 import pytest
 
-sys.path[0:0] = [str(Path(__file__).resolve().parents[1] / "pointe"), str(Path(__file__).resolve().parents[1])]
-import follow  # noqa: E402
+sys.path[0:0] = [str(Path(__file__).resolve().parents[1])]
+from pointe import follow  # noqa: E402
 
 FIXTURES = Path(__file__).resolve().parent / "fixtures" / "follow"
 THREAD = "00000000-0000-4000-8000-00000000c0de"

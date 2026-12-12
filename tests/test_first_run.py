@@ -11,11 +11,11 @@ from types import SimpleNamespace
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path[0:0] = [str(ROOT / "pointe"), str(ROOT)]
+sys.path[0:0] = [str(ROOT)]
 
-import daemon  # noqa: E402
-import doctor  # noqa: E402
-import vendors  # noqa: E402
+from pointe import daemon  # noqa: E402
+from pointe import doctor  # noqa: E402
+from pointe import vendors  # noqa: E402
 
 FAKE_UV = """#!/bin/sh
 echo "$@" >> "$HOME/uv-calls"

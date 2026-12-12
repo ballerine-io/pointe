@@ -24,7 +24,7 @@ import os
 import re
 from dataclasses import dataclass
 
-from artifacts import _EDITS, _TEST
+from pointe.artifacts import _EDITS, _TEST
 
 FIRST_SECS, EVERY_SECS = 20.0, 45.0
 

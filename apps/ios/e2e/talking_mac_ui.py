@@ -33,7 +33,7 @@ MAX_SILENCE_MS = 6000  # half the daemon's 12 s: a keep-alive every 2 s, so more
 
 
 def main() -> None:
-    import pair
+    from pointe import pair
 
     pair.STATE = STATE
     pair.setup("pointe.localtest.me", "127.0.0.1")

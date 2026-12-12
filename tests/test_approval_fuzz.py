@@ -36,7 +36,7 @@ from typing import Callable
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path[0:0] = [str(ROOT / "pointe"), str(ROOT), str(Path(__file__).parent)]
+sys.path[0:0] = [str(ROOT), str(Path(__file__).parent)]
 
 from fake_secrets import GITHUB_PAT, fake  # noqa: E402
 from test_orchestrator import add, d, fake_conn  # noqa: E402,F401  (d is the daemon fixture)

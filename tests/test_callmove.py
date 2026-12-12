@@ -6,8 +6,8 @@ import asyncio
 import sys
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "pointe"))
-import callmove  # noqa: E402
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from pointe import callmove  # noqa: E402
 
 PHONE = [{"id": "m1", "name": "studio"}, {"id": "m2", "name": "kite"}, {"id": "m3", "name": "avi-box"}]
 
@@ -91,7 +91,7 @@ def test_a_device_that_lists_no_machines_is_never_moved(d, monkeypatch):
 
 
 def test_the_call_keeps_the_machines_a_hello_lists_and_never_its_token():
-    import phone
+    from pointe import phone
     s = phone.PhoneSerializer(phone.Heartbeat())
     hello = {"type": "hello", "protocol": 5, "device": "iPhone", "resume": "secret-token", "machines": [{"id": "m2", "name": "kite"}]}
     asyncio.run(s.deserialize(__import__("json").dumps(hello)))

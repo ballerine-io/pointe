@@ -8,11 +8,11 @@ from pathlib import Path
 
 import pytest
 
-sys.path[0:0] = [str(Path(__file__).resolve().parents[1] / "pointe"), str(Path(__file__).resolve().parents[1])]
+sys.path[0:0] = [str(Path(__file__).resolve().parents[1])]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import harnesses  # noqa: E402
-from harnesses.codex import Codex, Connection, command_text, decision, mirror_lines, pick_thread, tool_request  # noqa: E402
-from sessions import VOICE_PREFIX, Session  # noqa: E402
+from pointe import harnesses  # noqa: E402
+from pointe.harnesses.codex import Codex, Connection, command_text, decision, mirror_lines, pick_thread, tool_request  # noqa: E402
+from pointe.sessions import VOICE_PREFIX, Session  # noqa: E402
 
 THREAD = "00000000-0000-4000-8000-00000000c0de"
 
@@ -421,7 +421,7 @@ def test_a_thread_is_found_however_its_folder_is_spelled(tmp_path):
     """From a live run: Codex kept /tmp/mx/harbor, `pointe join` looked for /private/tmp/mx/harbor, and found nothing."""
     import os as _os
 
-    from harnesses.codex import _aliases_of, _same_folder
+    from pointe.harnesses.codex import _aliases_of, _same_folder
 
     real = tmp_path / "harbor"
     real.mkdir()

@@ -13,20 +13,20 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 STATE = Path(os.environ["CLAUDE_VOICE_STATE"])
 assert ".claude-voice" not in str(STATE) and sys.argv[1] not in ("7860", "7443"), "never the live daemon"
-sys.path[0:0] = [str(ROOT / "pointe"), str(ROOT)]
+sys.path[0:0] = [str(ROOT)]
 
-import vendors  # noqa: E402
+from pointe import vendors  # noqa: E402
 
 vendors._stored = lambda vendor, keep=True: f"made-up-{vendor}-key"  # these keys reach nothing
-import harnesses.claude_code  # noqa: E402
+from pointe import harnesses; import pointe.harnesses.claude_code  # noqa: E402
 
 harnesses.claude_code.ROSTER = False
 harnesses.claude_code.DEFAULT_HOME = STATE / "claude-home"
 harnesses.claude_code.MANAGED_SETTINGS = STATE / "managed-settings.json"
-import mac  # noqa: E402
+from pointe import mac  # noqa: E402
 
 mac.SYSTEM = False
-import daemon  # noqa: E402
+from pointe import daemon  # noqa: E402
 
 daemon.COPY_SESSIONS = False
 

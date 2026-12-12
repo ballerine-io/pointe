@@ -21,10 +21,10 @@ from pathlib import Path
 import aiohttp
 import numpy as np
 
-sys.path[:0] = [str(Path(__file__).parent), str(Path(__file__).parent.parent / "pointe"), str(Path(__file__).parent.parent)]
+sys.path[:0] = [str(Path(__file__).parent), str(Path(__file__).parent.parent)]
 import stt_bench as sb  # noqa: E402
 import stt_extra  # noqa: E402,F401  (registers the Soniox settings in sb.RUNNERS)
-import turns  # noqa: E402
+from pointe import turns  # noqa: E402
 
 OUT = sb.OUT / "pause.jsonl"
 VOICES = ["alice", "george"]

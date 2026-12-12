@@ -9,9 +9,9 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path[0:0] = [str(ROOT / "pointe"), str(ROOT)]
-import keys  # noqa: E402
-import vendors  # noqa: E402
+sys.path[0:0] = [str(ROOT)]
+from pointe import keys  # noqa: E402
+from pointe import vendors  # noqa: E402
 
 HOST = "https://example-resource.openai.azure.com/openai/v1/"
 
@@ -104,7 +104,7 @@ def test_the_key_check_keeps_the_default_model_without_the_setting(state, monkey
 
 
 def test_the_doctor_names_the_host(state, capsys):
-    import doctor
+    from pointe import doctor
     state(openai_url=HOST, brain="openai:my-deployment", reader="openai:my-deployment", checker="openai:my-deployment",
           ears="soniox", mouth="soniox:tts-rt-v2")
     doctor.main()

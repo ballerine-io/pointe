@@ -23,10 +23,10 @@ sys.addaudithook(hook)
 sys.path[0:0] = [{pointe!r}]
 error = None
 try:
-    import daemon
+    from pointe import daemon
 except BaseException as e:
     error = f"{{type(e).__name__}}: {{e}}"
-print("RESULT " + json.dumps({{"seen": seen, "error": error, "state": str(getattr(sys.modules.get("daemon"), "STATE_DIR", ""))}}))
+print("RESULT " + json.dumps({{"seen": seen, "error": error, "state": str(getattr(sys.modules.get("pointe.daemon"), "STATE_DIR", ""))}}))
 """
 
 
@@ -36,7 +36,7 @@ def test_importing_the_daemon_with_no_state_folder_named_reads_and_writes_nothin
     watched = str(home / ".claude-voice")
     env = {k: v for k, v in os.environ.items() if k != "CLAUDE_VOICE_STATE"}
     env["HOME"] = str(home)
-    got = subprocess.run([sys.executable, "-c", WATCH.format(watched=watched, pointe=str(ROOT / "pointe"))], cwd=ROOT,
+    got = subprocess.run([sys.executable, "-c", WATCH.format(watched=watched, pointe=str(ROOT))], cwd=ROOT,
                          env=env, capture_output=True, text=True, timeout=240)
     line = next((x for x in got.stdout.splitlines() if x.startswith("RESULT ")), None)
     assert line, got.stdout[-2000:] + got.stderr[-3000:]
@@ -49,7 +49,7 @@ def test_importing_the_daemon_with_no_state_folder_named_reads_and_writes_nothin
 
 def test_the_daemon_run_as_a_program_keeps_its_folder(tmp_path, monkeypatch):
     """Same behaviour when the daemon runs: CLAUDE_VOICE_STATE when set, else ~/.claude-voice."""
-    import daemon
+    from pointe import daemon
 
     monkeypatch.setenv("HOME", str(tmp_path))
     assert daemon._state_dir({"CLAUDE_VOICE_STATE": "/some/where"}, as_program=True) == Path("/some/where")

@@ -43,8 +43,8 @@ from typing import Awaitable, Callable
 from urllib.parse import urlsplit
 
 if __name__ == "__main__":  # `pointe notify` runs it with python -I: its own folder is not on the path, and readout is there
-    sys.path.insert(0, str(Path(__file__).resolve().parent))
-import readout  # noqa: E402
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from pointe import readout  # noqa: E402
 
 
 class _Logger:
@@ -261,7 +261,7 @@ class Keychain:
         """None when saved and read back, else why not, in words that hold no part of it."""
         if not SYSTEM:
             return "the Keychain is off in tests"
-        import keys
+        from pointe import keys
 
         why = keys.save(ITEMS[name], value)
         if why is None:
@@ -272,7 +272,7 @@ class Keychain:
         self._known[name] = None
         if not SYSTEM:
             return
-        import childenv
+        from pointe import childenv
 
         command = (["/usr/bin/security", "delete-generic-password", "-s", ITEMS[name]] if sys.platform == "darwin"
                    else ["secret-tool", "clear", "service", ITEMS[name]])
@@ -284,7 +284,7 @@ def _lookup(item: str) -> str | None:
     """One read of the system's store. Only "not there" is None (the Keychain's exit 44; secret-tool's failure with
     nothing on stderr); anything else raises Unreadable. vendors.from_store gives None for both, which would read a
     locked Keychain as a sink with no secret."""
-    import childenv
+    from pointe import childenv
 
     if sys.platform == "darwin":
         command = ["/usr/bin/security", "find-generic-password", "-s", item, "-w"]
@@ -780,7 +780,7 @@ def install(app, host) -> Sinks:
 def owner(request) -> bool:
     """The page on this computer, a script with its token, or the owner's phone app: never a page opened over the
     private network (the TLS listener), which another paired browser can be."""
-    from remote import Remote
+    from pointe.remote import Remote
 
     scope = getattr(request, "scope", None)
     if scope is None:  # no ASGI scope: the daemon calling its own route in-process, never a network client
@@ -806,7 +806,7 @@ def main(argv: list[str]) -> int:
     if argv != ["test"]:
         print("usage: pointe notify test", file=sys.stderr)
         return 2
-    import childenv
+    from pointe import childenv
 
     bin_dir = Path(__file__).resolve().parents[1] / "bin"
     if subprocess.run([str(bin_dir / "voice-ours")], stdin=subprocess.DEVNULL, env=childenv.child_env()).returncode:

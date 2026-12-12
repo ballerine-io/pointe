@@ -11,7 +11,7 @@ from types import SimpleNamespace
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path[0:0] = [str(ROOT / "pointe"), str(ROOT)]
+sys.path[0:0] = [str(ROOT)]
 
 from test_orchestrator import client_for, d  # noqa: E402,F401  (d is a fixture)
 
@@ -117,7 +117,7 @@ def test_all_voices_reads_the_vendors_list_with_the_key(c, monkeypatch):
 
 
 def test_only_the_owners_screens_reach_the_voices(c, monkeypatch):
-    from remote import Remote
+    from pointe.remote import Remote
     monkeypatch.setattr(Remote, "on_tls_listener", staticmethod(lambda scope: True))  # a page over the network, with a person's key
     assert c.client.get("/voice/voices").status_code == 403
     assert c.client.post("/voice/voices", json={"who": "pointe", "voice": BRIAN}).status_code == 403
@@ -160,7 +160,7 @@ def test_the_call_puts_the_voice_decider_right_before_the_mouth():
 
 def test_the_owners_phone_reaches_everything_its_voices_screens_call():
     """The guard before any route: the phone's key opens the sheet, a preview and All voices, and no other voices path."""
-    from guards import phone_path
+    from pointe.guards import phone_path
 
     assert phone_path("/voice/voices") and phone_path("/voice/voices/preview") and phone_path("/voice/voices/all")
     assert not phone_path("/voice/voices/anything-else")

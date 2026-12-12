@@ -184,13 +184,13 @@ def messages(modules=CALL_MODULES) -> dict[str, list[str]]:
 
 def schema() -> dict:
     """Imports the daemon against a throwaway state folder, as the tests do, and reads its routes."""
-    if "daemon" not in sys.modules:
+    if "pointe.daemon" not in sys.modules:
         state = Path(tempfile.mkdtemp(prefix="voice-v0-"))
         (state / "token").write_text("v0")
         os.environ["CLAUDE_VOICE_STATE"] = str(state)
         os.environ.setdefault("CLAUDE_VOICE_SKIP_KEY_CHECK", "1")
-    sys.path[0:0] = [str(ROOT / "pointe")]
-    import daemon
+    sys.path[0:0] = [str(ROOT)]
+    from pointe import daemon
 
     return {"version": "v0", "status": status(daemon), "messages": messages(), "routes": routes(daemon.app)}
 

@@ -11,13 +11,13 @@ from types import SimpleNamespace
 
 import pytest
 
-sys.path[0:0] = [str(Path(__file__).resolve().parents[1] / "pointe"), str(Path(__file__).resolve().parents[1])]
+sys.path[0:0] = [str(Path(__file__).resolve().parents[1])]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import approvals  # noqa: E402
-import guests  # noqa: E402
-import harnesses  # noqa: E402
-import hub_nodes  # noqa: E402
-import nodelink  # noqa: E402
+from pointe import approvals  # noqa: E402
+from pointe import guests  # noqa: E402
+from pointe import harnesses  # noqa: E402
+from pointe import hub_nodes  # noqa: E402
+from pointe import nodelink  # noqa: E402
 from test_guests import real  # noqa: E402,F401  (a fixture: the daemon's own PEOPLE on this test's people file)
 from test_mixed_harnesses import node  # noqa: E402,F401  (a fixture)
 from test_new_session import _ask, _settle, home  # noqa: E402,F401  (home: a fixture)

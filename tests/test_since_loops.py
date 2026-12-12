@@ -10,7 +10,7 @@ import time
 
 import pytest
 
-import since
+from pointe import since
 
 NOW = 1796911200.0  # Thursday 2026-12-10 14:00 UTC
 WED = 1796824800.0  # Wednesday 2026-12-09 14:00 UTC

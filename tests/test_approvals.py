@@ -13,8 +13,8 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path[0:0] = [str(ROOT / "pointe"), str(ROOT)]
-import approvals  # noqa: E402
+sys.path[0:0] = [str(ROOT)]
+from pointe import approvals  # noqa: E402
 from test_orchestrator import _consent_setup, client_for, d, verdicts  # noqa: E402,F401  (d is the daemon fixture)
 
 FIXTURE = ROOT / "tests" / "fixtures" / "approvals_journal.jsonl"

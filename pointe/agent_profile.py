@@ -165,7 +165,7 @@ def voice_id(profile: Profile, language: str = "") -> str:
 
 def spoken_limit(profile: Profile) -> tuple[int, int]:
     """(words, sentences) of the said part of a reply, from its reply length (conversation.LENGTHS)."""
-    from conversation import LENGTHS as levels
+    from pointe.conversation import LENGTHS as levels
 
     limit = levels[profile.length if profile.length in levels else "concise"].reply
     return limit.words, limit.sentences

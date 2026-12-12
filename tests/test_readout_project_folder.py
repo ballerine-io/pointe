@@ -12,9 +12,9 @@ import os
 import sys
 from pathlib import Path
 
-sys.path[0:0] = [str(Path(__file__).resolve().parents[1] / "pointe"), str(Path(__file__).resolve().parents[1])]
+sys.path[0:0] = [str(Path(__file__).resolve().parents[1])]
 
-import guards  # noqa: E402
+from pointe import guards  # noqa: E402
 
 
 def _said(command: str, cwd: str) -> str:

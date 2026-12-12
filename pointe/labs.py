@@ -56,7 +56,7 @@ def status(prefs) -> dict:
 
 def main(argv: list[str]) -> None:
     """`pointe labs`: each one, on or off; `pointe labs on|off <name>` changes one, as the switch in Settings does."""
-    from hub_nodes import _daemon
+    from pointe.hub_nodes import _daemon
 
     if not argv:
         now = _daemon("GET", "/voice/status").get("labs")
@@ -75,5 +75,5 @@ def main(argv: list[str]) -> None:
 if __name__ == "__main__":
     import sys
 
-    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
     main(sys.argv[1:])

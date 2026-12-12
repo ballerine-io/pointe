@@ -27,8 +27,8 @@ from aiohttp import WSMsgType, web
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT))
 assert os.environ.get("CLAUDE_VOICE_STATE") and os.environ.get("CLAUDE_VOICE_TLS_PORT"), "isolated state and TLS port"
-import pair  # noqa: E402
-from ptt import Ptt  # noqa: E402
+from pointe import pair  # noqa: E402
+from pointe.ptt import Ptt  # noqa: E402
 
 SIMULATOR = sys.argv[1]
 STATE = Path(os.environ["CLAUDE_VOICE_STATE"])

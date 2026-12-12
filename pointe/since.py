@@ -40,11 +40,11 @@ from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 from pathlib import Path
 
-import attention
-import memory
-import names
-from braindump import _words
-from readout import mask
+from pointe import attention
+from pointe import memory
+from pointe import names
+from pointe.braindump import _words
+from pointe.readout import mask
 
 CAP = 600  # the spoken block, in characters
 TOOL_CAP = 2000  # the brain tool's text
@@ -777,7 +777,7 @@ def at_open(block: dict, note: str | None, said: set) -> str | None:
     """The block for the call's opening context, framed, or None: the call opens quietly (quiet_open.QUIET), or there
     is nothing to say. A loop is raised once: the ids of the loops this text says go into `said`, which the caller
     keeps; one the cap left out is not marked."""
-    import quiet_open
+    from pointe import quiet_open
 
     if note == quiet_open.QUIET:
         return None

@@ -29,10 +29,10 @@ from collections import Counter
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path[0:0] = [str(ROOT / "pointe"), str(ROOT)]
+sys.path[0:0] = [str(ROOT)]
 
-import guards  # noqa: E402
-import readout  # noqa: E402
+from pointe import guards  # noqa: E402
+from pointe import readout  # noqa: E402
 
 WORDS_PER_SEC = readout.WORDS / 10
 _SAID = re.compile(r"[A-Za-z0-9]+|[^\sA-Za-z0-9'\"_,…]")

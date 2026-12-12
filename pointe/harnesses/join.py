@@ -14,8 +14,8 @@ import urllib.request
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(ROOT / "pointe"))
-import skew  # noqa: E402
+sys.path.insert(0, str(ROOT))
+from pointe import skew  # noqa: E402
 
 STATE = Path(os.environ.get("CLAUDE_VOICE_STATE", Path.home() / ".claude-voice"))
 PORT = os.environ.get("CLAUDE_VOICE_DAEMON_PORT", "7860")
@@ -54,14 +54,14 @@ def daemon(path: str, body: dict) -> dict:
 def joinable() -> list[str]:
     """The harnesses `pointe join` reaches: those with a join of their own. Claude Code joins from inside the session
     (/pointe:voice); an agent framework is added (pointe agent add), not joined."""
-    import harnesses
-    from harnesses.base import Harness
+    from pointe import harnesses
+    from pointe.harnesses.base import Harness
 
     return [n for n in harnesses.names() if n != "claude-code" and type(harnesses.get(n)).join is not Harness.join]
 
 
 def main(argv: list[str], leave: bool = False) -> None:
-    import harnesses
+    from pointe import harnesses
 
     if not argv or argv[0] not in joinable():
         verb = "leave" if leave else "join"

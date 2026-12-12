@@ -21,13 +21,13 @@ from types import SimpleNamespace
 
 import pytest
 
-sys.path[0:0] = [str(Path(__file__).resolve().parents[1] / "pointe"), str(Path(__file__).resolve().parents[1])]
+sys.path[0:0] = [str(Path(__file__).resolve().parents[1])]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import harnesses.claude_code as cc_module  # noqa: E402
-import nodelink  # noqa: E402
-import sessions  # noqa: E402
-from harnesses.claude_code import UNKNOWN_MODE, ClaudeCode, may_hold, permission_mode  # noqa: E402
-from sessions import Session, post_inbox  # noqa: E402
+from pointe.harnesses import claude_code as cc_module  # noqa: E402
+from pointe import nodelink  # noqa: E402
+from pointe import sessions  # noqa: E402
+from pointe.harnesses.claude_code import UNKNOWN_MODE, ClaudeCode, may_hold, permission_mode  # noqa: E402
+from pointe.sessions import Session, post_inbox  # noqa: E402
 from test_orchestrator import add, client_for, d, open_gates  # noqa: E402,F401
 
 

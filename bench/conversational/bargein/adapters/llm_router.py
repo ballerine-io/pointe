@@ -11,12 +11,12 @@ from core.adapter import Event, SpendRow, now
 from adapters.spoken import SpokenRef
 
 PROMPT = (Path(__file__).parent / "llm_router_prompt.txt").read_text()
-sys.path[0:0] = [str(Path(__file__).resolve().parents[4] / "pointe"), str(Path(__file__).resolve().parents[4])]
+sys.path[0:0] = [str(Path(__file__).resolve().parents[4])]
 
 
 def default_brain() -> str:
     """The brain Pointe's default setup resolves to: the first of vendors.BRAIN_ORDER whose key is present."""
-    import vendors
+    from pointe import vendors
 
     return vendors.BRAIN_ORDER[0].split(":", 1)[1]  # anthropic:claude-sonnet-5-5 (the run asserts the key is present)
 

@@ -11,11 +11,11 @@ from pathlib import Path
 
 import pytest
 
-sys.path[0:0] = [str(Path(__file__).resolve().parents[1] / "pointe"), str(Path(__file__).resolve().parents[1])]
-import matching  # noqa: E402
-from discovery import Found  # noqa: E402
-from guards import attach_request, close_request, disconnect_intent, start_request  # noqa: E402
-from sessions import Session  # noqa: E402
+sys.path[0:0] = [str(Path(__file__).resolve().parents[1])]
+from pointe import matching  # noqa: E402
+from pointe.discovery import Found  # noqa: E402
+from pointe.guards import attach_request, close_request, disconnect_intent, start_request  # noqa: E402
+from pointe.sessions import Session  # noqa: E402
 
 NOW = time.mktime((2026, 11, 23, 15, 0, 0, 0, 0, -1))
 

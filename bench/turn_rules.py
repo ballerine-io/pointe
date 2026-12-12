@@ -20,9 +20,9 @@ import statistics
 import sys
 from pathlib import Path
 
-sys.path[:0] = [str(Path(__file__).parent), str(Path(__file__).parent.parent / "pointe"), str(Path(__file__).parent.parent)]
-import turns  # noqa: E402
-from guards import unfinished  # noqa: E402
+sys.path[:0] = [str(Path(__file__).parent), str(Path(__file__).parent.parent)]
+from pointe import turns  # noqa: E402
+from pointe.guards import unfinished  # noqa: E402
 
 VAD_START_SECS = 0.2
 PAUSED_SECS = 120.0  # a pause inside a sentence makes its speaker "one who pauses" for this long of the recording

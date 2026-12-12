@@ -13,7 +13,7 @@ from types import SimpleNamespace
 
 import pytest
 
-sys.path[0:0] = [str(Path(__file__).resolve().parents[1] / "pointe"), str(Path(__file__).resolve().parents[1])]
+sys.path[0:0] = [str(Path(__file__).resolve().parents[1])]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from test_orchestrator import add, client_for, d, fake_conn  # noqa: E402,F401  (d is a fixture)
 
@@ -424,11 +424,11 @@ def test_focusing_on_a_session_drops_its_own_held_news(focus, monkeypatch):
 
 @pytest.mark.parametrize("said", ["anything else?", "what about the tests", "others"])
 def test_other_words_are_not_the_question(d, said):
-    import scope
+    from pointe import scope
     assert not scope.others_intent(said)
 
 
 def test_the_badge_words():
-    import scope
+    from pointe import scope
     assert scope.count_line(0) == "" and scope.count_line(1) == "1 update from other sessions"
     assert scope.count_line(3) == "3 updates from other sessions"

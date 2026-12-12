@@ -23,8 +23,8 @@ def clip_key(text: str, voice: str, speed: float) -> str:
 
 def _kokoro():
     os.environ.setdefault("HF_HUB_OFFLINE", "1")
-    sys.path[0:0] = [str(ROOT / "pointe"), str(ROOT)]
-    import kokoro_mlx  # noqa: E402  (Pointe's own loader: the pinned snapshot, local files only)
+    sys.path[0:0] = [str(ROOT)]
+    from pointe import kokoro_mlx  # noqa: E402  (Pointe's own loader: the pinned snapshot, local files only)
 
     return kokoro_mlx
 

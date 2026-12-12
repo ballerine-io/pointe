@@ -11,10 +11,10 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path[0:0] = [str(ROOT / "pointe"), str(ROOT)]
+sys.path[0:0] = [str(ROOT)]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import doctor  # noqa: E402
-import vendors  # noqa: E402
+from pointe import doctor  # noqa: E402
+from pointe import vendors  # noqa: E402
 from test_no_voice import ENVS, keys, nokey  # noqa: E402,F401  (fixtures)
 from test_orchestrator import client_for, d  # noqa: E402,F401  (d is a fixture)
 
@@ -213,9 +213,9 @@ def test_a_recheck_is_refused_off_the_mac(nokey, monkeypatch):
 
 # ---------- the terminal's setup, pointe restart, and the line pointe open says ----------
 
-import keys as key_cli  # noqa: E402
-import setups  # noqa: E402
-import terminal_setup  # noqa: E402
+from pointe import keys as key_cli  # noqa: E402
+from pointe import setups  # noqa: E402
+from pointe import terminal_setup  # noqa: E402
 
 
 def _setup_run(tmp_path, monkeypatch, voiceless: bool) -> list[tuple]:
@@ -301,8 +301,8 @@ def test_a_report_with_no_voice_is_logged_once_a_session_at_info(nokey, monkeypa
 # ---------- an agent's question (pointe mcp) with no voice: it waits where the user looks, and is answered ----------
 
 def test_an_agents_question_waits_and_is_answered_with_no_voice(nokey, monkeypatch, tmp_path):
-    import attention
-    import inbox
+    from pointe import attention
+    from pointe import inbox
     from test_asks import AUTH, open_ask
 
     store = attention.Store(tmp_path / "asks")

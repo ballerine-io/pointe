@@ -7,8 +7,8 @@ from pathlib import Path
 
 import pytest
 
-import receipt
-import since
+from pointe import receipt
+from pointe import since
 
 FIX = Path(__file__).parent / "fixtures" / "since"
 NOW = 1796911200.0

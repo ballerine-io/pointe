@@ -12,13 +12,13 @@ from pathlib import Path
 import pytest
 from aiohttp import web
 
-sys.path[0:0] = [str(Path(__file__).resolve().parents[1] / "pointe"), str(Path(__file__).resolve().parents[1])]
+sys.path[0:0] = [str(Path(__file__).resolve().parents[1])]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import attention  # noqa: E402
-import presence  # noqa: E402
-from harnesses.codex import Codex, Connection  # noqa: E402
-from harnesses.opencode import OpenCode, Service  # noqa: E402
-from sessions import Session  # noqa: E402
+from pointe import attention  # noqa: E402
+from pointe import presence  # noqa: E402
+from pointe.harnesses.codex import Codex, Connection  # noqa: E402
+from pointe.harnesses.opencode import OpenCode, Service  # noqa: E402
+from pointe.sessions import Session  # noqa: E402
 from test_codex import THREAD, FakeCodex  # noqa: E402
 from test_hold_without_call import Clock, client, page, until  # noqa: E402
 from test_opencode import FakeOpenCode  # noqa: E402
@@ -31,7 +31,7 @@ def h(d, monkeypatch, tmp_path):
     monkeypatch.setattr(d, "PRESENCE", presence.Presence(Clock()))
     monkeypatch.setattr(d, "_APPROVAL_WATCH", {})
     monkeypatch.setattr(d.harnesses.HOST, "state_dir", tmp_path)
-    monkeypatch.setattr("sessions.TERMINAL_NEWS_AFTER_SECS", 0.0)  # a wait at its own prompt is listed at once here
+    monkeypatch.setattr("pointe.sessions.TERMINAL_NEWS_AFTER_SECS", 0.0)  # a wait at its own prompt is listed at once here
     d.harnesses.names()  # the registry loaded, so a test can put its own adapter in
     return d
 
@@ -132,7 +132,7 @@ async def _close(h, runner, oc):
 
 @pytest.fixture
 def oc_fast(monkeypatch):
-    monkeypatch.setattr("harnesses.opencode.RESYNC_SECS", 0.2)
+    monkeypatch.setattr("pointe.harnesses.opencode.RESYNC_SECS", 0.2)
 
 
 def test_opencode_with_no_call_and_a_live_screen_is_held_and_pointe_approve_answers_it(h, monkeypatch, tmp_path, oc_fast):

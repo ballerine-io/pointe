@@ -11,9 +11,9 @@ uv run pytest -q tests/test_repeat_cut_names.py
 import sys
 from pathlib import Path
 
-sys.path[0:0] = [str(Path(__file__).resolve().parents[1] / "pointe"), str(Path(__file__).resolve().parents[1])]
+sys.path[0:0] = [str(Path(__file__).resolve().parents[1])]
 
-import brain  # noqa: E402
+from pointe import brain  # noqa: E402
 
 GREETING = "orchid-api/main is connected and idle, and it says it's ready on the file you asked it to read."
 

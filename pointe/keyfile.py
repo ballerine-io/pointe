@@ -18,8 +18,8 @@ import stat
 import sys
 from pathlib import Path
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # run with python -I
-import childenv  # noqa: E402
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))  # run with python -I
+from pointe import childenv  # noqa: E402
 
 NAME = "keys.env"
 

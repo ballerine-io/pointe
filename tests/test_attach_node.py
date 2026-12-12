@@ -9,10 +9,10 @@ import os
 import sys
 from pathlib import Path
 
-sys.path[0:0] = [str(Path(__file__).resolve().parents[1] / "pointe"), str(Path(__file__).resolve().parents[1])]
+sys.path[0:0] = [str(Path(__file__).resolve().parents[1])]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import harnesses  # noqa: E402
-from discovery import Found  # noqa: E402
+from pointe import harnesses  # noqa: E402
+from pointe.discovery import Found  # noqa: E402
 from test_node import run  # noqa: E402
 
 

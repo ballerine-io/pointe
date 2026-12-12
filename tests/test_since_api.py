@@ -8,8 +8,8 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-import since
-from api import since as since_api
+from pointe import since
+from pointe.api import since as since_api
 
 FIX = Path(__file__).parent / "fixtures" / "since"
 NOW = 1796911200.0

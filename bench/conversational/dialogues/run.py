@@ -107,8 +107,8 @@ async def run_all(jobs: list, ctx: dict, workers: int, port_base: int, cap: floa
 def run_cmd(args) -> int:
     from core import ledger
     from dialogues import play, spec
-    sys.path[0:0] = [str(ROOT / "pointe"), str(ROOT)]
-    import vendors
+    sys.path[0:0] = [str(ROOT)]
+    from pointe import vendors
     arms = args.arm.split(",")
     loaded = spec.load(Path(args.suite)) if args.suite else spec.load()
     suite = [d for d in loaded if not args.only or any(fnmatch.fnmatch(d.id, g) for g in args.only.split(","))]

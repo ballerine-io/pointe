@@ -20,7 +20,7 @@ from pathlib import Path
 import numpy as np
 
 os.environ.setdefault("CLAUDE_VOICE_STATE", tempfile.mkdtemp(prefix="voice-cast-"))  # never the live Pointe's settings
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "pointe"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 LINE = "Hi Dana, this is Robin. I finished, and two things are waiting for you."
 MODELS = {"elevenlabs": "eleven_v4_turbo", "gemini": "gemini-3.8-flash-lite-tts", "openai": "gpt-4o-mini-tts",
@@ -61,9 +61,9 @@ async def run(wanted: list[str]) -> None:
     from loguru import logger
 
     logger.remove()
-    import vendors
-    import voice_casts
-    import voices
+    from pointe import vendors
+    from pointe import voice_casts
+    from pointe import voices
 
     letters = 0
     for vendor, cast in voice_casts.CASTS.items():

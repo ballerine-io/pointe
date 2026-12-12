@@ -27,11 +27,11 @@ import aiohttp
 import websockets
 
 sys.path.insert(0, str(Path(__file__).parent))
-sys.path[0:0] = [str(Path(__file__).parents[1] / "pointe"), str(Path(__file__).parents[1])]
+sys.path[0:0] = [str(Path(__file__).parents[1])]
 from stt_bench import NOISE_SNR_DB, RATE, frame, keychain, normalize, stream, synth, wer, with_noise  # noqa: E402
 
-import vendors  # noqa: E402
-import vocabulary  # noqa: E402
+from pointe import vendors  # noqa: E402
+from pointe import vocabulary  # noqa: E402
 
 HERE = Path(__file__).parent
 OUT = HERE / "results" / "vocab.jsonl"

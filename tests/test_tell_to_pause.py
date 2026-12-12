@@ -12,9 +12,9 @@ from pathlib import Path
 
 import pytest
 
-sys.path[0:0] = [str(Path(__file__).resolve().parents[1] / "pointe"), str(Path(__file__).resolve().parents[1])]
+sys.path[0:0] = [str(Path(__file__).resolve().parents[1])]
 
-from guards import unfinished  # noqa: E402
+from pointe.guards import unfinished  # noqa: E402
 
 
 @pytest.mark.parametrize("said", ["Tell granary too.", "Ask billing two", "tell the web one too", "Tell granary to."])

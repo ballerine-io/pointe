@@ -17,7 +17,7 @@ import time
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
-import childenv
+from pointe import childenv
 
 WINDOW_SECS = 7 * 24 * 3600  # recent closed sessions: the last week
 CAP = 40  # at most this many recent sessions per account and harness, newest first
@@ -108,7 +108,7 @@ def keywords(*texts: str, most: int = KEYWORDS) -> list[str]:
 
 
 def _clean(text: str) -> str:
-    from brief import human_text
+    from pointe.brief import human_text
 
     text = human_text(text or "")
     return " ".join(text.split())[:TEXT_CHARS]
@@ -156,7 +156,7 @@ def _lines(path: str, head: bool) -> list[dict]:
 def read_claude_transcript(path: str) -> dict:
     """What a Claude Code transcript says about its session, from its head and tail only: cwd, branch, title, the first
     and last request, and keywords. Empty strings where it does not say."""
-    from sessions import session_title
+    from pointe.sessions import session_title
 
     head, tail = _lines(path, True), _lines(path, False)
     cwd = branch = first = last = ""

@@ -17,8 +17,8 @@ from pathlib import Path
 
 from loguru import logger
 
-import attention
-from readout import mask
+from pointe import attention
+from pointe.readout import mask
 
 # The words, on the page (ui_approvals.html) and in both apps (ApprovalsCopy), word for word.
 COPY = {

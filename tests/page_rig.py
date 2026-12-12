@@ -22,9 +22,9 @@ from pathlib import Path
 from aiohttp import web
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path[0:0] = [str(ROOT / "pointe"), str(ROOT)]
+sys.path[0:0] = [str(ROOT)]
 sys.path.append(str(Path(__file__).resolve().parent))
-from guards import page_csp  # noqa: E402
+from pointe.guards import page_csp  # noqa: E402
 from ports import free_port  # noqa: E402,F401  (the page tests take it from here)
 # Where a Mac and GitHub's Ubuntu runner keep Chrome: the page's tests run in CI too (CONTRIBUTING.md, "How to test").
 CHROME = next((c for c in ("/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", "/usr/bin/google-chrome")

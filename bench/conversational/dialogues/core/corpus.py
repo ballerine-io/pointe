@@ -40,9 +40,9 @@ class Kokoro:
     @classmethod
     def get(cls):
         if cls._k is None:
-            sys.path[0:0] = [str(ROOT / "pointe"), str(ROOT)]
-            import no_telemetry  # noqa: F401
-            import assets
+            sys.path[0:0] = [str(ROOT)]
+            from pointe import no_telemetry  # noqa: F401
+            from pointe import assets
             from kokoro_onnx import Kokoro as K
             model, voices_bin = assets.ensure_kokoro()  # verified against the pinned SHA-256; already on disk
             cls._k = K(str(model), str(voices_bin))

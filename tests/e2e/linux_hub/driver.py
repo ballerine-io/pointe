@@ -85,8 +85,8 @@ class Run:
                         GOOGLE_API_KEY="synthetic-e2e-not-a-key", POINTE_E2E_AGENT_TOKEN=AGENT_TOKEN)
 
     def start_hub(self) -> None:
-        listen = subprocess.run([self.python, "-I", "-c", "import sys; sys.path.insert(0, sys.argv[1]); import pair; "
-                                 "pair.setup('127.0.0.1', '127.0.0.1')", str(self.tree / "pointe")],
+        listen = subprocess.run([self.python, "-I", "-c", "import sys; sys.path.insert(0, sys.argv[1]); from pointe import pair; "
+                                 "pair.setup('127.0.0.1', '127.0.0.1')", str(self.tree)],
                                 env=self.hub_env(), capture_output=True, text=True, timeout=120)
         self.check(listen.returncode == 0, "the hub's TLS listener is set up on 127.0.0.1", listen.stderr[-1500:])
         log = (self.root / "hub.log").open("a")

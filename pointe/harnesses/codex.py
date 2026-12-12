@@ -377,7 +377,7 @@ class Codex(Harness):
         """The shared daemon's threads: open ones are those it has loaded (`thread/loaded/list`), recent ones the rest
         updated since `since` (`thread/list`, newest first). Sub-agent and ephemeral threads are left out. A thread
         inside a plain `codex` is not loaded here; joining it fails with Codex's own words."""
-        from discovery import Found, keywords
+        from pointe.discovery import Found, keywords
 
         try:
             await self.link.ensure()
@@ -433,7 +433,7 @@ class Codex(Harness):
         return self.attach_body(found)
 
     def watch(self, session, feed):
-        from sessions import follow_transcript
+        from pointe.sessions import follow_transcript
 
         async def run():
             self._let_go.pop(session.id, None)  # a call (or a night shift) is asked again what waits in the TUI now
@@ -648,7 +648,7 @@ class Codex(Harness):
             self._asking.discard(request_id)
 
     async def send(self, session, text: str) -> bool:
-        from sessions import voice_message
+        from pointe.sessions import voice_message
 
         message = [{"type": "text", "text": voice_message(text)}]
         try:

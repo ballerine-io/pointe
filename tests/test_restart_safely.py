@@ -7,9 +7,9 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path[0:0] = [str(ROOT / "pointe"), str(ROOT)]
-import setups  # noqa: E402
-import vendors  # noqa: E402
+sys.path[0:0] = [str(ROOT)]
+from pointe import setups  # noqa: E402
+from pointe import vendors  # noqa: E402
 
 
 def _bin(tmp_path, preflight_rc: int) -> tuple[Path, dict]:

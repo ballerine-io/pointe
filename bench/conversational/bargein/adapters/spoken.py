@@ -116,7 +116,7 @@ class SpokenRef(PtyArm):
                                            f"{self.ears.stream_seconds:.1f} stream seconds")]
 
     def versions(self):
-        import vendors
+        from pointe import vendors
 
         return {**super().versions(), "ears": f"soniox:{vendors.SONIOX_RT_MODEL}", "mouth": f"local:kokoro-82m:{MOUTH_VOICE}"}
 

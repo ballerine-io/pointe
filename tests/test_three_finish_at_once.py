@@ -15,10 +15,10 @@ import time
 from pathlib import Path
 from types import SimpleNamespace
 
-sys.path[0:0] = [str(Path(__file__).resolve().parents[1] / "pointe"), str(Path(__file__).resolve().parents[1])]
+sys.path[0:0] = [str(Path(__file__).resolve().parents[1])]
 sys.path.insert(0, str(Path(__file__).parent))
 
-import conversation as cv  # noqa: E402
+from pointe import conversation as cv  # noqa: E402
 from test_orchestrator import CC_FINISHED, add, d  # noqa: E402,F401  (d is the daemon fixture)
 
 LINE_SECS = 0.3  # how long each line plays

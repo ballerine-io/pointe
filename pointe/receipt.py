@@ -11,8 +11,8 @@ session name or a folder name (RV S8). Two nudges, here only: a goal's date has 
 
 from datetime import datetime
 
-import names
-import since
+from pointe import names
+from pointe import since
 
 HEAR_CAP = 600
 MORE = "More is on the screen."

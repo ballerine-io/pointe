@@ -17,9 +17,9 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path[0:0] = [str(ROOT / "pointe"), str(ROOT)]
-import phone  # noqa: E402
-import vendors  # noqa: E402
+sys.path[0:0] = [str(ROOT)]
+from pointe import phone  # noqa: E402
+from pointe import vendors  # noqa: E402
 from generated import same_as_generated  # noqa: E402
 
 KIT = ROOT / "apps" / "PointeKit" / "Sources"
@@ -168,7 +168,7 @@ def test_the_wire_format_and_the_keys_are_the_daemons():
     assert all(item == f"{vendor}-api-key" for vendor, item in vendors.LEGACY_ITEMS.items())
     client = (KIT / "PointeKit" / "DaemonClient.swift").read_text()
     assert "\"Cookie\"" not in client + daemon_link, "the app never sends the page key: a proof per request (local_proof.py)"
-    import local_proof
+    from pointe import local_proof
     proof = (KIT / "PointeKit" / "LocalProof.swift").read_text()
     assert re.search(r'static let header = "([^"]+)"', proof).group(1).lower() == local_proof.HEADER
 

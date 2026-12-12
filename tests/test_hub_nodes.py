@@ -13,14 +13,14 @@ from types import SimpleNamespace
 import pytest
 from starlette.websockets import WebSocketDisconnect
 
-sys.path[0:0] = [str(Path(__file__).resolve().parents[1] / "pointe"), str(Path(__file__).resolve().parents[1])]
-import harnesses  # noqa: E402
-import hub_nodes  # noqa: E402
-import nodelink  # noqa: E402
-from harnesses.remote import RemoteHarness  # noqa: E402
-from nodelink import HUB_FRAMES, decode, encode  # noqa: E402
-import sessions  # noqa: E402
-from sessions import Registry, Session  # noqa: E402
+sys.path[0:0] = [str(Path(__file__).resolve().parents[1])]
+from pointe import harnesses  # noqa: E402
+from pointe import hub_nodes  # noqa: E402
+from pointe import nodelink  # noqa: E402
+from pointe.harnesses.remote import RemoteHarness  # noqa: E402
+from pointe.nodelink import HUB_FRAMES, decode, encode  # noqa: E402
+from pointe import sessions  # noqa: E402
+from pointe.sessions import Registry, Session  # noqa: E402
 
 
 class Clock:
@@ -506,7 +506,7 @@ def test_a_frame_for_a_newer_gen_is_a_repoint(world):
 
 
 def test_the_follower_reads_the_mirror_and_reopens_after_a_repoint(world, monkeypatch):
-    import sessions
+    from pointe import sessions
 
     hub, host, registry, *_ = world
     monkeypatch.setattr(sessions, "REPOINT_EVERY_SECS", 0.05)

@@ -6,7 +6,7 @@ import json
 
 import pytest
 
-import agent_relay
+from pointe import agent_relay
 
 LONG = ("Done. I changed the retry loop and the tests pass.\n\n"
         "Run this on staging:\n```bash\ngit pull\nuv run --locked pytest -q tests/test_retry.py\nrm -rf build/\n```\n"

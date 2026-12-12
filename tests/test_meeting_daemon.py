@@ -9,7 +9,7 @@ from types import SimpleNamespace
 
 import pytest
 
-sys.path[0:0] = [str(Path(__file__).resolve().parents[1] / "pointe"), str(Path(__file__).resolve().parents[1])]
+sys.path[0:0] = [str(Path(__file__).resolve().parents[1])]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from test_orchestrator import Params, add, client_for, d, fake_conn, with_permission  # noqa: E402,F401  (d is a fixture)
 
@@ -304,7 +304,7 @@ def test_a_spoken_start_that_names_sessions_links_only_those(d, monkeypatch):
 
 
 def test_the_phone_key_reaches_the_meeting_routes():
-    from guards import _PHONE_PATHS
+    from pointe.guards import _PHONE_PATHS
 
     assert {"/voice/meeting", "/voice/notes", "/voice/meeting/transcript", "/voice/prefs", "/voice/attention"} <= _PHONE_PATHS
 
@@ -331,7 +331,7 @@ def test_a_stream_that_reconnects_before_anyone_spoke_leaves_no_note(d):
     """From a live run (tests/e2e/page_meeting_qa.py): a meeting started right after another was discarded; its stream
     dropped and came back inside two seconds, and the new meeting opened with "The meeting's audio stream reconnected, so
     speakers are labelled afresh. Say “Pointe, that's me” to be the owner again." Nobody had been labelled yet."""
-    import meeting as meetings
+    from pointe import meeting as meetings
 
     d.NOTES.clear()
     d.state.meeting = m = meetings.Meeting(mode="listening", vendors={})

@@ -6,7 +6,7 @@ from types import SimpleNamespace
 from typing import TYPE_CHECKING, Any, Awaitable, Callable, Coroutine
 
 if TYPE_CHECKING:
-    from sessions import Feed, Session
+    from pointe.sessions import Feed, Session
 
 # Set by the daemon at start, so adapters can use its flows without importing it:
 #   hold_permission(session, tool_name, tool_input, gone, deadline, run_in=folder) -> "allow" | "deny" | None (None: the

@@ -146,8 +146,8 @@ def test_pointe_setup_asks_the_opener_whether_this_mac_has_a_browser_for_the_pag
     in: setup now asks voice-open itself."""
     import sys
 
-    sys.path.insert(0, str(ROOT / "pointe"))
-    import terminal_setup
+    sys.path.insert(0, str(ROOT))
+    from pointe import terminal_setup
 
     env, bin_, _ = _machine(tmp_path, "Darwin", default, chrome)
     for name, value in env.items():

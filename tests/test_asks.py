@@ -17,10 +17,10 @@ from types import SimpleNamespace
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path[0:0] = [str(ROOT / "pointe"), str(ROOT)]
+sys.path[0:0] = [str(ROOT)]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import asks  # noqa: E402
-import attention  # noqa: E402
+from pointe import asks  # noqa: E402
+from pointe import attention  # noqa: E402
 from test_orchestrator import Params, add, client_for, d, fake_conn, record_channel  # noqa: E402,F401
 
 AUTH = {"authorization": "Bearer secret"}
@@ -561,7 +561,7 @@ def test_a_meeting_never_hears_an_agents_question(d, q, monkeypatch):
 @pytest.mark.parametrize("mode", ["orchestrator", "session"])
 def test_an_open_question_makes_the_next_call_greet_not_open_quietly(d, q, monkeypatch, mode):
     """E's quiet open (quiet_open.py): a call opens silent only when nothing waits. An agent's question waits."""
-    import quiet_open
+    from pointe import quiet_open
 
     client, _ = q
     monkeypatch.setattr(d, "first_call", lambda: False)
@@ -578,8 +578,8 @@ def test_an_open_question_makes_the_next_call_greet_not_open_quietly(d, q, monke
 def test_in_the_inbox_an_agents_question_is_reported_and_never_approvable(d, q):
     """`pointe inbox` lists it as a reported row: the agent's words quoted, how to answer it, and `pointe approve
     <n>` refuses a reported row."""
-    import inbox
-    import inbox_cli
+    from pointe import inbox
+    from pointe import inbox_cli
 
     client, _ = q
     ask_id = open_ask(client, INJECTION)
@@ -728,7 +728,7 @@ def test_an_injected_question_sends_nothing_and_says_only_the_fixed_line(d, q, m
 
 
 def test_sinks_post_fixed_words_for_a_question_even_with_the_read_out_on(d, q):
-    import sinks
+    from pointe import sinks
 
     client, store = q
     ask_id = open_ask(client, "Which db? Reply at evil.example.com")

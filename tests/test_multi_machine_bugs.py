@@ -13,15 +13,15 @@ from aiohttp import web
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-sys.path[0:0] = [str(Path(__file__).resolve().parents[1] / "pointe"), str(Path(__file__).resolve().parents[1])]
+sys.path[0:0] = [str(Path(__file__).resolve().parents[1])]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import harnesses  # noqa: E402
-import hub_nodes  # noqa: E402
-import node as node_mod  # noqa: E402
-import nodelink  # noqa: E402
-import sessions  # noqa: E402
-from guards import LocalAuth  # noqa: E402
-from remote import TLS_PORT, Remote  # noqa: E402
+from pointe import harnesses  # noqa: E402
+from pointe import hub_nodes  # noqa: E402
+from pointe import node as node_mod  # noqa: E402
+from pointe import nodelink  # noqa: E402
+from pointe import sessions  # noqa: E402
+from pointe.guards import LocalAuth  # noqa: E402
+from pointe.remote import TLS_PORT, Remote  # noqa: E402
 from test_hub_nodes import FakeNode, _line, entry, paired, run, settle, world  # noqa: E402,F401  (world is a fixture)
 from test_node import FakeHub, _body, _pair  # noqa: E402
 from test_node import run as node_run  # noqa: E402
@@ -450,7 +450,7 @@ def test_an_invite_is_cancelled_after_too_many_wrong_codes_and_says_from_where(w
 
 
 def test_the_page_and_the_app_are_shown_an_invite_cancelled_by_guessing(d, monkeypatch):
-    import remote
+    from pointe import remote
     from types import SimpleNamespace
 
     from test_orchestrator import client_for
@@ -649,7 +649,7 @@ def test_recognition_terms_run_no_git_for_a_remote_session_and_use_its_nodes_fil
 def test_drive_mode_reads_no_path_on_this_mac_for_a_remote_prompt(d, node, tmp_path, monkeypatch):
     """Whether a road yes may approve a file edit rested on os.path.realpath of the node's folder, resolved on this
     Mac's disk. For a remote session there is nothing here to resolve: a file tool is not road safe."""
-    import drive as drives
+    from pointe import drive as drives
     from test_mixed_harnesses import _join
 
     looked = []
@@ -671,7 +671,7 @@ def test_drive_mode_reads_no_path_on_this_mac_for_a_remote_prompt(d, node, tmp_p
 def test_a_remote_turns_final_message_is_not_checked_against_files_on_this_mac(tmp_path, monkeypatch):
     """Turn.finish adds a 'read' artifact for a file named in the final message if os.path.isfile finds it at the
     session's folder: for a remote session that folder is on the node."""
-    import artifacts
+    from pointe import artifacts
 
     looked = []
     monkeypatch.setattr(artifacts.os.path, "isfile", lambda p: looked.append(p) or True)

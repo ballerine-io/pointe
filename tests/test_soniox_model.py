@@ -11,11 +11,11 @@ import pytest
 import websockets.asyncio.client
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path[0:0] = [str(ROOT / "pointe"), str(ROOT)]
+sys.path[0:0] = [str(ROOT)]
 
-import daemon  # noqa: E402  (imported at collection, under conftest's state dir)
-import meeting  # noqa: E402
-import vendors  # noqa: E402
+from pointe import daemon  # noqa: E402  (imported at collection, under conftest's state dir)
+from pointe import meeting  # noqa: E402
+from pointe import vendors  # noqa: E402
 
 
 class Socket:

@@ -34,12 +34,12 @@ import urllib.request
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
-sys.path[0:0] = [str(Path(__file__).resolve().parents[2] / "pointe"), str(Path(__file__).resolve().parents[2])]
+sys.path[0:0] = [str(Path(__file__).resolve().parents[2])]
 from rig import DAEMON, ROOT, STATE, fresh_state, log_lines, stop_daemon  # noqa: E402
 from hook_session import JoinedSession  # noqa: E402
 from scenarios import TEST_MODEL, check, daemon_status, results  # noqa: E402
 import harness_matrix as hm  # noqa: E402
-import presence  # noqa: E402
+from pointe import presence  # noqa: E402
 
 OUTSIDE = Path(STATE) / "outside"  # files outside the agent's project: OpenCode asks before it reads one
 
@@ -74,7 +74,7 @@ def heartbeat() -> None:
 
 
 def presence_ping() -> float:
-    import presence
+    from pointe import presence
     return presence.PING_SECS
 
 
@@ -98,7 +98,7 @@ def held(h: str) -> dict | None:
 
 
 def items() -> list[dict]:
-    import attention
+    from pointe import attention
     events = attention.read(STATE)
     out: dict[str, dict] = {}
     for e in events:
@@ -227,7 +227,7 @@ class OpenCode(Agent):
         print("opencode join", await asyncio.to_thread(hm.join, "oc", "--session", self.id), flush=True)
 
     async def _service(self, method: str, path: str, body: dict | None = None):
-        from harnesses.opencode import Service
+        from pointe.harnesses.opencode import Service
         service = Service()
         try:
             return await service.call(method, path, body)

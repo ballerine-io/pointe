@@ -14,10 +14,10 @@ import numpy as np
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path[0:0] = [str(ROOT / "pointe"), str(ROOT)]
+sys.path[0:0] = [str(ROOT)]
 
-import quick  # noqa: E402
-import timestretch  # noqa: E402
+from pointe import quick  # noqa: E402
+from pointe import timestretch  # noqa: E402
 from test_orchestrator import client_for, d  # noqa: E402,F401  (d is a fixture)
 
 RATE = 24000
@@ -152,7 +152,7 @@ def test_the_call_makes_the_speed_right_after_the_mouth_and_asks_no_vendor_for_i
 
 
 def test_every_voice_has_a_speed():
-    import voice_matrix
+    from pointe import voice_matrix
     for m in voice_matrix.MOUTHS:
         row = next(f for f in voice_matrix.features(m.id, {m.vendor}) if f["id"] == "speed")
         assert row["state"] == "ok" and row["note"] == voice_matrix.SPEED_NOTE, m.id

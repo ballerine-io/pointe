@@ -14,7 +14,7 @@ import sys
 import time
 from pathlib import Path
 
-sys.path[0:0] = [str(Path(__file__).resolve().parents[1] / "pointe"), str(Path(__file__).resolve().parents[1])]
+sys.path[0:0] = [str(Path(__file__).resolve().parents[1])]
 sys.path.insert(0, str(Path(__file__).parent))
 
 from test_orchestrator import Params, add, d, open_gates, record_channel, record_dispatch, verdicts, with_permission  # noqa: E402,F401,E501
@@ -69,7 +69,7 @@ def test_the_same_request_for_another_session_after_the_first_reported_takes_not
     """E2E on 0.11.1 with the owner's live agents: "Ask luke to reply with one word: ready." went to luke, luke replied
     "ready" and it was said; "Ask mika to reply with one word: ready." then told luke "Drop my last request ...", and
     "What did luke say?" answered with luke's reply to that drop line. A request that already finished is not re-aimed."""
-    import sessions
+    from pointe import sessions
 
     billing, lantern, sent, posts = _misrouted(d, monkeypatch)
     sessions._turn_ended(billing)  # billing finished the request and reported it

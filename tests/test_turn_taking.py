@@ -14,12 +14,12 @@ from pathlib import Path
 
 import pytest
 
-sys.path[0:0] = [str(Path(__file__).resolve().parents[1] / "pointe"), str(Path(__file__).resolve().parents[1])]
+sys.path[0:0] = [str(Path(__file__).resolve().parents[1])]
 sys.path.insert(0, str(Path(__file__).parent))
 
 import page_rig  # noqa: E402
-import turns  # noqa: E402
-from guards import unfinished  # noqa: E402
+from pointe import turns  # noqa: E402
+from pointe.guards import unfinished  # noqa: E402
 from test_orchestrator import client_for, d  # noqa: E402,F401  (d is the daemon fixture)
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -242,7 +242,7 @@ def test_the_hold_silence_release_is_between_eight_and_ten_seconds():
 
 
 def test_hold_is_a_mode_that_narrows_conversation():
-    import modes
+    from pointe import modes
 
     assert modes.HOLD in modes.ALL and modes.narrows(modes.HOLD)
     assert modes.HOLD.speech == "never" and modes.HOLD.holds_news and modes.HOLD.approvals == "tap"
@@ -396,7 +396,7 @@ def test_the_setting_round_trips_through_the_daemon_and_defaults_to_normal(d, mo
     assert c.get("/voice/prefs").json()["turns.patience"] == "patient" and d._patience() == "patient"
     assert c.post("/voice/prefs", json={"turns.patience": "sometimes"}).status_code == 400
     assert c.get("/voice/prefs").json()["turns.patience"] == "patient"
-    import prefs as prefs_mod
+    from pointe import prefs as prefs_mod
     again = prefs_mod.Prefs(d.PREFS.path)  # persisted: a restart keeps it
     assert again.get("turns.patience") == "patient"
 
@@ -432,7 +432,7 @@ def test_the_app_offers_the_same_setting_with_the_same_words():
 
 
 def test_the_levels_in_code_are_the_three_the_clients_offer():
-    import prefs as prefs_mod
+    from pointe import prefs as prefs_mod
 
     assert tuple(turns.LEVELS) == prefs_mod.SCHEMA["turns.patience"][1] == tuple(LEVEL_LABELS)
 

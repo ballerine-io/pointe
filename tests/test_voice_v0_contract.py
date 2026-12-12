@@ -14,7 +14,7 @@ from pathlib import Path
 from fastapi import FastAPI, Request
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path[0:0] = [str(ROOT / "tools"), str(ROOT / "pointe")]
+sys.path[0:0] = [str(ROOT / "tools"), str(ROOT)]
 import voice_v0  # noqa: E402
 
 

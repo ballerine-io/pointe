@@ -21,8 +21,8 @@ from pathlib import Path
 
 import numpy as np
 
-sys.path[0:0] = [str(Path(__file__).resolve().parents[1] / "pointe"), str(Path(__file__).resolve().parents[1])]
-import speaker  # noqa: E402
+sys.path[0:0] = [str(Path(__file__).resolve().parents[1])]
+from pointe import speaker  # noqa: E402
 
 VOICES = ["Albert", "Daniel", "Eddy (English (US))", "Flo (English (US))", "Fred", "Grandma (English (US))",
           "Grandpa (English (US))", "Karen", "Kathy", "Moira", "Ralph", "Reed (English (US))", "Rishi",

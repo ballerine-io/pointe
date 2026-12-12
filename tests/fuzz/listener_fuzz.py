@@ -518,8 +518,8 @@ class Daemon:
             (self.bin / tool).chmod(0o755)
         (self.state / "token").write_text(self.token)
         (self.state / "first-hello").write_text("")
-        made = subprocess.run([sys.executable, "-I", "-c", "import sys; sys.path.insert(0, sys.argv[1]); import pair; "
-                               "pair.setup('127.0.0.1', '127.0.0.1')", str(ROOT / "pointe")],
+        made = subprocess.run([sys.executable, "-I", "-c", "import sys; sys.path.insert(0, sys.argv[1]); from pointe import pair; "
+                               "pair.setup('127.0.0.1', '127.0.0.1')", str(ROOT)],
                               env=self.env(), capture_output=True, text=True, timeout=60)
         assert made.returncode == 0, made.stderr[-2000:]
         self.proc = subprocess.Popen([sys.executable, "-I", str(HERE / "fuzz_rig.py"), str(self.port)], env=self.env(),

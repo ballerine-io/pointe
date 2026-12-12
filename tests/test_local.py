@@ -9,10 +9,10 @@ import pytest
 
 import conftest
 
-sys.path[0:0] = [str(Path(__file__).resolve().parents[1] / "pointe"), str(Path(__file__).resolve().parents[1])]
+sys.path[0:0] = [str(Path(__file__).resolve().parents[1])]
 
-import local  # noqa: E402
-import vendors  # noqa: E402
+from pointe import local  # noqa: E402
+from pointe import vendors  # noqa: E402
 
 
 @pytest.fixture
@@ -121,7 +121,7 @@ def test_status_when_on_reports_the_server(state, monkeypatch):
 
 @pytest.mark.parametrize("system", ["darwin", "linux"])
 def test_preflight_with_no_key_offers_the_local_mode_on_a_mac_only(state, monkeypatch, capsys, system):
-    import doctor
+    from pointe import doctor
 
     monkeypatch.setattr(vendors, "key", lambda vendor: None)
     monkeypatch.setattr(doctor.sys, "platform", system)
@@ -130,7 +130,7 @@ def test_preflight_with_no_key_offers_the_local_mode_on_a_mac_only(state, monkey
 
 
 def test_preflight_in_local_mode_fails_in_words_when_the_server_is_down(state, monkeypatch, capsys):
-    import doctor
+    from pointe import doctor
 
     local.write_config()
     monkeypatch.setattr(local, "answering", lambda *a: False)
@@ -139,7 +139,7 @@ def test_preflight_in_local_mode_fails_in_words_when_the_server_is_down(state, m
 
 
 def test_preflight_in_local_mode_passes_with_zero_keys(state, monkeypatch):
-    import doctor
+    from pointe import doctor
 
     local.write_config()
     monkeypatch.setattr(subprocess, "run", no_keychain)
@@ -160,7 +160,7 @@ def test_the_daemon_restarts_the_server_on_the_port_pointe_local_chose(state, mo
 
 
 def test_doctor_in_local_mode_reports_the_measured_local_setup_not_a_key_to_buy(state, monkeypatch, capsys):
-    import doctor
+    from pointe import doctor
 
     local.write_config()
     monkeypatch.setattr(local, "answering", lambda *a: True)
@@ -279,7 +279,7 @@ def _voice_install(monkeypatch, warm):
     monkeypatch.setattr(local, "voice_refused", lambda: None)
     monkeypatch.setattr(local, "cached_bytes", lambda repo: 1)
     monkeypatch.setattr(local, "write_voice_config", lambda: None)
-    monkeypatch.setitem(sys.modules, "kokoro_mlx", types.SimpleNamespace(warm=warm))
+    monkeypatch.setitem(sys.modules, "pointe.kokoro_mlx", types.SimpleNamespace(warm=warm)); monkeypatch.setattr("pointe.kokoro_mlx", sys.modules["pointe.kokoro_mlx"], raising=False)
     monkeypatch.setitem(sys.modules, "huggingface_hub", types.SimpleNamespace(snapshot_download=lambda r, **k: None))
 
 
@@ -335,7 +335,7 @@ def test_the_summary_for_the_page_and_the_phone_names_the_mode_and_whether_its_m
 def test_status_carries_the_local_summary_without_reading_the_disk_on_every_poll(tmp_path, monkeypatch):
     (tmp_path / "token").write_text("secret")
     monkeypatch.setenv("CLAUDE_VOICE_STATE", str(tmp_path))
-    import daemon
+    from pointe import daemon
     from fastapi.testclient import TestClient
 
     calls = []
@@ -349,7 +349,7 @@ def test_status_carries_the_local_summary_without_reading_the_disk_on_every_poll
 
 def _pinned_cache(tmp_path, monkeypatch, repo=local.TEXT_MODEL):
     """A Hugging Face cache as `assets.snapshot` leaves it on a fresh Mac: the pinned commit's folder and no refs/main."""
-    import assets
+    from pointe import assets
 
     monkeypatch.setenv("HF_HUB_CACHE", str(tmp_path / "hub"))
     snapshot = tmp_path / "hub" / f"models--{repo.replace('/', '--')}" / "snapshots" / assets.revision(repo)
@@ -479,7 +479,7 @@ def test_start_accepts_its_own_server_already_running(impostor, state):
 
 
 def test_preflight_refuses_local_mode_when_a_stranger_answers_on_the_port(impostor, state, capsys):
-    import doctor
+    from pointe import doctor
 
     local.write_config()
     assert doctor.preflight() == 1
@@ -531,8 +531,8 @@ def test_a_server_the_user_points_local_url_at_is_theirs_and_not_rechecked(state
 def test_status_answers_when_no_setup_can_be_resolved(tmp_path, monkeypatch):
     """With no key at all (a fresh Mac, CI), vendors.resolve raises SystemExit for the daemon's start. Inside a request it
     ended the server's event loop and /voice/status never answered: the status says the keys are missing instead."""
-    import daemon
-    import vendors
+    from pointe import daemon
+    from pointe import vendors
 
     def no_setup():
         raise vendors.MissingKey("CLAUDE_VOICE_READER: no key found")

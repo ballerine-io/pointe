@@ -15,12 +15,12 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path[0:0] = [str(ROOT / "pointe"), str(ROOT)]
+sys.path[0:0] = [str(ROOT)]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import daemon  # noqa: E402  (at import: it reads the state dir conftest set, never a test's own)
-import doctor  # noqa: E402
-import setups  # noqa: E402
-import vendors  # noqa: E402
+from pointe import daemon  # noqa: E402  (at import: it reads the state dir conftest set, never a test's own)
+from pointe import doctor  # noqa: E402
+from pointe import setups  # noqa: E402
+from pointe import vendors  # noqa: E402
 
 ENVS = {vendor: env for vendor, (env, _) in vendors.KEYS.items()}
 SWIFT = (ROOT / "apps" / "PointeKit" / "Sources" / "PointeMacKit" / "KeyPlan.swift").read_text()
@@ -344,7 +344,7 @@ def test_the_doctor_the_page_the_mac_app_and_the_help_say_it_too():
 
 
 def test_why_its_own_keys_names_every_vendor_that_runs_a_setup_alone():
-    import setups
+    from pointe import setups
     alone = {s.keys[0] for s in setups.SETUPS if len(s.keys) == 1 and not s.local}
     assert alone == {"gemini", "openai"}
     assert all(setups.NAMES[v] in vendors.WHY_KEYS for v in alone), vendors.WHY_KEYS
@@ -390,7 +390,7 @@ def test_key_check_says_works_refused_or_unreachable_and_never_shows_the_key(key
     import urllib.error
     import urllib.request
 
-    import keys as keys_cli
+    from pointe import keys as keys_cli
 
     keys("soniox", "gemini")
     asked = []
@@ -422,7 +422,7 @@ def test_key_check_says_works_refused_or_unreachable_and_never_shows_the_key(key
 @pytest.fixture
 def key_cli(keys, monkeypatch, on_a_mac):
     """`pointe key` with the Mac window, the browser, the Keychain and the daemon replaced by records."""
-    import keys as keys_cli
+    from pointe import keys as keys_cli
 
     seen = {"opened": [], "asked": [], "checked": [], "saved": [], "restarted": 0}
     answers, verdicts = [], []
@@ -486,7 +486,7 @@ def test_pointe_key_saves_a_key_it_could_not_check_and_says_so(key_cli, capsys):
 
 
 def test_check_tries_a_key_before_it_is_saved_and_leaves_the_environment_as_it_was(keys, monkeypatch):
-    import keys as keys_cli
+    from pointe import keys as keys_cli
 
     seen = []
 
@@ -525,7 +525,7 @@ def test_the_key_check_never_follows_a_redirect_with_the_key(keys, monkeypatch):
     import threading
     from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-    import keys as keys_cli
+    from pointe import keys as keys_cli
 
     seen = []
 
@@ -564,7 +564,7 @@ def test_the_key_check_never_follows_a_redirect_with_the_key(keys, monkeypatch):
 def test_what_you_need_names_soniox_with_an_openai_brain():
     """The Soniox and OpenAI setup runs on two keys of its own, with no Anthropic key, and "What do I need?" left it out:
     a person with those two keys read that they lacked one."""
-    import setups
+    from pointe import setups
 
     assert set(setups.BY_ID["soniox-openai"].keys) == {"soniox", "openai"}
     assert "Soniox + OpenAI API keys" in vendors.WHAT_YOU_NEED

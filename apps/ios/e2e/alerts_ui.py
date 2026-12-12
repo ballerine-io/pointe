@@ -88,7 +88,7 @@ def main() -> None:
     shutil.rmtree(SHOTS, ignore_errors=True)
     SHOTS.mkdir(parents=True)
     fresh_state()
-    import pair
+    from pointe import pair
 
     pair.STATE = STATE
     pair.setup(os.environ.get("IOS_E2E_HOST", "pointe.localtest.me"), "127.0.0.1")

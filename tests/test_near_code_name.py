@@ -11,9 +11,9 @@ uv run pytest -q tests/test_near_code_name.py
 import sys
 from pathlib import Path
 
-sys.path[0:0] = [str(Path(__file__).resolve().parents[1] / "pointe"), str(Path(__file__).resolve().parents[1])]
+sys.path[0:0] = [str(Path(__file__).resolve().parents[1])]
 
-import relay  # noqa: E402
+from pointe import relay  # noqa: E402
 
 CODE = {"dedupe_rows", "load_batches", "run_import"}
 

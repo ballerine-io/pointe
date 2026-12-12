@@ -13,9 +13,9 @@ from pathlib import Path
 
 import pytest
 
-sys.path[0:0] = [str(Path(__file__).resolve().parents[1] / "pointe"), str(Path(__file__).resolve().parents[1])]
+sys.path[0:0] = [str(Path(__file__).resolve().parents[1])]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import tones  # noqa: E402
+from pointe import tones  # noqa: E402
 from aiohttp import web  # noqa: E402
 from page_rig import CHROME, ROOT, Browser, StubMac, fixture, page_csp, page_html, until  # noqa: E402
 

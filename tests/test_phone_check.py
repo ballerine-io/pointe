@@ -12,8 +12,8 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path[0:0] = [str(ROOT / "pointe"), str(ROOT)]
-import phone_check  # noqa: E402
+sys.path[0:0] = [str(ROOT)]
+from pointe import phone_check  # noqa: E402
 from ports import free_port  # noqa: E402
 
 NAME = "pointe.example.internal"
@@ -29,7 +29,7 @@ def on_a_mac(monkeypatch):
 @pytest.fixture
 def state(tmp_path, monkeypatch):
     """A state dir with a certificate made by `pointe pair host`, listening on loopback."""
-    import pair
+    from pointe import pair
 
     monkeypatch.setattr(pair, "STATE", tmp_path)
     pair.setup(NAME, "127.0.0.1")
@@ -86,7 +86,7 @@ def listener(state):
 
 @pytest.fixture
 def other_cert(tmp_path_factory, monkeypatch):
-    import pair
+    from pointe import pair
 
     elsewhere = tmp_path_factory.mktemp("other")
     monkeypatch.setattr(pair, "STATE", elsewhere)
@@ -113,20 +113,20 @@ def test_the_route_is_read_from_the_address_as_pointe_pair_writes_it(host, kind)
 # ---------- one handshake ----------
 
 def test_the_probe_knows_this_macs_listener_by_its_certificate(state, listener):
-    import pair
+    from pointe import pair
     port = listener().port
     assert phone_check.probe("127.0.0.1", port, pair.fingerprint()) == "ok"
 
 
 def test_the_probe_tells_another_certificate_from_this_macs(state, listener, other_cert):
-    import pair
+    from pointe import pair
     pair.STATE = state
     port = listener(other=other_cert).port
     assert phone_check.probe("127.0.0.1", port, pair.fingerprint()) == "other_certificate"
 
 
 def test_the_probe_tells_nothing_listening_from_no_answer_from_no_name(state, listener, monkeypatch):
-    import pair
+    from pointe import pair
     fp = pair.fingerprint()
     assert phone_check.probe("127.0.0.1", free_port(), fp) == "refused"
     stall = listener(silent=True).port
@@ -139,7 +139,7 @@ def test_the_probe_tells_nothing_listening_from_no_answer_from_no_name(state, li
 def test_the_probe_checks_the_name_as_the_phone_does(state, listener, monkeypatch):
     """The iPhone app pins the fingerprint and then checks that the certificate names the host it dialled: a route the
     certificate does not name fails on the phone, so it fails here too, not "ok"."""
-    import pair
+    from pointe import pair
     port, fp = listener().port, pair.fingerprint()  # the certificate names NAME only
     resolves(monkeypatch, {NAME: ["127.0.0.1"], "other.example.internal": ["127.0.0.1"]})
     assert phone_check.probe(NAME, port, fp, name=NAME) == "ok"
@@ -224,7 +224,7 @@ def test_tailscale_and_wifi_say_their_own_hint(state, monkeypatch):
     scripted(monkeypatch, {"100.101.102.103": "ok", "studio.tail1234.ts.net": "no_answer"})
     found = phone_check.check(state, 7443)
     assert found["ok"] is False and found["kind"] == "tailscale" and found["fix"] == "Is Tailscale connected on both?"
-    import pair
+    from pointe import pair
     (state / "remote.json").write_text(json.dumps({"host": "192.168.1.20", "listen": ["192.168.1.20"]}))
     seen = scripted(monkeypatch, {"192.168.1.20": "ok"})
     assert phone_check.check(state, 7443, wifi="192.168.1.20")["state"] == "needs_pairing", "the certificate names NAME only"
@@ -281,7 +281,7 @@ def test_nothing_set_up_is_none(tmp_path):
 # ---------- pointe doctor ----------
 
 def test_doctor_prints_the_paired_route_and_the_fix(state, monkeypatch):
-    import doctor
+    from pointe import doctor
 
     monkeypatch.setattr(doctor, "state_dir", lambda: state)
     scripted(monkeypatch, {"127.0.0.1": "ok", NAME: "no_answer"})
@@ -300,9 +300,9 @@ def test_doctor_prints_the_paired_route_and_the_fix(state, monkeypatch):
 
 def test_doctor_on_linux_says_this_computer_and_no_mac_or_colima(state, monkeypatch):
     """On Linux the doctor said "This Mac can't look up …" and "run `colima start`": no Mac, no Colima there."""
-    import doctor
+    from pointe import doctor
 
-    import pair
+    from pointe import pair
 
     monkeypatch.setattr(phone_check, "ON_MAC", False, raising=False)
     monkeypatch.setattr(pair, "_bridged_connector", lambda: None)
@@ -319,7 +319,7 @@ def test_doctor_on_linux_says_this_computer_and_no_mac_or_colima(state, monkeypa
 
 
 def test_doctor_on_a_mac_keeps_the_colima_hint(state, monkeypatch):
-    import doctor
+    from pointe import doctor
 
     monkeypatch.setattr(doctor, "state_dir", lambda: state)
     scripted(monkeypatch, {"127.0.0.1": "ok", NAME: "no_name"})
@@ -332,8 +332,8 @@ def test_doctor_on_a_mac_keeps_the_colima_hint(state, monkeypatch):
 def test_doctor_on_linux_says_to_listen_on_the_bridge_when_a_twingate_connector_sits_on_it(state, monkeypatch):
     """Found live: the console's own `docker run` puts the connector on Docker's bridge, it reaches the box at
     172.17.0.1, and `ss` showed only 127.0.0.1:7443 listening."""
-    import doctor
-    import pair
+    from pointe import doctor
+    from pointe import pair
 
     monkeypatch.setattr(phone_check, "ON_MAC", False)
     monkeypatch.setattr(doctor, "state_dir", lambda: state)
@@ -346,8 +346,8 @@ def test_doctor_on_linux_says_to_listen_on_the_bridge_when_a_twingate_connector_
 
 
 def test_doctor_says_nothing_of_the_bridge_without_a_bridged_connector_on_linux(state, monkeypatch):
-    import doctor
-    import pair
+    from pointe import doctor
+    from pointe import pair
 
     monkeypatch.setattr(doctor, "state_dir", lambda: state)
     monkeypatch.setattr(pair, "_docker_bridge", lambda: "172.17.0.1")
@@ -365,7 +365,7 @@ def test_doctor_says_nothing_of_the_bridge_without_a_bridged_connector_on_linux(
 
 
 def test_doctor_with_no_phone_route_says_how_to_set_one_up(tmp_path, monkeypatch):
-    import doctor
+    from pointe import doctor
 
     monkeypatch.setattr(doctor, "state_dir", lambda: tmp_path)
     out = "\n".join(doctor.phone_lines())
@@ -373,7 +373,7 @@ def test_doctor_with_no_phone_route_says_how_to_set_one_up(tmp_path, monkeypatch
 
 
 def test_doctor_shows_the_phone_section_in_its_details(state, monkeypatch, capsys):
-    import doctor
+    from pointe import doctor
 
     monkeypatch.setattr(doctor, "state_dir", lambda: state)
     monkeypatch.setattr(doctor, "phone_lines", lambda: ["Phone:", "  route    sentinel.example.internal (x)"])
@@ -523,7 +523,7 @@ def test_without_colima_or_an_answer_from_homebrew_it_says_nothing(monkeypatch, 
 
 
 def test_doctor_shows_the_colima_line_under_the_route(state, monkeypatch, tmp_path):
-    import doctor
+    from pointe import doctor
 
     (state / "twingate-connector.name").write_text("twingate-clever-cobra\n")
     monkeypatch.setattr(doctor, "state_dir", lambda: state)

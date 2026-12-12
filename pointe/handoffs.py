@@ -39,8 +39,8 @@ from typing import Callable
 
 from loguru import logger
 
-import names
-from names import NAME_CHARS, looks_like_a_name, made_name, quote, shown_name, started  # noqa: F401  (tell's names)
+from pointe import names
+from pointe.names import NAME_CHARS, looks_like_a_name, made_name, quote, shown_name, started  # noqa: F401  (tell's names)
 
 FILE = "handoffs.json"
 KEY_FILE = "handoffs.key"
@@ -156,7 +156,7 @@ class Source:
 
 def source_of(session) -> Source:
     """A sessions.Session as tell reads it."""
-    import harnesses
+    from pointe import harnesses
 
     return Source(id=session.id, name=session.name, folder=session.cwd or "", named_by=session.named_by,
                   harness=harnesses.of(session).name,

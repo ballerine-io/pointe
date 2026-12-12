@@ -15,13 +15,13 @@ from pathlib import Path
 
 import pytest
 
-sys.path[0:0] = [str(Path(__file__).resolve().parents[1] / "pointe"), str(Path(__file__).resolve().parents[1])]
+sys.path[0:0] = [str(Path(__file__).resolve().parents[1])]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from test_orchestrator import client_for, d, fake_conn  # noqa: E402,F401
 from test_speaker import FakeEmbedder, enrol  # noqa: E402
 
-import speaker  # noqa: E402
-import voice_invite  # noqa: E402
+from pointe import speaker  # noqa: E402
+from pointe import voice_invite  # noqa: E402
 
 CALL1, CALL2, CALL3 = 1000.0, 2000.0, 3000.0
 
@@ -187,7 +187,7 @@ def test_the_route_refuses_bad_words(d, inv):
 
 
 def test_the_phone_key_reaches_the_route():
-    import guards
+    from pointe import guards
 
     assert "/voice/voice-invite" in guards._PHONE_PATHS
 

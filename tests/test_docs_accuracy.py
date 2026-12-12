@@ -5,12 +5,12 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path[0:0] = [str(ROOT / "pointe"), str(ROOT)]
+sys.path[0:0] = [str(ROOT)]
 
 
 def test_pointe_pair_help_says_a_cloudflare_tunnel_is_for_the_phones_browser_only():
     """The app pins this Mac's own certificate (PinnedDelegate), and a Cloudflare Tunnel shows Cloudflare's instead."""
-    import pair
+    from pointe import pair
 
     line = next(l for l in pair.__doc__.splitlines() if "Cloudflare" in l)
     assert "browser" in line, line
@@ -59,7 +59,7 @@ def _flat(path: str) -> str:
 def test_the_docs_say_invited_people_may_answer_prompts_after_the_owner_first_time():
     """Since 0.10.2 a person who may send can answer a shared session's prompt (guests.Host.offer); docs said they
     could not. The owner-first time the limits page states is the code's default."""
-    import guests
+    from pointe import guests
 
     assert guests.DEFAULTS["approve"] != "off"
     secs = f"{guests.OWNER_FIRST_SECS:g} seconds"
@@ -71,7 +71,7 @@ def test_the_docs_say_invited_people_may_answer_prompts_after_the_owner_first_ti
 
 def test_the_docs_say_a_request_with_no_short_form_is_read_word_for_word():
     """guards.spoken_request falls back to verbatim_request: only a credential-like request goes to a tap."""
-    import guards
+    from pointe import guards
 
     command = {"command": "python3 -c 'print(1)'"}
     assert guards.readable_request("Bash", command) is None and guards.verbatim_request("Bash", command)
@@ -83,7 +83,7 @@ def test_the_docs_say_a_request_with_no_short_form_is_read_word_for_word():
 
 
 def test_the_mac_app_design_names_the_call_protocol_the_daemon_speaks():
-    import phone
+    from pointe import phone
 
     text = (ROOT / "docs" / "design" / "macos-app.md").read_text()
     current = text[:text.index("## Verification")]  # the dated record below says what was true that day
@@ -101,7 +101,7 @@ def test_the_multi_machine_design_does_not_call_the_built_hub_unbuilt():
 
 def test_the_people_guides_say_a_person_who_may_send_can_answer_prompts_and_start_sessions():
     """guests.Host.offer puts a prompt to people after the owner-first time, and `start` is on by default."""
-    import guests
+    from pointe import guests
 
     assert guests.DEFAULTS["start"] == "on"
     stale = ("No approval by an invited person yet", "and no approvals.", "the prompt is the owner's",
@@ -149,7 +149,7 @@ def test_security_says_pair_rotate_removes_the_invited_people():
     """pair.rotate and pair.off call _sign_everyone_out, which empties people.json's people."""
     import inspect
 
-    import pair
+    from pointe import pair
 
     assert "_sign_everyone_out()" in inspect.getsource(pair.rotate)
     text = _flat("SECURITY.md")
@@ -178,7 +178,7 @@ def test_the_mac_app_guide_names_every_call_menu_item_with_a_key():
 
 
 def test_push_to_talk_lists_every_microphone_setting_and_close_reason():
-    import prefs
+    from pointe import prefs
 
     names = list(prefs.SCHEMA["microphone"][1])
     doc = _flat("docs/features/push-to-talk.md")
@@ -189,8 +189,8 @@ def test_push_to_talk_lists_every_microphone_setting_and_close_reason():
 
 
 def test_briefings_and_challenge_state_the_limits_in_code():
-    import briefing
-    import challenge
+    from pointe import briefing
+    from pointe import challenge
 
     assert f"at most {briefing.MAX_SESSIONS} sessions" in _flat("docs/features/briefings.md")
     assert challenge.PLAN_TURNS == 6 and "last six things you said" in _flat("docs/features/challenge.md")
@@ -206,8 +206,8 @@ def test_the_site_says_what_a_tap_is_needed_for_and_where_the_iphone_app_is():
 def test_the_lid_page_says_what_keep_awake_does_and_does_not_do():
     """mac.KeepAwake: caffeinate -i (idle sleep only) during a call from another device, on AC power, never on battery.
     phone_check.ASLEEP sends doctor's reader to this page."""
-    import mac
-    import phone_check
+    from pointe import mac
+    from pointe import phone_check
 
     text = " ".join((ROOT / "docs" / "lid-and-home.md").read_text().split())
     assert '"-i"' in Path(mac.__file__).read_text() and "caffeinate -i" in text

@@ -25,7 +25,7 @@ import time
 import weakref
 from dataclasses import dataclass, field
 
-import guards
+from pointe import guards
 
 PREF = "approvals.never_for_session"
 MAX_PER_SESSION = 20  # the oldest goes past this: each one is shown on the card

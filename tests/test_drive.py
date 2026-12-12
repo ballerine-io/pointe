@@ -16,16 +16,16 @@ from types import SimpleNamespace
 
 import pytest
 
-sys.path[0:0] = [str(Path(__file__).resolve().parents[1] / "pointe"), str(Path(__file__).resolve().parents[1])]
+sys.path[0:0] = [str(Path(__file__).resolve().parents[1])]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from test_orchestrator import _consent_setup, client_for, d, fake_conn, verdicts  # noqa: E402,F401
 from test_speaker import OTHER_HZ, OWNER_HZ  # noqa: E402
 from test_voice_lock import heard, level, v  # noqa: E402,F401
 
-import drive  # noqa: E402
+from pointe import drive  # noqa: E402
 from fake_secrets import fake  # noqa: E402
-import guards  # noqa: E402
-import modes  # noqa: E402
+from pointe import guards  # noqa: E402
+from pointe import modes  # noqa: E402
 
 CWD = "/tmp/acme-shop"
 

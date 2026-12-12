@@ -14,7 +14,7 @@ from pathlib import Path
 
 import pytest
 
-sys.path[0:0] = [str(Path(__file__).resolve().parents[1] / "pointe"), str(Path(__file__).resolve().parents[1])]
+sys.path[0:0] = [str(Path(__file__).resolve().parents[1])]
 sys.path.insert(0, str(Path(__file__).parent))
 
 from test_orchestrator import add, d  # noqa: E402,F401  (d is the daemon fixture)
@@ -54,7 +54,7 @@ def test_on_the_call_the_short_answer_is_said_by_the_daemon_without_a_model_step
     import asyncio
     from types import SimpleNamespace
 
-    from brain import Brain
+    from pointe.brain import Brain
     from test_conversation_flow import QUICK_ANSWER
 
     d = call.d  # noqa: F811

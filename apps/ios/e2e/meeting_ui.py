@@ -416,7 +416,7 @@ async def main() -> None:
     fresh_state()
     shutil.rmtree(SHOTS, ignore_errors=True)
     SHOTS.mkdir(parents=True)
-    import pair
+    from pointe import pair
 
     pair.STATE = STATE
     pair.setup(os.environ.get("IOS_E2E_HOST", "pointe.localtest.me"), "127.0.0.1")  # a real name: see tests/e2e/ios_app.py

@@ -11,9 +11,9 @@ from types import SimpleNamespace
 
 import pytest
 
-import memory
-import standing
-import vendors
+from pointe import memory
+from pointe import standing
+from pointe import vendors
 from test_orchestrator import add, d  # noqa: F401
 from test_standing_brain import GONE, KEPT, Anthropic, Prefs, line_id, rig, system_text, turn  # noqa: F401
 
@@ -211,7 +211,7 @@ def test_no_code_checks_a_sends_text_for_memory_lines(d):  # noqa: F811
 
 def test_the_brain_sends_no_line_until_its_maker_says_which_vendors_may_have_them():
     """Review nit: Brain.may_send_memory denies by default; only make_brain wires standing.allowed."""
-    from brain import Brain
+    from pointe.brain import Brain
 
     async def speak(_text):
         pass

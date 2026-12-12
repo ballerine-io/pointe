@@ -10,9 +10,9 @@ uv run pytest -q tests/test_report_after_ack.py
 import sys
 from pathlib import Path
 
-sys.path[0:0] = [str(Path(__file__).resolve().parents[1] / "pointe"), str(Path(__file__).resolve().parents[1])]
+sys.path[0:0] = [str(Path(__file__).resolve().parents[1])]
 
-from brain import Brain  # noqa: E402
+from pointe.brain import Brain  # noqa: E402
 
 REPORT = "[ledgerline finished its turn] Say this:\nBatch size is now 2000 in load batches, untested and uncommitted."
 

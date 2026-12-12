@@ -9,16 +9,16 @@ from pathlib import Path
 
 import pytest
 
-sys.path[0:0] = [str(Path(__file__).resolve().parents[1] / "pointe"), str(Path(__file__).resolve().parents[1])]
+sys.path[0:0] = [str(Path(__file__).resolve().parents[1])]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import agents  # noqa: E402
-import harnesses.openclaw as openclaw  # noqa: E402
+from pointe import agents  # noqa: E402
+from pointe.harnesses import openclaw as openclaw  # noqa: E402
 from agent_fakes import TOKEN, FakeOpenClaw, serve, verify_device  # noqa: E402
-from harnesses import agent as base  # noqa: E402
-from harnesses.base import HOST  # noqa: E402
-from harnesses.openclaw import MACHINE, OpenClaw  # noqa: E402
-from harnesses.openclaw_device import Identity, new_key, payload  # noqa: E402
-from sessions import Session  # noqa: E402
+from pointe.harnesses import agent as base  # noqa: E402
+from pointe.harnesses.base import HOST  # noqa: E402
+from pointe.harnesses.openclaw import MACHINE, OpenClaw  # noqa: E402
+from pointe.harnesses.openclaw_device import Identity, new_key, payload  # noqa: E402
+from pointe.sessions import Session  # noqa: E402
 
 # Made with OpenClaw 2026.11.10's shipped functions (ghcr.io/openclaw/openclaw@sha256:230afbdd…, dist/device-auth,
 # ed25519-signature, device-identity: buildDeviceAuthPayloadV3, signEd25519Payload, deriveDeviceIdFromPublicKey,
@@ -208,8 +208,8 @@ def test_adding_says_what_to_approve_and_a_wrong_token_is_still_refused(world):
 
 
 def test_the_device_key_is_made_once_and_never_replaced_while_the_keychain_is_unsure(monkeypatch):
-    import keys
-    import vendors
+    from pointe import keys
+    from pointe import vendors
 
     store: dict[str, str] = {}
     answers = {"absent": True}
@@ -227,7 +227,7 @@ def test_the_device_key_is_made_once_and_never_replaced_while_the_keychain_is_un
 
 
 def test_pointe_agents_says_connected_not_allowed_to_send(monkeypatch, capsys):
-    import hub_nodes
+    from pointe import hub_nodes
 
     listed = {"enabled": True, "agents": [{"name": "mika", "title": "OpenClaw", "url": "http://127.0.0.1:28789",
                                            "state": "blocked", "why": "On the server mika runs on, run: openclaw devices approve r1"}]}

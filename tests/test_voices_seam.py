@@ -5,9 +5,9 @@ import sys
 from dataclasses import dataclass
 from pathlib import Path
 
-sys.path[0:0] = [str(Path(__file__).resolve().parents[1] / "pointe"), str(Path(__file__).resolve().parents[1])]
+sys.path[0:0] = [str(Path(__file__).resolve().parents[1])]
 import pytest  # noqa: E402
-import voices  # noqa: E402
+from pointe import voices  # noqa: E402
 from pipecat.frames.frames import TTSSpeakFrame, TTSUpdateSettingsFrame  # noqa: E402
 
 

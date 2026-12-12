@@ -16,12 +16,12 @@ import pytest
 from aiohttp import web
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path[0:0] = [str(ROOT / "pointe"), str(ROOT)]
-import guards  # noqa: E402
-import hub_nodes  # noqa: E402
-import node  # noqa: E402
-import nodelink  # noqa: E402
-import skew  # noqa: E402
+sys.path[0:0] = [str(ROOT)]
+from pointe import guards  # noqa: E402
+from pointe import hub_nodes  # noqa: E402
+from pointe import node  # noqa: E402
+from pointe import nodelink  # noqa: E402
+from pointe import skew  # noqa: E402
 from test_hub_nodes import FakeNode, paired, run, world  # noqa: E402,F401  (world is a fixture)
 from test_node import FakeHub, _pair  # noqa: E402
 
@@ -75,7 +75,7 @@ def test_any_answer_that_is_not_a_200_with_json_is_one_sentence(status, body, sa
 def served(monkeypatch):
     """The daemon's app and the token its guard checks. LocalAuth took the token when daemon.py was first imported (by
     whichever test came first), so the routes' own check is pointed at the same one for this test."""
-    import daemon
+    from pointe import daemon
     from fastapi.testclient import TestClient
 
     token = next(m.kwargs["token"] for m in daemon.app.user_middleware if m.cls is guards.LocalAuth)
@@ -347,7 +347,7 @@ def test_no_script_sends_the_token_to_a_proxy(answering, proxy, name):
 
 
 def test_doctor_reads_the_running_status_without_a_proxy(answering, proxy, monkeypatch):
-    import doctor
+    from pointe import doctor
 
     daemon = answering(200, json.dumps({"version": "0.12.6", "connected": False}))
     for name, value in {**daemon.env, **proxy.env()}.items():

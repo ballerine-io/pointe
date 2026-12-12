@@ -8,7 +8,7 @@ from collections import OrderedDict
 from pipecat.frames.frames import ErrorFrame, TTSAudioRawFrame, TTSSpeakFrame
 from pipecat.services.tts_service import TTSService
 
-import phrases
+from pointe import phrases
 
 sys.path.insert(0, str(Path(__file__).parent))
 from test_orchestrator import d  # noqa: E402,F401  (the daemon fixture)

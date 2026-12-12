@@ -13,9 +13,9 @@ import pytest
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from test_orchestrator import client_for, d, fake_conn  # noqa: E402,F401
 
-import drive
-import guards
-import readout
+from pointe import drive
+from pointe import guards
+from pointe import readout
 
 CWD = "/p/repo"
 
@@ -152,8 +152,8 @@ def test_a_codex_file_change_is_never_read_as_one_file(d):  # noqa: F811
     """Codex's file-change approval names no file: read as "edit ." a yes approved a patch nobody heard. Tap only, and
     the card says what it is, not a file it is not. Checked where the daemon reads a request out (_put_permission), not
     on readable_request alone: verbatim_request read it word for word."""
-    from harnesses.codex import Codex, tool_request
-    from sessions import Session
+    from pointe.harnesses.codex import Codex, tool_request
+    from pointe.sessions import Session
     s = Session(id="cx", name="harbor", cwd=CWD, pid=0, transcript="/tmp/none.jsonl", harness="codex")
     d.REGISTRY.add(s)
     for params in ({"reason": "Change files"}, {"grantRoot": "/Users/u", "reason": "Change files"}):
@@ -167,7 +167,7 @@ def test_a_codex_file_change_is_never_read_as_one_file(d):  # noqa: F811
 
 
 def test_an_opencode_request_with_several_resources_shows_them_all_and_is_not_read_out():
-    from harnesses.opencode import tool_request
+    from pointe.harnesses.opencode import tool_request
     for action in ("bash", "edit"):
         tool, tool_input = tool_request({"action": action, "resources": ["ls", "rm -rf ~/work"], "message": "x"})
         assert tool_input["resources"] == ["ls", "rm -rf ~/work"]

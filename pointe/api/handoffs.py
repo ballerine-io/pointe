@@ -27,9 +27,9 @@ import hmac
 from dataclasses import dataclass
 from typing import Awaitable, Callable
 
-import agent_relay
-import follow
-import handoffs as store
+from pointe import agent_relay
+from pointe import follow
+from pointe import handoffs as store
 
 MAX_NAME = 200
 CHANGED = "That reply changed since it was shown. Look at it again before you send it."
@@ -43,8 +43,8 @@ def screen_of(request, page_key: str) -> str | None:
     """The screen a request came from: the page on this machine ("page", its cookie) or the Mac app ("mac", its
     per-request proof, which LocalAuth checked). None for the daemon's token alone, a phone, or the TLS listener.
     The same rule as memory's routes (api/memory.py)."""
-    from guards import LOCAL_COOKIE
-    from remote import Remote
+    from pointe.guards import LOCAL_COOKIE
+    from pointe.remote import Remote
 
     state = request.scope.get("state", {})
     if Remote.on_tls_listener(request.scope) or state.get("pointe_phone"):
@@ -77,7 +77,7 @@ def install(app, host: Host) -> None:
     from fastapi import Request
     from fastapi.responses import JSONResponse
 
-    from remote import Remote
+    from pointe.remote import Remote
 
     def here(request: Request) -> bool:
         return not Remote.on_tls_listener(request.scope)

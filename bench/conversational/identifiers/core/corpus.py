@@ -32,9 +32,9 @@ FILLER = (
 
 
 def _kokoro():
-    sys.path[0:0] = [str(HERE.parents[2] / "pointe"), str(HERE.parents[2])]
-    import no_telemetry  # noqa: F401  (before kokoro-onnx loads onnxruntime)
-    import assets
+    sys.path[0:0] = [str(HERE.parents[2])]
+    from pointe import no_telemetry  # noqa: F401  (before kokoro-onnx loads onnxruntime)
+    from pointe import assets
     from kokoro_onnx import Kokoro
 
     model, voices = assets.ensure_kokoro()

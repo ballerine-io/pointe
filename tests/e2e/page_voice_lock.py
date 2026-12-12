@@ -32,7 +32,7 @@ import aiohttp
 
 sys.path.insert(0, str(Path(__file__).parent))
 sys.path += [str(Path(__file__).resolve().parents[2] / "pointe"), str(Path(__file__).resolve().parents[2])]  # after this folder: its meeting.py is not the daemon's
-import speaker  # noqa: E402
+from pointe import speaker  # noqa: E402
 from page_meeting import CHROME, SHOTS, Page, call  # noqa: E402
 from rig import DAEMON, GUEST_VOICES, RATE, ROOT, STATE, fresh_state, log_lines, stop_daemon, synth  # noqa: E402
 from scenarios import check, results  # noqa: E402

@@ -6,10 +6,10 @@ from pathlib import Path
 
 import pytest
 
-sys.path[0:0] = [str(Path(__file__).resolve().parents[1] / "pointe"), str(Path(__file__).resolve().parents[1])]
+sys.path[0:0] = [str(Path(__file__).resolve().parents[1])]
 
-import echo  # noqa: E402
-from echo import EchoGuard, words  # noqa: E402
+from pointe import echo  # noqa: E402
+from pointe.echo import EchoGuard, words  # noqa: E402
 
 FIX = "It fixed the discount function so a percent of 10 means 10 percent off, instead of 1000 percent off. Commit it?"
 HEBREW = ("מאה עם עשרה אחוז מחזיר עכשיו תשעים. בדיקות: שתיים עברו, אפס נכשלו. זה שינוי של שורה אחת וקל לבטל. "

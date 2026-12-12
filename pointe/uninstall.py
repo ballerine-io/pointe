@@ -21,10 +21,10 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]  # the checkout
-sys.path.insert(0, str(ROOT / "pointe"))  # run with python -I
-import shell_alias  # noqa: E402  (standard library only too)
-import footprint  # noqa: E402  (the list: what `pointe footprint` shows is what this removes)
-from footprint import (KEY_VENDORS, LINK_MARK, MAC_APP_ID, RC_MARK, SINK_ITEMS, Item, _claude, _hf_models, _in_keychain, home,  # noqa: E402,F401
+sys.path.insert(0, str(ROOT))  # run with python -I
+from pointe import shell_alias  # noqa: E402  (standard library only too)
+from pointe import footprint  # noqa: E402  (the list: what `pointe footprint` shows is what this removes)
+from pointe.footprint import (KEY_VENDORS, LINK_MARK, MAC_APP_ID, RC_MARK, SINK_ITEMS, Item, _claude, _hf_models, _in_keychain, home,  # noqa: E402,F401
                        pointe_home, state, system_apps)
 
 

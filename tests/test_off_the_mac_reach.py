@@ -9,7 +9,7 @@ from types import SimpleNamespace
 
 import pytest
 
-sys.path[0:0] = [str(Path(__file__).resolve().parents[1] / "pointe"), str(Path(__file__).resolve().parents[1])]
+sys.path[0:0] = [str(Path(__file__).resolve().parents[1])]
 
 HOST = "studio.example.internal"
 SKEW = {"x-pointe-client": "cli/99.0 api=99"}
@@ -17,9 +17,9 @@ SKEW = {"x-pointe-client": "cli/99.0 api=99"}
 
 @pytest.fixture
 def w(tmp_path, monkeypatch):
-    import daemon
+    from pointe import daemon
     from fastapi.testclient import TestClient
-    from remote import COOKIE, TLS_PORT
+    from pointe.remote import COOKIE, TLS_PORT
 
     monkeypatch.setattr(daemon, "_run_on_the_mac", lambda *c: None)
     (tmp_path / "cert.pem").write_text("x"), (tmp_path / "key.pem").write_text("x")
@@ -77,7 +77,7 @@ def test_a_paired_browser_over_tls_cannot_hold_the_macs_push_to_talk(w, monkeypa
 @pytest.mark.parametrize("who", ["phone", "browser"])
 @pytest.mark.parametrize("mode", ["always", "addressed"])
 def test_off_the_mac_the_microphone_cannot_be_opened_on_the_macs_own_call(w, monkeypatch, who, mode):
-    import addressed
+    from pointe import addressed
 
     mode = addressed.MODE if mode == "addressed" else mode
     w.d.PREFS.update({"microphone": "ptt"})

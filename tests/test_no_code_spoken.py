@@ -15,9 +15,9 @@ from types import SimpleNamespace
 
 import pytest
 
-sys.path[0:0] = [str(Path(__file__).resolve().parents[1] / "pointe"), str(Path(__file__).resolve().parents[1])]
+sys.path[0:0] = [str(Path(__file__).resolve().parents[1])]
 
-import guards  # noqa: E402
+from pointe import guards  # noqa: E402
 
 FENCED = "Here is the fix:\n```python\ndef retry(n):\n    return n + 1\n```\nIt adds one retry."
 TILDES = "The config is now:\n~~~\nretries: 3\n~~~"
@@ -63,7 +63,7 @@ def test_what_is_left_without_the_code_keeps_its_substance_and_no_dangling_lead_
 
 
 def _brain(monkeypatch, replies: list):
-    import brain as brain_module
+    from pointe import brain as brain_module
 
     spoken, steps = [], []
 

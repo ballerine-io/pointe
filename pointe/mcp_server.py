@@ -35,9 +35,9 @@ import urllib.request
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-sys.path.insert(0, str(HERE))  # run with python -I: its own folder is not on the path
-import childenv  # noqa: E402
-import skew  # noqa: E402
+sys.path.insert(0, str(HERE.parent))  # run with python -I: its own folder is not on the path
+from pointe import childenv  # noqa: E402
+from pointe import skew  # noqa: E402
 
 MODERN = ("2026-07-28",)
 LEGACY = ("2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05")

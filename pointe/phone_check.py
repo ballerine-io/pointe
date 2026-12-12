@@ -19,7 +19,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-import childenv
+from pointe import childenv
 
 LABELS = {"wifi": "Wi-Fi", "tailscale": "Tailscale", "name": "a name you route yourself (Twingate, a VPN or a tunnel)"}
 HINTS = {

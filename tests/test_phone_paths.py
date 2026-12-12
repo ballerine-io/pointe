@@ -7,8 +7,8 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "pointe"))
-import guards  # noqa: E402
+sys.path.insert(0, str(ROOT))
+from pointe import guards  # noqa: E402
 
 SOURCES = [ROOT / "apps" / "PointeKit" / "Sources" / "PointeUI", ROOT / "apps" / "PointeKit" / "Sources" / "PointeKit"]
 # The Mac app's Settings, Phone: they make and show the phone's own pairing code, so a phone's key never reaches them

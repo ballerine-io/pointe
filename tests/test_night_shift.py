@@ -21,12 +21,12 @@ from types import SimpleNamespace
 
 import pytest
 
-sys.path[0:0] = [str(Path(__file__).resolve().parents[1] / "pointe"), str(Path(__file__).resolve().parents[1])]
+sys.path[0:0] = [str(Path(__file__).resolve().parents[1])]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import briefing  # noqa: E402
-import harnesses  # noqa: E402
-import nightshift as ns  # noqa: E402
-from sessions import Session  # noqa: E402
+from pointe import briefing  # noqa: E402
+from pointe import harnesses  # noqa: E402
+from pointe import nightshift as ns  # noqa: E402
+from pointe.sessions import Session  # noqa: E402
 from test_new_session import _folder, home  # noqa: E402,F401
 from test_orchestrator import Params, add, client_for, d, fake_conn, model_says, record_channel, verdicts  # noqa: E402,F401
 
@@ -1055,7 +1055,7 @@ def test_a_tap_on_the_read_backs_card_starts_or_drops_it(night):
 
 
 def test_the_phones_key_reaches_the_night_shift_and_nothing_new(night):
-    from guards import _PHONE_PATHS
+    from pointe.guards import _PHONE_PATHS
 
     assert "/voice/night-shift" in _PHONE_PATHS
 

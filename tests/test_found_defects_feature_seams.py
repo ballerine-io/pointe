@@ -11,7 +11,7 @@ from types import SimpleNamespace
 
 import pytest
 
-sys.path[0:0] = [str(Path(__file__).resolve().parents[1] / "pointe"), str(Path(__file__).resolve().parents[1])]
+sys.path[0:0] = [str(Path(__file__).resolve().parents[1])]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from test_orchestrator import _consent_setup, client_for, d, fake_conn, record_channel, verdicts, with_permission  # noqa: E402,F401
 from test_speaker import OTHER_HZ, OWNER_HZ  # noqa: E402
@@ -20,13 +20,13 @@ from test_challenge import c, start  # noqa: E402,F401
 from test_briefing import b, night, sec  # noqa: E402,F401
 from test_whisper import _ears as _quiet_ears  # noqa: E402
 
-import briefing  # noqa: E402
+from pointe import briefing  # noqa: E402
 
-import conflicts  # noqa: E402
-import drive  # noqa: E402
-import guards  # noqa: E402
-import modes  # noqa: E402
-from readout import mask  # noqa: E402
+from pointe import conflicts  # noqa: E402
+from pointe import drive  # noqa: E402
+from pointe import guards  # noqa: E402
+from pointe import modes  # noqa: E402
+from pointe.readout import mask  # noqa: E402
 
 SECRET_URL = "postgres://app:hunter22x@db.internal/prod"
 A_FINAL = f"The migration ran on staging against DATABASE_URL={SECRET_URL} and passed."
@@ -252,7 +252,7 @@ def test_an_approval_held_through_a_monologue_is_told_without_its_credential(d, 
                                                          "pid": os.getpid(), "transcript": "/tmp/none.jsonl"})
     d.state.conn = fake_conn(bot_started_at=2.0)
     monkeypatch.setattr(d, "_tone", lambda up: asyncio.sleep(0))
-    monkeypatch.setattr(__import__("harnesses.claude_code").claude_code.ClaudeCode, "permission_deadline", 0.5)
+    monkeypatch.setattr(__import__("pointe.harnesses.claude_code").harnesses.claude_code.ClaudeCode, "permission_deadline", 0.5)
     d._start_dump()
     hook = {"session_id": "e", "tool_name": "Bash", "tool_input": tool_input}
     assert client.post("/voice/permission-hook", headers=auth, json=hook).json() == {}

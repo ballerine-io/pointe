@@ -12,9 +12,9 @@ import os
 import sys
 from pathlib import Path
 
-sys.path[0:0] = [str(Path(__file__).resolve().parents[1] / "pointe"), str(Path(__file__).resolve().parents[1])]
+sys.path[0:0] = [str(Path(__file__).resolve().parents[1])]
 
-import readout  # noqa: E402
+from pointe import readout  # noqa: E402
 
 
 def test_the_same_folder_through_a_link_is_inside(tmp_path):

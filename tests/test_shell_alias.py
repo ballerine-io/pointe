@@ -13,9 +13,9 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "pointe"))
+sys.path.insert(0, str(ROOT))
 
-import shell_alias  # noqa: E402
+from pointe import shell_alias  # noqa: E402
 
 MINE = "export EDITOR=vim\nalias ll='ls -l'\n"
 
@@ -116,7 +116,7 @@ def test_bin_pointe_alias_install_and_remove(tmp_path):
 
 
 def test_pointe_setup_offers_it_once(tmp_path, monkeypatch):
-    import terminal_setup
+    from pointe import terminal_setup
 
     monkeypatch.setenv("HOME", str(tmp_path))
     monkeypatch.setenv("SHELL", "/bin/zsh")
@@ -135,7 +135,7 @@ def test_pointe_setup_offers_it_once(tmp_path, monkeypatch):
 def test_bash_gets_bashrc_and_never_a_new_bash_profile_that_would_hide_profile(tmp_path, monkeypatch):
     """Ubuntu's ~/.profile puts ~/.local/bin on PATH and sources ~/.bashrc, and a bash login shell reads only the first
     of ~/.bash_profile and ~/.profile: pointe setup codex created ~/.bash_profile, and SSH logins lost pointe and uv."""
-    import terminal_setup
+    from pointe import terminal_setup
 
     monkeypatch.setenv("HOME", str(tmp_path))
     monkeypatch.setenv("SHELL", "/bin/bash")

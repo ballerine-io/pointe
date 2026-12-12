@@ -9,18 +9,18 @@ from types import SimpleNamespace
 import pytest
 from fastapi import FastAPI
 
-sys.path[0:0] = [str(Path(__file__).resolve().parents[1] / "pointe"), str(Path(__file__).resolve().parents[1])]
+sys.path[0:0] = [str(Path(__file__).resolve().parents[1])]
 
 ROUTES = ["/voice/node/pair", "/voice/phone/pair", "/voice/host/pair"]
 
 
 @pytest.fixture
 def world(tmp_path, monkeypatch):
-    import guests
-    import hub_nodes
-    import nodelink
-    import phone_pairing
-    from sessions import Registry
+    from pointe import guests
+    from pointe import hub_nodes
+    from pointe import nodelink
+    from pointe import phone_pairing
+    from pointe.sessions import Registry
 
     monkeypatch.setattr(nodelink, "PING_SECS", 3600.0)
     app = FastAPI()
@@ -98,7 +98,7 @@ def test_a_caller_with_no_secret_cannot_tell_why_its_code_was_refused(world, pat
     scanner cannot tell when a code is live. The owner still sees why the invite ended (the page, the app, the CLI)."""
     from fastapi.testclient import TestClient
 
-    import hub_nodes
+    from pointe import hub_nodes
 
     client = TestClient(world.app, base_url="https://studio.example.internal:7443")
     invites = world.invites[path]

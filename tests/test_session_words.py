@@ -11,9 +11,9 @@ uv run pytest -q tests/test_session_words.py
 import sys
 from pathlib import Path
 
-sys.path[0:0] = [str(Path(__file__).resolve().parents[1] / "pointe"), str(Path(__file__).resolve().parents[1])]
+sys.path[0:0] = [str(Path(__file__).resolve().parents[1])]
 
-from brain import Brain  # noqa: E402
+from pointe.brain import Brain  # noqa: E402
 
 ANSWER = ("[billing: claude-code finished its turn] It answered the question you sent it. Tell the user its answer in "
           "English, in one or two short sentences:\n3 tests failed, per NOTES.md, all in the refund tests.")

@@ -11,12 +11,12 @@ from types import SimpleNamespace
 
 import pytest
 
-sys.path[0:0] = [str(Path(__file__).resolve().parents[1] / "pointe"), str(Path(__file__).resolve().parents[1])]
+sys.path[0:0] = [str(Path(__file__).resolve().parents[1])]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import harnesses  # noqa: E402
-import machines  # noqa: E402
-import sessions  # noqa: E402
-from sessions import Session  # noqa: E402
+from pointe import harnesses  # noqa: E402
+from pointe import machines  # noqa: E402
+from pointe import sessions  # noqa: E402
+from pointe.sessions import Session  # noqa: E402
 from test_mixed_harnesses import _join, node  # noqa: E402,F401  (node is a fixture)
 from test_orchestrator import add, client_for, d, fake_conn, model_says, no_classifier, open_gates, send  # noqa: E402,F401
 from test_session_scope import Voice, _reports  # noqa: E402

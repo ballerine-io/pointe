@@ -21,11 +21,11 @@ import sys
 import time
 from pathlib import Path
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # run as a script in isolated mode (-I)
-import door  # noqa: E402
-import nodelink  # noqa: E402
-import relay_client  # noqa: E402
-import relay_server  # noqa: E402
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))  # run as a script in isolated mode (-I)
+from pointe import door  # noqa: E402
+from pointe import nodelink  # noqa: E402
+from pointe import relay_client  # noqa: E402
+from pointe import relay_server  # noqa: E402
 
 STATE = Path(os.environ.get("CLAUDE_VOICE_STATE", Path.home() / ".claude-voice"))
 
@@ -90,7 +90,7 @@ def off() -> None:
 
 
 def _daemon(method: str, path: str, body: dict | None = None) -> dict:
-    import hub_nodes  # not at the top: on and off work with Pointe stopped
+    from pointe import hub_nodes  # not at the top: on and off work with Pointe stopped
 
     return hub_nodes._daemon(method, path, body)
 

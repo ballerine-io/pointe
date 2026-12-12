@@ -38,12 +38,12 @@ import sys
 from pathlib import Path
 from urllib.parse import urlencode
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # run as a script in isolated mode (-I)
-import childenv  # noqa: E402
-import door  # noqa: E402
-import nodelink  # noqa: E402
-from phone_check import _here  # noqa: E402  ("Mac" on a Mac, "computer" on Linux)
-from remote import TLS_PORT  # noqa: E402
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))  # run as a script in isolated mode (-I)
+from pointe import childenv  # noqa: E402
+from pointe import door  # noqa: E402
+from pointe import nodelink  # noqa: E402
+from pointe.phone_check import _here  # noqa: E402  ("Mac" on a Mac, "computer" on Linux)
+from pointe.remote import TLS_PORT  # noqa: E402
 
 STATE = Path(os.environ.get("CLAUDE_VOICE_STATE", Path.home() / ".claude-voice"))
 
@@ -327,7 +327,7 @@ UNUSED = "phone_key.unused"  # a phone_key made here for a QR no phone has used 
 
 
 def pairing_link() -> str:
-    from phone import phone_key  # not at the top: phone.py imports Pipecat, which logs a banner
+    from pointe.phone import phone_key  # not at the top: phone.py imports Pipecat, which logs a banner
 
     config = json.loads((STATE / "remote.json").read_text())
     if not (STATE / "phone_key").exists():

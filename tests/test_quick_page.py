@@ -15,9 +15,9 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path[0:0] = [str(ROOT / "pointe"), str(ROOT)]
+sys.path[0:0] = [str(ROOT)]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import quick  # noqa: E402
+from pointe import quick  # noqa: E402
 from page_rig import CHROME, Browser, StubMac, fixture  # noqa: E402
 
 chrome = pytest.mark.skipif(not os.path.exists(CHROME), reason="headless Chrome is not installed here")

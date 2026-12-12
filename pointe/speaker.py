@@ -18,7 +18,7 @@ sentence. `owner_confident` accepts a weaker score only right after a strong mat
 
 from __future__ import annotations
 
-import no_telemetry  # noqa: F401  (before sherpa-onnx and onnxruntime load)
+from pointe import no_telemetry  # noqa: F401  (before sherpa-onnx and onnxruntime load)
 import asyncio
 import os
 import re
@@ -30,7 +30,7 @@ from pathlib import Path
 import numpy as np
 from loguru import logger
 
-import assets
+from pointe import assets
 
 LEVELS = ("off", "approvals", "commands", "everything")
 RATE = 16000  # what both clients send (phone.IN_RATE)

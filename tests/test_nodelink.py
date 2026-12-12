@@ -6,9 +6,9 @@ from pathlib import Path
 
 import pytest
 
-sys.path[0:0] = [str(Path(__file__).resolve().parents[1] / "pointe"), str(Path(__file__).resolve().parents[1])]
-import nodelink  # noqa: E402
-from nodelink import HUB_FRAMES, NODE_FRAMES, decode, encode  # noqa: E402
+sys.path[0:0] = [str(Path(__file__).resolve().parents[1])]
+from pointe import nodelink  # noqa: E402
+from pointe.nodelink import HUB_FRAMES, NODE_FRAMES, decode, encode  # noqa: E402
 
 KEY = "ab" * 32
 HUB_ID = "hub-1"

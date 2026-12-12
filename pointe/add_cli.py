@@ -28,7 +28,7 @@ import sys
 import time
 from pathlib import Path
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # run as a script in isolated mode (-I)
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))  # run as a script in isolated mode (-I)
 
 STATE = Path(os.environ.get("CLAUDE_VOICE_STATE", Path.home() / ".claude-voice"))
 # In a folder of its own: never over an install.sh that is where the line is pasted, and nothing left there.
@@ -37,7 +37,7 @@ CODE_FILE = "phone-code.json"  # phone_pairing.PhoneLink takes it: the code's SH
 
 
 def _daemon(method: str, path: str, body: dict | None = None) -> dict:
-    import hub_nodes
+    from pointe import hub_nodes
 
     return hub_nodes._daemon(method, path, body)
 
@@ -66,10 +66,10 @@ def phone(wait_secs: float = 300.0, every: float = 1.0) -> None:
     if not sys.stdout.isatty():
         raise SystemExit("pointe add phone draws its code in a terminal only: the code pairs a phone with this computer, "
                          "and what is printed to a pipe can reach other programs. Run it in a terminal.")
-    import hub_nodes
-    import pair
-    import phone_pairing
-    import relay_server
+    from pointe import hub_nodes
+    from pointe import pair
+    from pointe import phone_pairing
+    from pointe import relay_server
 
     _daemon("GET", "/voice/health")  # Pointe must run to take the code: say so before a QR that cannot work
     invites = hub_nodes.Invites(time.monotonic, secs=phone_pairing.PHONE_INVITE_SECS)
@@ -153,17 +153,17 @@ def _writable(out: Path) -> None:
 
 def _hub_where() -> tuple[str, int, str, list[dict]]:
     """Where the connector finds this hub, checked before the hub is changed: SystemExit with the fix when no route."""
-    import pair
-    from remote import TLS_PORT
+    from pointe import pair
+    from pointe.remote import TLS_PORT
 
     first = pair.invite_host()
     return first, TLS_PORT, pair.fingerprint(), pair.more_routes(first)
 
 
 def _write_manifest(name: str, token: str, targets: dict, options: dict, where: tuple, out: Path) -> Path:
-    import agent_fleet as fleet
-    import nodelink
-    import relay_server
+    from pointe import agent_fleet as fleet
+    from pointe import nodelink
+    from pointe import relay_server
 
     host, port, fp, routes = where
     line = nodelink.fleet_line(host, port, fp, token, routes)
@@ -173,7 +173,7 @@ def _write_manifest(name: str, token: str, targets: dict, options: dict, where: 
 
 
 def add_fleet(argv: list[str]) -> None:
-    import agent_fleet as fleet
+    from pointe import agent_fleet as fleet
 
     if not argv or argv[0].startswith("-"):
         raise SystemExit("pointe add fleet NAME --target NAME=HOST:PORT ...: name the fleet first, such as prod")

@@ -20,15 +20,15 @@ import pytest
 from aiohttp import WSCloseCode, web
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path[0:0] = [str(ROOT / "pointe"), str(ROOT)]
-import guards  # noqa: E402
-import nodelink  # noqa: E402
+sys.path[0:0] = [str(ROOT)]
+from pointe import guards  # noqa: E402
+from pointe import nodelink  # noqa: E402
 
 # The modules a node runs on, loaded as the node loads them, in a fresh interpreter (this suite's process has long
 # since imported the daemon).
 NODE_IMPORTS = """
 import json, sys
-import node, node_cli, harnesses
+from pointe import node, node_cli, harnesses
 harnesses.names()
 node.precise_mask("ANTHROPIC_API_KEY=sk-ant-0123456789abcdef")
 print(json.dumps(sorted(sys.modules)))
@@ -38,16 +38,16 @@ FORBIDDEN = ("pipecat", "onnxruntime", "sherpa_onnx", "anthropic", "google", "op
 
 
 def test_a_node_imports_nothing_that_loads_a_model_or_a_vendor_sdk(tmp_path):
-    out = subprocess.run([sys.executable, "-c", NODE_IMPORTS], cwd=ROOT / "pointe", capture_output=True, text=True, timeout=60,
+    out = subprocess.run([sys.executable, "-c", NODE_IMPORTS], cwd=ROOT, capture_output=True, text=True, timeout=60,
                          env={"CLAUDE_VOICE_STATE": str(tmp_path), "PATH": "/usr/bin:/bin"})
     assert out.returncode == 0, out.stderr
     loaded = json.loads(out.stdout.splitlines()[-1])
-    assert "node" in loaded
+    assert "pointe.node" in loaded
     assert not [m for m in loaded if m.split(".")[0] in FORBIDDEN]
 
 
-import node  # noqa: E402: after the fresh-interpreter test, which must not see this process's imports
-import node_cli  # noqa: E402
+from pointe import node  # noqa: E402: after the fresh-interpreter test, which must not see this process's imports
+from pointe import node_cli  # noqa: E402
 from ports import free_port as _free_port  # noqa: E402
 
 

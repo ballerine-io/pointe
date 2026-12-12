@@ -25,10 +25,10 @@ import tempfile
 import time
 from pathlib import Path
 
-sys.path[0:0] = [str(Path(__file__).resolve().parents[2] / "pointe"), str(Path(__file__).resolve().parents[2])]
-import follow  # noqa: E402
-import harnesses  # noqa: E402
-from sessions import Session  # noqa: E402
+sys.path[0:0] = [str(Path(__file__).resolve().parents[2])]
+from pointe import follow  # noqa: E402
+from pointe import harnesses  # noqa: E402
+from pointe.sessions import Session  # noqa: E402
 
 
 def session_for(kind: str, args: list[str]) -> Session:

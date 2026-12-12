@@ -258,7 +258,7 @@ def human(spec: dict, root: Path) -> dict:
 def turns(spec: dict, root: Path) -> dict:
     """End of turn on recorded pauses (AMI), replayed under the shipped Normal rule (turns.settle at "normal"), as
     bench/turn_rules.py does. Speakers are split by a hash of their name; the rule was tuned on "train"."""
-    sys.path[:0] = [str(HERE), str(HERE.parent / "pointe"), str(HERE.parent)]
+    sys.path[:0] = [str(HERE), str(HERE.parent)]
     import hashlib
     import turn_rules as tr
     wait = tr.RULES["Normal now (1.3 s, the narrow list)"]

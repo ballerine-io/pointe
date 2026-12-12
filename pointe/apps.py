@@ -553,9 +553,9 @@ def mac_build_number(root: Path | None = None, project: Path = MAC_PROJECT) -> s
     from any other commit, "<n>.dev" when that cannot be told: skew.build's answer, which the daemon's status carries as
     `build`, and AppVersion.identity reads it back. The version strings never change: install.sh, Installer.swift and
     VersionCheck compare them. `project`: the Mac's, or the iPhone's (IOS_PROJECT)."""
-    sys.path.insert(0, str(Path(__file__).resolve().parent))  # skew.py beside this file: standard library only, like this one
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # skew.py beside this file: standard library only, like this one
     try:
-        build = importlib.import_module("skew").build(root or ROOT)
+        build = importlib.import_module("pointe.skew").build(root or ROOT)
     finally:
         sys.path.pop(0)
     if not build:

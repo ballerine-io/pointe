@@ -17,13 +17,13 @@ from core.ledger import PRICES, tokens_usd
 HERE = Path(__file__).resolve().parent
 PROMPT = (HERE / "llm_router_prompt.txt").read_text()
 MAX_TOKENS = 8000
-sys.path[0:0] = [str(HERE.parents[3] / "pointe"), str(HERE.parents[3])]
+sys.path[0:0] = [str(HERE.parents[3])]
 
 
 def brain_model() -> str:
     """Pointe's default brain, resolved as vendors.py resolves it: the first of BRAIN_ORDER whose vendor key exists.
     Read from the code, not from ~/.claude-voice (the owner's live state is never read)."""
-    import vendors
+    from pointe import vendors
 
     from core import keys
 

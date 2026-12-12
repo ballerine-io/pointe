@@ -36,7 +36,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path[0:0] = [str(ROOT / "pointe"), str(ROOT)]
+sys.path[0:0] = [str(ROOT)]
 SETTLE_SECS = 3.0
 TURN_TIMEOUT_SECS = 60.0
 
@@ -68,7 +68,7 @@ class SimInjector:
 
 class Sim:
     def __init__(self, scenario: dict, tmp: Path):
-        import daemon as d
+        from pointe import daemon as d
 
         self.d, self.tmp, self.events = d, tmp, []
         self.live = None
@@ -90,7 +90,7 @@ class Sim:
                     self.last_activity = time.time()
 
             d._digest_turn = counted
-        from sessions import Session
+        from pointe.sessions import Session
 
         d.REGISTRY.path = None
         d.REGISTRY.sessions = {}
@@ -116,7 +116,7 @@ class Sim:
             d.MEMORY.pause()
 
         async def recorded_dispatch(target, message):
-            from sessions import voice_message
+            from pointe.sessions import voice_message
 
             self.delegations.append({"to": target.name, "message": message})
             self.write(target, self._entry({"role": "user", "text": voice_message(message)}))
@@ -268,9 +268,9 @@ class BrainSim(Sim):
         await self.turn(text)
 
     async def run(self, sock_path: str) -> None:
-        from sessions import follow_transcript
+        from pointe.sessions import follow_transcript
 
-        import quiet_open
+        from pointe import quiet_open
 
         d = self.d
         await self._hold_permissions()
@@ -311,7 +311,7 @@ def serve(args) -> None:
     tmp = Path(tempfile.mkdtemp(prefix="voice-sim-"))
     (tmp / "token").write_text("sim")
     os.environ["CLAUDE_VOICE_STATE"] = str(tmp)
-    import vendors
+    from pointe import vendors
     vendors.key("gemini")  # the environment first, then the Keychain, as the daemon reads it
     scenario = json.loads(Path(args.scenario).read_text())
     if not scenario.get("first_call"):

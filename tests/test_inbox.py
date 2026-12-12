@@ -11,11 +11,11 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path[0:0] = [str(ROOT / "pointe"), str(ROOT)]
+sys.path[0:0] = [str(ROOT)]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import attention  # noqa: E402
-import guards  # noqa: E402
-import inbox  # noqa: E402
+from pointe import attention  # noqa: E402
+from pointe import guards  # noqa: E402
+from pointe import inbox  # noqa: E402
 from test_attention import AUTH, two  # noqa: E402,F401  (two: a store of this test's own, two sessions)
 from test_orchestrator import d  # noqa: E402,F401  (d: the daemon)
 

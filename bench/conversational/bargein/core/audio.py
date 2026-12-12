@@ -11,8 +11,8 @@ from pathlib import Path
 import numpy as np
 
 ROOT = Path(__file__).resolve().parents[4]
-sys.path[0:0] = [str(ROOT / "pointe"), str(ROOT)]
-import no_telemetry  # noqa: E402,F401  (mlx-audio's dependencies may load onnxruntime)
+sys.path[0:0] = [str(ROOT)]
+from pointe import no_telemetry  # noqa: E402,F401  (mlx-audio's dependencies may load onnxruntime)
 
 RATE = 16000
 KOKORO_RATE = 24000
@@ -38,7 +38,7 @@ def to_int16(x: np.ndarray) -> np.ndarray:
 def _model():
     global _tts
     if _tts is None:
-        import assets
+        from pointe import assets
         from mlx_audio.tts.utils import load_model
 
         _tts = load_model(assets.snapshot(KOKORO, local_files_only=True), model_type="kokoro")
@@ -64,7 +64,7 @@ def transcribe(pcm: np.ndarray, rate: int = RATE) -> str:
     import mlx_whisper
 
     if _asr_path is None:
-        import assets
+        from pointe import assets
 
         _asr_path = str(assets.snapshot(WHISPER, local_files_only=True))
     x = resample(pcm.astype(np.float32), rate, 16000) / 32768.0

@@ -9,11 +9,11 @@ from pathlib import Path
 
 import pytest
 
-sys.path[0:0] = [str(Path(__file__).resolve().parents[1] / "pointe"), str(Path(__file__).resolve().parents[1])]
+sys.path[0:0] = [str(Path(__file__).resolve().parents[1])]
 
-import daemon  # noqa: E402  (imported at collection, under conftest's state dir)
-import local  # noqa: E402
-import vendors  # noqa: E402
+from pointe import daemon  # noqa: E402  (imported at collection, under conftest's state dir)
+from pointe import local  # noqa: E402
+from pointe import vendors  # noqa: E402
 
 EVERY_KEY = {"GOOGLE_API_KEY": "g", "OPENAI_API_KEY": "o", "ANTHROPIC_API_KEY": "a", "SONIOX_API_KEY": "s",
              "ELEVENLABS_API_KEY": "e"}
@@ -142,7 +142,7 @@ def test_the_mirror_stream_refuses_to_connect(state, every_key, no_cloud_audio):
 
 
 def test_meeting_ears_refuse_to_connect(state, every_key, no_cloud_audio):
-    import meeting
+    from pointe import meeting
 
     voice_local_on(state)
     ears = meeting.MeetingEars("s", 16000, [], lambda *a: None)
@@ -200,7 +200,7 @@ def test_status_names_the_setup(state, every_key, monkeypatch):
 
 
 def test_doctor_names_the_setup_and_what_leaves_the_mac(state, every_key, capsys, monkeypatch):
-    import doctor
+    from pointe import doctor
 
     voice_local_on(state)
     monkeypatch.setattr(local, "cached_bytes", lambda repo: 1)
@@ -212,7 +212,7 @@ def test_doctor_names_the_setup_and_what_leaves_the_mac(state, every_key, capsys
 
 
 def test_preflight_passes_with_only_an_anthropic_key(state, monkeypatch):
-    import doctor
+    from pointe import doctor
 
     monkeypatch.setenv("ANTHROPIC_API_KEY", "a")
     voice_local_on(state)
@@ -223,7 +223,7 @@ def test_the_mlx_mouth_streams_a_sentence_as_it_is_made(monkeypatch):
     """The generator runs in its own thread; each segment it yields is sent at once, as 16-bit audio at the call's rate."""
     import numpy as np
 
-    import kokoro_mlx
+    from pointe import kokoro_mlx
 
     class Fake:
         def generate(self, text, voice, lang_code, speed, verbose):
@@ -243,7 +243,7 @@ def test_the_mlx_mouth_streams_a_sentence_as_it_is_made(monkeypatch):
 
 
 def test_british_voices_use_the_british_pipeline():
-    import kokoro_mlx
+    from pointe import kokoro_mlx
 
     assert kokoro_mlx.lang_code("bf_emma") == "b" and kokoro_mlx.lang_code("af_heart") == "a"
 
@@ -253,7 +253,7 @@ def test_the_mouth_loads_kokoro_from_the_downloaded_folder(monkeypatch, tmp_path
     mlx_audio_utils = pytest.importorskip("mlx_audio.tts.utils", reason="the local extra on Apple silicon")
     import huggingface_hub
 
-    import kokoro_mlx
+    from pointe import kokoro_mlx
 
     seen = {}
     monkeypatch.setattr(kokoro_mlx, "_loaded", None)
@@ -273,7 +273,7 @@ def test_the_check_before_installing_refuses_what_install_would(state, capsys, m
 
 
 def test_doctor_names_the_text_vendor_in_words(state, capsys, monkeypatch):
-    import doctor
+    from pointe import doctor
 
     monkeypatch.setenv("ANTHROPIC_API_KEY", "a")
     voice_local_on(state)

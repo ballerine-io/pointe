@@ -12,7 +12,7 @@ import time
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from discovery import Found, ago
+from pointe.discovery import Found, ago
 
 TITLES = {"claude-code": "Claude Code", "codex": "Codex", "opencode": "OpenCode"}
 MOST_SPOKEN = 6  # names read out in an "all" read-back before "and N more"

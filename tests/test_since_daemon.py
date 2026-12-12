@@ -11,13 +11,13 @@ from types import SimpleNamespace
 
 import pytest
 
-sys.path[0:0] = [str(Path(__file__).resolve().parents[1] / "pointe"), str(Path(__file__).resolve().parents[1])]
+sys.path[0:0] = [str(Path(__file__).resolve().parents[1])]
 sys.path.insert(0, str(Path(__file__).parent))
 
-import memory  # noqa: E402
-import names  # noqa: E402
-import quiet_open  # noqa: E402
-import since  # noqa: E402
+from pointe import memory  # noqa: E402
+from pointe import names  # noqa: E402
+from pointe import quiet_open  # noqa: E402
+from pointe import since  # noqa: E402
 from test_orchestrator import add, client_for, d  # noqa: E402,F401  (d is the daemon fixture)
 from test_quiet_open import _open  # noqa: E402
 
@@ -222,7 +222,7 @@ def test_registering_a_session_records_when_it_joined(d, state_dir):  # noqa: F8
 def test_a_name_the_owner_gave_on_a_screen_is_the_one_continuity_says(d, state_dir, monkeypatch):  # noqa: F811
     """Tell keeps which names the owner gave (HANDOFFS.owner_named: on a screen, or by a voice the lock was sure of);
     continuity reads that store, so both say the session by the owner's name and not by its folder."""
-    import handoffs
+    from pointe import handoffs
 
     monkeypatch.setattr(d.HANDOFFS, "owner_names", {})
     s = add(d, "s1", "ledger", cwd=str(state_dir / "shop"))
@@ -260,7 +260,7 @@ def test_tells_armed_watches_are_in_the_block_through_the_provider(d, state_dir,
 def test_the_follower_and_tell_feed_failed_and_armed_in_the_running_daemon(d, state_dir, monkeypatch):  # noqa: F811
     """Wired where both are in the daemon: the follower's listeners include since_end, and SINCE_ARMED reads tell's
     store. A failed end the follower emits and a watch tell arms both reach the block, with no hand-built feed."""
-    import handoffs
+    from pointe import handoffs
 
     monkeypatch.setattr(d, "SINCE_ENDS", since.Ends(state_dir / "since-ends.json"))
     for key, value in vars(handoffs.Handoffs(state_dir / "tell")).items():

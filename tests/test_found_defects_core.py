@@ -8,11 +8,11 @@ from types import SimpleNamespace
 
 import pytest
 
-sys.path[0:0] = [str(Path(__file__).resolve().parents[1] / "pointe"), str(Path(__file__).resolve().parents[1])]
+sys.path[0:0] = [str(Path(__file__).resolve().parents[1])]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-import ptt  # noqa: E402
-import meeting as meetings  # noqa: E402
+from pointe import ptt  # noqa: E402
+from pointe import meeting as meetings  # noqa: E402
 from test_orchestrator import add, d, fake_conn, with_permission  # noqa: E402,F401  (d is a fixture)
 from test_meeting_daemon import _meeting_ready, _start  # noqa: E402
 from test_speaker import OTHER_HZ, OWNER_HZ, tone  # noqa: E402
@@ -465,7 +465,7 @@ def _echoing_reader(d, monkeypatch):
 
 
 def _session_finishes(d, s):
-    from brief import FINAL_MARK
+    from pointe.brief import FINAL_MARK
     s.idle_since = time.time()
     return d.feed(s, f"[{s.name} finished its turn] {FINAL_MARK}The export is written.", True)
 
@@ -701,7 +701,7 @@ def test_a_punctuated_question_is_answered_at_once(d, monkeypatch):
     ("participating", {"raise": False, "line": ""}, "not asked for")])
 def test_the_secretarys_hand_decision_is_logged_without_its_words(mode, hand, outcome):
     from loguru import logger
-    from notes import Notes
+    from pointe.notes import Notes
     lines = []
     sink = logger.add(lambda msg: lines.append(msg.record["message"]), level="INFO")
     try:

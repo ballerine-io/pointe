@@ -94,7 +94,7 @@ def _from_claude_code(where: Path) -> str:
 def _from_git(where: Path) -> str:
     import subprocess  # here, not at the top: bin/voice-ask runs this file for its sentence alone
 
-    import childenv  # git's hardened form: a hand-made .git config runs none of its commands (tests/test_git_runs_nothing.py)
+    from pointe import childenv  # git's hardened form: a hand-made .git config runs none of its commands (tests/test_git_runs_nothing.py)
 
     try:
         tagged = subprocess.run(childenv.git_argv("-C", str(where), "describe", "--tags", "--exact-match", "--match", "v*",
@@ -186,7 +186,7 @@ if __name__ == "__main__":  # bin/voice-ask: `skew.py sentence <status> [port]`,
     elif len(sys.argv) == 2 and sys.argv[1] == "api":
         print(API)
     elif len(sys.argv) == 2 and sys.argv[1] == "version":  # `pointe version`
-        sys.path.insert(0, str(Path(__file__).resolve().parent))  # childenv, for git: python -I leaves this folder out
+        sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # childenv, for git: python -I leaves this folder out
         print(f"Pointe {version()}{build()}")
     else:
         raise SystemExit("usage: skew.py sentence <status> [port] < body | skew.py api | skew.py version")

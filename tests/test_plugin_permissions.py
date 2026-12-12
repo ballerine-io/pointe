@@ -11,8 +11,8 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path[0:0] = [str(ROOT / "pointe"), str(ROOT)]
-from harnesses import base  # noqa: E402
+sys.path[0:0] = [str(ROOT)]
+from pointe.harnesses import base  # noqa: E402
 
 COMMANDS = sorted((ROOT / "plugin" / "commands").glob("*.md"))
 BIN = "${CLAUDE_PLUGIN_ROOT}/bin/"

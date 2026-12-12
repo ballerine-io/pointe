@@ -15,7 +15,7 @@ from pathlib import Path
 import playout_sim as sim
 import pytest
 
-import phone
+from pointe import phone
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -96,7 +96,7 @@ def test_the_page_worklet_itself_hears_what_the_page_listener_does(tmp_path):
 
 
 def test_the_echo_guard_hears_the_voice_stop_as_late_as_the_lead_makes_it():
-    import echo
+    from pointe import echo
 
     assert echo.PLAYBACK_LAG_SECS == 0.3 + phone.SEND_LEAD_SECS
     assert echo.AUDIO_TAIL_SECS >= echo.PLAYBACK_LAG_SECS

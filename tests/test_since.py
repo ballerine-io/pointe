@@ -11,8 +11,8 @@ from pathlib import Path
 
 import pytest
 
-import quiet_open
-import since
+from pointe import quiet_open
+from pointe import since
 
 FIX = Path(__file__).parent / "fixtures" / "since"
 NOW = 1796911200.0  # Thursday 2026-12-10 14:00 UTC

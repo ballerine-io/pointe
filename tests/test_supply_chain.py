@@ -19,14 +19,14 @@ import pytest
 import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path[0:0] = [str(ROOT / "pointe"), str(ROOT)]
+sys.path[0:0] = [str(ROOT)]
 
 sys.path.insert(0, str(ROOT / "tools"))
 
-import assets  # noqa: E402
+from pointe import assets  # noqa: E402
 import check_action_pins  # noqa: E402
-import local  # noqa: E402
-import vendors  # noqa: E402
+from pointe import local  # noqa: E402
+from pointe import vendors  # noqa: E402
 
 SECURITY = ROOT / "docs" / "security"
 WORKFLOWS = sorted((ROOT / ".github" / "workflows").glob("*.yml"))

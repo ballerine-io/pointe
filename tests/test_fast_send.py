@@ -13,7 +13,7 @@ from pathlib import Path
 
 import pytest
 
-sys.path[0:0] = [str(Path(__file__).resolve().parents[1] / "pointe"), str(Path(__file__).resolve().parents[1])]
+sys.path[0:0] = [str(Path(__file__).resolve().parents[1])]
 sys.path.insert(0, str(Path(__file__).parent))
 
 from test_orchestrator import add, d  # noqa: E402,F401  (d is the daemon fixture)
@@ -58,7 +58,7 @@ def test_anything_else_goes_to_the_model(d, said):  # noqa: F811
 def _front(d):  # noqa: F811
     from types import SimpleNamespace
 
-    from brain import Brain
+    from pointe.brain import Brain
 
     spoken, started = [], []
 

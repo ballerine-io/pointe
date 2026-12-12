@@ -16,10 +16,10 @@ from pathlib import Path
 
 import pytest
 
-sys.path[0:0] = [str(Path(__file__).resolve().parents[1] / "pointe"), str(Path(__file__).resolve().parents[1])]
+sys.path[0:0] = [str(Path(__file__).resolve().parents[1])]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import harnesses  # noqa: E402
-import mac  # noqa: E402
+from pointe import harnesses  # noqa: E402
+from pointe import mac  # noqa: E402
 from test_orchestrator import add, client_for, d  # noqa: E402,F401
 
 IOREG_OUT = """+-o IOHIDSystem  <class IOHIDSystem, id 0x100000abc, registered, matched, active, busy 0 (0 ms), retain 23>

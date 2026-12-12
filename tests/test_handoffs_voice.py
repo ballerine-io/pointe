@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-import handoffs
+from pointe import handoffs
 
 ROOT = Path(__file__).resolve().parents[1]
 

@@ -113,25 +113,25 @@ def main() -> None:
     arm_process(log)
     if not armed():
         sys.exit("fuzz rig: the start guard is not on")
-    sys.path[0:0] = [str(ROOT / "pointe"), str(ROOT), str(HERE)]
+    sys.path[0:0] = [str(ROOT), str(HERE)]
 
-    import vendors
+    from pointe import vendors
 
     vendors._stored = lambda vendor, keep=True: f"made-up-{vendor}-key"  # these keys reach nothing
     vendors.from_store = lambda name, timeout=5: None
-    import harnesses.claude_code
+    from pointe import harnesses; import pointe.harnesses.claude_code
 
     harnesses.claude_code.ROSTER = False
     harnesses.claude_code.DEFAULT_HOME = state / "claude-home"
     harnesses.claude_code.MANAGED_SETTINGS = state / "managed-settings.json"
-    import mac
+    from pointe import mac
 
     mac.SYSTEM = False
-    import sinks
+    from pointe import sinks
 
     sinks.SYSTEM = False  # no sink's Keychain item, no post to ntfy, Telegram or a webhook
-    import daemon
-    import harnesses.agent
+    from pointe import daemon
+    from pointe import harnesses; import pointe.harnesses.agent
 
     harnesses.agent.DEVICE = lambda _agent: None  # agent_routes pointed it at the Keychain
     daemon.COPY_SESSIONS = False

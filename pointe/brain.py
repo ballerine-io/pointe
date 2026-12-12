@@ -11,12 +11,12 @@ from types import SimpleNamespace
 
 from loguru import logger
 
-import conversation
-import standing
-import vendors
-from brief import unsupported_in
-from guards import CODE_LEFT_OUT, CODE_LEFT_OUT_HE, code_in_speech, status_intent, without_code
-from guards import PRODUCTS as _PRODUCTS
+from pointe import conversation
+from pointe import standing
+from pointe import vendors
+from pointe.brief import unsupported_in
+from pointe.guards import CODE_LEFT_OUT, CODE_LEFT_OUT_HE, code_in_speech, status_intent, without_code
+from pointe.guards import PRODUCTS as _PRODUCTS
 
 SPEAK = {"name": "speak",
          "description": "Say this to the user. It is the only way to reach them, and it ends your turn. Only what they "

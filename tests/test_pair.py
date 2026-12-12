@@ -9,7 +9,7 @@ from urllib.parse import parse_qs, urlparse
 
 import pytest
 
-sys.path[0:0] = [str(Path(__file__).resolve().parent.parent / "pointe"), str(Path(__file__).resolve().parent.parent)]
+sys.path[0:0] = [str(Path(__file__).resolve().parent.parent)]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from test_orchestrator import d  # noqa: E402,F401
 
@@ -19,7 +19,7 @@ def pair(tmp_path, monkeypatch):
     monkeypatch.setenv("CLAUDE_VOICE_STATE", str(tmp_path))
     import importlib
 
-    import pair as module
+    from pointe import pair as module
     importlib.reload(module)
     return module
 
@@ -38,7 +38,7 @@ def test_setup_makes_a_private_certificate_for_that_name(pair, tmp_path, host):
 def test_the_link_carries_what_the_app_needs(pair, tmp_path):
     pair.setup("mac.tail1234.ts.net", "100.64.0.1")
     query = parse_qs(urlparse(pair.pairing_link()).query)
-    from phone import phone_key
+    from pointe.phone import phone_key
     assert urlparse(pair.pairing_link()).scheme == "pointe"
     assert query["host"] == ["mac.tail1234.ts.net"] and query["port"] == ["7443"] and query["v"] == ["1"]
     assert query["fp"] == [pair.fingerprint()] and query["key"] == [phone_key(tmp_path)]
@@ -54,7 +54,7 @@ def test_the_link_never_carries_the_daemon_token_or_page_key(pair, tmp_path):
 
 
 def test_the_listener_uses_the_paired_address(tmp_path):
-    from remote import Remote
+    from pointe.remote import Remote
     (tmp_path / "remote.json").write_text(json.dumps({"host": "mac.ts.net", "listen": ["100.64.0.1"]}))
     assert Remote(tmp_path).listen == ["100.64.0.1"]
     (tmp_path / "remote.json").write_text(json.dumps({"host": "phone.example.internal"}))
@@ -62,7 +62,7 @@ def test_the_listener_uses_the_paired_address(tmp_path):
 
 
 def test_pairing_again_keeps_a_certificate_that_already_covers_the_name(tmp_path, monkeypatch):
-    import pair
+    from pointe import pair
 
     monkeypatch.setattr(pair, "STATE", tmp_path)
     pair.setup("pointe.example.internal", "127.0.0.1")
@@ -77,7 +77,7 @@ def test_the_certificate_is_one_ios_accepts(tmp_path, monkeypatch):
     """iOS App Transport Security refuses a server certificate without serverAuth, pinned or not (-9802 on a real phone)."""
     from cryptography import x509
 
-    import pair
+    from pointe import pair
 
     monkeypatch.setattr(pair, "STATE", tmp_path)
     pair.setup("pointe.example.internal", "127.0.0.1")
@@ -90,7 +90,7 @@ def test_the_certificate_is_one_ios_accepts(tmp_path, monkeypatch):
 # ---------- machines: the invite, and the browser link `bin/voice-remote` used to print ----------
 
 def test_the_invite_line_round_trips_to_what_the_node_needs(pair, tmp_path):
-    import nodelink
+    from pointe import nodelink
 
     pair.setup("studio.tail1234.ts.net", "100.64.0.1")
     line = pair.invite_link("K7PQ-2MXD")
@@ -106,7 +106,7 @@ def test_the_invite_line_round_trips_to_what_the_node_needs(pair, tmp_path):
                                  "pointe://hub?v=1&host=h&port=7443&fp=short&code=K7PQ-2MXD",
                                  "pointe://hub?v=1&port=7443&fp=" + "a" * 64 + "&code=K7PQ-2MXD"])
 def test_a_line_that_is_not_an_invite_is_refused(bad):
-    import nodelink
+    from pointe import nodelink
 
     with pytest.raises(ValueError):
         nodelink.parse_invite(bad)
@@ -161,8 +161,8 @@ def test_rotate_needs_a_paired_address(pair):
 @pytest.mark.parametrize("name,refused", [("devbox", False), ("dev", True), ("main", True), ("shop", True),
                                           ("billing box", True), ("studio", True), ("laptop", True), ("", True)])
 def test_node_names_must_be_speakable_and_apart_from_every_session_and_machine(name, refused):
-    import hub_nodes
-    from sessions import Session
+    from pointe import hub_nodes
+    from pointe.sessions import Session
 
     sessions = [Session(id="a", name="shop/main", cwd="/x"), Session(id="b", name="billing", cwd="/y")]
     problem = hub_nodes.name_problem(name, taken=["laptop"], sessions=sessions, hub_name="studio")
@@ -170,9 +170,9 @@ def test_node_names_must_be_speakable_and_apart_from_every_session_and_machine(n
 
 
 def test_the_pairing_result_carries_the_fingerprint_and_source_address(tmp_path):
-    import hub_nodes
-    import nodelink
-    from sessions import Registry
+    from pointe import hub_nodes
+    from pointe import nodelink
+    from pointe.sessions import Registry
 
     hub = hub_nodes.Hub(tmp_path, Registry(), SimpleNamespace())
     status, body = hub.pair({"code": hub.invites.make(), "name": "devbox", "os": "linux"}, "100.101.5.7")
@@ -187,8 +187,8 @@ def test_the_pairing_result_carries_the_fingerprint_and_source_address(tmp_path)
 def _everyone_paired(pair, tmp_path):
     """A browser pairing secret, the shared phone key, a phone paired from the page and a machine: each held in memory
     by a daemon that was already running."""
-    import hub_nodes
-    import phone_pairing
+    from pointe import hub_nodes
+    from pointe import phone_pairing
 
     pair.setup("pointe.example.internal", "127.0.0.1")
     (tmp_path / "phone_key").write_text("shared-phone-key")
@@ -196,7 +196,7 @@ def _everyone_paired(pair, tmp_path):
     phone = phones.mint("Test iPhone", "device-1", "100.64.0.9")
     nodes = hub_nodes.NodesRegistry(tmp_path / "nodes.json")
     node = nodes.add("devbox", "linux")
-    import remote
+    from pointe import remote
     listener = remote.Remote(tmp_path)
     assert phones.allowed(f"Bearer {phone}") and phones.allowed("Bearer shared-phone-key") == phone_pairing.LEGACY
     assert nodes.get(node["id"]) and listener.token == (tmp_path / "remote_token").read_text()
@@ -204,8 +204,8 @@ def _everyone_paired(pair, tmp_path):
 
 
 def _nothing_honoured(tmp_path, phones, phone, nodes, node, old_token):
-    import hub_nodes
-    import phone_pairing
+    from pointe import hub_nodes
+    from pointe import phone_pairing
 
     assert phones.allowed(f"Bearer {phone}") is None and phones.allowed("Bearer shared-phone-key") is None
     assert phones.status() == {"paired": []}
@@ -231,7 +231,7 @@ def test_rotate_and_off_revoke_every_phone_browser_and_machine_in_the_running_da
 
 @pytest.mark.parametrize("command", ["rotate", "off"])
 def test_rotate_and_off_delete_every_persons_key_and_say_how_many_must_be_invited_again(pair, tmp_path, capsys, command):
-    import guests
+    from pointe import guests
 
     pair.setup("pointe.example.internal", "127.0.0.1")
     people = guests.People(tmp_path / "people.json")  # held in memory by a daemon that was already running
@@ -252,7 +252,7 @@ def test_rotate_and_off_delete_every_persons_key_and_say_how_many_must_be_invite
 
 @pytest.mark.parametrize("command", ["rotate", "off"])
 def test_rotate_and_off_say_in_one_line_that_agent_fleets_stay_and_how_to_sign_each_out(pair, tmp_path, capsys, command):
-    import agent_fleet
+    from pointe import agent_fleet
 
     pair.setup("pointe.example.internal", "127.0.0.1")
     capsys.readouterr()
@@ -278,7 +278,7 @@ def test_choosing_another_route_signs_no_person_out(pair, tmp_path, add):
     """SECURITY.md: a new route chosen with `pointe pair tailscale`, `wifi` or `host` does not sign people out; only
     rotate and off do. Their keys stay on disk and in the running daemon's list, whether the route replaces the old
     one or is added beside it."""
-    import guests
+    from pointe import guests
 
     pair.setup("pointe.example.internal", "127.0.0.1")
     people = guests.People(tmp_path / "people.json")
@@ -295,8 +295,8 @@ def test_after_rotate_a_new_pairing_does_not_bring_the_old_ones_back(pair, tmp_p
     again = nodes.add("laptop", "macos")
     assert phones.allowed(f"Bearer {phone}") is None and phones.allowed(f"Bearer {fresh}")
     assert nodes.get(node["id"]) is None and nodes.get(again["id"])
-    import hub_nodes
-    import phone_pairing
+    from pointe import hub_nodes
+    from pointe import phone_pairing
     assert [p["name"] for p in phone_pairing.Phones(tmp_path).paired] == ["Other iPhone"]
     assert list(hub_nodes.NodesRegistry(tmp_path / "nodes.json").nodes) == [again["id"]]
 

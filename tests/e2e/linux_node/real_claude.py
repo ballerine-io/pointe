@@ -20,7 +20,7 @@ import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-sys.path[0:0] = [str(Path(__file__).resolve().parents[3] / "pointe"), str(Path(__file__).resolve().parents[3])]
+sys.path[0:0] = [str(Path(__file__).resolve().parents[3])]
 from rig import ROOT, STATE, Browser, fresh_state, log_lines, stop_daemon  # noqa: E402
 from scenarios import _daemon, check, log_time, results  # noqa: E402
 
@@ -70,8 +70,8 @@ async def main() -> None:
     for p in STATE.glob("*"):
         shutil.rmtree(p) if p.is_dir() else p.unlink()
     (STATE / "config.json").write_text(json.dumps({"machine": "studio"}))
-    subprocess.run(["uv", "run", "--project", str(ROOT), "python", "-c", "import pair; pair.setup('127.0.0.1', '127.0.0.1')"],
-                   env=HUB_ENV, cwd=ROOT / "pointe", capture_output=True, timeout=60)
+    subprocess.run(["uv", "run", "--project", str(ROOT), "python", "-c", "from pointe import pair; pair.setup('127.0.0.1', '127.0.0.1')"],
+                   env=HUB_ENV, cwd=ROOT, capture_output=True, timeout=60)
     assert subprocess.run([str(ROOT / "bin" / "voice-daemon"), "ensure"], env=HUB_ENV, capture_output=True).returncode == 0
     subprocess.run(["docker", "rm", "-f", CONTAINER], capture_output=True)
     inviter = subprocess.Popen([str(ROOT / "bin" / "pointe"), "hub", "invite", "--name", "penguin"], env=HUB_ENV,

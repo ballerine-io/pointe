@@ -23,7 +23,7 @@ from urllib.parse import parse_qs, urlparse
 runpy.run_path(str(Path(__file__).resolve().parents[2] / "tools" / "ui_guard.py"))["require"]("tests/e2e/ios_phone_pair.py")
 
 sys.path.insert(0, str(Path(__file__).parent))
-sys.path[0:0] = [str(Path(__file__).resolve().parents[2] / "pointe"), str(Path(__file__).resolve().parents[2])]
+sys.path[0:0] = [str(Path(__file__).resolve().parents[2])]
 from rig import DAEMON, ROOT, STATE, fresh_state, stop_daemon  # noqa: E402
 
 assert os.environ.get("CLAUDE_VOICE_STATE") and os.environ.get("CLAUDE_VOICE_TLS_PORT"), "isolated state and TLS port"
@@ -56,8 +56,8 @@ def main() -> None:
     for name in ("remote.json", "remote_token", "phone_key", "phones.json"):
         (STATE / name).unlink(missing_ok=True)
     shutil.rmtree(STATE / "tls", ignore_errors=True)
-    import hub_nodes
-    import pair
+    from pointe import hub_nodes
+    from pointe import pair
 
     pair.STATE = STATE
     pair.setup(NAME, "127.0.0.1")  # set up before, as `pointe pair host` would: the page keeps this route

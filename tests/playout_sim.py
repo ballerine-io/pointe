@@ -17,10 +17,10 @@ import sys
 from dataclasses import dataclass
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "pointe"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-import phone  # noqa: E402
+from pointe import phone  # noqa: E402
 from netshaper import PROFILES, Profile  # noqa: E402
 
 CHUNK = 0.04  # pipecat's output chunk: audio_out_10ms_chunks = 4

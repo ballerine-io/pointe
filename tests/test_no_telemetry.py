@@ -29,7 +29,7 @@ class Watch:
         return None
 sys.meta_path.insert(0, Watch())
 path = sys.argv[1]
-sys.path[:0] = [os.path.dirname(path), os.path.join({root!r}, "pointe"), os.path.join({root!r}, "bench"), os.path.join({root!r}, "pointe", "harnesses")]
+sys.path[:0] = [os.path.dirname(path), {root!r}, os.path.join({root!r}, "bench"), os.path.join({root!r}, "pointe", "harnesses")]
 name = "probe_" + os.path.basename(path)[:-3]
 try:
     spec = importlib.util.spec_from_file_location(name, path)
@@ -71,7 +71,7 @@ def test_no_module_loads_onnxruntime_before_the_variable_is_set(tmp_path):
 def test_a_module_that_names_onnxruntime_imports_the_guard_first(path):
     """Lazy imports inside functions are covered too: the guard runs when the module itself is imported."""
     source = path.read_text()
-    guard = re.search(r"^import no_telemetry\b", source, re.M)
+    guard = re.search(r"^from pointe import no_telemetry\b", source, re.M)
     assert guard and guard.start() < ORT_NAMES.search(source).start(), f"{path.name}: import no_telemetry first"
 
 
@@ -82,6 +82,6 @@ def test_the_launchers_export_it_for_every_child_process(launcher):
 
 def test_the_guard_sets_it():
     env = {k: v for k, v in os.environ.items() if k != "ORT_DISABLE_TELEMETRY"}
-    got = subprocess.run([sys.executable, "-c", "import no_telemetry, os; print(os.environ['ORT_DISABLE_TELEMETRY'])"],
-                         capture_output=True, text=True, env=env, cwd=ROOT / "pointe")
+    got = subprocess.run([sys.executable, "-c", "from pointe import no_telemetry; import os; print(os.environ['ORT_DISABLE_TELEMETRY'])"],
+                         capture_output=True, text=True, env=env, cwd=ROOT)
     assert got.stdout.strip() == "1"

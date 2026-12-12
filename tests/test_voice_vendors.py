@@ -12,11 +12,11 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path[0:0] = [str(ROOT / "pointe"), str(ROOT)]
+sys.path[0:0] = [str(ROOT)]
 
-import keys  # noqa: E402
-import vendors  # noqa: E402
-import voice_matrix as vm  # noqa: E402
+from pointe import keys  # noqa: E402
+from pointe import vendors  # noqa: E402
+from pointe import voice_matrix as vm  # noqa: E402
 
 
 @pytest.fixture(autouse=True)

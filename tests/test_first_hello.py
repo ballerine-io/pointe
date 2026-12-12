@@ -136,8 +136,8 @@ def test_the_page_never_says_listening_over_a_refused_key():
 
 
 def test_the_key_check_at_start_says_a_refused_key_and_stops_nothing(d, monkeypatch, capsys):
-    import doctor
-    import keys
+    from pointe import doctor
+    from pointe import keys
 
     monkeypatch.setattr(doctor.vendors, "resolve", lambda: d.vendors.Setup(brain="gemini:b", reader="gemini:r",
                                                                           checker="gemini:c", ears="gemini",

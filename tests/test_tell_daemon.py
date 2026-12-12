@@ -9,11 +9,11 @@ from pathlib import Path
 
 import pytest
 
-sys.path[0:0] = [str(Path(__file__).resolve().parents[1] / "pointe"), str(Path(__file__).resolve().parents[1])]
+sys.path[0:0] = [str(Path(__file__).resolve().parents[1])]
 sys.path.insert(0, str(Path(__file__).parent))
 
-import follow  # noqa: E402
-import handoffs  # noqa: E402
+from pointe import follow  # noqa: E402
+from pointe import handoffs  # noqa: E402
 from test_orchestrator import add, client_for, d, fake_conn  # noqa: E402,F401  (d is the daemon fixture)
 from test_mixed_harnesses import node  # noqa: E402,F401  (a fixture: a paired node)
 
@@ -23,7 +23,7 @@ FOLLOWABLE = follow.followable  # the real rule: the tell fixture puts a yes in 
 
 def _on_node(d, monkeypatch, sid="s1", harness="claude-code"):  # noqa: F811
     """The session runs on node "devbox", driven over a link wired as the daemon wires it (harnesses.set_remote)."""
-    from harnesses.remote import RemoteHarness
+    from pointe.harnesses.remote import RemoteHarness
 
     monkeypatch.setattr(d.follow, "followable", FOLLOWABLE)
     monkeypatch.setattr(d.harnesses, "_REMOTE", lambda session, inner: RemoteHarness(d.HUB, inner))
@@ -88,7 +88,7 @@ def _told(d):  # noqa: F811
 
 
 def test_the_follower_hands_each_turn_end_to_tell(d):  # noqa: F811
-    import follow
+    from pointe import follow
 
     assert d._tell_end in d.FOLLOW._listeners and isinstance(d.FOLLOW, follow.Follower)
 
@@ -400,7 +400,7 @@ def test_an_injected_title_never_reaches_a_voice_line(d, tell, monkeypatch):  # 
 
 
 def test_an_injected_title_never_reaches_a_notification(d, tell):  # noqa: F811
-    import sinks
+    from pointe import sinks
 
     _titled(d)
     client_for(d).post("/voice/handoffs/tell", json={"id": "sT"})

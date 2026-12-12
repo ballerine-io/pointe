@@ -21,7 +21,7 @@ LOADED = """
 import json, sys
 from pathlib import Path
 pointe = str(Path({root!r}) / "pointe")
-print("LOADED " + json.dumps(sorted(m for m, mod in list(sys.modules.items())
+print("LOADED " + json.dumps(sorted(m.removeprefix("pointe.") for m, mod in list(sys.modules.items())
                                     if str(getattr(mod, "__file__", "") or "").startswith(pointe + "/"))))
 """
 
@@ -83,7 +83,7 @@ print("others start")
 
 
 def test_importing_the_daemon_reads_no_keychain(tmp_path):
-    got, tried, loaded = _child(tmp_path, f"import sys; sys.path[0:0] = [{str(ROOT / 'pointe')!r}]; import daemon\n")
+    got, tried, loaded = _child(tmp_path, f"import sys; sys.path[0:0] = [{str(ROOT)!r}]; from pointe import daemon\n")
     assert got.returncode == 0, got.stderr[-3000:]
     assert {"daemon", "vendors"} <= set(loaded), loaded
     assert tried == [], _where(tried)

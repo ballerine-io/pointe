@@ -9,7 +9,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path[0:0] = [str(ROOT / "pointe"), str(ROOT)]
+sys.path[0:0] = [str(ROOT)]
 
 
 def _nodes(tmp_path, *names):
@@ -18,7 +18,7 @@ def _nodes(tmp_path, *names):
 
 
 def test_rotate_gives_each_paired_machine_the_steps_that_work(tmp_path, monkeypatch, capsys):
-    import pair
+    from pointe import pair
 
     monkeypatch.setattr(pair, "STATE", tmp_path)
     pair.setup("pointe.example.internal", "127.0.0.1")
@@ -34,7 +34,7 @@ def test_rotate_gives_each_paired_machine_the_steps_that_work(tmp_path, monkeypa
 
 
 def test_a_new_name_that_replaces_the_certificate_says_the_machines_must_pair_again(tmp_path, monkeypatch, capsys):
-    import pair
+    from pointe import pair
 
     monkeypatch.setattr(pair, "STATE", tmp_path)
     pair.setup("pointe.example.internal", "127.0.0.1")
@@ -47,7 +47,7 @@ def test_a_new_name_that_replaces_the_certificate_says_the_machines_must_pair_ag
 
 
 def test_the_revoke_hint_names_this_state_dir(tmp_path, monkeypatch):
-    import pair
+    from pointe import pair
 
     monkeypatch.setattr(pair, "STATE", tmp_path)
     assert pair._home_path(tmp_path / "phone_key") == str(tmp_path / "phone_key").replace(str(Path.home()), "~", 1)
@@ -63,8 +63,8 @@ def test_pair_help_names_no_old_script(tmp_path):
 def test_rotate_signs_people_out_and_keeps_the_owners_settings_for_people(tmp_path, monkeypatch):
     """Docs sweep: _sign_everyone_out wrote people.json without its "settings", so "approvals off" (and every other
     setting) went back to its default after `pointe pair rotate`. People go; the owner's choices stay."""
-    import guests
-    import pair
+    from pointe import guests
+    from pointe import pair
 
     monkeypatch.setattr(pair, "STATE", tmp_path)
     pair.setup("pointe.example.internal", "127.0.0.1")

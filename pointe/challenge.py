@@ -13,7 +13,7 @@ import re
 import time
 from dataclasses import asdict, dataclass, field
 
-from readout import mask
+from pointe.readout import mask
 
 MAX_OBJECTIONS = 6  # then the voice offers its verdict
 MAX_ITEMS = 40  # objections, rebuttals and the verdict kept for the screen

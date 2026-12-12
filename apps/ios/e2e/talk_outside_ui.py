@@ -34,7 +34,7 @@ ORCHESTRATOR = 'mode {"mode":"orchestrator"}'  # set while you talk: any time be
 
 
 def main() -> None:
-    import pair
+    from pointe import pair
 
     pair.STATE = STATE
     pair.setup("pointe.localtest.me", "127.0.0.1")

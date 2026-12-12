@@ -4,7 +4,7 @@ pause), the owner-turn list and the one-time announcement of a line confirmed on
 
 import pytest
 
-import memory
+from pointe import memory
 from test_memory import TZ, WED, Prefs, texts
 
 

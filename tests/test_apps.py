@@ -26,8 +26,8 @@ TEAM, OTHER_TEAM = "ABCDE12345", "ZYXWV98765"
 DERIVED = "io.ballerine.pointe.dev729e7a25"  # sha256("ABCDE12345")[:8]
 TOOLS = ("xcode-select", "xcodebuild", "xcrun", "security", "sw_vers", "ditto", "pgrep", "kill", "open")
 
-sys.path[0:0] = [str(ROOT / "pointe"), str(ROOT)]
-import apps  # noqa: E402
+sys.path[0:0] = [str(ROOT)]
+from pointe import apps  # noqa: E402
 
 
 class Rig:

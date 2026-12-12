@@ -11,7 +11,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path[0:0] = [str(ROOT / "pointe"), str(ROOT)]
+sys.path[0:0] = [str(ROOT)]
 INSTALLS = ROOT / "bin" / "pointe-installs"
 
 
@@ -96,7 +96,7 @@ def test_a_current_or_newer_plugin_and_an_orphaned_copy_say_nothing(tmp_path):
 
 
 def test_pointe_doctor_prints_the_advice(tmp_path, monkeypatch):
-    import doctor
+    from pointe import doctor
 
     env = home_with(tmp_path, {"ballerine": "0.1.6"})
     monkeypatch.setenv("HOME", env["HOME"])

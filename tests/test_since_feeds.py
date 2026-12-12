@@ -8,7 +8,7 @@ import time
 
 import pytest
 
-import since
+from pointe import since
 
 NOW = 1796911200.0  # Thursday 2026-12-10 14:00 UTC
 SINCE = NOW - 3 * 3600
@@ -146,7 +146,7 @@ def test_with_no_feed_both_lists_are_empty_and_say_nothing(tmp_path):
 
 
 def test_failed_and_armed_reach_the_counts_only_receipt(tmp_path):
-    import receipt
+    from pointe import receipt
 
     ends = since.Ends(tmp_path / "since-ends.json", clock=lambda: NOW)
     ends.record(end("s-shop", "failed", NOW - 60))

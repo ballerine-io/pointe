@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 
-sys.path[0:0] = [str(Path(__file__).resolve().parents[1] / "pointe"), str(Path(__file__).resolve().parents[1])]
+sys.path[0:0] = [str(Path(__file__).resolve().parents[1])]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from page_rig import CHROME, Browser, StubMac, fixture  # noqa: E402
 
@@ -90,7 +90,7 @@ SINKS = """(async () => {
 def test_names_and_the_qr_code_reach_the_page_as_text_and_shapes_never_as_markup():
     import json
 
-    from phone_pairing import _svg
+    from pointe.phone_pairing import _svg
 
     marked = '<img src=x onerror="window.__pwned=7">shop'
 

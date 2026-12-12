@@ -18,10 +18,10 @@ from pathlib import Path
 
 import pytest
 
-sys.path[0:0] = [str(Path(__file__).resolve().parents[1] / "pointe"), str(Path(__file__).resolve().parents[1])]
+sys.path[0:0] = [str(Path(__file__).resolve().parents[1])]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import harnesses.claude_code as cc_module  # noqa: E402
-from harnesses.claude_code import ClaudeCode, parse_roster  # noqa: E402
+from pointe.harnesses import claude_code as cc_module  # noqa: E402
+from pointe.harnesses.claude_code import ClaudeCode, parse_roster  # noqa: E402
 from test_orchestrator import add, client_for, d, fake_conn  # noqa: E402,F401
 
 ME = os.getpid()
@@ -171,7 +171,7 @@ def test_a_wait_claude_code_names_in_new_words_is_said_in_fixed_ones(d, roster):
 
 
 def test_the_wait_ends_when_the_session_moves_on(d, roster, tmp_path):
-    from sessions import follow_transcript
+    from pointe.sessions import follow_transcript
 
     cc, _, says = roster
     path = tmp_path / "t.jsonl"
@@ -338,7 +338,7 @@ def test_with_the_roster_off_nothing_is_read(d, roster, monkeypatch):
 
 # ---------- telling the user who is not at that terminal ----------
 
-from sessions import TERMINAL_NEWS_AFTER_SECS, pick_nudge, waiting_since  # noqa: E402
+from pointe.sessions import TERMINAL_NEWS_AFTER_SECS, pick_nudge, waiting_since  # noqa: E402
 from test_orchestrator import _nudges, _run_nudger  # noqa: E402
 
 
@@ -383,7 +383,7 @@ def test_a_dialog_is_shown_as_state_and_is_never_news(d):
 
 
 def test_the_alert_goes_when_the_prompt_is_answered_and_a_held_permission_takes_its_place(d):
-    from sessions import _moved
+    from pointe.sessions import _moved
 
     s = stopped(d, "a", "bluebell")
     assert [a["kind"] for a in attention(d)] == ["terminal"]

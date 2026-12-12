@@ -15,7 +15,7 @@ from pathlib import Path
 
 from loguru import logger
 
-import childenv
+from pointe import childenv
 
 SYSTEM = True  # tests turn it off: they never read this machine's idle time or power, nor keep it awake
 ON_MAC = sys.platform == "darwin"  # Linux: power from /sys, kept awake by systemd-inhibit when it is there

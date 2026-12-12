@@ -12,7 +12,7 @@ from typing import TYPE_CHECKING
 from .base import Harness
 
 if TYPE_CHECKING:
-    from sessions import Feed, Session
+    from pointe.sessions import Feed, Session
 
 
 class RemoteHarness(Harness):
@@ -37,7 +37,7 @@ class RemoteHarness(Harness):
         return self.hub.transcript_path(session)
 
     def watch(self, session: Session, feed: Feed):
-        from sessions import follow_transcript
+        from pointe.sessions import follow_transcript
 
         return [follow_transcript(session, feed, lambda: None)]
 

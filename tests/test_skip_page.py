@@ -14,9 +14,9 @@ from pathlib import Path
 
 import pytest
 
-sys.path[0:0] = [str(Path(__file__).resolve().parents[1] / "pointe"), str(Path(__file__).resolve().parents[1])]
+sys.path[0:0] = [str(Path(__file__).resolve().parents[1])]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import skip  # noqa: E402
+from pointe import skip  # noqa: E402
 from page_rig import CHROME  # noqa: E402
 from test_mute_page import DIAL, _close, _page, _posts, _shot, _speaking_status, _until  # noqa: E402
 

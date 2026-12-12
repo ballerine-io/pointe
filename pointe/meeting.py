@@ -26,8 +26,8 @@ from pathlib import Path
 
 from loguru import logger
 
-import vendors
-from notes import Notes
+from pointe import vendors
+from pointe.notes import Notes
 
 SILENCE_CLOSES_SECS = 1.2  # a pause this long ends a speaker turn
 FOLD_WORDS = 3  # a turn shorter than this, between two turns of one speaker, is a label flip: folded back

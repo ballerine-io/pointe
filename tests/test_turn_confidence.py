@@ -10,10 +10,10 @@ import numpy as np
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path[:0] = [str(ROOT / "pointe"), str(ROOT / "tests")]
+sys.path[:0] = [str(ROOT), str(ROOT / "tests")]
 
-import turns  # noqa: E402
-import turnsound  # noqa: E402
+from pointe import turns  # noqa: E402
+from pointe import turnsound  # noqa: E402
 
 NORMAL = turns.CANDIDATE  # the rule that was tried
 SURE, OPEN = 0.95, 0.05  # a voice that sounds finished, and one that trails off
@@ -233,7 +233,7 @@ def test_soniox_is_asked_sooner_only_for_a_voice_that_sounded_finished_and_the_a
 # ---------- a first clause said ahead: measured, off on calls ----------
 
 def test_a_first_clause_counts_as_an_opening_only_when_asked_for_and_only_with_five_words():
-    import conversation
+    from pointe import conversation
 
     half = "The import took 47 minutes, most of it"
     assert conversation.opening(half, 4) is None  # no whole sentence yet: nothing is said ahead on a call
@@ -246,7 +246,7 @@ def test_a_first_clause_counts_as_an_opening_only_when_asked_for_and_only_with_f
 
 
 def test_the_brain_says_whole_sentences_ahead_unless_a_bench_asks_for_clauses():
-    import brain
+    from pointe import brain
 
     assert brain.Brain("anthropic:x", "", [], lambda: "", None).early_clauses is False
     assert "early_clauses = " not in (ROOT / "pointe" / "daemon.py").read_text()  # no call turns it on
@@ -270,7 +270,7 @@ def test_normal_waits_one_point_three_seconds_and_still_asks_soniox_at_point_sev
                                   "Remote control says.", "I think we’re", "So I'll", "It checks every", "אני רוצה לעבור אל"])
 def test_a_contraction_or_a_word_that_only_stands_before_another_reads_unfinished(said):
     """"Ask atlas to run its | tests" was taken at "run its" after a second (the recorded-human run)."""
-    from guards import unfinished
+    from pointe.guards import unfinished
 
     assert unfinished(said)
 
@@ -278,6 +278,6 @@ def test_a_contraction_or_a_word_that_only_stands_before_another_reads_unfinishe
 @pytest.mark.parametrize("said", ["So any questions for the time being?", "Run the tests.", "Is that its name?",
                                   "What does it say?"])
 def test_these_ends_of_turn_still_read_whole(said):
-    from guards import unfinished
+    from pointe.guards import unfinished
 
     assert not unfinished(said)

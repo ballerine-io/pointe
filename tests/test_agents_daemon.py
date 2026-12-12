@@ -10,14 +10,14 @@ from types import SimpleNamespace
 
 import pytest
 
-sys.path[0:0] = [str(Path(__file__).resolve().parents[1] / "pointe"), str(Path(__file__).resolve().parents[1])]
+sys.path[0:0] = [str(Path(__file__).resolve().parents[1])]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import agent_relay  # noqa: E402
-import agents  # noqa: E402
-import harnesses  # noqa: E402
-from harnesses import agent as base  # noqa: E402
-from harnesses.base import HOST  # noqa: E402
-from sessions import Session  # noqa: E402
+from pointe import agent_relay  # noqa: E402
+from pointe import agents  # noqa: E402
+from pointe import harnesses  # noqa: E402
+from pointe.harnesses import agent as base  # noqa: E402
+from pointe.harnesses.base import HOST  # noqa: E402
+from pointe.sessions import Session  # noqa: E402
 from test_orchestrator import Params, client_for, d, model_says, open_gates  # noqa: E402,F401
 
 
@@ -59,7 +59,7 @@ def world(d, tmp_path, monkeypatch):
     monkeypatch.setattr(d.AGENTS, "store", store)
     # The daemon module outlives the test: an agent added here left its "where its words go" line in every later status.
     monkeypatch.setattr(d.AGENTS, "disclose", set())
-    import handoffs  # the tell store outlives the test too: an agent named on a screen stayed the owner's
+    from pointe import handoffs  # the tell store outlives the test too: an agent named on a screen stayed the owner's
 
     for key, value in vars(handoffs.Handoffs(tmp_path / "tell")).items():
         monkeypatch.setattr(d.HANDOFFS, key, value)
@@ -103,7 +103,7 @@ def test_adding_an_agent_registers_a_private_session_and_says_where_its_words_go
     close = client.post("/voice/agents", json={"kind": "hermes", "name": "OpenClaw-", "url": "http://127.0.0.1:2",
                                                "secret": "good-token"})
     assert close.status_code == 409 and "too close to openclaw" in close.text, "one session, one agent"
-    import hub_nodes
+    from pointe import hub_nodes
     paths = []
     monkeypatch.setattr(hub_nodes, "_daemon", lambda method, path, *a, **k: paths.append(path) or {})
     agents.main(["remove", "Home", "Bot"])
@@ -287,7 +287,7 @@ def test_an_agents_finished_turn_answers_the_question_that_started_it(world, mon
     """Live run: "ask openclaw what the capital of Portugal is" was answered ("Lisbon"), but the reader listed no order as
     confirmed, so the next call greeted with "Still waiting on openclaw's answer". An agent's turn is the answer to the
     request that started it: nothing is still out once it ends and no other turn of it runs."""
-    from brief import FINAL_MARK
+    from pointe.brief import FINAL_MARK
 
     async def read(system, prompt, thinking=None):
         return {"status": "done", "urgency": "normal", "say": "Lisbon.", "line": "Lisbon.", "speak": True, "waiting": False,
@@ -364,7 +364,7 @@ def test_only_the_owner_reaches_the_agent_routes(world, monkeypatch):
     """A person's key (a voice linked over the TLS listener, not the owner's phone) is refused on every agents route,
     not only on reading the replies (tests/test_agent_reply_alerts.py)."""
     _add(world, "hermes", "hermes")
-    monkeypatch.setattr("remote.Remote.on_tls_listener", staticmethod(lambda scope: True))
+    monkeypatch.setattr("pointe.remote.Remote.on_tls_listener", staticmethod(lambda scope: True))
     monkeypatch.setattr(world.d.REMOTE, "_remote_request", lambda request: True)
     monkeypatch.setattr(world.d.REMOTE, "_paired", lambda request: True)
     client = client_for(world.d)
@@ -400,7 +400,7 @@ def test_an_agent_added_on_a_screen_is_named_by_the_owner_and_one_added_with_the
     owner's; one sent with the daemon's token (`pointe agents add`, any program) goes by its folder."""
     from fastapi.testclient import TestClient
 
-    import handoffs
+    from pointe import handoffs
 
     client = client_for(world.d) if screen else \
         TestClient(world.d.app, base_url="http://127.0.0.1:7860", headers={"authorization": "Bearer secret"})

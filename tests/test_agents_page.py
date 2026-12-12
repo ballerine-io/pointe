@@ -17,8 +17,8 @@ import pytest
 from aiohttp import web
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path[0:0] = [str(ROOT / "pointe"), str(Path(__file__).resolve().parent)]
-import agents  # noqa: E402
+sys.path[0:0] = [str(ROOT), str(Path(__file__).resolve().parent)]
+from pointe import agents  # noqa: E402
 from page_rig import CHROME, Browser, StubMac, fixture, until  # noqa: E402
 
 pytestmark = pytest.mark.skipif(not os.path.exists(CHROME), reason="headless Chrome is not installed here")

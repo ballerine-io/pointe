@@ -561,8 +561,8 @@ def test_screenshots(size, look):
 
 
 def handoffs_words(key: str) -> str:
-    sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "pointe"))
-    import handoffs
+    sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+    from pointe import handoffs
 
     return handoffs.WORDS[key]
 

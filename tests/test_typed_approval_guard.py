@@ -4,9 +4,9 @@ import asyncio
 
 import pytest
 
-import daemon as d
-from guards import relays_approval
-from sessions import REGISTRY, Session
+from pointe import daemon as d
+from pointe.guards import relays_approval
+from pointe.sessions import REGISTRY, Session
 
 MERGE = "merge the outbox branch and apply the migration"
 DELETE = "delete the old backup bucket"

@@ -14,7 +14,7 @@ from types import SimpleNamespace
 
 import pytest
 
-sys.path[0:0] = [str(Path(__file__).resolve().parents[1] / "pointe"), str(Path(__file__).resolve().parents[1])]
+sys.path[0:0] = [str(Path(__file__).resolve().parents[1])]
 sys.path.insert(0, str(Path(__file__).parent))
 
 from test_orchestrator import _brain, _say, _scripted  # noqa: E402
@@ -31,7 +31,7 @@ def _refusing_send(result):
 @pytest.mark.parametrize("result", [{"error": "Not sent: it does not match what the user just said."},
                                     {"sent_to": [], "failed": ["lantern"]}])
 def test_a_refused_or_failed_send_is_not_reported_as_done(monkeypatch, claim, result):
-    import vendors
+    from pointe import vendors
 
     b, spoken = _brain([], [_refusing_send(result)])
     truth = "I didn't send that, so nothing changed."

@@ -76,7 +76,7 @@ def go(name: str) -> None:
 
 
 async def main() -> None:
-    import pair
+    from pointe import pair
 
     shutil.rmtree(SHOTS, ignore_errors=True)
     SHOTS.mkdir(parents=True)

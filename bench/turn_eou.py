@@ -32,8 +32,8 @@ import urllib.request
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-sys.path[:0] = [str(HERE), str(HERE.parent / "pointe"), str(HERE.parent)]
-import no_telemetry  # noqa: E402,F401  (before the model's runtime loads)
+sys.path[:0] = [str(HERE), str(HERE.parent)]
+from pointe import no_telemetry  # noqa: E402,F401  (before the model's runtime loads)
 
 ENV = ("uv run --no-project --python 3.12 --exclude-newer 2026-11-28T00:00:00Z --with livekit-agents==1.9.0 "
        "--with livekit-plugins-turn-detector==1.9.0 --with onnxruntime==1.32.0 --with transformers==5.24.1 "
@@ -143,7 +143,7 @@ def eou_rule(variant: str, sure=None, sure_wait=1.0, doubt=None, doubt_wait=2.0,
     a sentence that reads whole waits `sure_wait` when the model's probability is `sure` or over, `doubt_wait` when it
     is under `doubt`, and `base` otherwise or when it was not scored. The `sound` the rows carry adds nothing here: the
     best rule that also asked for it, on train, asked for none."""
-    import turns
+    from pointe import turns
     normal = turns.LEVELS["normal"]
     table = scores if scores is not None else SCORE_TABLE
 
@@ -230,7 +230,7 @@ def _baselines() -> dict:
 def _separation(rows: list, variant: str) -> tuple[float, int, int]:
     """How well the score tells the first final inside a real pause from a real end, over texts that read whole: the
     probability that an end scores over a pause (0.5 is a coin)."""
-    import turns
+    from pointe import turns
     pause, end = [], []
     for r in rows:
         texts = judged_texts(r)

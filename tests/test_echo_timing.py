@@ -9,10 +9,10 @@ from pathlib import Path
 
 import pytest
 
-sys.path[0:0] = [str(Path(__file__).resolve().parents[1] / "pointe"), str(Path(__file__).resolve().parents[1])]
+sys.path[0:0] = [str(Path(__file__).resolve().parents[1])]
 
-import echo  # noqa: E402
-from echo import AudioClock, EchoGuard  # noqa: E402
+from pointe import echo  # noqa: E402
+from pointe.echo import AudioClock, EchoGuard  # noqa: E402
 
 BOT = ("Heads up: Redis lost 41 in-flight retries on the restart test, which breaks your zero-loss bar. Unless you lift "
        "that bar, I'd keep the outbox for Thursday. Holding for now. Want it sent?")
@@ -211,7 +211,7 @@ def test_a_long_echo_is_matched_against_the_mirror_for_all_of_it(clock):
 
 
 def test_loudness_is_judged_only_on_audio_that_just_came(clock):
-    from echo import LevelGate
+    from pointe.echo import LevelGate
     gate = LevelGate()
     for _ in range(140):
         gate.frame(300, bot_speaking=True)  # the echo

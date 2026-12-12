@@ -10,7 +10,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from brief import unsupported_in
+from pointe.brief import unsupported_in
 from test_orchestrator import add, d  # noqa: F401  (d is the daemon fixture)
 
 TEL_AVIV_Q = "What time zone is Tel Aviv in?"
@@ -66,7 +66,7 @@ def test_a_fact_someone_gave_passes_whatever_the_question():
 # ---------- the binding: Brain decides when the reply answers only the user's own words ----------
 
 def _brain(monkeypatch, replies, tool_first=False):
-    import brain as brain_module
+    from pointe import brain as brain_module
 
     spoken, steps = [], []
 
@@ -113,7 +113,7 @@ def test_a_turn_on_session_news_checks_general_words_as_before(monkeypatch):
 
 
 def test_after_a_tool_the_answer_is_checked_as_before(monkeypatch):
-    import brain as brain_module
+    from pointe import brain as brain_module
 
     async def run_tool(self, call, filled):
         return {"sessions": ["payments"]}, filled

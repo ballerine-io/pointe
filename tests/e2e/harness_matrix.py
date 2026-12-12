@@ -24,7 +24,7 @@ import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
-sys.path[0:0] = [str(Path(__file__).resolve().parents[2] / "pointe"), str(Path(__file__).resolve().parents[2])]
+sys.path[0:0] = [str(Path(__file__).resolve().parents[2])]
 from rig import ROOT, STATE, Browser, fresh_state, log_lines, stop_daemon  # noqa: E402
 from hook_session import JoinedSession  # noqa: E402
 from scenarios import TEST_MODEL, _daemon, check, daemon_status, log_time, results  # noqa: E402
@@ -169,7 +169,7 @@ def make_repo(h: str) -> None:
 
 
 async def opencode_session() -> str:
-    from harnesses.opencode import Service
+    from pointe.harnesses.opencode import Service
 
     service = Service()
     try:
@@ -184,7 +184,7 @@ async def opencode_session() -> str:
 
 
 async def opencode_delete(session_id: str) -> None:
-    from harnesses.opencode import Service
+    from pointe.harnesses.opencode import Service
 
     service = Service()
     try:
@@ -194,7 +194,7 @@ async def opencode_delete(session_id: str) -> None:
 
 
 async def opencode_messages(session_id: str) -> int:
-    from harnesses.opencode import Service
+    from pointe.harnesses.opencode import Service
 
     service = Service()
     try:
@@ -284,7 +284,7 @@ async def codex_ready(tui: CodexTui, timeout: float = 90) -> None:
 
 
 async def codex_turns(thread_id: str) -> int:
-    from harnesses.codex import Connection
+    from pointe.harnesses.codex import Connection
 
     link = Connection()
     try:

@@ -18,20 +18,20 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from starlette.websockets import WebSocketDisconnect
 
-sys.path[0:0] = [str(Path(__file__).resolve().parents[1] / "pointe"), str(Path(__file__).resolve().parents[1])]
-import guards  # noqa: E402
-import guests  # noqa: E402
-import harnesses  # noqa: E402
-import hub_nodes  # noqa: E402
-import machines  # noqa: E402
-import nodelink  # noqa: E402
-import sessions  # noqa: E402
-from guards import LocalAuth  # noqa: E402
-from harnesses.base import Harness  # noqa: E402
-from nodelink import HUB_FRAMES, NODE_FRAMES, decode, encode  # noqa: E402
-from remote import TLS_PORT, Remote  # noqa: E402
-from sessions import Registry, Session  # noqa: E402
-from listener import ClosedOnce  # noqa: E402
+sys.path[0:0] = [str(Path(__file__).resolve().parents[1])]
+from pointe import guards  # noqa: E402
+from pointe import guests  # noqa: E402
+from pointe import harnesses  # noqa: E402
+from pointe import hub_nodes  # noqa: E402
+from pointe import machines  # noqa: E402
+from pointe import nodelink  # noqa: E402
+from pointe import sessions  # noqa: E402
+from pointe.guards import LocalAuth  # noqa: E402
+from pointe.harnesses.base import Harness  # noqa: E402
+from pointe.nodelink import HUB_FRAMES, NODE_FRAMES, decode, encode  # noqa: E402
+from pointe.remote import TLS_PORT, Remote  # noqa: E402
+from pointe.sessions import Registry, Session  # noqa: E402
+from pointe.listener import ClosedOnce  # noqa: E402
 from test_hub_nodes import Clock, Pipe, run, settle  # noqa: E402
 
 HOST_ID = "0123456789abcdef"
@@ -401,7 +401,7 @@ def test_each_refusal_is_one_sentence_a_person_can_read(served, monkeypatch):
 
 
 def test_with_no_address_paired_the_invite_says_how_to_set_one_up(world):
-    import pair
+    from pointe import pair
 
     def no_address(code, here):
         raise SystemExit(pair.NOT_SET_UP)
@@ -808,7 +808,7 @@ def test_a_transcript_that_moves_is_repointed_and_a_restart_keeps_the_gen(world)
 def test_with_three_links_a_new_line_is_read_and_masked_once(world, monkeypatch):
     shop = add(world, "s1", "shop", lines=[line("one")])
     reads, masked = [], []
-    import node
+    from pointe import node
 
     read, mask_line = guests._read_lines, node.mask_line
 
@@ -1675,7 +1675,7 @@ def test_a_persons_send_is_kept_as_theirs_in_the_owners_routing_panel_and_the_jo
     note = real.NOTES.items[-1]  # in the notes too, in the words a voice notes another person's request with
     assert (note.kind, note.text) == ("session_news", "Dana asked shop: run the tests")
     # the journal takes lines logged from the daemon module (its sink's filter): this one is
-    assert ("daemon", "people: Dana asked shop: 'run the tests'") in lines or ("__main__", "people: Dana asked shop: 'run the tests'") in lines
+    assert ("pointe.daemon", "people: Dana asked shop: 'run the tests'") in lines or ("__main__", "people: Dana asked shop: 'run the tests'") in lines
 
 
 def test_on_a_call_the_brain_is_told_whose_request_it_was(real):

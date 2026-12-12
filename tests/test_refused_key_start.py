@@ -13,12 +13,12 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path[0:0] = [str(ROOT / "pointe"), str(ROOT)]
+sys.path[0:0] = [str(ROOT)]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import doctor  # noqa: E402
-import keys as pointe_keys  # noqa: E402
-import setups  # noqa: E402
-import vendors  # noqa: E402
+from pointe import doctor  # noqa: E402
+from pointe import keys as pointe_keys  # noqa: E402
+from pointe import setups  # noqa: E402
+from pointe import vendors  # noqa: E402
 from test_orchestrator import d  # noqa: E402,F401
 
 

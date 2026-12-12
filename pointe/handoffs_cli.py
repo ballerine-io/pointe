@@ -21,13 +21,13 @@ USAGE = "usage: pointe watch <session> | pointe watch list | pointe watch stop <
 
 
 def _ask(route: str, body: dict | None = None):
-    from inbox_cli import _ask as ask
+    from pointe.inbox_cli import _ask as ask
 
     return ask(route, body)
 
 
 def _clean(text) -> str:
-    from inbox_cli import _clean as clean
+    from pointe.inbox_cli import _clean as clean
 
     return clean(text)
 
@@ -115,5 +115,5 @@ def main(argv: list[str]) -> int:
 
 
 if __name__ == "__main__":
-    sys.path.insert(0, str(Path(__file__).resolve().parent))  # run with python -I: its own folder is not on the path
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # run with python -I: its own folder is not on the path
     sys.exit(main(sys.argv[1:]))

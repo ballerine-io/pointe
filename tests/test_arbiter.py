@@ -14,9 +14,9 @@ from pathlib import Path
 
 import pytest
 
-sys.path[0:0] = [str(Path(__file__).resolve().parents[1] / "pointe"), str(Path(__file__).resolve().parents[1])]
+sys.path[0:0] = [str(Path(__file__).resolve().parents[1])]
 
-import arbiter  # noqa: E402
+from pointe import arbiter  # noqa: E402
 
 REPORT = "[{} finished its turn, not the active session] Say one short line, starting with its name:\n{}"
 URGENT = "[{} finished its turn, not the active session, and this is urgent] Say this, starting with its name, keeping every number and caveat:\n{}"

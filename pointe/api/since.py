@@ -10,8 +10,8 @@ Closing a loop only hides a reminder: it approves nothing and sends nothing, so 
 from dataclasses import dataclass
 from typing import Awaitable, Callable
 
-import receipt
-import since
+from pointe import receipt
+from pointe import since
 
 MAX_ID = 64
 

@@ -14,9 +14,9 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-sys.path[0:0] = [str(Path(__file__).resolve().parents[1] / "pointe"), str(Path(__file__).resolve().parents[1])]
-import speaker  # noqa: E402
-from speaker import Verdict, owner_confident  # noqa: E402
+sys.path[0:0] = [str(Path(__file__).resolve().parents[1])]
+from pointe import speaker  # noqa: E402
+from pointe.speaker import Verdict, owner_confident  # noqa: E402
 
 OWNER_HZ, OTHER_HZ = 180.0, 420.0
 

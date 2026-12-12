@@ -18,12 +18,12 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path[0:0] = [str(ROOT / "pointe"), str(ROOT)]
+sys.path[0:0] = [str(ROOT)]
 sys.path.insert(0, str(ROOT / "tools"))
 import release_tarball  # noqa: E402
-import skew  # noqa: E402
-import terminal_setup  # noqa: E402
-import uninstall  # noqa: E402
+from pointe import skew  # noqa: E402
+from pointe import terminal_setup  # noqa: E402
+from pointe import uninstall  # noqa: E402
 
 INSTALL = ROOT / "install.sh"
 UV = shutil.which("uv")
@@ -463,7 +463,7 @@ def test_a_clone_starts_itself_and_leaves_the_installed_command(mac, tmp_path):
 
 
 def test_doctor_says_which_copy_runs_and_that_a_newer_one_waits(mac, monkeypatch):
-    import doctor
+    from pointe import doctor
 
     plugin = copy_of(mac.home / ".claude" / "plugins" / "cache" / "pointe" / "pointe" / "1.30.0", "1.30.0")
     copy_of(mac.pointe_home / "1.31.0", "1.31.0", marker=True)
@@ -566,14 +566,14 @@ def test_setup_codex_starts_the_app_server_and_adds_the_alias_only_on_yes(mac, m
 
 def test_the_marks_the_uninstaller_looks_for_are_the_ones_written():
     assert terminal_setup.RC_MARK.startswith(uninstall.RC_MARK)
-    from harnesses import opencode
+    from pointe.harnesses import opencode
 
     assert uninstall.LINK_MARK in (ROOT / "bin" / "link-pointe").read_text()
     assert uninstall.LINK_MARK in Path(opencode.__file__).read_text()
 
 
 def test_opencodes_voice_command_runs_the_pointe_command_that_follows_updates(tmp_path, monkeypatch):
-    from harnesses import opencode
+    from pointe.harnesses import opencode
 
     monkeypatch.setenv("HOME", str(tmp_path))
     assert opencode.pointe_command() == ROOT / "bin" / "pointe"  # no ~/.local/bin/pointe: this copy

@@ -11,9 +11,9 @@ uv run pytest -q tests/test_two_answers_queued.py
 import sys
 from pathlib import Path
 
-sys.path[0:0] = [str(Path(__file__).resolve().parents[1] / "pointe"), str(Path(__file__).resolve().parents[1])]
+sys.path[0:0] = [str(Path(__file__).resolve().parents[1])]
 
-import conversation  # noqa: E402
+from pointe import conversation  # noqa: E402
 
 FIRST = "[granary: claude-code finished its turn] It answered the question you sent it. Tell the user: the reviewer is Dana."
 SECOND = "[granary: claude-code finished its turn] It answered the question you sent it. Tell the user: add an index."

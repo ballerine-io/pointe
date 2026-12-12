@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-import handoffs_cli
+from pointe import handoffs_cli
 
 ROOT = Path(__file__).resolve().parents[1]
 

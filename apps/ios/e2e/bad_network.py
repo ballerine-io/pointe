@@ -44,16 +44,16 @@ def serve_daemon() -> None:
     sys.path.insert(0, str(ROOT / "tests"))
     sys.path.insert(0, str(ROOT))
     os.environ.update(POINTE_LINK_DIR=str(STATE / "link"), CLAUDE_VOICE_SKIP_KEY_CHECK="1")
-    import vendors
+    from pointe import vendors
 
     vendors._stored = lambda vendor, keep=True: f"made-up-{vendor}-key"  # never the Keychain: these keys reach nothing
-    import harnesses.claude_code
+    from pointe import harnesses; import pointe.harnesses.claude_code
 
     harnesses.claude_code.ROSTER = False
-    import mac
+    from pointe import mac
 
     mac.SYSTEM = False
-    import daemon
+    from pointe import daemon
     from net_bench import Bot
 
     daemon.COPY_SESSIONS = False
@@ -74,7 +74,7 @@ def fresh_state() -> str:
     (STATE / "token").write_text("net-rig")
     (STATE / "first-hello").write_text("")
     sys.path.insert(0, str(ROOT))
-    import pair
+    from pointe import pair
 
     pair.STATE = STATE
     pair.setup("pointe.localtest.me", "127.0.0.1")

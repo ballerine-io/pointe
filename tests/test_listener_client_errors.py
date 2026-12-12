@@ -19,7 +19,7 @@ from pathlib import Path
 
 import pytest
 
-sys.path[0:0] = [str(Path(__file__).resolve().parents[1] / "pointe"), str(Path(__file__).resolve().parents[1])]
+sys.path[0:0] = [str(Path(__file__).resolve().parents[1])]
 import uvicorn  # noqa: E402
 from loguru import logger  # noqa: E402
 
@@ -28,7 +28,7 @@ LOCAL = [(b"host", b"localhost:7860")]
 
 @pytest.fixture
 def app():
-    import daemon
+    from pointe import daemon
 
     return daemon.app
 
@@ -131,7 +131,7 @@ def test_a_request_with_a_malformed_body_logs_one_line_and_no_traceback(app, log
 
 
 def test_a_fault_in_the_daemons_own_code_still_logs_its_traceback(logs):
-    import guards
+    from pointe import guards
 
     async def broken(scope, receive, send):
         if scope["type"] == "http":
@@ -153,7 +153,7 @@ def test_a_query_that_is_not_utf8_logs_one_line(app, logs):
 
 def test_a_nodes_listener_logs_one_line_for_a_malformed_body(tmp_path, logs):
     """A node (node.py) runs a listener of its own on this machine: the same client fault is one line there too."""
-    import node
+    from pointe import node
 
     caplog, lines = logs
     raw = BAD_BODY.replace(b"/voice/status", b"/voice/register")

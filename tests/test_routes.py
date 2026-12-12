@@ -11,7 +11,7 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "pointe"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from test_pair import pair  # noqa: E402,F401  (a fixture)
 from test_orchestrator import d  # noqa: E402,F401  (a fixture)
@@ -30,7 +30,7 @@ def test_adding_a_route_keeps_the_certificate_and_the_routes_before_it(pair, tmp
     assert got["host"] == "mac.tail1234.ts.net" and got["kind"] == "tailscale", "the first route is still the one lines name"
     assert got["listen"] == ["100.64.0.1", "127.0.0.1"]
     assert [(r["kind"], r["host"]) for r in pair.route_list()] == [("tailscale", "mac.tail1234.ts.net"), ("host", "kite.example.internal")]
-    from remote import Remote
+    from pointe.remote import Remote
     listener = Remote(tmp_path)
     pair.setup("kite.example.internal", "127.0.0.1", kind="host", add=True)
     assert len(pair.route_list()) == 2, "the same route again is not a second one"
@@ -91,7 +91,7 @@ def test_the_status_lists_the_routes_and_a_client_line_names_an_ssh_target(pair,
 
 
 def test_the_listener_answers_every_route_name_and_no_other(pair, tmp_path):
-    from remote import Remote
+    from pointe.remote import Remote
     pair.setup("mac.tail1234.ts.net", "100.64.0.1", kind="tailscale")
     pair.setup("kite.example.internal", "127.0.0.1", kind="host", add=True)
     r = Remote(tmp_path)
@@ -126,8 +126,8 @@ def test_a_line_for_an_ssh_route_points_at_the_tunnels_end_and_names_its_target(
 def test_an_invite_and_the_route_check_never_take_an_ssh_target_for_a_host_name(pair, tmp_path, monkeypatch):
     """`user@host` is where a client runs ssh to: an invite naming it sent the other machine to a name that cannot
     exist, and `pointe doctor` looked it up as one."""
-    import guests
-    import phone_check
+    from pointe import guests
+    from pointe import phone_check
 
     pair.setup("sam@kite.example.com", "127.0.0.1", kind="ssh")
     with pytest.raises(SystemExit, match="SSH route"):

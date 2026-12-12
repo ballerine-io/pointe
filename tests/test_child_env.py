@@ -12,11 +12,11 @@ from types import SimpleNamespace
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path[0:0] = [str(ROOT / "pointe"), str(ROOT)]
+sys.path[0:0] = [str(ROOT)]
 
-import childenv  # noqa: E402
-import vendors  # noqa: E402
-from harnesses import claude_code  # noqa: E402
+from pointe import childenv  # noqa: E402
+from pointe import vendors  # noqa: E402
+from pointe.harnesses import claude_code  # noqa: E402
 
 # What the plugin runs: the daemon's modules (pointe/) and the harness adapters. bench/, evals/, tools/, apps/ios/ and apps/macos/
 # are run by a maintainer by hand and read their own keys.
@@ -119,7 +119,7 @@ def _keychain(monkeypatch):
 
 @pytest.mark.usefixtures("on_a_mac")
 def test_a_keychain_key_stays_out_of_the_environment_and_is_still_masked(monkeypatch):
-    import readout
+    from pointe import readout
 
     for env in vendors.KEY_ENVS:
         monkeypatch.delenv(env, raising=False)

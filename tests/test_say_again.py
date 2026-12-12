@@ -12,9 +12,9 @@ from pathlib import Path
 
 import pytest
 
-sys.path[0:0] = [str(Path(__file__).resolve().parents[1] / "pointe"), str(Path(__file__).resolve().parents[1])]
+sys.path[0:0] = [str(Path(__file__).resolve().parents[1])]
 
-from guards import repeat_intent  # noqa: E402
+from pointe.guards import repeat_intent  # noqa: E402
 
 
 @pytest.mark.parametrize("said", ["Sorry, say that again?", "Can you repeat that?", "What did you say?", "Come again?",
@@ -34,7 +34,7 @@ def test_these_do_not(said):
 def test_what_a_session_said_is_asked_for_again_without_the_repeat_cut(said, asks):
     """On a live run with real agents, "What did hermes say?" got its answer cut as a repeat of the report a moment
     before, and the voice said nothing until a retry."""
-    from guards import said_question
+    from pointe.guards import said_question
 
     assert said_question(said) is asks
 
@@ -47,7 +47,7 @@ def test_the_daemon_wires_both_into_the_brains_repeat_filter(monkeypatch):
     import tempfile
 
     os.environ.setdefault("CLAUDE_VOICE_STATE", tempfile.mkdtemp())
-    import daemon
+    from pointe import daemon
 
     assert daemon._repeat_filter_off("What did hermes say?") and daemon._repeat_filter_off("Say that again?")
     monkeypatch.setattr(daemon.state, "readback", None)
@@ -62,7 +62,7 @@ def test_the_brain_lets_the_repeated_sentence_through(monkeypatch):
     import asyncio
     from types import SimpleNamespace
 
-    import brain
+    from pointe import brain
 
     spoken = []
 

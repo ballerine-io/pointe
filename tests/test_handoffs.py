@@ -10,8 +10,8 @@ from pathlib import Path
 
 import pytest
 
-import handoffs
-from handoffs import Handoffs, Source
+from pointe import handoffs
+from pointe.handoffs import Handoffs, Source
 
 T0 = 1_796_900_000.0
 
@@ -197,7 +197,7 @@ def test_a_source_that_left_is_told_with_its_start(store, clock):
 
 def test_join_times_survive_a_restart(tmp_path, clock):
     """They live in continuity's store (since-names.json), which the daemon hands to tell."""
-    import since
+    from pointe import since
 
     store = Handoffs(tmp_path, clock=clock, joins=since.Spoken(tmp_path / "since-names.json"))
     store.note_joined("s-a", at=T0 - 100)
@@ -483,7 +483,7 @@ def test_the_file_is_the_users_only(tmp_path, clock):
 def test_an_outcome_is_one_reported_entry_of_an_existing_kind(store, clock):
     """Tell has no new attention kind: an outcome is an `agent_reply` entry with Pointe's fixed words, which
     attention.sync opens as a reported item and a sink posts once by its key."""
-    import attention
+    from pointe import attention
 
     armed(store, clock)
     clock.at += 60
@@ -733,7 +733,7 @@ def test_tell_names_a_session_by_the_same_rule_as_continuity(store, folder):
     """One rule for Pointe's own name (pointe/names.py): a folder continuity would not call a session by (a Cyrillic
     "оk" that reads as "ok", a comma or semicolon a registered name cannot hold, a hidden character), tell does not
     either, and both make the same words."""
-    import names
+    from pointe import names
 
     src = Source(id="s-a", name="billing", folder=f"/work/{folder}")
     joined = store.joined("s-a")

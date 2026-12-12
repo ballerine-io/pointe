@@ -306,19 +306,19 @@ def load_daemon(root: Path):
     (state / "token").write_text("net-bench")
     (state / "first-hello").write_text("")
     os.environ.update(CLAUDE_VOICE_STATE=str(state), POINTE_LINK_DIR=str(state / "link"), CLAUDE_VOICE_SKIP_KEY_CHECK="1")
-    sys.path[0:0] = [str(root / "pointe"), str(root)]  # the modules are in pointe/; at the top in an older checkout
-    import vendors
+    sys.path[0:0] = [str(root)]  # the modules are in pointe/; at the top in an older checkout
+    from pointe import vendors
 
     vendors._stored = lambda vendor, keep=True: f"made-up-{vendor}-key"  # never the Keychain: these keys reach nothing
-    import harnesses.claude_code
+    from pointe import harnesses; import pointe.harnesses.claude_code
 
     harnesses.claude_code.ROSTER = False
     harnesses.claude_code.DEFAULT_HOME = state / "claude-home"
     harnesses.claude_code.MANAGED_SETTINGS = state / "managed-settings.json"
-    import mac
+    from pointe import mac
 
     mac.SYSTEM = False
-    import daemon
+    from pointe import daemon
 
     daemon.COPY_SESSIONS = False
     return daemon

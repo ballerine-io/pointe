@@ -17,12 +17,12 @@ from types import SimpleNamespace
 
 import pytest
 
-sys.path[0:0] = [str(Path(__file__).resolve().parents[1] / "pointe"), str(Path(__file__).resolve().parents[1])]
+sys.path[0:0] = [str(Path(__file__).resolve().parents[1])]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from test_orchestrator import add, client_for, d, fake_conn, record_dispatch, send  # noqa: E402,F401  (d is a fixture)
 
-import braindump  # noqa: E402
-import modes  # noqa: E402
+from pointe import braindump  # noqa: E402
+from pointe import modes  # noqa: E402
 from fake_secrets import fake  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -563,7 +563,7 @@ def test_typed_words_count_too(d, monkeypatch):
 
 
 def test_the_phone_key_reaches_the_dump_route(d):
-    from guards import _PHONE_PATHS
+    from pointe.guards import _PHONE_PATHS
     assert "/voice/dump" in _PHONE_PATHS
 
 

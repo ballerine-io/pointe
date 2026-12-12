@@ -8,9 +8,9 @@ from pathlib import Path
 
 import pytest
 
-sys.path[0:0] = [str(Path(__file__).resolve().parents[1] / "pointe"), str(Path(__file__).resolve().parents[1])]
-import agents  # noqa: E402
-import keys  # noqa: E402
+sys.path[0:0] = [str(Path(__file__).resolve().parents[1])]
+from pointe import agents  # noqa: E402
+from pointe import keys  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -51,7 +51,7 @@ def test_with_a_login_keychain_the_save_goes_on(tmp_path, monkeypatch):
 
 def test_an_agents_device_key_is_not_saved_where_no_keychain_exists(tmp_path, monkeypatch):
     """The path that showed the dialog: the device key is made, cannot be kept, and the agent is reached without one."""
-    import vendors
+    from pointe import vendors
 
     monkeypatch.setenv("HOME", str(tmp_path))
     monkeypatch.setattr(keys, "on_a_mac", lambda: True)

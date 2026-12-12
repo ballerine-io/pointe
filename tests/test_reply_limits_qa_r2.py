@@ -7,8 +7,8 @@ from pathlib import Path
 
 import pytest
 
-sys.path[0:0] = [str(Path(__file__).resolve().parents[1] / "pointe"), str(Path(__file__).resolve().parents[1])]
-import conversation as cv  # noqa: E402
+sys.path[0:0] = [str(Path(__file__).resolve().parents[1])]
+from pointe import conversation as cv  # noqa: E402
 
 ANSWER = ("A mutex lets one thread at a time hold a lock and only its owner can release it. A semaphore keeps a count, so up "
           "to that many threads may enter at once, and any thread may signal it.")

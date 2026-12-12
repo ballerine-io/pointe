@@ -11,10 +11,10 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path[0:0] = [str(ROOT / "pointe"), str(ROOT)]
-import local  # noqa: E402
-import setups  # noqa: E402
-import vendors  # noqa: E402
+sys.path[0:0] = [str(ROOT)]
+from pointe import local  # noqa: E402
+from pointe import setups  # noqa: E402
+from pointe import vendors  # noqa: E402
 
 ALL_KEYS = {env: f"synthetic-{vendor}" for vendor, (env, _) in vendors.KEYS.items()}
 SWIFT = (ROOT / "apps" / "PointeKit" / "Sources" / "PointeMacKit" / "KeyPlan.swift").read_text()
@@ -225,7 +225,7 @@ def test_setup_asks_one_yes_or_no_and_shows_the_setups_only_when_asked():
 def test_the_doctor_step_reads_back_the_verdict_not_the_first_line():
     """bin/voice-doctor prints "ok uv", the node line and, on a first run, about 40 lines of download before the
     doctor's verdict, so "its first line" read back "ok uv"."""
-    import doctor
+    from pointe import doctor
     text = " ".join((ROOT / "plugin" / "commands" / "setup.md").read_text().split())
     step = text[text.index("Step 2 of 4"):text.index("Step 3 of 4")]
     assert "first line" not in step

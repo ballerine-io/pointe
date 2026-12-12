@@ -10,10 +10,10 @@ uv run pytest -q tests/test_more_once.py
 import sys
 from pathlib import Path
 
-sys.path[0:0] = [str(Path(__file__).resolve().parents[1] / "pointe"), str(Path(__file__).resolve().parents[1])]
+sys.path[0:0] = [str(Path(__file__).resolve().parents[1])]
 
-import conversation as cv  # noqa: E402
-from brain import Brain  # noqa: E402
+from pointe import conversation as cv  # noqa: E402
+from pointe.brain import Brain  # noqa: E402
 
 
 def _brain():

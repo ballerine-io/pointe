@@ -11,8 +11,8 @@ from pathlib import Path
 
 import pytest
 
-sys.path[0:0] = [str(Path(__file__).resolve().parents[1] / "pointe"), str(Path(__file__).resolve().parents[1])]
-from harnesses.base import finished_tag  # noqa: E402
+sys.path[0:0] = [str(Path(__file__).resolve().parents[1])]
+from pointe.harnesses.base import finished_tag  # noqa: E402
 
 CC_FINISHED = finished_tag("claude-code")  # how a Claude Code session's turn end reaches the feed
 pytestmark = pytest.mark.skipif(not os.environ.get("RUN_LIVE"), reason="calls the Gemini API; set RUN_LIVE=1")
@@ -25,9 +25,9 @@ NOTES_TEXT = "notes.md lists the product launch plan and dates."
 def daemon(tmp_path):
     (tmp_path / "token").write_text("t")
     os.environ["CLAUDE_VOICE_STATE"] = str(tmp_path)
-    import vendors
+    from pointe import vendors
     vendors.key("gemini")  # the environment first, then the Keychain, as the daemon reads it
-    import daemon as d
+    from pointe import daemon as d
 
     saved = (dict(d.REGISTRY.sessions), d.REGISTRY.active_id, d.REGISTRY.mode, d.REGISTRY.path)
     d.REGISTRY.path = None  # a test registry is never written anywhere
@@ -54,7 +54,7 @@ def answers(monkeypatch):
 
 
 def make(tmp: Path, name: str, text: str):
-    from sessions import Session
+    from pointe.sessions import Session
 
     path = tmp / f"{name.replace('/', '_')}.jsonl"
     path.write_text(json.dumps({"type": "assistant", "message": {"content": [{"type": "text", "text": text}]}}) + "\n")

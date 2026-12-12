@@ -21,7 +21,7 @@ import time
 from loguru import logger
 from starlette.websockets import WebSocketState
 
-import phone
+from pointe import phone
 
 GRACE_SECS = 30.0  # a Wi-Fi to cellular switch through a VPN can take this long; the call waits for the client
 QUEUE_SECS = 0.5  # bot audio queued for the writer beyond this is dropped, oldest first

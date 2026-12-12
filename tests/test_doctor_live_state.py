@@ -10,11 +10,11 @@ from pathlib import Path
 
 import pytest
 
-sys.path[0:0] = [str(Path(__file__).resolve().parents[1] / "pointe"), str(Path(__file__).resolve().parents[1])]
-import doctor  # noqa: E402
-import keys  # noqa: E402
-import nodelink  # noqa: E402
-import vendors  # noqa: E402
+sys.path[0:0] = [str(Path(__file__).resolve().parents[1])]
+from pointe import doctor  # noqa: E402
+from pointe import keys  # noqa: E402
+from pointe import nodelink  # noqa: E402
+from pointe import vendors  # noqa: E402
 
 
 class ClientError(Exception):
@@ -149,7 +149,7 @@ def _doctor(state, monkeypatch, capsys, live):
     monkeypatch.setattr(doctor, "phone_lines", lambda: [])
     monkeypatch.setattr(doctor, "footprint_lines", lambda: [])
     monkeypatch.setattr(sys, "argv", ["doctor.py"])
-    import setups
+    from pointe import setups
 
     setups.choose("two")
     vendors.note_refused("anthropic")
@@ -187,7 +187,7 @@ def test_a_running_call_whose_refusal_names_no_vendor_is_not_ready(state, monkey
     for quiet in ("install_lines", "phone_lines", "footprint_lines"):
         monkeypatch.setattr(doctor, quiet, lambda: [])
     monkeypatch.setattr(sys, "argv", ["doctor.py"])
-    import setups
+    from pointe import setups
 
     setups.choose("two")
     try:

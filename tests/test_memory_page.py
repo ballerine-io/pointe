@@ -25,10 +25,10 @@ from page_rig import CHROME, Browser, StubMac, page_html, until  # noqa: E402
 from fastapi import FastAPI  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
 
-import memory  # noqa: E402
-import standing  # noqa: E402
-from api import memory as memory_api  # noqa: E402
-from guards import LOCAL_COOKIE, LocalAuth, page_csp  # noqa: E402
+from pointe import memory  # noqa: E402
+from pointe import standing  # noqa: E402
+from pointe.api import memory as memory_api  # noqa: E402
+from pointe.guards import LOCAL_COOKIE, LocalAuth, page_csp  # noqa: E402
 
 pytestmark = pytest.mark.skipif(not os.path.exists(CHROME), reason="headless Chrome is not installed here")
 

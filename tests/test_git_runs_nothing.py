@@ -15,9 +15,9 @@ from types import SimpleNamespace
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path[0:0] = [str(ROOT / "pointe"), str(ROOT)]
+sys.path[0:0] = [str(ROOT)]
 
-import childenv  # noqa: E402
+from pointe import childenv  # noqa: E402
 
 HEAD = "1234567890123456789012345678901234567890"
 
@@ -57,7 +57,7 @@ def test_the_hostile_repository_does_run_its_command_under_plain_git(tmp_path):
 
 
 def test_showing_an_edit_in_a_hand_made_repository_runs_none_of_its_commands(tmp_path):
-    import artifacts
+    from pointe import artifacts
 
     marker = tmp_path / "ran-by-pointe"
     sub = _hostile_repo(tmp_path, marker)
@@ -67,7 +67,7 @@ def test_showing_an_edit_in_a_hand_made_repository_runs_none_of_its_commands(tmp
 
 
 def test_naming_a_sessions_branch_runs_none_of_its_commands(tmp_path):
-    import conflicts
+    from pointe import conflicts
 
     marker = tmp_path / "ran-by-pointe"
     sub = _hostile_repo(tmp_path, marker)
@@ -90,9 +90,9 @@ def _fsmonitor_repo(tmp_path: Path, marker: Path) -> Path:
 
 def test_listing_a_sessions_files_runs_none_of_its_commands(tmp_path):
     """The daemon's routing hints, a person's link (guests.py) and a node's (node.py) list tracked files."""
-    import daemon
-    import guests
-    import node
+    from pointe import daemon
+    from pointe import guests
+    from pointe import node
 
     marker = tmp_path / "ran-by-pointe"
     sub = _fsmonitor_repo(tmp_path, marker)

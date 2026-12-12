@@ -237,9 +237,9 @@ jobs:
           until_up
           in_unit
           echo "::endgroup::"
-          ~/.pointe/9.9.9/.venv/bin/python -I -c 'import sys; sys.path.insert(0, sys.argv[1]); import footprint
+          ~/.pointe/9.9.9/.venv/bin/python -I -c 'import sys; sys.path.insert(0, sys.argv[1]); from pointe import footprint
           own = [i.what for i in footprint.plan(keys=False)["own"]]; print("\n".join(own))
-          assert any("pointe.service" in w for w in own), own' ~/.pointe/9.9.9/pointe
+          assert any("pointe.service" in w for w in own), own' ~/.pointe/9.9.9
           "$P" service uninstall | tee "$RUNNER_TEMP/svc-uninstall.txt"
           grep -q "^Removed pointe.service." "$RUNNER_TEMP/svc-uninstall.txt"
           sleep 2

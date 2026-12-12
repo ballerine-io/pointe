@@ -12,9 +12,9 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path[0:0] = [str(ROOT / "pointe"), str(ROOT)]
+sys.path[0:0] = [str(ROOT)]
 
-import guards  # noqa: E402
+from pointe import guards  # noqa: E402
 from ports import free_port  # noqa: E402
 
 
@@ -125,7 +125,7 @@ def _served_on(monkeypatch, run_main) -> list | None:
 
 @needs_ipv6
 def test_the_daemon_serves_on_both_loopback_addresses(monkeypatch):
-    import daemon
+    from pointe import daemon
 
     port = _free_port()
     monkeypatch.setattr(sys, "argv", ["daemon.py", "--port", str(port)])
@@ -136,7 +136,7 @@ def test_the_daemon_serves_on_both_loopback_addresses(monkeypatch):
 
 @needs_ipv6
 def test_the_daemon_will_not_start_beside_a_program_on_the_ipv6_loopback(monkeypatch):
-    import daemon
+    from pointe import daemon
 
     port = _free_port()
     monkeypatch.setattr(sys, "argv", ["daemon.py", "--port", str(port)])
@@ -162,7 +162,7 @@ def test_the_node_serves_on_both_loopback_addresses(monkeypatch, tmp_path):
     import asyncio
     from types import SimpleNamespace
 
-    import node
+    from pointe import node
 
     port = _free_port()
     monkeypatch.setattr(node, "_daemon_here", lambda port: False)

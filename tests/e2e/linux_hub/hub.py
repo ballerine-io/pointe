@@ -52,7 +52,7 @@ def _refuse_keychains() -> None:
 
 def _brain():
     """vendors.step and vendors.text without a model."""
-    import vendors
+    from pointe import vendors
 
     # "[shop: claude-code finished its turn] Say this as it is:\n<report>", or "[shop finished its turn, not the active
     # session] Say one short line, starting with its name:\n<line>" (daemon.feed)
@@ -87,7 +87,7 @@ def _brain():
 
 def _mouth():
     """vendors.build_mouth: a voice that is a quiet tone, 0.3 s plus 40 ms a word, at most 2 s."""
-    import vendors
+    from pointe import vendors
     from pipecat.frames.frames import TTSAudioRawFrame
     from pipecat.services.settings import TTSSettings
     from pipecat.services.tts_service import TTSService
@@ -115,9 +115,9 @@ def _mouth():
 
 
 def _keys() -> None:
-    import agents
-    import keys
-    from harnesses import agent as agent_harness
+    from pointe import agents
+    from pointe import keys
+    from pointe.harnesses import agent as agent_harness
 
     keys.save = lambda item, secret, keychain=None: None  # "saved": kept nowhere; the stand-in agent's token is below
     agents._absent = lambda item: True
@@ -156,18 +156,18 @@ def _heard_route(daemon) -> None:
 def main(tree: Path, port: str) -> None:
     assert "CLAUDE_VOICE_STATE" in os.environ and ".claude-voice" not in str(STATE) and int(port) not in LIVE_PORTS \
         and int(os.environ["CLAUDE_VOICE_TLS_PORT"]) not in LIVE_PORTS, "never the live daemon"
-    sys.path[0:0] = [str(tree / "pointe"), str(tree)]
+    sys.path[0:0] = [str(tree)]
     _refuse_keychains()
     _brain()
     _mouth()
-    import harnesses.claude_code
-    import mac
+    from pointe import harnesses; import pointe.harnesses.claude_code
+    from pointe import mac
 
     harnesses.claude_code.ROSTER = False  # never this machine's real `claude agents --json`
     harnesses.claude_code.DEFAULT_HOME = STATE / "claude-home"
     harnesses.claude_code.MANAGED_SETTINGS = STATE / "managed-settings.json"
     mac.SYSTEM = False
-    import daemon
+    from pointe import daemon
 
     daemon.COPY_SESSIONS = False
     _keys()  # after daemon: its import points the agent harness at the Keychain

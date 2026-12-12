@@ -8,7 +8,7 @@ sys.path[:0] = [str(Path(__file__).resolve().parent.parent / "bench")]
 
 import brain_bench  # noqa: E402
 import brain_cases as bc  # noqa: E402
-import daemon  # noqa: E402
+from pointe import daemon  # noqa: E402
 
 
 def test_bench_context_is_the_daemons_and_carries_every_case_fact():

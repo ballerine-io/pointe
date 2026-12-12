@@ -31,7 +31,7 @@ from pathlib import Path
 
 from loguru import logger
 
-import nodelink
+from pointe import nodelink
 
 MAX_INSTANCES = 4
 UNSEEN_SECS = 24 * 3600.0
@@ -290,7 +290,7 @@ def peer_is_this_process(peer_port: int, listen_port: int) -> bool:
                     return True
         return False
     try:
-        import childenv
+        from pointe import childenv
 
         got = subprocess.run(["lsof", "-nP", "-a", "-p", str(os.getpid()), f"-iTCP:{peer_port}", "-Fn"],
                              capture_output=True, text=True, timeout=5, env=childenv.child_env())
@@ -615,12 +615,12 @@ def install(app, hub: FleetHub) -> None:
     from fastapi import Request, WebSocket
     from fastapi.responses import JSONResponse, PlainTextResponse
 
-    import door
-    from remote import Remote
+    from pointe import door
+    from pointe.remote import Remote
 
     @app.post(ENROLL_PATH)
     async def enroll(request: Request):
-        from hub_nodes import pairing_body
+        from pointe.hub_nodes import pairing_body
 
         body = await pairing_body(request)  # at most a few kilobytes, read before the token is checked
         if body is None:

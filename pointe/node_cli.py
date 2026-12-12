@@ -26,11 +26,16 @@ from pathlib import Path
 
 import aiohttp
 
-import guards
-from node import (DAEMON_HERE, PORT, ROOT, STATE, _daemon_here, _netloc, _os, _read_json, _version, _write_private,
+if not __package__:  # run as a file (python pointe/node_cli.py): the package is in the folder above this one
+    import os
+    import sys
+
+    sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+from pointe import guards
+from pointe.node import (DAEMON_HERE, PORT, ROOT, STATE, _daemon_here, _netloc, _os, _read_json, _version, _write_private,
                   forget, hub_routes, nodelink, pairing)
-import skew  # noqa: E402
-import childenv  # noqa: E402  (after node, which puts the plugin's folder on the path)
+from pointe import skew  # noqa: E402
+from pointe import childenv  # noqa: E402  (after node, which puts the plugin's folder on the path)
 
 def peer_fingerprint(host: str, port: int, timeout: float = 10) -> str:
     """The SHA-256 of the certificate the listener presents, read with verification off: the pin is the check."""
@@ -106,7 +111,7 @@ def join(invite: str, name: str | None, state: Path = STATE, port: int = PORT, s
     (state / nodelink.REVOKED_FILE).unlink(missing_ok=True)
     vendors = ", ".join(got.get("vendors") or []) or "none (fully local)"
     if start and service:
-        import node_service
+        from pointe import node_service
 
         try:
             print(node_service.install())
@@ -221,7 +226,7 @@ def leave(state: Path = STATE, port: int = PORT) -> None:
     hub = (config.get("hub") or {}).get("name") or "the hub"
     told = _local("/voice/node/leave", port, state, {})  # the running node says `bye`, so the hub forgets it too
     forget(state)
-    import node_service
+    from pointe import node_service
 
     if node_service.unit_path().exists() or node_service.agent_path().exists():  # it would start an unpaired node again
         print(node_service.remove())
@@ -251,7 +256,7 @@ def main(argv: list[str]) -> None:
     servicing.add_argument("what", choices=["install", "remove", "status"], nargs="?", default="status")
     args = parser.parse_args(argv)
     if args.command == "service":
-        import node_service
+        from pointe import node_service
 
         return node_service.main([args.what])
     if args.command == "join":

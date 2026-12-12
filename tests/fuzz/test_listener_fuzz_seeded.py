@@ -14,7 +14,7 @@ import pytest
 from fastapi import FastAPI, WebSocket
 
 HERE = Path(__file__).resolve().parent
-sys.path[0:0] = [str(HERE), str(HERE.parents[1] / "pointe"), str(HERE.parents[1])]
+sys.path[0:0] = [str(HERE), str(HERE.parents[1])]
 import listener_fuzz as lf  # noqa: E402
 import transports  # noqa: E402
 
@@ -25,8 +25,8 @@ DAEMON_BUDGET = 6000  # daemon.py's hundred routes
 
 def stack(state: Path) -> FastAPI:
     """daemon.py's guards in its order (outermost last): ClientSkew, LocalAuth, Remote.guard, JsonPosts, NoExit."""
-    import guards
-    import remote
+    from pointe import guards
+    from pointe import remote
 
     (state / "tls").mkdir()
     (state / "tls" / "cert.pem").write_text("x")  # enabled: a TLS request with the right Host reaches the pairing check
@@ -70,7 +70,7 @@ def fuzz(app, budget=BUDGET):
 
 
 def _tls_port() -> int:
-    import remote
+    from pointe import remote
     return remote.TLS_PORT  # in a scope only: nothing binds it in process
 
 
@@ -81,7 +81,7 @@ def test_with_no_hole_the_fast_stack_reports_nothing(tmp_path):
 
 
 def test_a_route_the_guard_waves_through_is_found(tmp_path, monkeypatch):
-    import guards
+    from pointe import guards
 
     monkeypatch.setattr(guards, "_OPEN_PATHS", guards._OPEN_PATHS | {"/voice/status"})
     report = fuzz(stack(tmp_path))
@@ -92,7 +92,7 @@ def test_a_route_the_guard_waves_through_is_found(tmp_path, monkeypatch):
 
 
 def test_a_websocket_the_guard_waves_through_is_found(tmp_path, monkeypatch):
-    import guards
+    from pointe import guards
 
     monkeypatch.setitem(guards._NODE_PATHS, "/voice/call", "websocket")
     report = fuzz(stack(tmp_path))
@@ -109,9 +109,9 @@ def daemon_app(monkeypatch, tmp_path):
     test in this process."""
     import subprocess
 
-    import daemon
+    from pointe import daemon
     import fuzz_rig as rig
-    import vendors
+    from pointe import vendors
 
     log = tmp_path / "refused.jsonl"
     real = subprocess.Popen
@@ -153,7 +153,7 @@ def test_with_no_hole_the_daemon_app_reports_nothing(daemon_app):
 
 @pytest.mark.slow
 def test_a_hole_in_the_daemon_app_is_found(daemon_app, monkeypatch):
-    import guards
+    from pointe import guards
 
     monkeypatch.setattr(guards, "_OPEN_PATHS", guards._OPEN_PATHS | {"/voice/status"})
     monkeypatch.setitem(guards._NODE_PATHS, "/voice/call", "websocket")

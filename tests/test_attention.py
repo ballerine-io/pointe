@@ -18,10 +18,10 @@ from types import SimpleNamespace
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path[0:0] = [str(ROOT / "pointe"), str(ROOT)]
+sys.path[0:0] = [str(ROOT)]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import approvals  # noqa: E402
-import attention  # noqa: E402
+from pointe import approvals  # noqa: E402
+from pointe import attention  # noqa: E402
 from test_orchestrator import add, client_for, d, fake_conn, record_channel, verdicts  # noqa: E402,F401  (d: the daemon)
 
 AUTH = {"authorization": "Bearer secret"}

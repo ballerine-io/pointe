@@ -8,9 +8,9 @@ import sys
 from pathlib import Path
 from types import SimpleNamespace
 
-sys.path[0:0] = [str(Path(__file__).resolve().parents[1] / "pointe"), str(Path(__file__).resolve().parents[1])]
+sys.path[0:0] = [str(Path(__file__).resolve().parents[1])]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import vendors  # noqa: E402
+from pointe import vendors  # noqa: E402
 from test_orchestrator import _brain, _say  # noqa: E402
 
 ASK = "Send lantern this question: which database did the migration run against?"
@@ -20,7 +20,7 @@ NOTE = "[lantern finished its turn, keep this in mind, say nothing] It ran the m
 
 def _last_text(messages):
     """The newest thing the model reads, as the words were said (after a daemon line they carry brain.OWN_WORDS)."""
-    import brain
+    from pointe import brain
 
     return next(m["content"] for m in reversed(messages) if m["role"] == "user" and "right now" not in m["content"]).removeprefix(brain.OWN_WORDS)
 
@@ -122,7 +122,7 @@ RESEARCH = "Have Claude Code look through the repo and explain how pricing works
 
 
 def test_the_users_words_right_after_a_sessions_text_reach_the_model_marked_as_the_users(monkeypatch):
-    import brain as brain_module
+    from pointe import brain as brain_module
 
     b, spoken = _brain([])
     seen = []
@@ -151,7 +151,7 @@ def test_the_users_words_right_after_a_sessions_text_reach_the_model_marked_as_t
 
 
 def test_a_sessions_text_cannot_carry_the_mark_of_the_users_words(monkeypatch):
-    import brain as brain_module
+    from pointe import brain as brain_module
 
     b, spoken = _brain([])
     seen = []

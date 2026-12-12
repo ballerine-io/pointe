@@ -23,10 +23,10 @@ from pathlib import Path
 import numpy as np
 import websockets
 
-sys.path[:0] = [str(Path(__file__).parent), str(Path(__file__).parent.parent / "pointe"), str(Path(__file__).parent.parent)]
-import no_telemetry  # noqa: E402,F401  (before pipecat's Silero loads onnxruntime)
+sys.path[:0] = [str(Path(__file__).parent), str(Path(__file__).parent.parent)]
+from pointe import no_telemetry  # noqa: E402,F401  (before pipecat's Silero loads onnxruntime)
 import stt_bench as sb  # noqa: E402
-import vendors  # noqa: E402
+from pointe import vendors  # noqa: E402
 
 OUT = sb.OUT
 UNMEASURED = OUT / "stt-unmeasured.json"

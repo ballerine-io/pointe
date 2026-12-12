@@ -18,7 +18,7 @@ import time
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
-import readout
+from pointe import readout
 
 HOURS = 8.0  # a shift ends after this long
 MAX_HOURS = 12.0
@@ -119,7 +119,7 @@ def release_intent(text: str, waiting: list) -> object | None:
     """"Approve billing's push": the one waiting session these words name, or None. It approves nothing: the daemon
     reads that session's exact request out, and only the yes after it counts. "Tell billing to approve the PR" is a
     send."""
-    from sessions import _hears
+    from pointe.sessions import _hears
 
     said = text or ""
     if not _APPROVE.search(said) or _TELLS.search(said):
@@ -155,7 +155,7 @@ def _toks(text: str) -> list[tuple[str, int, int]]:
 def _said_words(name: str) -> list[list[str]]:
     """The ways a session's name is said: all of its words, or only the ones that tell it apart ("billing" for
     billing/main: nobody says the branch). A name with no such word has only the first way."""
-    from sessions import _distinctive, _name_words
+    from pointe.sessions import _distinctive, _name_words
 
     words = _name_words(name)
     told = [w for w in words if _distinctive(w)]
@@ -165,7 +165,7 @@ def _said_words(name: str) -> list[list[str]]:
 def _name_at(tokens: list[tuple[str, int, int]], i: int, sessions: list) -> tuple[list, int]:
     """The sessions whose name is said from token i, and how many tokens it took. The longest name wins; two sessions
     heard in the same words are both returned: a tie, never a guess."""
-    from sessions import _hears
+    from pointe.sessions import _hears
 
     best, size = [], 0
     for s in sessions:
@@ -187,7 +187,7 @@ def plan_request(text: str, sessions: list, places: list[tuple[str, str]] = (), 
     An item starts where a session's name (or a request for a new session) stands at the head of a clause and runs to
     the next head; its task is the words in between, as said. Anything unclear is a `problem`, never a guess.
     """
-    from guards import start_request
+    from pointe.guards import start_request
 
     rest = shift_intent(text)
     if rest is None:
@@ -263,7 +263,7 @@ def _clean_task(raw: str) -> str:
 
 def _task_of_start(clause: str, folder: str, places) -> str:
     """What a new session is to do: the words after its place ("... in shop to fix the flaky test")."""
-    from sessions import _hears, _name_words
+    from pointe.sessions import _hears, _name_words
 
     tokens = _toks(clause)
     at = max((end for word, _, end in tokens if word in ("session", "agent", "thread", "here", "סשן")), default=0)
@@ -736,7 +736,7 @@ SAID_WORDS = 30  # of each thing a session wrote, in the spoken report: the whol
 def _end(text: str, words: int = SAID_WORDS) -> str:
     """A session's words as the morning report says them: cut to a length the voice can say, ending in a full stop
     unless they already end in one or in a question or exclamation mark."""
-    from briefing import cap_words
+    from pointe.briefing import cap_words
 
     text = cap_words(text.strip(), words).rstrip(".").strip()
     return text if text[-1:] in ("?", "!") else f"{text}."

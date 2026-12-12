@@ -9,7 +9,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path[0:0] = [str(ROOT / "pointe"), str(ROOT)]
+sys.path[0:0] = [str(ROOT)]
 sys.path.insert(0, str(Path(__file__).parent))
 
 from test_orchestrator import add, d  # noqa: E402,F401  (d is the daemon fixture)
@@ -31,7 +31,7 @@ def test_through_the_real_daemon_the_focus_orders_the_three_ends(d, monkeypatch)
     billing = add(d, "s2", "billing")
     add(d, "s3", "docs")
     add(d, "s4", "search")
-    import memory  # the real module: its other state (the owner's turns the teardown clears) stays as it is
+    from pointe import memory  # the real module: its other state (the owner's turns the teardown clears) stays as it is
 
     monkeypatch.setattr(memory, "focus_links", lambda now: [{"line_id": "f1", "sessions": [billing.id], "folder": ""}])
     d.state.front = SimpleNamespace()

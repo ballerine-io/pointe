@@ -31,7 +31,7 @@ from urllib.parse import parse_qs, urlparse
 from websockets.asyncio.client import connect
 
 sys.path.insert(0, str(Path(__file__).parent))
-sys.path[0:0] = [str(Path(__file__).resolve().parents[2] / "pointe"), str(Path(__file__).resolve().parents[2])]
+sys.path[0:0] = [str(Path(__file__).resolve().parents[2])]
 from page_meeting import CHROME, SHOTS, Page, call  # noqa: E402
 from rig import DAEMON, LOG, ROOT, STATE, fresh_state, stop_daemon  # noqa: E402
 from scenarios import check as _check, results  # noqa: E402
@@ -245,8 +245,8 @@ async def main() -> None:
     for name in ("remote.json", "remote_token", "phone_key", "phones.json"):
         (STATE / name).unlink(missing_ok=True)
     shutil.rmtree(STATE / "tls", ignore_errors=True)
-    import pair
-    from phone import phone_key
+    from pointe import pair
+    from pointe.phone import phone_key
 
     pair.STATE = STATE
     pair.setup(OLD, "127.0.0.1")  # before the upgrade: `pointe pair host`, and the iPhone scanned the old link

@@ -7,7 +7,7 @@ import json
 import os
 import time
 
-import phone_pairing
+from pointe import phone_pairing
 
 
 def test_a_phone_entry_another_process_writes_is_accepted(tmp_path):

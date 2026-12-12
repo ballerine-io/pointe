@@ -12,11 +12,11 @@ import sys
 import time
 from pathlib import Path
 
-sys.path[0:0] = [str(Path(__file__).resolve().parents[1] / "pointe"), str(Path(__file__).resolve().parents[1])]
+sys.path[0:0] = [str(Path(__file__).resolve().parents[1])]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import node  # noqa: E402
-import sessions  # noqa: E402
-from sessions import Session, apply_wait_state, wait_state  # noqa: E402
+from pointe import node  # noqa: E402
+from pointe import sessions  # noqa: E402
+from pointe.sessions import Session, apply_wait_state, wait_state  # noqa: E402
 from test_mixed_harnesses import _join, node as linked  # noqa: E402,F401  (linked is a fixture)
 from test_orchestrator import client_for, d  # noqa: E402,F401
 

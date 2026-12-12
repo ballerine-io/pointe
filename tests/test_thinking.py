@@ -14,9 +14,9 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
-sys.path[0:0] = [str(Path(__file__).resolve().parents[1] / "pointe"), str(Path(__file__).resolve().parents[1])]
+sys.path[0:0] = [str(Path(__file__).resolve().parents[1])]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import thinking  # noqa: E402
+from pointe import thinking  # noqa: E402
 from test_orchestrator import add, client_for, d, fake_conn  # noqa: E402,F401  (d is a fixture)
 
 T = 1000.0  # the turn is taken here
@@ -151,7 +151,7 @@ def test_the_numbers_keep_their_promises():
     assert thinking.CUE_AFTER_TAKEN_SECS == 1.2
     assert thinking.CUE_AFTER_LAST_WORD_SECS + thinking.CUE_SECS <= 2.0  # no silence past 2 s without a sound
     assert thinking.CUE_AFTER_LAST_WORD_SECS < 4.0  # before the spoken "One sec." (brain.FILLER_AFTER_SECS)
-    import brain
+    from pointe import brain
     assert thinking.CUE_AFTER_LAST_WORD_SECS + 1.0 < brain.FILLER_AFTER_SECS
 
 

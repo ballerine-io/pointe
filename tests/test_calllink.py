@@ -6,10 +6,10 @@ import json
 import sys
 from pathlib import Path
 
-sys.path[0:0] = [str(Path(__file__).resolve().parent.parent / "pointe"), str(Path(__file__).resolve().parent.parent)]
+sys.path[0:0] = [str(Path(__file__).resolve().parent.parent)]
 
-import calllink  # noqa: E402
-import phone  # noqa: E402
+from pointe import calllink  # noqa: E402
+from pointe import phone  # noqa: E402
 from test_orchestrator import d  # noqa: E402,F401  (a fixture)
 
 RESUMABLE = json.dumps({"type": "hello", "protocol": 5, "device": "iPhone", "capabilities": ["ptt", "resume", "adpcm"]})

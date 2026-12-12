@@ -11,11 +11,11 @@ from pathlib import Path
 
 import pytest
 
-sys.path[0:0] = [str(Path(__file__).resolve().parents[1] / "pointe")]
-import hub_nodes  # noqa: E402
-import local  # noqa: E402
-import node  # noqa: E402
-import node_cli  # noqa: E402
+sys.path[0:0] = [str(Path(__file__).resolve().parents[1])]
+from pointe import hub_nodes  # noqa: E402
+from pointe import local  # noqa: E402
+from pointe import node  # noqa: E402
+from pointe import node_cli  # noqa: E402
 
 
 @pytest.fixture

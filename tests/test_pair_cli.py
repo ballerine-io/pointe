@@ -6,8 +6,8 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "pointe"))
-import skew  # noqa: E402
+sys.path.insert(0, str(ROOT))
+from pointe import skew  # noqa: E402
 
 
 def test_pointe_pair_help_prints_only_the_help(tmp_path):

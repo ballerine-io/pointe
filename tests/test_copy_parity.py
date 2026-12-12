@@ -206,10 +206,10 @@ def test_the_page_header_is_the_mark_and_pointe_and_about_shows_the_credit():
 def test_a_refused_key_reads_one_way_everywhere(vendor, monkeypatch, tmp_path):
     """The same refusal read "The anthropic key…", "the Anthropic key was refused" and "Anthropic refused it", and the
     line still said "out of credit", which is a quota and has its own words."""
-    sys.path[0:0] = [str(ROOT / "pointe"), str(ROOT)]
-    import daemon  # its state folder is the test run's (tests/conftest.py); the refusal below goes to tmp_path
-    import doctor
-    import vendors
+    sys.path[0:0] = [str(ROOT)]
+    from pointe import daemon  # its state folder is the test run's (tests/conftest.py); the refusal below goes to tmp_path
+    from pointe import doctor
+    from pointe import vendors
 
     monkeypatch.setenv("CLAUDE_VOICE_STATE", str(tmp_path))
 

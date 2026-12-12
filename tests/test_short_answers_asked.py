@@ -11,9 +11,9 @@ uv run pytest -q tests/test_short_answers_asked.py
 import sys
 from pathlib import Path
 
-sys.path[0:0] = [str(Path(__file__).resolve().parents[1] / "pointe"), str(Path(__file__).resolve().parents[1])]
+sys.path[0:0] = [str(Path(__file__).resolve().parents[1])]
 
-from sessions import voice_message  # noqa: E402
+from pointe.sessions import voice_message  # noqa: E402
 
 
 def test_a_short_question_asks_for_a_short_answer():

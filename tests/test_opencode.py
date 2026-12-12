@@ -8,11 +8,11 @@ from pathlib import Path
 import pytest
 from aiohttp import web
 
-sys.path[0:0] = [str(Path(__file__).resolve().parents[1] / "pointe"), str(Path(__file__).resolve().parents[1])]
+sys.path[0:0] = [str(Path(__file__).resolve().parents[1])]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import harnesses  # noqa: E402
-from harnesses.opencode import OpenCode, Service, finished, mirror_lines, tool_request  # noqa: E402
-from sessions import VOICE_PREFIX, Session  # noqa: E402
+from pointe import harnesses  # noqa: E402
+from pointe.harnesses.opencode import OpenCode, Service, finished, mirror_lines, tool_request  # noqa: E402
+from pointe.sessions import VOICE_PREFIX, Session  # noqa: E402
 from test_orchestrator import client_for, d  # noqa: E402,F401  (d is a fixture)
 
 
@@ -115,7 +115,7 @@ class FakeOpenCode:
 @pytest.fixture
 def fake(tmp_path, monkeypatch):
     monkeypatch.setattr(harnesses.HOST, "state_dir", tmp_path)
-    monkeypatch.setattr("harnesses.opencode.RESYNC_SECS", 0.2)
+    monkeypatch.setattr("pointe.harnesses.opencode.RESYNC_SECS", 0.2)
     return FakeOpenCode()
 
 
@@ -370,8 +370,8 @@ def test_a_send_to_an_opencode_session_goes_through_its_harness(d, monkeypatch):
 def test_a_v2_shell_request_is_read_out_like_a_bash_one():
     """From a live run: OpenCode v2 names its shell tool "shell", and the adapter only knew "bash", so a plain command
     could not be read out and needed a tap."""
-    from guards import readable_request
-    from harnesses.opencode import tool_request
+    from pointe.guards import readable_request
+    from pointe.harnesses.opencode import tool_request
 
     tool, tool_input = tool_request({"action": "shell", "resources": ["touch created.txt"]},
                                     _shell_call("touch created.txt"))
@@ -383,7 +383,7 @@ def test_a_service_lookup_that_times_out_leaves_the_watcher_running(tmp_path, mo
     approvals watcher ended with no word and the session's requests stopped reaching the voice."""
     import subprocess
 
-    import harnesses.opencode as oc_module
+    from pointe.harnesses import opencode as oc_module
 
     asked = []
 
@@ -415,7 +415,7 @@ def test_voice_is_added_only_to_an_opencode_whose_version_takes_it(tmp_path, mon
     below 2.0, or when the version cannot be read, nothing is written, and the person is told why."""
     import subprocess
 
-    import harnesses.opencode as oc_module
+    from pointe.harnesses import opencode as oc_module
 
     def opencode(argv, **kwargs):
         assert argv == ["opencode", "--version"], argv  # the service is never asked first
@@ -436,7 +436,7 @@ def test_voice_is_added_only_to_an_opencode_whose_version_takes_it(tmp_path, mon
 def test_joining_from_an_opencode_older_than_2_says_so_before_looking_for_its_service(monkeypatch):
     import subprocess
 
-    import harnesses.opencode as oc_module
+    from pointe.harnesses import opencode as oc_module
 
     asked = []
 
@@ -455,7 +455,7 @@ def test_an_opencode_dev_build_with_no_version_is_unknown_not_too_old(monkeypatc
     """A snapshot build prints 0.0.0-...: that is no version, not OpenCode 0.0.0, so joining is not refused for it."""
     import subprocess
 
-    import harnesses.opencode as oc_module
+    from pointe.harnesses import opencode as oc_module
 
     assert oc_module.version_of(said) is None
     monkeypatch.setattr(oc_module.subprocess, "run", lambda argv, **k: subprocess.CompletedProcess(argv, 0, f"{said}\n", ""))

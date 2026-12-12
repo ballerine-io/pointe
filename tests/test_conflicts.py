@@ -14,15 +14,15 @@ from pathlib import Path
 
 import pytest
 
-sys.path[0:0] = [str(Path(__file__).resolve().parents[1] / "pointe"), str(Path(__file__).resolve().parents[1])]
+sys.path[0:0] = [str(Path(__file__).resolve().parents[1])]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import conflicts  # noqa: E402
-import harnesses  # noqa: E402
-from brief import FINAL_MARK  # noqa: E402
-from harnesses import codex as codex_harness  # noqa: E402
-from harnesses import opencode as opencode_harness  # noqa: E402
-from harnesses.base import finished_tag  # noqa: E402
-from sessions import Session  # noqa: E402
+from pointe import conflicts  # noqa: E402
+from pointe import harnesses  # noqa: E402
+from pointe.brief import FINAL_MARK  # noqa: E402
+from pointe.harnesses import codex as codex_harness  # noqa: E402
+from pointe.harnesses import opencode as opencode_harness  # noqa: E402
+from pointe.harnesses.base import finished_tag  # noqa: E402
+from pointe.sessions import Session  # noqa: E402
 from test_orchestrator import Params, client_for, d, fake_conn, record_dispatch, verdicts  # noqa: E402,F401
 
 MIGRATION_PASSED = "The migration for the refund_reason column ran on staging and passed. Nothing else changed."
@@ -526,7 +526,7 @@ def test_a_departed_sessions_report_is_never_compared(d, monkeypatch, tmp_path):
 
 
 def test_the_phone_key_reaches_the_conflicts_route():
-    import guards
+    from pointe import guards
 
     assert "/voice/conflicts" in guards._PHONE_PATHS
 
@@ -551,7 +551,7 @@ def test_no_call_and_no_meeting_needed_for_the_card_but_asking_needs_a_call(d, m
 @pytest.fixture(autouse=True)
 def _no_leftover_scans():
     yield
-    import daemon
+    from pointe import daemon
 
     if hasattr(daemon, "_CONFLICT_SCANS"):
         daemon._CONFLICT_SCANS.clear()

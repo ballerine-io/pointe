@@ -16,13 +16,13 @@ from types import SimpleNamespace
 
 import pytest
 
-sys.path[0:0] = [str(Path(__file__).resolve().parents[1] / "pointe"), str(Path(__file__).resolve().parents[1])]
+sys.path[0:0] = [str(Path(__file__).resolve().parents[1])]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import agents  # noqa: E402
-import direct  # noqa: E402
-import harnesses  # noqa: E402
-from harnesses import agent as base  # noqa: E402
-from harnesses.base import HOST  # noqa: E402
+from pointe import agents  # noqa: E402
+from pointe import direct  # noqa: E402
+from pointe import harnesses  # noqa: E402
+from pointe.harnesses import agent as base  # noqa: E402
+from pointe.harnesses.base import HOST  # noqa: E402
 from pipecat.frames.frames import TTSSpeakFrame, TTSUpdateSettingsFrame  # noqa: E402
 from test_orchestrator import add, client_for, d, fake_conn  # noqa: E402,F401  (d is a fixture)
 
@@ -1082,7 +1082,7 @@ def test_pointe_agent_set_and_show_change_and_print_the_profile(talk, monkeypatc
         await agents_join(c)
     run(scenario())
     client = client_for(c.d)
-    import hub_nodes
+    from pointe import hub_nodes
 
     def daemon(method, path, body=None, timeout=10):
         got = client.request(method, path, json=body)
@@ -1104,7 +1104,7 @@ def test_pointe_agent_set_and_show_change_and_print_the_profile(talk, monkeypatc
 
 def test_a_voice_set_on_her_profile_is_the_one_the_voices_screen_keeps(talk, tmp_path, monkeypatch):
     """The profile's Voice was shadowed by the voice Pointe had picked and kept for her: one source of truth now."""
-    from prefs import Prefs
+    from pointe.prefs import Prefs
     c = talk
     monkeypatch.setattr(c.d.voices, "PREFS", Prefs(tmp_path / "prefs.json"))
     monkeypatch.setattr(c.d.voices, "MOUTH", lambda: "elevenlabs:eleven_v4_turbo")

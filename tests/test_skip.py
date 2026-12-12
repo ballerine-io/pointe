@@ -15,10 +15,10 @@ from types import SimpleNamespace
 
 import pytest
 
-sys.path[0:0] = [str(Path(__file__).resolve().parents[1] / "pointe"), str(Path(__file__).resolve().parents[1])]
+sys.path[0:0] = [str(Path(__file__).resolve().parents[1])]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import guards  # noqa: E402
-import skip  # noqa: E402
+from pointe import guards  # noqa: E402
+from pointe import skip  # noqa: E402
 from test_orchestrator import add, client_for, d, fake_conn, with_permission  # noqa: E402,F401  (d is a fixture)
 from test_session_click import FakeFront  # noqa: E402
 from test_switch_stops_speech import report, wire  # noqa: E402

@@ -19,8 +19,8 @@ import time
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
-from guards import listen_intent, over_intent
-from readout import mask
+from pointe.guards import listen_intent, over_intent
+from pointe.readout import mask
 
 MAX_THOUGHTS = 600  # about an hour of talking at a thought per few seconds
 MAX_CHARS = 60_000  # past it the oldest thoughts go, and the record says how many

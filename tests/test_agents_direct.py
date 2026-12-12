@@ -8,16 +8,16 @@ from pathlib import Path
 
 import pytest
 
-sys.path[0:0] = [str(Path(__file__).resolve().parents[1] / "pointe"), str(Path(__file__).resolve().parents[1])]
+sys.path[0:0] = [str(Path(__file__).resolve().parents[1])]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import agent_profile  # noqa: E402
-import agents  # noqa: E402
+from pointe import agent_profile  # noqa: E402
+from pointe import agents  # noqa: E402
 from agent_fakes import FakeA2A, FakeHermes, FakeOpenAI, FakeOpenClaw, serve  # noqa: E402
-from harnesses.a2a import A2A  # noqa: E402
-from harnesses import agent as base  # noqa: E402
-from harnesses.hermes import Hermes  # noqa: E402
-from harnesses.openai_chat import OpenAIChat  # noqa: E402
-from harnesses.openclaw import OpenClaw  # noqa: E402
+from pointe.harnesses.a2a import A2A  # noqa: E402
+from pointe.harnesses import agent as base  # noqa: E402
+from pointe.harnesses.hermes import Hermes  # noqa: E402
+from pointe.harnesses.openai_chat import OpenAIChat  # noqa: E402
+from pointe.harnesses.openclaw import OpenClaw  # noqa: E402
 from test_agents import _entries, _replies, _session, _until, world  # noqa: E402,F401  (world is a fixture)
 
 WORDS = "תזמיני שולחן ל-7,  בבקשה… and CC   luke"
@@ -124,7 +124,7 @@ def test_openclaw_a_final_with_no_message_falls_back_to_what_was_streamed(world,
 # ---------- Hermes ----------
 
 def test_hermes_gets_the_brief_as_instructions_and_streams_the_reply_from_its_events(world, streamed, monkeypatch):
-    monkeypatch.setattr("harnesses.hermes.POLL_SECS", (5.0, 5.0, 5.0))  # the events end the wait, not the next poll
+    monkeypatch.setattr("pointe.harnesses.hermes.POLL_SECS", (5.0, 5.0, 5.0))  # the events end the wait, not the next poll
     fake = FakeHermes()
     fake.deltas, fake.tool = ["יום שישי", " פנוי. בשבת", " יש שיחה."], "calendar"
 
@@ -151,7 +151,7 @@ def test_hermes_gets_the_brief_as_instructions_and_streams_the_reply_from_its_ev
 
 
 def test_hermes_words_said_while_it_works_go_to_the_runs_steer_route(world, streamed, monkeypatch):
-    monkeypatch.setattr("harnesses.hermes.POLL_SECS", (0.05, 0.05, 0.05))
+    monkeypatch.setattr("pointe.harnesses.hermes.POLL_SECS", (0.05, 0.05, 0.05))
     fake = FakeHermes()
     fake.deltas = ["Booked."]
 

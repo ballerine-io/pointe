@@ -11,9 +11,9 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path[0:0] = [str(ROOT / "pointe"), str(ROOT)]
-import doctor  # noqa: E402
-import vendors  # noqa: E402
+sys.path[0:0] = [str(ROOT)]
+from pointe import doctor  # noqa: E402
+from pointe import vendors  # noqa: E402
 
 
 @pytest.mark.parametrize("front", ["gemini", "openai"])

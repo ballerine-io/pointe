@@ -10,8 +10,8 @@ from pathlib import Path
 
 import websockets
 
-sys.path[0:0] = [str(Path(__file__).resolve().parents[4] / "pointe"), str(Path(__file__).resolve().parents[4])]
-import vendors  # noqa: E402
+sys.path[0:0] = [str(Path(__file__).resolve().parents[4])]
+from pointe import vendors  # noqa: E402
 
 URL = "wss://stt-rt.soniox.com/transcribe-websocket"
 MODEL = vendors.SONIOX_RT_MODEL

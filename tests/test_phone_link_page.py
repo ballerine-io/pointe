@@ -14,9 +14,9 @@ from pathlib import Path
 
 import pytest
 
-sys.path[0:0] = [str(Path(__file__).resolve().parents[1] / "pointe"), str(Path(__file__).resolve().parents[1])]
+sys.path[0:0] = [str(Path(__file__).resolve().parents[1])]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import phone_check  # noqa: E402
+from pointe import phone_check  # noqa: E402
 from page_rig import CHROME, ROOT, Browser, StubMac, fixture  # noqa: E402
 
 PARTIAL = (ROOT / "pointe" / "ui_phone_link.html").read_text()

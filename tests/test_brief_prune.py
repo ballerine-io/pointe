@@ -7,10 +7,10 @@ import sys
 import time
 from pathlib import Path
 
-sys.path[0:0] = [str(Path(__file__).resolve().parents[1] / "pointe"), str(Path(__file__).resolve().parents[1])]
+sys.path[0:0] = [str(Path(__file__).resolve().parents[1])]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-import brief  # noqa: E402
+from pointe import brief  # noqa: E402
 from test_orchestrator import add, d  # noqa: E402,F401  (d is the daemon fixture)
 
 NOW = 1796911200.0

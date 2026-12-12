@@ -23,7 +23,7 @@ from __future__ import annotations
 import os
 import sys
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # run as a script in isolated mode (-I)
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))  # run as a script in isolated mode (-I)
 
 import hashlib  # noqa: E402
 import hmac  # noqa: E402
@@ -38,9 +38,9 @@ from datetime import time as clock_time  # noqa: E402
 from pathlib import Path  # noqa: E402
 from typing import Callable  # noqa: E402
 
-import attention  # noqa: E402
-import notes  # noqa: E402
-import readout  # noqa: E402
+from pointe import attention  # noqa: E402
+from pointe import notes  # noqa: E402
+from pointe import readout  # noqa: E402
 
 FILE = "memory.json"
 HISTORY = "memory-history.jsonl"
@@ -1277,7 +1277,7 @@ def forget_words(text: str) -> str | None:
 
 def _links(text: str, sessions) -> tuple[list, str]:
     """The sessions a Focus line's words name, and their folder when they share one."""
-    from sessions import named_sessions  # not at the top: sessions.py imports much of Pointe
+    from pointe.sessions import named_sessions  # not at the top: sessions.py imports much of Pointe
 
     named = named_sessions(text, list(sessions))
     folders = {getattr(s, "cwd", "") for s in named}
@@ -1438,7 +1438,7 @@ def main(argv: list[str]) -> int:
     if what in ("add", "forget", "pause") and not _typed():
         print(NOT_A_TERMINAL.format(what=what), file=sys.stderr)
         return 1
-    from hub_nodes import _daemon  # not at the top: only the command line talks to the daemon
+    from pointe.hub_nodes import _daemon  # not at the top: only the command line talks to the daemon
     if what == "list":
         view = _daemon("GET", "/voice/memory")
         print(json.dumps(view, ensure_ascii=False, indent=1) if "--json" in rest else render(view))

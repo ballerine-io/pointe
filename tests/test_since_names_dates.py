@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-import since
+from pointe import since
 
 NOW = 1796911200.0  # Thursday 2026-12-10 14:00 UTC
 TUE = 1796724005.0  # Tuesday 2026-12-08 10:00:05 UTC

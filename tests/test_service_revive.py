@@ -182,7 +182,7 @@ def test_one_failed_voice_handshake_is_tried_again_and_the_page_shows_words(d, q
 
 
 def test_the_waits_between_tries_grow():
-    import daemon
+    from pointe import daemon
     waits = list(daemon.REVIVE_WAITS)
     assert len(waits) > 1 and waits == sorted(waits) and waits[0] < waits[-1]
 

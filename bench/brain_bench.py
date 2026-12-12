@@ -34,13 +34,13 @@ import numpy as np
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
-sys.path[:0] = [str(ROOT / "pointe"), str(ROOT), str(HERE)]
+sys.path[:0] = [str(ROOT), str(HERE)]
 
 import brain_cases as bc  # noqa: E402
-import brain as brain_module  # noqa: E402
-from guards import ack_only  # noqa: E402
-import brief  # noqa: E402
-import vendors  # noqa: E402
+from pointe import brain as brain_module  # noqa: E402
+from pointe.guards import ack_only  # noqa: E402
+from pointe import brief  # noqa: E402
+from pointe import vendors  # noqa: E402
 from loguru import logger  # noqa: E402
 
 OUT = HERE / "results"
@@ -197,13 +197,13 @@ def instrument(vendor_list: set[str]) -> None:
 
 def load_daemon():
     """Read-only: its import needs a state dir with a token, and it starts nothing."""
-    if "daemon" in sys.modules:
-        return sys.modules["daemon"]
+    if "pointe.daemon" in sys.modules:
+        return sys.modules["pointe.daemon"]
     tmp = tempfile.mkdtemp(prefix="brain-bench-")
     Path(tmp, "token").write_text("bench")
     Path(tmp, "config.json").write_text(json.dumps({"machine": "studio"}))  # this Mac's name, for cases on several machines
     os.environ["CLAUDE_VOICE_STATE"] = tmp
-    import daemon
+    from pointe import daemon
     return daemon
 
 
@@ -228,7 +228,7 @@ def daemon_context(case: bc.BrainCase) -> tuple[str, str]:
     registry and state seeded with the case, so the bench sends what the daemon sends. Synchronous: replies run in
     parallel on one daemon state, and nothing else can run between seeding and reading."""
     d = load_daemon()
-    from sessions import MACHINES, REGISTRY, Machine, Session
+    from pointe.sessions import MACHINES, REGISTRY, Machine, Session
     REGISTRY.path = None
     REGISTRY.sessions = {}
     REGISTRY.mode = case.mode

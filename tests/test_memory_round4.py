@@ -4,7 +4,7 @@ pointe/memory.py; SECURITY.md, "Memory", says why."""
 
 import pytest
 
-import memory
+from pointe import memory
 from test_memory import TZ, WED, Prefs, keep
 
 

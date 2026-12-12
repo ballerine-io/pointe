@@ -13,9 +13,9 @@ import socket
 import sys
 import unicodedata
 
-import local_proof
-import readout
-import skew
+from pointe import local_proof
+from pointe import readout
+from pointe import skew
 from html.parser import HTMLParser
 from urllib.parse import parse_qs, urlparse
 
@@ -420,7 +420,7 @@ def _close_object(lowered: str) -> tuple[str, int, int] | None:
 
 def _named(text: str, sessions: list) -> tuple[list, list]:
     """(sessions clearly named, ties) in a list of names: "harbor, voice, and kestrel", "harbor ו-voice"."""
-    from sessions import name_groups
+    from pointe.sessions import name_groups
 
     named, ties = [], []
     for piece in _LIST.split(text):
@@ -439,7 +439,7 @@ def close_request(text: str, sessions: list) -> CloseAsk | None:
     said in the same breath) and "everything" select the complement; a name two sessions answer to is a tie, never a
     guess. Words that close something inside a session ("close the issue in billing") name no session.
     """
-    from sessions import name_groups
+    from pointe.sessions import name_groups
 
     lowered = _lower(strip_tasks(text))
     spot = _close_object(lowered)
@@ -470,7 +470,7 @@ def close_request(text: str, sessions: list) -> CloseAsk | None:
         if _REST.search(obj) and not cut and not kept:
             return CloseAsk(inverse=True, unclear=True)  # the rest of what? ask which to keep
         return CloseAsk(close=[s for s in sessions if s not in kept], keep=kept, inverse=True)
-    from sessions import _joined, _tokens, _vocab
+    from pointe.sessions import _joined, _tokens, _vocab
 
     first = next((t for t in _joined(_tokens(head), _vocab(sessions)) if t not in _OBJECT_FILLER), "")
     if not first or not name_groups(first, sessions):
@@ -547,7 +547,7 @@ def start_request(text: str, places: list[tuple[str, str]], machines: list[str] 
     folders answer to is a tie and never a guess, and a path that is not in `places` cannot be said at all. `machines`
     are the other machines' names, `here` this Mac's; `here_folder` is where "here" means (the active session's).
     """
-    from sessions import Session, _hears, _name_words, name_groups
+    from pointe.sessions import Session, _hears, _name_words, name_groups
 
     lowered = _lower(strip_tasks(text))
     if not _START.search(lowered):
@@ -674,7 +674,7 @@ def attach_request(text: str, machines: list[str] = (), here: str = "", before: 
     requests for a session, never this. A reopen needs "reopen", "resume", "bring back", "pick up", or "open" with a
     past ("open yesterday's session"). "Tell billing to resume the job" is a send: those clauses are left out first.
     """
-    from sessions import _hears, _name_words
+    from pointe.sessions import _hears, _name_words
 
     lowered = _ADDRESSEE.sub(" ", _WAKE.sub("", _lower(strip_tasks(text)))).strip()
     reopen = bool(_REOPEN.search(lowered) or _OPEN_PAST.search(lowered))
@@ -744,7 +744,7 @@ def mode_intent(text: str, sessions: list | None = None) -> str | None:
         return "orchestrator"
     if any(p in lowered for p in _SESSION):
         return "session"
-    from sessions import mentions
+    from pointe.sessions import mentions
 
     for p in _FOCUS:
         at = lowered.find(p)
@@ -1022,7 +1022,7 @@ _PHONE_PATTERNS = (re.compile(r"/voice/agents/[^/]+(?:/replies|/profile)?"),)
 
 
 def _on_door(scope) -> bool:
-    from door import on_door  # not at the top: door.py imports remote, which imports this module
+    from pointe.door import on_door  # not at the top: door.py imports remote, which imports this module
 
     return on_door(scope)
 

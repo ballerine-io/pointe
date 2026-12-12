@@ -26,11 +26,11 @@ from typing import Callable
 import aiohttp
 from loguru import logger
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # run as a script in isolated mode (-I)
-import hub_nodes  # noqa: E402
-import nodelink  # noqa: E402
-import skew  # noqa: E402
-from nodelink import NODE_FRAMES, decode, encode  # noqa: E402
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))  # run as a script in isolated mode (-I)
+from pointe import hub_nodes  # noqa: E402
+from pointe import nodelink  # noqa: E402
+from pointe import skew  # noqa: E402
+from pointe.nodelink import NODE_FRAMES, decode, encode  # noqa: E402
 
 PEOPLE_PROTOCOL = 2  # the first link protocol in which a machine serves a person's voice: a dialed link speaks no older
 HANDSHAKE_SECS = 10.0
@@ -456,7 +456,7 @@ def install(app, hub: hub_nodes.Hub) -> Dialer:
     from fastapi import Request
     from fastapi.responses import PlainTextResponse
 
-    from remote import Remote
+    from pointe.remote import Remote
 
     dialer = Dialer(hub)
     hub.host.disclosure = dialer.disclosure

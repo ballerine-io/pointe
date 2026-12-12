@@ -8,12 +8,12 @@ import asyncio
 import sys
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "pointe"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import guests  # noqa: E402
-import nodelink  # noqa: E402
-import sessions  # noqa: E402
-from sessions import MACHINES, Machine, Session  # noqa: E402
+from pointe import guests  # noqa: E402
+from pointe import nodelink  # noqa: E402
+from pointe import sessions  # noqa: E402
+from pointe.sessions import MACHINES, Machine, Session  # noqa: E402
 from test_guests import add, world  # noqa: E402,F401  (world: a fixture)
 from test_hub_nodes import run  # noqa: E402
 from test_people_approve import answer, box, listed, on, prompt  # noqa: E402,F401  (box: a fixture)
@@ -111,7 +111,7 @@ def test_turning_off_peoples_approvals_does_not_turn_off_the_owner(box):
 
 
 def test_on_the_voice_that_dialed_a_mine_machines_sessions_are_its_own(d):
-    import daemon
+    from pointe import daemon
     MACHINES["kite"] = Machine(name="kite", id="n9", dialed=True, grant="mine", owner="", host_id="k1")
     try:
         s = Session(id="n9aaaa-s1", name="shop kite", cwd="/", machine="kite", harness_data={"remote_id": "s1"})
@@ -125,7 +125,7 @@ from test_orchestrator import d  # noqa: E402,F401  (a fixture)
 
 
 def test_the_page_offers_each_of_the_users_own_machines_page_and_no_one_elses(d, monkeypatch):
-    import daemon
+    from pointe import daemon
     monkeypatch.setattr(daemon.HUB.nodes, "nodes", {
         "n9": {"id": "n9", "name": "kite", "grant": "mine", "dial": {"host": "kite.example.internal", "port": 7443}},
         "n8": {"id": "n8", "name": "avi-box", "grant": "send", "dial": {"host": "avi.example.internal", "port": 7443}}})
@@ -175,7 +175,7 @@ def test_a_second_voice_of_the_same_person_is_that_person_and_never_busy_against
 
 def test_a_report_of_a_turn_the_user_started_from_another_voice_is_the_users(d):
     import asyncio as aio
-    import daemon
+    from pointe import daemon
     MACHINES["avi-box"] = Machine(name="avi-box", id="n5", dialed=True, grant="send", owner="Avi", me="Sam", host_id="a1")
     try:
         s = Session(id="n5aaaa-s1", name="shop", cwd="/", machine="avi-box", harness_data={"remote_id": "s1"})

@@ -10,10 +10,10 @@ from urllib.parse import parse_qsl, urlsplit
 
 import pytest
 
-sys.path[0:0] = [str(Path(__file__).resolve().parents[1] / "pointe")]
-import add_cli  # noqa: E402
-import nodelink  # noqa: E402
-import phone_pairing  # noqa: E402
+sys.path[0:0] = [str(Path(__file__).resolve().parents[1])]
+from pointe import add_cli  # noqa: E402
+from pointe import nodelink  # noqa: E402
+from pointe import phone_pairing  # noqa: E402
 
 WAITS = {"kind": "phone", "id": "p9", "name": "Dana's iPhone", "what": "phone", "words": "plum grape beach puffin", "since": 1}
 
@@ -44,7 +44,7 @@ class Daemon:
 
 @pytest.fixture
 def hub(tmp_path, monkeypatch):
-    import pair
+    from pointe import pair
 
     monkeypatch.setattr(pair, "STATE", tmp_path)
     monkeypatch.setattr(add_cli, "STATE", tmp_path)
@@ -60,7 +60,7 @@ def test_add_phone_draws_its_code_in_a_terminal_only(hub, monkeypatch):
 
 
 def test_add_phone_hands_the_running_pointe_a_code_it_can_redeem_and_asks_allow_for_one_through_the_relay(hub, monkeypatch, capsys):
-    import pair
+    from pointe import pair
 
     daemon = Daemon(new_phone={"id": "p9", "name": "Dana's iPhone", "waiting": True})
     monkeypatch.setattr(add_cli, "_daemon", daemon)
@@ -85,7 +85,7 @@ def test_add_phone_hands_the_running_pointe_a_code_it_can_redeem_and_asks_allow_
 
 
 def test_add_phone_and_computer_work_on_direct_routes_with_no_relay(hub, monkeypatch, capsys):
-    import pair
+    from pointe import pair
 
     daemon = Daemon(new_phone={"id": "p9", "name": "Dana's iPhone"},
                     invite=[{"code": "ABCD-EFGH"}, {"paired": {"name": "devbox", "key_fp": "1234"}}])
@@ -135,7 +135,7 @@ def test_a_computer_that_joined_through_the_relay_is_allowed_only_when_the_owner
 
 
 def test_the_codes_route_list_decodes_with_the_one_parser(hub):
-    import pair
+    from pointe import pair
 
     q = dict(parse_qsl(urlsplit(pair.invite_pairing_link("K7PQ-2MXD")).query))
     assert "r" not in q or nodelink.decode_routes(q["r"])
@@ -145,7 +145,7 @@ def test_the_phones_pairing_route_takes_the_terminals_code(hub):
     from fastapi import FastAPI
     from fastapi.testclient import TestClient
 
-    import hub_nodes
+    from pointe import hub_nodes
 
     link = phone_pairing.PhoneLink(hub, phone_pairing.Phones(hub))
     app = FastAPI()
@@ -160,7 +160,7 @@ def test_the_phones_pairing_route_takes_the_terminals_code(hub):
 def test_add_fleet_writes_a_private_manifest_whose_line_and_targets_are_the_hubs(hub, monkeypatch, capsys, tmp_path):
     import yaml
 
-    import agent_fleet as fleet
+    from pointe import agent_fleet as fleet
 
     calls = []
 
@@ -179,7 +179,7 @@ def test_add_fleet_writes_a_private_manifest_whose_line_and_targets_are_the_hubs
     assert oct(out.stat().st_mode)[-3:] == "600"
     secret, config, deployment, _ = yaml.safe_load_all(out.read_text())
     line = nodelink.parse_fleet_line(secret["stringData"]["POINTE_JOIN"])
-    import pair
+    from pointe import pair
 
     assert line["host"] == "studio.example.internal" and line["fp"] == pair.fingerprint() and line["token"] == "cd" * 32
     assert fleet.parse_targets(config["data"]["targets"].splitlines()) == {"ace": {"host": "openclaw-ace.agents.svc", "port": 18789}}

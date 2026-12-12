@@ -11,7 +11,7 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path[0:0] = [str(ROOT / "pointe"), str(ROOT)]
+sys.path[0:0] = [str(ROOT)]
 
 
 @pytest.fixture
@@ -19,7 +19,7 @@ def pair(tmp_path, monkeypatch):
     monkeypatch.setenv("CLAUDE_VOICE_STATE", str(tmp_path))
     import importlib
 
-    import pair as module
+    from pointe import pair as module
     importlib.reload(module)
     monkeypatch.setattr(module.sys, "platform", "linux")
     return module

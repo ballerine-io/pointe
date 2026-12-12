@@ -5,13 +5,13 @@ import os
 import sys
 from pathlib import Path
 
-sys.path[0:0] = [str(Path(__file__).resolve().parents[1] / "pointe"), str(Path(__file__).resolve().parents[1])]
+sys.path[0:0] = [str(Path(__file__).resolve().parents[1])]
 
 
 def _client(tmp_path):
     (tmp_path / "token").write_text("secret")
     os.environ["CLAUDE_VOICE_STATE"] = str(tmp_path)
-    import daemon
+    from pointe import daemon
     from fastapi.testclient import TestClient
 
     daemon.TOKEN = "secret"
@@ -129,7 +129,7 @@ def test_journal_survives_pipecat_removing_log_sinks_at_startup(tmp_path, monkey
 
 
 def test_the_call_reports_token_usage():
-    import daemon
+    from pointe import daemon
 
     assert daemon.VOICE_PARAMS.enable_usage_metrics  # without it Gemini's usage never leaves the service
 
@@ -214,7 +214,7 @@ def test_a_post_without_a_secret_is_still_refused_first(tmp_path):
 def test_a_paired_page_over_the_phone_listener_must_post_json_too(tmp_path, monkeypatch):
     daemon, _ = _client(tmp_path)
     from fastapi.testclient import TestClient
-    from remote import COOKIE, TLS_PORT
+    from pointe.remote import COOKIE, TLS_PORT
 
     (tmp_path / "cert.pem").write_text("x"), (tmp_path / "key.pem").write_text("x")
     for name, value in (("host", "studio.example.internal"), ("token", "pair-secret"),
@@ -231,8 +231,8 @@ def test_a_paired_page_over_the_phone_listener_must_post_json_too(tmp_path, monk
 def test_the_page_carries_its_script_policy_on_both_listeners(tmp_path, monkeypatch):
     from fastapi.testclient import TestClient
 
-    import guards
-    from remote import COOKIE, TLS_PORT
+    from pointe import guards
+    from pointe.remote import COOKIE, TLS_PORT
 
     daemon, client = _client(tmp_path)
     (tmp_path / "cert.pem").write_text("x"), (tmp_path / "key.pem").write_text("x")
@@ -258,7 +258,7 @@ def test_a_system_exit_in_a_request_answers_500_and_never_ends_the_server(monkey
     server's event loop, and the request never answered: CI's offline job waited on /voice/status for hours."""
     import threading
 
-    import daemon
+    from pointe import daemon
     from fastapi.testclient import TestClient
 
     def no_setup():

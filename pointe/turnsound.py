@@ -9,7 +9,7 @@ import threading
 from collections import deque
 from pathlib import Path
 
-import no_telemetry  # noqa: F401  (before onnxruntime loads)
+from pointe import no_telemetry  # noqa: F401  (before onnxruntime loads)
 import numpy as np
 
 RATE = 16000  # the call's microphone rate (phone.IN_RATE) and the model's

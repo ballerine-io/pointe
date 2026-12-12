@@ -10,7 +10,7 @@ import pytest
 from test_meeting_daemon import FakeEars, _meeting_ready, _start  # noqa: F401
 from test_orchestrator import add, client_for, d, fake_conn  # noqa: F401  (d is a fixture)
 
-import meeting as meetings
+from pointe import meeting as meetings
 
 
 def _feed(d, speaker, text, at):
@@ -500,7 +500,7 @@ def test_the_entry_words_bind_only_at_the_start():
 # 15. hands
 
 def test_a_hand_held_back_by_the_rate_limit_is_kept_as_a_thought():
-    from notes import Notes
+    from pointe.notes import Notes
     m = meetings.Meeting(mode="participating", vendors={})
     notes = Notes()
     meetings.apply_secretary(m, notes, {"hand": {"raise": True, "line": "first point", "full": "first"}})
@@ -531,7 +531,7 @@ def test_two_hands_in_one_second_get_their_own_alert_ids(d, monkeypatch):
 # 16. notes since
 
 def test_notes_since_a_version_returns_only_what_changed():
-    from notes import Notes
+    from pointe.notes import Notes
     notes = Notes()
     a = notes.add("thought", "first idea about the rollout")
     notes.add("thought", "a different idea about pricing")
@@ -584,7 +584,7 @@ def test_the_owner_claims_the_seat_however_it_is_transcribed(d, monkeypatch, sai
 
 
 def test_the_assistant_is_never_suggested_as_a_speakers_name():
-    from notes import Notes
+    from pointe.notes import Notes
     m = meetings.Meeting(mode="listening", vendors={})
     notes = Notes()
     meetings.apply_secretary(m, notes, {"speaker_names": [{"label": "1", "name": "Point", "evidence": "Point, that's me"},

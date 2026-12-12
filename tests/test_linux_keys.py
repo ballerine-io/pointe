@@ -9,10 +9,10 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path[0:0] = [str(ROOT / "pointe"), str(ROOT)]
-import keys  # noqa: E402
-import uninstall  # noqa: E402
-import vendors  # noqa: E402
+sys.path[0:0] = [str(ROOT)]
+from pointe import keys  # noqa: E402
+from pointe import uninstall  # noqa: E402
+from pointe import vendors  # noqa: E402
 
 pytestmark = pytest.mark.keychain  # keys.save and the uninstaller run here with only a faked platform between them and this machine's own keychain tool
 
@@ -148,7 +148,7 @@ def test_a_key_the_secret_service_cannot_keep_names_the_environment_variable(lin
 
 def test_the_page_does_not_open_a_key_window_on_linux(monkeypatch):
     """Settings → Model keys, Add…: on a Mac a window opens; on Linux nothing could ask, so the page is told what to run."""
-    import daemon
+    from pointe import daemon
     from fastapi.testclient import TestClient
 
     ran = []

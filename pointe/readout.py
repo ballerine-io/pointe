@@ -127,7 +127,7 @@ _FLAG_VALUE = re.compile(r"(?i)(--?(?:token|password|passwd|secret|api-?key|key)
 def _live_values() -> list[str]:
     """The values of this machine's own secrets, wherever they appear."""
     try:
-        import vendors
+        from pointe import vendors
         names, held = set(vendors.KEY_ENVS), vendors.known_keys()  # held: the Keychain's, which os.environ never sees
     except Exception:
         names, held = set(), []

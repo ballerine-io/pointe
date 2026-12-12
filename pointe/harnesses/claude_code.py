@@ -18,7 +18,7 @@ from pathlib import Path
 
 from loguru import logger
 
-import childenv
+from pointe import childenv
 
 from .base import HOST, Harness, StartError, refuse_bypass
 
@@ -151,7 +151,7 @@ class ClaudeCode(Harness):
             logger.info(f"{session.name} waits in its terminal: {waits}")
 
     def watch(self, session, feed):
-        from sessions import follow_transcript
+        from pointe.sessions import follow_transcript
 
         return [follow_transcript(session, feed, lambda: None)]
 
@@ -187,7 +187,7 @@ class ClaudeCode(Harness):
         """Each known account's open sessions (`claude agents --json`, the inbox socket from Claude Code's own record of
         the process) and its recent transcripts. Whether the plugin's PermissionRequest hook runs in each, as far as
         its settings and command line say."""
-        import discovery
+        from pointe import discovery
 
         out = []
         known = list(HOST.known_homes() if HOST.known_homes else [])
@@ -211,7 +211,7 @@ class ClaudeCode(Harness):
     def attach_body(self, found) -> dict:
         """What /pointe:voice in that session would register: its id, folder, process, transcript, account and inbox
         socket. Checked again now: the process still runs and the socket is still this user's."""
-        import discovery
+        from pointe import discovery
 
         if not found.pid or not discovery.ours(found.pid):
             raise StartError(f"{found.name} has closed.")
@@ -237,7 +237,7 @@ class ClaudeCode(Harness):
         return None
 
     async def send(self, session, text: str) -> bool:
-        from sessions import post_inbox, voice_message
+        from pointe.sessions import post_inbox, voice_message
 
         if session.channel_url:
             return await HOST.post_channel(session, "/utterance", {"text": voice_message(text)})
@@ -301,12 +301,12 @@ class ClaudeCode(Harness):
         return found
 
     def title(self, session) -> str | None:
-        from sessions import session_title
+        from pointe.sessions import session_title
 
         return session_title(session.transcript)
 
     def noise(self, text: str) -> str:
-        from brief import human_text
+        from pointe.brief import human_text
 
         return human_text(text)
 
@@ -536,7 +536,7 @@ def open_window(script: Path, name: str) -> None:
 
 
 def _own_anthropic_key() -> str | None:
-    import vendors
+    from pointe import vendors
 
     return vendors.key("anthropic")
 
@@ -544,7 +544,7 @@ def _own_anthropic_key() -> str | None:
 def _env(home: str) -> dict:
     """The environment for a `claude` this daemon starts: not the session's that started the daemon, no vendor key, the
     person's own gateway settings (vendors.FOR_CLAUDE_CODE), and the account (config dir) asked for."""
-    import vendors
+    from pointe import vendors
 
     env = {k: v for k, v in childenv.child_env(**vendors.FOR_CLAUDE_CODE).items()
            if not k.startswith("CLAUDE_CODE_") and k not in ("CLAUDECODE", "CLAUDE_PID", "CLAUDE_CONFIG_DIR")}

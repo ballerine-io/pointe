@@ -2,8 +2,8 @@
 after a while. The daemon's side of each control is tested where the control is: "keep tide quiet" in
 test_fleet_scale.py, a busy session and "send it anyway" in test_people_voice.py, the relay in test_agents_daemon.py."""
 
-import voice_lines
-from voice_lines import Lines
+from pointe import voice_lines
+from pointe.voice_lines import Lines
 
 
 def clock(start: float = 1000.0):

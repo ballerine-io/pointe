@@ -9,9 +9,9 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path[0:0] = [str(ROOT / "pointe"), str(ROOT)]
-import terminal_setup  # noqa: E402
-import uninstall  # noqa: E402
+sys.path[0:0] = [str(ROOT)]
+from pointe import terminal_setup  # noqa: E402
+from pointe import uninstall  # noqa: E402
 
 OLD_ALIAS = """alias codex='command codex app-server daemon start >/dev/null 2>&1; command codex --remote unix:// -C "$PWD"'"""
 SHELLS = [s for s in ("bash", "zsh") if shutil.which(s)]
@@ -167,7 +167,7 @@ def test_bin_pointe_setup_yes_runs_the_guided_setup_only_at_a_terminal(tmp_path,
 
 @pytest.mark.parametrize("args", [["--yes"], ["free", "--yes"], ["--yes", "free"]])
 def test_setups_takes_yes_in_any_place(tmp_path, monkeypatch, capsys, args):
-    import setups
+    from pointe import setups
 
     monkeypatch.setenv("CLAUDE_VOICE_STATE", str(tmp_path / "state"))
     monkeypatch.setattr(setups, "_missing_keys", lambda s: [])

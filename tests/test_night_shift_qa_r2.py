@@ -5,9 +5,9 @@ line without arrows was stored as a question, and the briefing said "What it cho
 import sys
 from pathlib import Path
 
-sys.path[0:0] = [str(Path(__file__).resolve().parents[1] / "pointe"), str(Path(__file__).resolve().parents[1])]
+sys.path[0:0] = [str(Path(__file__).resolve().parents[1])]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import nightshift as ns  # noqa: E402
+from pointe import nightshift as ns  # noqa: E402
 from test_night_shift import shift_of, started  # noqa: E402
 
 

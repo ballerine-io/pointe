@@ -10,9 +10,9 @@ from pathlib import Path
 
 import pytest
 
-sys.path[0:0] = [str(Path(__file__).resolve().parents[1] / "pointe")]
-import footprint  # noqa: E402
-import node_service  # noqa: E402
+sys.path[0:0] = [str(Path(__file__).resolve().parents[1])]
+from pointe import footprint  # noqa: E402
+from pointe import node_service  # noqa: E402
 
 
 class Manager:
@@ -90,7 +90,7 @@ def test_remove_stops_it_and_takes_the_file_out(home):
 
 
 def test_leaving_the_hub_takes_the_service_out_so_it_does_not_start_an_unpaired_node(home, monkeypatch):
-    import node_cli
+    from pointe import node_cli
 
     (home / "state").mkdir()
     (home / "state" / "node.json").write_text('{"id": "n1", "name": "devbox", "hub": {"id": "1111111111111111", '

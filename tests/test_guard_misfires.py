@@ -14,11 +14,11 @@ from pathlib import Path
 
 import pytest
 
-sys.path[0:0] = [str(Path(__file__).resolve().parents[1] / "pointe"), str(Path(__file__).resolve().parents[1])]
+sys.path[0:0] = [str(Path(__file__).resolve().parents[1])]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import matching  # noqa: E402
-from discovery import Found  # noqa: E402
-from guards import attach_request  # noqa: E402
+from pointe import matching  # noqa: E402
+from pointe.discovery import Found  # noqa: E402
+from pointe.guards import attach_request  # noqa: E402
 from test_orchestrator import Params, add, d, fake_conn, no_classifier, open_gates, record_dispatch, spoken  # noqa: E402,F401
 
 VOICE_NAME = "Lattice voice layer addon"

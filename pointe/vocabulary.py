@@ -20,7 +20,7 @@ import unicodedata
 from dataclasses import dataclass
 from pathlib import Path
 
-from readout import mask
+from pointe.readout import mask
 
 CAP = 400            # entries in the dictionary, and terms sent to the ears (Soniox caps its context near 8k tokens)
 TERMS_CAP = 400
@@ -64,8 +64,8 @@ class Full(Exception):
 
 
 def _consent() -> tuple[set[str], tuple[str, ...]]:
-    import echo
-    import guards
+    from pointe import echo
+    from pointe import guards
     words = guards._YES | guards._NO | guards._WEAK_YES | echo.INTERRUPT_WORDS | echo.ANSWER_WORDS
     phrases = guards._YES_PHRASES + guards._YES_DESPITE_NO
     return {w.lower() for w in words} | {w for p in phrases for w in p.split()}, phrases

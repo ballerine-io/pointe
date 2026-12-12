@@ -6,7 +6,7 @@ quiet until a release. Pure rules, so tests replay transcripts offline."""
 import re
 from dataclasses import dataclass
 
-from guards import unfinished
+from pointe.guards import unfinished
 
 
 @dataclass(frozen=True)

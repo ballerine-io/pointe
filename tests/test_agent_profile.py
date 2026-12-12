@@ -7,9 +7,9 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path[0:0] = [str(ROOT / "pointe"), str(ROOT)]
-import agent_profile as ap  # noqa: E402
-from agent_profile import Profile  # noqa: E402
+sys.path[0:0] = [str(ROOT)]
+from pointe import agent_profile as ap  # noqa: E402
+from pointe.agent_profile import Profile  # noqa: E402
 
 
 def test_an_untouched_agent_keeps_no_profile_and_gets_the_defaults():

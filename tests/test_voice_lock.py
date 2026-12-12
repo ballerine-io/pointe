@@ -17,13 +17,13 @@ from types import SimpleNamespace
 
 import pytest
 
-sys.path[0:0] = [str(Path(__file__).resolve().parents[1] / "pointe"), str(Path(__file__).resolve().parents[1])]
+sys.path[0:0] = [str(Path(__file__).resolve().parents[1])]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from test_orchestrator import (_consent_setup, client_for, d, fake_conn, record_channel, spoken,  # noqa: E402,F401
                                verdicts)
 from test_speaker import OTHER_HZ, OWNER_HZ, FakeEmbedder, enrol, tone  # noqa: E402
 
-import speaker  # noqa: E402
+from pointe import speaker  # noqa: E402
 
 from pipecat.frames.frames import (InputAudioRawFrame, InterimTranscriptionFrame, TranscriptionFrame,  # noqa: E402
                                    VADUserStartedSpeakingFrame, VADUserStoppedSpeakingFrame)
@@ -261,7 +261,7 @@ def test_the_voiceprint_file_is_private(d, v, tmp_path):
 
 
 def test_the_phone_key_reaches_the_voiceprint_route():
-    import guards
+    from pointe import guards
 
     assert "/voice/voiceprint" in guards._PHONE_PATHS
 

@@ -15,11 +15,11 @@ import pytest
 import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path[0:0] = [str(ROOT / "pointe"), str(ROOT / "tests")]
-import connector as connector_module  # noqa: E402
-import agent_fleet as fleet  # noqa: E402
-import nodelink  # noqa: E402
-import relay_server  # noqa: E402
+sys.path[0:0] = [str(ROOT), str(ROOT / "tests")]
+from pointe import connector as connector_module  # noqa: E402
+from pointe import agent_fleet as fleet  # noqa: E402
+from pointe import nodelink  # noqa: E402
+from pointe import relay_server  # noqa: E402
 
 TARGETS = ["ace=openclaw-ace.agents.svc.cluster.local:18789", "hermes=hermes.agents.svc.cluster.local:8642"]
 
@@ -270,7 +270,7 @@ class Hub:
         import uvicorn
         from fastapi import FastAPI
 
-        from listener import ClosedOnce
+        from pointe.listener import ClosedOnce
 
         app = FastAPI()
         fleet.install(app, self.fleets)
@@ -600,7 +600,7 @@ def test_a_full_fleet_is_waited_for_and_only_a_refused_token_ends_the_connector(
 
 
 def test_a_fleet_address_is_dialled_only_while_this_process_serves_its_port(monkeypatch):
-    from harnesses.agent import dial_url
+    from pointe.harnesses.agent import dial_url
 
     monkeypatch.setattr(fleet, "SERVING", {})
     with pytest.raises(ConnectionRefusedError):
@@ -622,7 +622,7 @@ def test_the_policy_opens_every_port_the_line_dials_and_an_empty_dir_is_an_empty
 
 
 def test_an_agent_of_a_removed_fleet_stays_listed_offline_not_dropped_unseen(tmp_path, monkeypatch):
-    import agents
+    from pointe import agents
 
     monkeypatch.setenv("CLAUDE_VOICE_STATE", str(tmp_path))
     assert agents.url_problem("fleet://gone/ace") is not None, "not added for a fleet this hub does not have"
@@ -699,7 +699,7 @@ def test_the_hubs_allow_routes_list_and_allow_a_waiting_connector(tmp_path):
     from fastapi import FastAPI
     from fastapi.testclient import TestClient
 
-    import door
+    from pointe import door
 
     hub = fleet.FleetHub(tmp_path, lambda: "1" * 16)
     token = hub.fleets.add("prod", fleet.parse_targets(TARGETS), strict=True)

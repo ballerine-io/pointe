@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING, Callable
 from .base import FINISHED_MARK, HOST, Harness, StartError, UnknownHarness, finished_tag
 
 if TYPE_CHECKING:
-    from sessions import Session
+    from pointe.sessions import Session
 
 _HARNESSES: dict[str, Harness] = {}
 
@@ -81,7 +81,7 @@ def _load() -> None:
     register(ClaudeCode())
     register(OpenCode())
     register(Codex())
-    import agents
+    from pointe import agents
 
     if agents.enabled():  # agent frameworks, while the setting is on (docs/design/agents.md)
         register_agents()

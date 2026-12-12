@@ -5,9 +5,9 @@ import asyncio
 import sys
 from pathlib import Path
 
-sys.path[0:0] = [str(Path(__file__).resolve().parents[1] / "pointe"), str(Path(__file__).resolve().parents[1])]
+sys.path[0:0] = [str(Path(__file__).resolve().parents[1])]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import vendors  # noqa: E402
+from pointe import vendors  # noqa: E402
 from test_orchestrator import _brain, d  # noqa: E402,F401
 
 
@@ -94,7 +94,7 @@ def test_a_refused_key_with_nothing_to_stand_in_is_still_picked_so_its_refusal_i
 
 
 def test_the_refusal_holds_no_key_and_a_save_or_a_working_check_ends_it(keyring):
-    import keys
+    from pointe import keys
 
     vendors.note_refused("anthropic")
     written = (keyring / "refused.json").read_text()
@@ -104,7 +104,7 @@ def test_the_refusal_holds_no_key_and_a_save_or_a_working_check_ends_it(keyring)
 
 
 def test_a_check_of_the_saved_key_remembers_a_refusal_and_forgets_it_when_it_works(keyring, monkeypatch):
-    import keys
+    from pointe import keys
 
     answer = [(False, vendors.refused_help("anthropic"))]
     monkeypatch.setattr(keys, "_check", lambda *a: answer[0])
@@ -118,7 +118,7 @@ def test_a_check_of_the_saved_key_remembers_a_refusal_and_forgets_it_when_it_wor
 
 
 def test_a_refused_key_pasted_in_the_window_is_not_the_saved_key(keyring, monkeypatch):
-    import keys
+    from pointe import keys
 
     monkeypatch.setattr(keys, "_check", lambda *a: (False, vendors.refused_help("anthropic")))
     keys.check("anthropic", "a-candidate-not-saved-yet")
@@ -126,7 +126,7 @@ def test_a_refused_key_pasted_in_the_window_is_not_the_saved_key(keyring, monkey
 
 
 def test_saving_a_key_ends_its_refusal(keyring, monkeypatch):
-    import keys
+    from pointe import keys
 
     vendors.note_refused("anthropic")
     monkeypatch.setattr(keys, "on_a_mac", lambda: True)  # on Linux with no terminal it stops before asking
@@ -189,7 +189,7 @@ def test_the_setups_list_offers_soniox_and_openai_first_when_anthropic_was_refus
 
 
 def setups_ids():
-    import setups
+    from pointe import setups
 
     return list(setups.BY_ID)
 
@@ -301,8 +301,8 @@ def test_the_refused_line_names_the_check_that_forgets_it():
 
 
 def _recheck(keyring, monkeypatch, works: bool):
-    import doctor
-    import keys
+    from pointe import doctor
+    from pointe import keys
 
     monkeypatch.delenv("CLAUDE_VOICE_SKIP_KEY_CHECK", raising=False)
     checked = []
@@ -373,7 +373,7 @@ def test_settings_stop_saying_refused_once_a_check_in_another_process_forgets_it
 
 def test_a_chosen_setup_leads_the_list_not_the_recommended_one(d, monkeypatch, tmp_path):
     """The recommendation led the page's and the apps' list even when a setup was chosen, above the one in use."""
-    import setups
+    from pointe import setups
 
     monkeypatch.setenv("CLAUDE_VOICE_STATE", str(tmp_path))
     monkeypatch.setattr(subprocess, "run", lambda *a, **k: subprocess.CompletedProcess(a, 44, "", ""))
@@ -420,8 +420,8 @@ def test_several_remembered_refusals_checked_at_once_are_each_forgotten_when_the
     back a refusal another had just forgotten."""
     import time as clock
 
-    import doctor
-    import keys
+    from pointe import doctor
+    from pointe import keys
 
     monkeypatch.delenv("CLAUDE_VOICE_SKIP_KEY_CHECK", raising=False)
     for env in ("GOOGLE_API_KEY", "SONIOX_API_KEY", "ELEVENLABS_API_KEY"):

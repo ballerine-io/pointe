@@ -25,12 +25,12 @@ import urllib.parse
 import urllib.request
 from pathlib import Path
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # run as a script in isolated mode (-I)
-import no_telemetry  # noqa: E402,F401  (before anything imports onnxruntime)
-import assets  # noqa: E402
-import childenv  # noqa: E402
-import skew  # noqa: E402
-import vendors  # noqa: E402
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))  # run as a script in isolated mode (-I)
+from pointe import no_telemetry  # noqa: E402,F401  (before anything imports onnxruntime)
+from pointe import assets  # noqa: E402
+from pointe import childenv  # noqa: E402
+from pointe import skew  # noqa: E402
+from pointe import vendors  # noqa: E402
 
 TEXT_MODEL = "mlx-community/gemma-4-26b-a4b-it-4bit"  # Apache-2.0; why: docs/features/local.md
 EARS_MODEL = vendors.LOCAL_EARS_MODEL
@@ -418,7 +418,7 @@ def install_voice() -> int:
             assets.snapshot(repo)
     write_voice_config()
     print("Loading the voice once (about 20 s the first time)...", flush=True)
-    import kokoro_mlx
+    from pointe import kokoro_mlx
 
     with _into_daemon_log():
         problem = kokoro_mlx.warm()

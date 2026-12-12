@@ -12,18 +12,18 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-sys.path[0:0] = [str(Path(__file__).resolve().parents[1] / "pointe"), str(Path(__file__).resolve().parents[1])]
+sys.path[0:0] = [str(Path(__file__).resolve().parents[1])]
 
-import speaker  # noqa: E402
-import whisper  # noqa: E402
+from pointe import speaker  # noqa: E402
+from pointe import whisper  # noqa: E402
 from test_orchestrator import _consent_setup, _read_out_setup, client_for, d, verdicts  # noqa: E402,F401  (d is a fixture)
 
 
 @pytest.fixture(autouse=True)
 def _whisper_off_after():
     yield
-    if "daemon" in sys.modules:
-        sys.modules["daemon"].PREFS.update({"whisper": False, "voice_lock": "off", "microphone": "always"})
+    if "pointe.daemon" in sys.modules:
+        sys.modules["pointe.daemon"].PREFS.update({"whisper": False, "voice_lock": "off", "microphone": "always"})
 
 
 def _pcm(*samples) -> bytes:
@@ -319,8 +319,8 @@ def test_back_to_normal_with_neither_mode_on_is_someone_elses_words(d, monkeypat
 
 
 def test_a_challenge_and_whisper_mode_both_apply_and_whisper_widens_nothing(d, monkeypatch):
-    import challenge
-    import modes
+    from pointe import challenge
+    from pointe import modes
 
     d.state.challenge = challenge.Challenge(plan="Ship the retry fix on Friday.", sessions=["lantern"], evidence=[])
     try:

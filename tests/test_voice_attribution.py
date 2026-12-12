@@ -10,13 +10,13 @@ from pathlib import Path
 
 import pytest
 
-sys.path[0:0] = [str(Path(__file__).resolve().parents[1] / "pointe"), str(Path(__file__).resolve().parents[1])]
-import agent_relay  # noqa: E402
-import agents  # noqa: E402
-import sessions  # noqa: E402
-from harnesses import agent as base  # noqa: E402
-from harnesses.base import HOST  # noqa: E402
-from sessions import Session  # noqa: E402
+sys.path[0:0] = [str(Path(__file__).resolve().parents[1])]
+from pointe import agent_relay  # noqa: E402
+from pointe import agents  # noqa: E402
+from pointe import sessions  # noqa: E402
+from pointe.harnesses import agent as base  # noqa: E402
+from pointe.harnesses.base import HOST  # noqa: E402
+from pointe.sessions import Session  # noqa: E402
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from test_orchestrator import add, d  # noqa: E402,F401  (d is the daemon fixture)
@@ -146,7 +146,7 @@ def test_the_name_is_asked_once(tmp_path, monkeypatch):
 
 def _wire_to_claude_code(d, monkeypatch, text: str) -> str:
     """What a Claude Code session's inbox receives for `text`, through the daemon's real delivery."""
-    from harnesses import claude_code
+    from pointe.harnesses import claude_code
 
     got = []
 

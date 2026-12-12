@@ -16,17 +16,17 @@ from pathlib import Path
 
 from loguru import logger
 
-import phone_check
-import quick
-import voice_matrix
-import voices
+from pointe import phone_check
+from pointe import quick
+from pointe import voice_matrix
+from pointe import voices
 
 
 def install(app, host) -> None:
     from fastapi import Request
     from fastapi.responses import JSONResponse, Response
 
-    from remote import Remote
+    from pointe.remote import Remote
 
     voices.PREFS = host.prefs
     voices.MOUTH = host.mouth
@@ -118,8 +118,8 @@ def install(app, host) -> None:
 
     async def _use_mouth(wanted: str) -> str | None:
         """Speak with another vendor from the next call on: config.json "mouth". The words that say why not, or None."""
-        import setups
-        import vendors
+        from pointe import setups
+        from pointe import vendors
 
         row = voice_matrix.BY_ID.get(wanted)
         if wanted != "auto" and (row is None or not row.built):

@@ -142,8 +142,8 @@ def test_pointe_start_without_claude_code_or_node_says_what_it_needs_and_how_to_
 
 
 def test_pointe_uninstall_on_linux_names_this_computer_not_a_mac(monkeypatch, capsys):
-    sys.path.insert(0, str(ROOT / "pointe"))
-    import uninstall
+    sys.path.insert(0, str(ROOT))
+    from pointe import uninstall
 
     monkeypatch.setattr(uninstall, "plan", lambda: {"own": [], "keys": [], "shared": [], "by_hand": []})
     monkeypatch.setattr(uninstall, "plugin_left", lambda: False)

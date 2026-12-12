@@ -24,7 +24,7 @@ import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "pointe"))
+sys.path.insert(0, str(ROOT))
 EVENT = {"session_id": "0f6d2c1e-7a54-4c1e-9d2b-5b8f0e3a9c41", "transcript_path": "/tmp/session.jsonl", "cwd": "/tmp/project",
          "permission_mode": "default", "hook_event_name": "PreToolUse", "tool_name": "Read",
          "tool_input": {"file_path": "/tmp/project/src/server.ts"}}
@@ -34,7 +34,7 @@ POST = {**EVENT, "hook_event_name": "PostToolUse", "tool_response": {"type": "te
 
 
 def main(argv: list[str]) -> int:
-    from footprint import hook_script
+    from pointe.footprint import hook_script
 
     runs = int(argv[argv.index("--runs") + 1]) if "--runs" in argv else 300
     hooks = json.loads((ROOT / "hooks" / "hooks.json").read_text())["hooks"]

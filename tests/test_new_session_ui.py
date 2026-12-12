@@ -65,8 +65,8 @@ def test_no_surface_offers_a_free_path_or_a_way_to_skip_prompts_from_the_sheet()
 
 def test_the_setting_and_the_risk_are_the_daemons_words():
     import sys
-    sys.path.insert(0, str(ROOT / "pointe"))
-    import newsession
+    sys.path.insert(0, str(ROOT))
+    from pointe import newsession
 
     page = page_dict("NEW_SESSION_COPY")
     assert dict(newsession.PERMISSIONS) == {"skip": page["permissionsSkip"], "ask": page["permissionsAsk"]}

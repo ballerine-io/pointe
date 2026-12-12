@@ -18,11 +18,11 @@ from pathlib import Path
 
 import pytest
 
-sys.path[0:0] = [str(Path(__file__).resolve().parents[1] / "pointe"), str(Path(__file__).resolve().parents[1])]
+sys.path[0:0] = [str(Path(__file__).resolve().parents[1])]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import agent_relay  # noqa: E402
-import agents  # noqa: E402
-from harnesses import codex  # noqa: E402
+from pointe import agent_relay  # noqa: E402
+from pointe import agents  # noqa: E402
+from pointe.harnesses import codex  # noqa: E402
 from test_orchestrator import EMPTY_CWD, Params, add, client_for, d, fake_conn, model_says, open_gates  # noqa: E402,F401
 
 BILLING_SAYS = "The invoice export now rounds each line to cents before the total, so the sums match the ledger."

@@ -16,7 +16,7 @@ from types import SimpleNamespace
 
 import pytest
 
-sys.path[0:0] = [str(Path(__file__).resolve().parents[1] / "pointe"), str(Path(__file__).resolve().parents[1])]
+sys.path[0:0] = [str(Path(__file__).resolve().parents[1])]
 sys.path.insert(0, str(Path(__file__).parent))
 
 from test_orchestrator import add, d  # noqa: E402,F401  (d is the daemon fixture)
@@ -26,7 +26,7 @@ LONG_ACK = "I asked billing how many tests failed. I don't have the number yet."
 
 
 def _brain(monkeypatch, result, message, ack):
-    import brain as brain_module
+    from pointe import brain as brain_module
 
     spoken, steps = [], []
 

@@ -14,9 +14,9 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path[0:0] = [str(ROOT / "pointe"), str(ROOT / "tests")]
-import relay_client  # noqa: E402
-import relay_server as rs  # noqa: E402
+sys.path[0:0] = [str(ROOT), str(ROOT / "tests")]
+from pointe import relay_client  # noqa: E402
+from pointe import relay_server as rs  # noqa: E402
 from page_rig import free_port  # noqa: E402
 from test_relay_server import Door, peer_fp, tls_client, until  # noqa: E402
 

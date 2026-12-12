@@ -10,9 +10,9 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path[0:0] = [str(ROOT / "pointe"), str(Path(__file__).parent)]
+sys.path[0:0] = [str(ROOT), str(Path(__file__).parent)]
 
-import scoped_yes  # noqa: E402
+from pointe import scoped_yes  # noqa: E402
 from test_new_session_ui import PAGE, page_dict, swift_enum  # noqa: E402
 
 SWIFT = ROOT / "apps" / "PointeKit" / "Sources" / "PointeUI" / "ScopedYes.swift"

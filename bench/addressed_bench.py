@@ -41,8 +41,8 @@ import numpy as np
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
-sys.path[0:0] = [str(HERE / "conversational" / "dialogues"), str(ROOT / "pointe"), str(ROOT)]
-import addressed  # noqa: E402
+sys.path[0:0] = [str(HERE / "conversational" / "dialogues"), str(ROOT)]
+from pointe import addressed  # noqa: E402
 
 MANIFEST = HERE / "human_turns.jsonl"
 CLIPS = HERE / ".human" / "ami" / "clips"
@@ -102,7 +102,7 @@ async def hear(pcm: np.ndarray, rate: int, ears: str) -> str:
 
     if ears == "whisper":
         return await asr.Whisper.atranscribe(pcm, rate)
-    import vendors
+    from pointe import vendors
     from core.corpus import _key
 
     return await soniox(asr.resample(pcm.astype(np.float32), rate, 16000).clip(-32768, 32767).astype(np.int16),

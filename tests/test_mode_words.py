@@ -8,11 +8,11 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path[0:0] = [str(ROOT / "pointe"), str(ROOT), str(Path(__file__).parent)]
+sys.path[0:0] = [str(ROOT), str(Path(__file__).parent)]
 
-import braindump  # noqa: E402
-import direct  # noqa: E402
-from guards import broadcast_intent, mode_intent  # noqa: E402
+from pointe import braindump  # noqa: E402
+from pointe import direct  # noqa: E402
+from pointe.guards import broadcast_intent, mode_intent  # noqa: E402
 from test_orchestrator import add, d  # noqa: E402,F401
 
 

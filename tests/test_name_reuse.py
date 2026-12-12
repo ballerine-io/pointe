@@ -13,11 +13,11 @@ import sys
 import time
 from pathlib import Path
 
-sys.path[0:0] = [str(Path(__file__).resolve().parents[1] / "pointe"), str(Path(__file__).resolve().parents[1])]
+sys.path[0:0] = [str(Path(__file__).resolve().parents[1])]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import attention  # noqa: E402
-from harnesses.agent import UNHEARD  # noqa: E402
-from sessions import Session  # noqa: E402
+from pointe import attention  # noqa: E402
+from pointe.harnesses.agent import UNHEARD  # noqa: E402
+from pointe.sessions import Session  # noqa: E402
 from test_attention import AUTH, BASE  # noqa: E402
 from test_orchestrator import client_for, d, fake_conn, record_channel, spoken, verdicts  # noqa: E402,F401
 

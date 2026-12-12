@@ -12,7 +12,7 @@ from pathlib import Path
 import pytest
 
 HERE = Path(__file__).resolve().parent
-sys.path[0:0] = [str(HERE), str(HERE.parents[1] / "pointe")]
+sys.path[0:0] = [str(HERE), str(HERE.parents[1])]
 import listener_fuzz as lf  # noqa: E402
 import transports  # noqa: E402
 
@@ -156,7 +156,7 @@ def test_the_open_routes_are_exactly_the_guards_and_only_for_get():
 def test_the_allowlists_match_the_guards_as_written():
     """The oracle keeps its own copy: one that read guards at run time would allow whatever a broken guard lets in. A
     change to the guards' open routes must be made here too, by a person, on purpose."""
-    import guards
+    from pointe import guards
 
     assert lf.OPEN_HTTP == frozenset(guards._OPEN_PATHS)
     assert lf.IN_BAND_WS == frozenset(p for p, kind in guards._NODE_PATHS.items() if kind == "websocket")

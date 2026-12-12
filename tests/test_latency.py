@@ -5,7 +5,7 @@ import asyncio
 import json
 import time
 
-import latency
+from pointe import latency
 from test_conversation_flow import _brain  # noqa: E402
 from test_orchestrator import d  # noqa: E402,F401  (d is the daemon fixture)
 from test_turn_taking import _ears  # noqa: E402
@@ -89,16 +89,16 @@ def test_typed_words_start_a_turn_timed_from_when_it_was_taken(d):
 
 # ---------- the first sentence is said while the model still writes the rest ----------
 
-import conversation as cv  # noqa: E402
+from pointe import conversation as cv  # noqa: E402
 import pytest  # noqa: E402
-import vendors  # noqa: E402
+from pointe import vendors  # noqa: E402
 from types import SimpleNamespace  # noqa: E402
 
 
 def _streaming_brain(monkeypatch, replies: list[str], known: str = "", interrupt_after_first: bool = False):
     """A brain whose model writes each reply a few characters at a time, as a vendor that streams does. `events` keeps
     the order of what was said and when the model finished."""
-    import brain as brain_module
+    from pointe import brain as brain_module
 
     events, steps = [], []
 
@@ -188,7 +188,7 @@ def test_a_reply_over_its_words_is_sent_back_for_what_follows_the_sentence_alrea
 def test_a_reply_too_long_from_a_vendor_that_does_not_stream_still_plays_its_first_sentence_while_it_is_shortened(monkeypatch):
     """From the latency runs on the full setup: one reply in five was over its words and sent back before any sound,
     4.9 to 13.9 s turns. The first sentence passes every check alone, so it plays during the step that shortens the rest."""
-    import brain as brain_module
+    from pointe import brain as brain_module
 
     b, events, steps = _streaming_brain(monkeypatch, [])
     replies = [LONG, "It lets a request return at once and smooths bursts."]
@@ -473,7 +473,7 @@ def test_the_daemon_hands_the_mouth_two_parts_and_logs_the_reply_once(d, monkeyp
 
 def _foreseeing_brain(monkeypatch, replies: list, delay: float = 0.02, tools=()):
     """A brain whose model takes `delay` to answer. `requests` keeps what each request was sent and how it ended."""
-    import brain as brain_module
+    from pointe import brain as brain_module
 
     requests, spoken = [], []
 
@@ -594,7 +594,7 @@ def test_forgetting_cancels_the_request_and_a_busy_brain_starts_none(monkeypatch
 
 
 def test_a_step_started_ahead_that_failed_or_went_stale_is_not_used(monkeypatch):
-    import brain as brain_module
+    from pointe import brain as brain_module
 
     b, requests, spoken = _foreseeing_brain(monkeypatch, [RuntimeError("503"), "Rebase it.", "Too old.", "Merge it."], delay=0.01)
 

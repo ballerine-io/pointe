@@ -31,16 +31,16 @@ class Whisper:
     @classmethod
     def path(cls) -> str:
         if cls._path is None:
-            sys.path[0:0] = [str(ROOT / "pointe"), str(ROOT)]
-            import no_telemetry  # noqa: F401
-            import assets
+            sys.path[0:0] = [str(ROOT)]
+            from pointe import no_telemetry  # noqa: F401
+            from pointe import assets
             cls._path = assets.snapshot(WHISPER_REPO, local_files_only=True)
         return cls._path
 
     @classmethod
     def revision(cls) -> str:
-        sys.path[0:0] = [str(ROOT / "pointe"), str(ROOT)]
-        import assets
+        sys.path[0:0] = [str(ROOT)]
+        from pointe import assets
         return assets.revision(WHISPER_REPO)
 
     @classmethod

@@ -9,9 +9,9 @@ from pathlib import Path
 import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-sys.path[0:0] = [str(Path(__file__).resolve().parent.parent / "pointe"), str(Path(__file__).resolve().parent.parent)]
+sys.path[0:0] = [str(Path(__file__).resolve().parent.parent)]
 
-import harnesses  # noqa: E402
+from pointe import harnesses  # noqa: E402
 from test_mixed_harnesses import node, _join  # noqa: E402,F401  (node is a fixture)
 from test_orchestrator import add, client_for, d  # noqa: E402,F401  (d is a fixture)
 
@@ -53,7 +53,7 @@ def test_status_shape_both_clients_decode(d, node):
     assert by_name["api"]["online"] is True and by_name["api"]["machine"] == "devbox"
     assert s["invite"] is None
     # An outstanding invite in the status always carries a string code (Invite.code is non-optional in Swift).
-    import hub_nodes
+    from pointe import hub_nodes
     inv = hub_nodes.Invites(lambda: 100.0)
     assert inv.status() is None
     inv.make()

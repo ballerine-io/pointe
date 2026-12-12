@@ -10,10 +10,10 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path[0:0] = [str(ROOT / "pointe"), str(ROOT)]
+sys.path[0:0] = [str(ROOT)]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import doctor  # noqa: E402
-import keys  # noqa: E402
+from pointe import doctor  # noqa: E402
+from pointe import keys  # noqa: E402
 from test_orchestrator import client_for, d  # noqa: E402,F401  (d is a fixture)
 
 ON_A_CALL = {"connected": True, "call_from": "iphone", "active": "lantern"}

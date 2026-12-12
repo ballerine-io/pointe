@@ -29,13 +29,13 @@ import numpy as np
 import websockets
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path[0:0] = [str(ROOT / "pointe"), str(ROOT)]
+sys.path[0:0] = [str(ROOT)]
 sys.path.insert(0, str(ROOT / "bench"))
-import no_telemetry  # noqa: E402,F401  (before pipecat's Silero loads onnxruntime)
-import vendors  # noqa: E402
-import whisper  # noqa: E402
-import echo as echo_mod  # noqa: E402
-from echo import LevelGate  # noqa: E402
+from pointe import no_telemetry  # noqa: E402,F401  (before pipecat's Silero loads onnxruntime)
+from pointe import vendors  # noqa: E402
+from pointe import whisper  # noqa: E402
+from pointe import echo as echo_mod  # noqa: E402
+from pointe.echo import LevelGate  # noqa: E402
 
 HERE = Path(__file__).parent
 CACHE = HERE / ".audio" / "whisper"
@@ -389,7 +389,7 @@ def offline() -> None:
 
 
 def speaker_scores() -> None:
-    import speaker
+    from pointe import speaker
 
     emb = speaker.Embedder(Path(os.environ.get("POINTE_MODELS", "/tmp/pointe-models")))
     if not emb.ensure():
@@ -552,7 +552,7 @@ def report() -> None:
 
 def _polarity(text: str) -> str:
     """allow / deny / none: what the approval check (guards.permission_answer) makes of the words."""
-    import guards
+    from pointe import guards
 
     return guards.permission_answer(text) or "none"
 

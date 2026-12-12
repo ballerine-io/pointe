@@ -27,9 +27,9 @@ from typing import Awaitable, Callable
 
 from loguru import logger
 
-import hub_nodes
-import nodelink
-import pair
+from pointe import hub_nodes
+from pointe import nodelink
+from pointe import pair
 
 PHONE_INVITE_SECS = 300
 ONLINE_SECS = 10.0  # the app asks for the status every second or less while it is open
@@ -304,10 +304,10 @@ def install(app, link: PhoneLink, page_key: str, listener,
     from fastapi import Request
     from fastapi.responses import JSONResponse, PlainTextResponse
 
-    import phone_check
-    from guards import LOCAL_COOKIE
-    from door import client_of, on_door
-    from remote import TLS_PORT, Remote
+    from pointe import phone_check
+    from pointe.guards import LOCAL_COOKIE
+    from pointe.door import client_of, on_door
+    from pointe.remote import TLS_PORT, Remote
 
     refused = PlainTextResponse("forbidden", status_code=403)
 

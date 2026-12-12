@@ -13,7 +13,7 @@ from types import SimpleNamespace
 
 import pytest
 
-sys.path[0:0] = [str(Path(__file__).resolve().parents[1] / "pointe"), str(Path(__file__).resolve().parents[1])]
+sys.path[0:0] = [str(Path(__file__).resolve().parents[1])]
 sys.path.insert(0, str(Path(__file__).parent))
 
 from test_orchestrator import add, d, fake_conn  # noqa: E402,F401  (d is the daemon fixture)
@@ -58,7 +58,7 @@ async def _every_gap(injector):
 
 
 def _memory(monkeypatch, focus_links):
-    import memory  # the real module: its other state (the owner's turns the teardown clears) stays as it is
+    from pointe import memory  # the real module: its other state (the owner's turns the teardown clears) stays as it is
 
     monkeypatch.setattr(memory, "focus_links", focus_links)
 

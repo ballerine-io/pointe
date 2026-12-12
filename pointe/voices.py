@@ -38,9 +38,9 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable
 
-import voice_casts
-import voice_matrix
-from voice_casts import EN, HE, Voice
+from pointe import voice_casts
+from pointe import voice_matrix
+from pointe.voice_casts import EN, HE, Voice
 
 LANGUAGES = (EN, HE)
 
@@ -228,7 +228,7 @@ class NoKey(Exception):
 async def library(choice: str | None = None, fresh: bool = False) -> list[Voice]:
     """"All voices" for the mouth in use: the cast, the person's own voices and the vendor's list, read with their key
     and kept for ten minutes. A vendor with a fixed list, and the voice on this Mac, answer without asking anybody."""
-    import vendors
+    from pointe import vendors
 
     choice = MOUTH() if choice is None else choice
     vendor = _vendor(choice)
@@ -623,7 +623,7 @@ async def synth(choice: str, text: str, speed: float = 1.0) -> bytes:
     from pipecat.pipeline.task import PipelineParams, PipelineTask
     from pipecat.processors.frame_processor import FrameDirection, FrameProcessor
 
-    import vendors
+    from pointe import vendors
 
     chunks, errors = [], []
 
@@ -644,7 +644,7 @@ async def synth(choice: str, text: str, speed: float = 1.0) -> bytes:
         await asyncio.wait_for(PipelineRunner(handle_sigint=False).run(task), 60)
     if not chunks:
         raise RuntimeError(f"no audio came back ({errors[0][:120] if errors else 'no error given'})")
-    import timestretch  # numpy: loaded for a preview, never by a node that only reads the settings
+    from pointe import timestretch  # numpy: loaded for a preview, never by a node that only reads the settings
 
     return timestretch.stretch(b"".join(chunks), PREVIEW_RATE, speed)  # the speed as a call makes it: after the voice
 
@@ -653,7 +653,7 @@ async def preview(voice: str, text: str, speed: float = 1.0, choice: str | None 
     """A voice of the mouth in use saying `text`, as a WAV file, and whether it came from the kept copy. Made with the
     person's own key and kept on this machine, so hearing it again asks nobody and costs nothing. NoKey when the
     vendor has no key: nothing is sent."""
-    import vendors
+    from pointe import vendors
 
     choice = MOUTH() if choice is None else choice
     vendor = _vendor(choice)

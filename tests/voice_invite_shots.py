@@ -11,7 +11,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path[0:0] = [str(ROOT / "tests"), str(ROOT / "pointe"), str(ROOT)]
+sys.path[0:0] = [str(ROOT / "tests"), str(ROOT)]
 
 from page_rig import until  # noqa: E402
 from test_voice_invite_page import CARD, closed, opened  # noqa: E402

@@ -124,6 +124,6 @@ jobs:
         run: |
           app="$(find ~/Library/Developer/Xcode/DerivedData -type d -name Pointe.app -path '*/Build/Products/*' | head -1)"
           test -n "$app" && ls -l "$app/Contents/MacOS"
-          python3 -I -c 'import sys; sys.path.insert(0, "pointe"); import footprint; from pathlib import Path
+          python3 -I -c 'import sys; sys.path.insert(0, "."); from pointe import footprint; from pathlib import Path
           app = Path(sys.argv[1]); print("ours", footprint._ours(app), "knows the flag", footprint.supports_unregister(app))
           assert footprint._ours(app) and footprint.supports_unregister(app), app' "$app"

@@ -153,8 +153,8 @@ def _stub_text(prompt: str, system: str | None, json_reply: bool) -> str:
 
 def install() -> None:
     assert ".claude-voice" not in str(STATE) and str(STATE).startswith(("/tmp/", "/private/tmp/")), "never the live state"
-    sys.path[0:0] = [str(ROOT / "pointe"), str(ROOT)]
-    import vendors
+    sys.path[0:0] = [str(ROOT)]
+    from pointe import vendors
 
     if MODELS == "stub":
         vendors._stored = lambda vendor, keep=True: f"made-up-{vendor}-key"  # these keys reach nothing
@@ -162,7 +162,7 @@ def install() -> None:
     else:
         assert MODELS == "real" and not (set(os.environ) & vendors.KEY_ENVS), "no key in this process's environment"
         key_home = os.environ["POINTE_BENCH_KEY_HOME"]
-        import childenv
+        from pointe import childenv
 
         def from_store(name: str, timeout: float = 5) -> str | None:
             """vendors.from_keychain with the Keychain's own HOME, and only for the vendors this run may call."""
@@ -257,15 +257,15 @@ def install() -> None:
         return _text(sys._getframe(1).f_code.co_name, choice, prompt, system, kw)
 
     vendors.step, vendors.text = step, text
-    import harnesses.claude_code
+    from pointe import harnesses; import pointe.harnesses.claude_code
 
     harnesses.claude_code.ROSTER = False  # never this machine's real `claude agents --json`
     harnesses.claude_code.DEFAULT_HOME = STATE / "claude-home"
     harnesses.claude_code.MANAGED_SETTINGS = STATE / "managed-settings.json"
-    import mac
+    from pointe import mac
 
     mac.SYSTEM = False
-    import daemon
+    from pointe import daemon
 
     daemon.COPY_SESSIONS = False
     # No ears: the user's words are typed (/voice/say), so no recognizer is built and no speech vendor is dialled.

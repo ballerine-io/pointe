@@ -10,10 +10,10 @@ from fastapi import FastAPI, WebSocket
 from fastapi.testclient import TestClient
 from starlette.websockets import WebSocketDisconnect
 
-sys.path[0:0] = [str(Path(__file__).resolve().parents[1] / "pointe"), str(Path(__file__).resolve().parents[1])]
+sys.path[0:0] = [str(Path(__file__).resolve().parents[1])]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from guards import LOCAL_COOKIE, LocalAuth, page_host, permission_answer  # noqa: E402
-from remote import COOKIE, Remote, TLS_PORT  # noqa: E402
+from pointe.guards import LOCAL_COOKIE, LocalAuth, page_host, permission_answer  # noqa: E402
+from pointe.remote import COOKIE, Remote, TLS_PORT  # noqa: E402
 
 HOST = "phone.example.internal"
 
@@ -366,9 +366,9 @@ def test_the_node_routes_open_nothing_else(node_app):
 
 @pytest.fixture
 def hub_app(tmp_path, monkeypatch):
-    import hub_nodes
-    import nodelink
-    from sessions import Registry
+    from pointe import hub_nodes
+    from pointe import nodelink
+    from pointe.sessions import Registry
 
     monkeypatch.setattr(nodelink, "PING_SECS", 3600.0)
     (tmp_path / "tls").mkdir()
@@ -390,7 +390,7 @@ def hub_app(tmp_path, monkeypatch):
 
 def _node_close_code(client, key: str, node_id: str, **headers) -> int | None:
     """Connect as a node with this key; the hub's close code, or None if it welcomed us."""
-    import nodelink
+    from pointe import nodelink
 
     base = str(client.base_url).replace("http", "ws", 1)
     try:
@@ -437,7 +437,7 @@ def _pair(client, code, name="devbox"):
 
 
 def test_pairing_needs_an_outstanding_invite_and_the_right_code_once(hub_app):
-    import hub_nodes
+    from pointe import hub_nodes
 
     hub = hub_app.state.hub
     assert _pair(tls(hub_app), "AAAA-AAAA").status_code == 403  # no invite: closed
@@ -498,7 +498,7 @@ def test_the_phone_key_reaches_the_machines_routes_over_the_tls_listener_and_her
 
 
 def test_the_phone_key_gained_the_three_machines_routes_and_nothing_else():
-    from guards import _PHONE_PATHS
+    from pointe.guards import _PHONE_PATHS
 
     before = {"/voice/phone", "/voice/approve", "/voice/status", "/voice/listen", "/voice/switch", "/voice/hung-up",
               "/voice/disconnect", "/voice/rename", "/voice/mode", "/voice/say", "/voice/correct", "/voice/polish",
@@ -595,7 +595,7 @@ def _sha(text: str) -> str:
 
 
 def test_the_page_policy_allows_only_hashed_inline_scripts():
-    from guards import page_csp
+    from pointe.guards import page_csp
     from page_rig import page_html
 
     policy = page_csp(page_html())
@@ -619,7 +619,7 @@ def test_security_md_names_every_route_the_phone_key_opens_and_no_other():
     """SECURITY.md's list is what a leaked phone key can reach: it must be guards._PHONE_PATHS exactly."""
     import re
 
-    from guards import _PHONE_PATHS
+    from pointe.guards import _PHONE_PATHS
 
     text = (Path(__file__).resolve().parents[1] / "SECURITY.md").read_text()
     start = text.index("- **What the phone key opens")
@@ -627,11 +627,11 @@ def test_security_md_names_every_route_the_phone_key_opens_and_no_other():
     assert set(re.findall(r"`(/voice/[a-z/-]+)`", bullet)) == _PHONE_PATHS
 def test_an_invite_with_no_address_says_where_to_set_one_up(hub_app):
     """No route paired yet: the CLI keeps its commands, and the answer is marked so the page offers its own Phone step."""
-    import pair
+    from pointe import pair
 
     def unpaired(code):
         raise SystemExit(pair.NOT_SET_UP)
-    hub_nodes = __import__("hub_nodes")
+    hub_nodes = __import__("pointe.hub_nodes").hub_nodes
     app = FastAPI()
     hub_nodes.install(app, hub_app.state.hub, link=unpaired)
     got = TestClient(app).post("/voice/hub/invite", json={})

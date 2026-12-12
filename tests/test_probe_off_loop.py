@@ -10,8 +10,8 @@ import time
 from pathlib import Path
 from types import SimpleNamespace
 
-sys.path[0:0] = [str(Path(__file__).resolve().parents[1] / "pointe"), str(Path(__file__).resolve().parents[1])]
-import harnesses.claude_code as cc  # noqa: E402
+sys.path[0:0] = [str(Path(__file__).resolve().parents[1])]
+from pointe.harnesses import claude_code as cc  # noqa: E402
 
 SCAN_SECS = 0.3
 
@@ -166,7 +166,7 @@ def _beating(gaps, done):
 
 
 def test_the_since_block_lists_the_call_records_off_the_loop(tmp_path, monkeypatch):
-    import daemon  # its state folder is the test run's (tests/conftest.py)
+    from pointe import daemon  # its state folder is the test run's (tests/conftest.py)
 
     monkeypatch.setattr(daemon, "STATE_DIR", tmp_path)
     (tmp_path / "calls").mkdir()
@@ -190,7 +190,7 @@ def test_the_since_block_lists_the_call_records_off_the_loop(tmp_path, monkeypat
 def test_a_call_start_reads_since_and_the_folders_at_the_same_time(monkeypatch):
     """The call waited for since.py's block, then for every session's file list, one after the other, before its
     pipeline existed."""
-    import daemon
+    from pointe import daemon
 
     async def slow_since(at=None):
         await asyncio.sleep(0.3)

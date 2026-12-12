@@ -10,19 +10,19 @@ from types import SimpleNamespace
 
 import pytest
 
-sys.path[0:0] = [str(Path(__file__).resolve().parents[1] / "pointe"), str(Path(__file__).resolve().parents[1])]
+sys.path[0:0] = [str(Path(__file__).resolve().parents[1])]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import agent_fakes  # noqa: E402
-import agent_relay  # noqa: E402
-import agents  # noqa: E402
+from pointe import agent_relay  # noqa: E402
+from pointe import agents  # noqa: E402
 from agent_fakes import TOKEN, FakeA2A, FakeHermes, FakeOpenAI, FakeOpenClaw, serve  # noqa: E402
-from harnesses import agent as base  # noqa: E402
-from harnesses.a2a import A2A  # noqa: E402
-from harnesses.base import HOST  # noqa: E402
-from harnesses.hermes import Hermes  # noqa: E402
-from harnesses.openai_chat import OpenAIChat  # noqa: E402
-from harnesses.openclaw import OpenClaw  # noqa: E402
-from sessions import Session, speaker_prefix  # noqa: E402
+from pointe.harnesses import agent as base  # noqa: E402
+from pointe.harnesses.a2a import A2A  # noqa: E402
+from pointe.harnesses.base import HOST  # noqa: E402
+from pointe.harnesses.hermes import Hermes  # noqa: E402
+from pointe.harnesses.openai_chat import OpenAIChat  # noqa: E402
+from pointe.harnesses.openclaw import OpenClaw  # noqa: E402
+from pointe.sessions import Session, speaker_prefix  # noqa: E402
 
 SPOKEN = speaker_prefix("") + " #"  # no name given in the test state: "[the owner, by voice through Pointe #"
 
@@ -73,7 +73,7 @@ async def _until(probe, secs=5.0):
 # ---------- Hermes ----------
 
 def test_hermes_turn_returns_at_once_and_the_reply_lands_in_the_mirror(world, monkeypatch):
-    monkeypatch.setattr("harnesses.hermes.POLL_SECS", (0.01, 0.01, 0.01))
+    monkeypatch.setattr("pointe.harnesses.hermes.POLL_SECS", (0.01, 0.01, 0.01))
     fake = FakeHermes()
 
     async def scenario():
@@ -98,7 +98,7 @@ def test_hermes_turn_returns_at_once_and_the_reply_lands_in_the_mirror(world, mo
 
 @pytest.mark.parametrize("verdict,choice", [("allow", "once"), ("deny", "deny")])
 def test_hermes_approval_goes_through_the_daemons_hold_and_only_once_or_deny(world, monkeypatch, verdict, choice):
-    monkeypatch.setattr("harnesses.hermes.POLL_SECS", (0.01, 0.01, 0.01))
+    monkeypatch.setattr("pointe.harnesses.hermes.POLL_SECS", (0.01, 0.01, 0.01))
     fake = FakeHermes()
     fake.approve_command = "rm -rf /opt/data/scratch"
 
@@ -121,7 +121,7 @@ def test_hermes_approval_goes_through_the_daemons_hold_and_only_once_or_deny(wor
 
 
 def test_hermes_approval_nobody_answered_is_left_to_hermes(world, monkeypatch):
-    monkeypatch.setattr("harnesses.hermes.POLL_SECS", (0.01, 0.01, 0.01))
+    monkeypatch.setattr("pointe.harnesses.hermes.POLL_SECS", (0.01, 0.01, 0.01))
     fake = FakeHermes()
     fake.approve_command = "rm -rf /"
 
@@ -196,7 +196,7 @@ def test_hermes_offline_or_refused_credential_is_not_sent_with_fixed_words(world
 
 
 def test_hermes_stop_and_a_turn_running_at_restart_is_waited_on_again(world, monkeypatch):
-    monkeypatch.setattr("harnesses.hermes.POLL_SECS", (0.01, 0.01, 0.01))
+    monkeypatch.setattr("pointe.harnesses.hermes.POLL_SECS", (0.01, 0.01, 0.01))
     fake = FakeHermes()
     fake.polls = 10_000
 
@@ -351,7 +351,7 @@ def test_a2a_task_is_polled_to_its_answer_in_both_protocol_versions(world, monke
         runner, url = await serve(fake.app())
         world["agent"] = agent = agents.Agent(name="ledger", kind="a2a", url=url)
         session, harness = _session(agent, "a2a"), A2A()
-        monkeypatch.setattr("harnesses.a2a.asyncio.sleep", _fast_sleep)
+        monkeypatch.setattr("pointe.harnesses.a2a.asyncio.sleep", _fast_sleep)
         try:
             assert await harness.send(session, "open invoices?")
             await _until(lambda: _replies(session))
@@ -435,7 +435,7 @@ def test_replies_from_while_no_call_was_up_are_the_news_of_the_next_call_once(wo
 
 
 def base_final(text: str) -> str:
-    from brief import FINAL_MARK
+    from pointe.brief import FINAL_MARK
 
     return f"{FINAL_MARK}{text}"
 
@@ -473,8 +473,8 @@ def test_the_list_keeps_no_credential_and_skips_damaged_entries(tmp_path):
 @pytest.fixture
 def fake_keychain(tmp_path, monkeypatch):
     """A dict for the Keychain: reads, saves and `security delete-generic-password` go to it, never to a real one."""
-    import keys
-    import vendors
+    from pointe import keys
+    from pointe import vendors
 
     store: dict[str, str] = {}
     monkeypatch.setenv("HOME", str(tmp_path / "home"))
@@ -548,7 +548,7 @@ def test_the_saved_setting_decides_and_the_environment_overrides_it(monkeypatch,
 
 def test_the_saved_setting_is_read_from_the_state_folder_without_the_daemon(tmp_path, monkeypatch):
     """`pointe agent ...` and a harness loaded before the daemon's prefs exist read the same file the daemon writes."""
-    from prefs import Prefs
+    from pointe.prefs import Prefs
 
     monkeypatch.setenv("CLAUDE_VOICE_STATE", str(tmp_path))
     monkeypatch.delenv("POINTE_AGENTS", raising=False)
@@ -617,7 +617,7 @@ def test_last_final_reads_the_reply_and_its_hop_count(tmp_path):
 # ---------- Hebrew: switching to an agent, the orchestrator, and its name in Hebrew letters ----------
 
 def _named_sessions():
-    from sessions import named_sessions
+    from pointe.sessions import named_sessions
 
     return named_sessions
 
@@ -630,8 +630,8 @@ def _sessions(*names):
     "דבר עם הרמס", "תדבר עם הרמס", "תדברי עם הרמס", "אני רוצה לדבר עם הרמס", "בוא נדבר עם הרמס", "דבר עם hermes",
     "עבור להרמס", "תעבור להרמס", "תחבר אותי להרמס", "talk with hermes", "speak to hermes"])
 def test_hebrew_and_other_switch_words_name_the_agent(said):
-    from guards import switch_intent
-    from sessions import match_session
+    from pointe.guards import switch_intent
+    from pointe.sessions import match_session
 
     hermes, openclaw = _sessions("hermes", "openclaw")
     assert switch_intent(said), said
@@ -643,7 +643,7 @@ def test_hebrew_and_other_switch_words_name_the_agent(said):
     ("תגיד לאופנקלו לבדוק את היומן", "openclaw"), ("מה הרמס אמר?", "hermes"), ("הרמס", "hermes"),
     ("תעבור ללנטרן", "lantern")])
 def test_a_name_said_in_hebrew_letters_is_the_session(said, name):
-    from sessions import match_session
+    from pointe.sessions import match_session
 
     every = _sessions("hermes", "openclaw", "lantern")
     assert getattr(match_session(said, every), "name", None) == name, said
@@ -651,13 +651,13 @@ def test_a_name_said_in_hebrew_letters_is_the_session(said, name):
 
 @pytest.mark.parametrize("said", ["אתה מבלבל אותי", "תבלבל את הבדיקות", "הרמה של הקוד", "מה השעה?", "תריץ את הטסטים"])
 def test_hebrew_words_that_only_sound_like_a_name_name_nothing(said):
-    from sessions import name_groups
+    from pointe.sessions import name_groups
 
     assert name_groups(said, _sessions("hermes", "openclaw", "bluebell")) == [], said
 
 
 def test_telling_an_agent_in_hebrew_to_talk_to_another_is_a_send_not_a_switch():
-    from guards import switch_intent
+    from pointe.guards import switch_intent
 
     assert not switch_intent("תגיד להרמס לדבר עם אופנקלו")
 
@@ -665,14 +665,14 @@ def test_telling_an_agent_in_hebrew_to_talk_to_another_is_a_send_not_a_switch():
 @pytest.mark.parametrize("said,mode", [("מצב מתזמר", "orchestrator"), ("תחזור למצב אורקסטרטור", "orchestrator"),
                                        ("חזרה למתזמר", "orchestrator"), ("מצב סשן", "session")])
 def test_hebrew_routing_mode_words(said, mode):
-    from guards import mode_intent
+    from pointe.guards import mode_intent
 
     assert mode_intent(said, _sessions("hermes")) == mode
 
 
 @pytest.mark.parametrize("said", ["תחזור אחורה", "חזור אחורה", "תחזור לסשן הקודם"])
 def test_hebrew_go_back(said):
-    from guards import back_intent
+    from pointe.guards import back_intent
 
     assert back_intent(said)
 
@@ -700,7 +700,7 @@ def test_a_remote_agent_address_is_https_or_a_private_network(url, ok):
 
 
 def test_openclaw_over_https_uses_a_tls_socket_at_the_same_address():
-    from harnesses.openclaw import ws_url
+    from pointe.harnesses.openclaw import ws_url
 
     assert ws_url("https://kite.tail1234.ts.net/gateway/") == "wss://kite.tail1234.ts.net/gateway"
     assert ws_url("http://100.88.12.4:18789") == "ws://100.88.12.4:18789"
@@ -731,7 +731,7 @@ def test_an_a2a_token_goes_only_to_the_agents_own_address_whatever_its_card_says
         runner, url = await serve(fake.app())
         world["agent"] = agent = agents.Agent(name="ledger", kind="a2a", url=url)
         session, harness = _session(agent, "a2a"), A2A()
-        monkeypatch.setattr("harnesses.a2a.asyncio.sleep", _fast_sleep)
+        monkeypatch.setattr("pointe.harnesses.a2a.asyncio.sleep", _fast_sleep)
         try:
             assert (await harness.endpoint(agent))[0] == url + "/rpc"
             assert await harness.send(session, "open invoices?")
@@ -780,8 +780,8 @@ def test_an_agent_at_an_https_address_answers_over_tls(world, monkeypatch, tmp_p
     import aiohttp
     from aiohttp import web
 
-    monkeypatch.setattr("harnesses.hermes.POLL_SECS", (0.01, 0.01, 0.01))
-    monkeypatch.setattr("harnesses.a2a.asyncio.sleep", _fast_sleep)
+    monkeypatch.setattr("pointe.harnesses.hermes.POLL_SECS", (0.01, 0.01, 0.01))
+    monkeypatch.setattr("pointe.harnesses.a2a.asyncio.sleep", _fast_sleep)
     server_tls, client_tls = _tls(tmp_path)
     fake = FakeHermes() if kind == "hermes" else FakeA2A()
 

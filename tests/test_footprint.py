@@ -18,10 +18,10 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path[0:0] = [str(ROOT / "pointe"), str(ROOT)]
-import footprint  # noqa: E402
+sys.path[0:0] = [str(ROOT)]
+from pointe import footprint  # noqa: E402
 KEYCHAIN_ENTRIES = footprint.keychain_entries if hasattr(footprint, "keychain_entries") else None  # before box stubs it
-import shell_alias  # noqa: E402
+from pointe import shell_alias  # noqa: E402
 
 
 @pytest.fixture
@@ -125,13 +125,13 @@ def _run_the_writers(box) -> None:
     assert _install_uv(box).returncode == 0  # /pointe:setup, install.sh: uv when it is missing, then link-pointe
     subprocess.run([str(ROOT / "bin" / "link-pointe"), "--quiet"], env=env, check=True)  # install-uv, install.sh, each start
     assert shell_alias.install("cc", env=env, compiler=False) == 0  # pointe alias install
-    import terminal_setup
+    from pointe import terminal_setup
 
     box.monkeypatch.setattr(terminal_setup, "ask", lambda *a, **k: True)
     box.monkeypatch.setattr(terminal_setup, "say", lambda *a, **k: None)
     assert terminal_setup.codex() == 0  # pointe setup codex
-    subprocess.run([sys.executable, "-c", f"import sys; sys.path[:0] = [{str(ROOT / 'pointe')!r}]; "
-                    "from harnesses import opencode; opencode.install_command()"],
+    subprocess.run([sys.executable, "-c", f"import sys; sys.path[:0] = [{str(ROOT)!r}]; "
+                    "from pointe.harnesses import opencode; opencode.install_command()"],
                    env=env, check=True, capture_output=True)  # pointe join opencode --install-command
     for hook in ("voice-stop-hook", "voice-first-run", "voice-auto-join", "voice-permission-hook"):  # each Claude Code hook
         subprocess.run([str(ROOT / "bin" / hook)], env=env, input='{"session_id": "s1", "hook_event_name": "PreToolUse"}',
@@ -191,7 +191,7 @@ def test_every_file_pointe_writes_outside_its_folder_is_listed(box):
 
 
 def test_uninstall_leaves_none_of_the_listed_files(box, capsys):
-    import uninstall
+    from pointe import uninstall
 
     _run_the_writers(box)
     _plant_the_rest(box)
@@ -240,7 +240,7 @@ def test_the_pointe_command_is_looked_for_where_link_pointe_wrote_it(box):
 
 
 def test_a_state_folder_that_is_a_link_loses_the_link_and_keeps_its_target_with_the_command_to_remove_it(box, tmp_path, capsys):
-    import uninstall
+    from pointe import uninstall
 
     target = tmp_path / "dotfiles" / "pointe-state"
     target.mkdir(parents=True)
@@ -264,7 +264,7 @@ def test_what_is_elsewhere_is_said(box):
 def test_claude_codes_records_are_found_without_the_plugin_folders_and_removed_in_each_config_folder(box, capsys):
     """A second Claude Code folder (CLAUDE_CONFIG_DIR) whose cache is gone but whose settings still enable pointe@pointe:
     listed, and the claude commands run once for each folder, with CLAUDE_CONFIG_DIR naming it."""
-    import uninstall
+    from pointe import uninstall
 
     work = box.home / ".claude-work"
     work.mkdir()
@@ -292,7 +292,7 @@ def test_uvs_own_path_lines_are_listed_as_kept_and_uninstall_leaves_them(box, ca
     """uv installed by the person, whose installer put ~/.local/bin on the PATH its own way. Those lines serve uv,
     claude and whatever else lives in ~/.local/bin, so they are listed as kept, with uv, and never edited by pointe
     uninstall."""
-    import uninstall
+    from pointe import uninstall
 
     zdot = box.home / "zdot"
     zdot.mkdir()
@@ -315,7 +315,7 @@ def test_a_new_terminal_finds_pointe_and_uv_after_install_uv(box, shell, capsys)
     """install-uv, install.sh and the Mac app all run with ~/.local/bin on their PATH, and uv's installer then edits no
     startup file. So install-uv asks the login shell, started without that PATH, and when a new terminal would lack
     ~/.local/bin it runs `uv tool update-shell`: uv's own lines, listed as kept, never edited by pointe uninstall."""
-    import uninstall
+    from pointe import uninstall
 
     box.env["SHELL"] = shell
     got = _install_uv(box)
@@ -377,7 +377,7 @@ def test_when_uv_cannot_add_local_bin_install_uv_gives_the_line_for_this_shell(b
 def test_uninstall_replaces_a_startup_file_whole_or_leaves_it(box):
     """A shell startup file cut short would break every new terminal: the edited text is written beside it and renamed
     over it (shell_alias._write), so a failure leaves the file as it was."""
-    import uninstall
+    from pointe import uninstall
 
     assert shell_alias.install("cc", env=box.env, compiler=False) == 0
     rc = box.home / ".zshrc"
@@ -407,7 +407,7 @@ def _logging(box, *names: str) -> Path:
 def test_a_keychain_delete_that_fails_is_counted_as_failed_and_only_exit_44_is_not_found(box, capsys):
     """`security delete-generic-password` exits 44 when the item is not there; any other non-zero exit (a locked
     Keychain, a password dialog cancelled) left it in place. It may wait on a password dialog: 120 seconds."""
-    import uninstall
+    from pointe import uninstall
 
     gone, stuck = "pointe.gemini-api-key", "pointe.openai-api-key"
     box.monkeypatch.setattr(footprint, "_in_keychain", lambda name: name in (gone, stuck))
@@ -432,7 +432,7 @@ def test_a_keychain_delete_that_fails_is_counted_as_failed_and_only_exit_44_is_n
 def test_every_keychain_item_of_pointes_is_listed_and_deleted_while_the_state_folder_still_names_them(box, capsys):
     """An agent's credential and device key are named only in agents.json, inside the state folder: listed from there,
     and found by name too, so one left by a removed folder (or a second state folder) is not missed."""
-    import uninstall
+    from pointe import uninstall
 
     (box.state / "agents.json").write_text(json.dumps({"agents": [{"name": "Claw", "kind": "openclaw", "url": "http://x"}]}))
     held = {"pointe.gemini-api-key", "pointe.agent.Claw", "pointe.agent.Claw.device"}
@@ -451,7 +451,7 @@ def test_every_keychain_item_of_pointes_is_listed_and_deleted_while_the_state_fo
 
 
 def test_without_a_yes_to_the_keys_none_is_deleted(box, capsys):
-    import uninstall
+    from pointe import uninstall
 
     box.monkeypatch.setattr(footprint, "keychain_entries", lambda: [("pointe.agent.Claw", "a")])
     log = _logging(box, "security", "secret-tool")
@@ -507,7 +507,7 @@ def test_keychain_items_are_found_by_name_only():
 def test_a_pointe_item_saved_twice_under_two_accounts_is_deleted_once_per_account(box, capsys):
     """`security delete-generic-password -s` deletes the first item of that name only: a key saved twice (two
     accounts) would be left behind while the run said done."""
-    import uninstall
+    from pointe import uninstall
 
     dump = "".join(f'keychain: "/Users/a/Library/Keychains/login.keychain-db"\nclass: "genp"\nattributes:\n    "acct"<blob>="{a}"\n    "svce"<blob>="pointe.openai-api-key"\n'
                    for a in ("sam", "work"))
@@ -527,7 +527,7 @@ def test_only_names_of_pointes_own_shapes_are_deleted_and_another_pointe_name_is
     """Pointe's items: pointe.<vendor>-api-key, pointe.agent.*, pointe.<12 hex>.*, pointe.sink.*, and the Mac app's
     io.ballerine.pointe.* (its pairings with other machines, one item per machine). Any other name starting with pointe. may be
     another tool's: listed as shared, with how to remove it, and never deleted here."""
-    import uninstall
+    from pointe import uninstall
 
     box.monkeypatch.setattr(footprint, "keychain_entries", lambda: footprint.entries(MAC_DUMP))
     groups = uninstall.plan()
@@ -573,7 +573,7 @@ def test_on_linux_the_keyring_is_searched_for_pointes_items_only_and_the_words_s
 
 @pytest.mark.keychain  # calls code that would run the keychain tool (tests/test_keychain_guard.py)
 def test_a_key_saved_on_linux_carries_pointes_application_attribute(monkeypatch):
-    import keys
+    from pointe import keys
 
     stored = []
     monkeypatch.setattr(keys.vendors.shutil, "which", lambda name: "/fake/secret-tool")
@@ -585,7 +585,7 @@ def test_a_key_saved_on_linux_carries_pointes_application_attribute(monkeypatch)
 
 
 def test_the_agent_item_names_follow_agents_py(box):
-    import agents
+    from pointe import agents
 
     assert (footprint.AGENT_ITEM, footprint.DEVICE_SUFFIX) == (agents.ITEM_PREFIX, agents.DEVICE_SUFFIX)
     assert footprint.agent_prefix() == agents.item_prefix() == "pointe.agent."
@@ -596,7 +596,7 @@ def test_the_agent_item_names_follow_agents_py(box):
 def test_the_standalone_install_is_listed_with_its_python_and_the_link_claude_code_reads_the_plugin_through(box, capsys):
     """install.sh keeps each version's Python in ~/.pointe/.venvs/<version> and points ~/.pointe/.claude-marketplace at
     the version installed; Claude Code copies the plugin from there into its cache. All of it goes."""
-    import uninstall
+    from pointe import uninstall
 
     install = box.home / ".pointe"
     (install / "0.13.0" / ".claude-plugin").mkdir(parents=True)
@@ -630,7 +630,7 @@ def _standalone(box) -> tuple[Path, Path]:
 
 
 def test_a_linked_pointe_home_is_removed_as_a_link_and_its_target_is_said_to_be_kept(box, capsys):
-    import uninstall
+    from pointe import uninstall
 
     target = box.home.parent / "elsewhere"
     (target / "0.13.0").mkdir(parents=True)
@@ -642,7 +642,7 @@ def test_a_linked_pointe_home_is_removed_as_a_link_and_its_target_is_said_to_be_
 
 
 def test_claude_code_removes_the_plugin_before_the_install_its_marketplace_links_to_is_deleted(box, capsys):
-    import uninstall
+    from pointe import uninstall
 
     install, calls = _standalone(box)
     assert uninstall.main(["--yes"]) == 0, capsys.readouterr().out
@@ -656,7 +656,7 @@ def test_with_pointe_still_running_the_standalone_install_is_kept_and_said_why(b
     would break it mid-call; kept, as install.sh keeps a version Pointe still runs from."""
     import dataclasses
 
-    import uninstall
+    from pointe import uninstall
 
     install, _ = _standalone(box)
     real = uninstall.plan
@@ -677,12 +677,12 @@ def test_with_pointe_still_running_the_standalone_install_is_kept_and_said_why(b
 
 @pytest.mark.keychain  # runs `security delete-generic-password`, the box's fake first on PATH (tests/test_keychain_guard.py)
 def test_the_sinks_secrets_are_pointes_keys_listed_by_what_each_holds_and_deleted_on_their_yes(box, capsys):
-    import sinks
-    import uninstall
+    from pointe import sinks
+    from pointe import uninstall
 
     assert set(footprint.SINK_ITEMS) == set(sinks.ITEMS.values())
     assert footprint.NTFY_SERVER == sinks.NTFY_SERVER and sinks.TELEGRAM_API == f"https://{footprint.TELEGRAM_HOST}"
-    import prefs as prefs_module
+    from pointe import prefs as prefs_module
 
     assert {"sinks.ntfy", "sinks.ntfy_server", "sinks.ntfy_topic", "sinks.telegram", "sinks.telegram_chat",
             "sinks.webhook"} <= set(prefs_module.SCHEMA)
@@ -741,7 +741,7 @@ def test_a_released_app_that_does_not_know_the_flag_is_never_started(box, capsys
     """Started with a flag it does not know, a released app opens its window and may register Keep Pointe running
     again, which would start Pointe after its folder was deleted. So it is not started: a step by hand instead, and
     the launch agent is still booted out."""
-    import uninstall
+    from pointe import uninstall
 
     log = _mac_app(box, box.home / "Applications", knows=False)
     launchd = box.home.parent / "launchd"
@@ -770,7 +770,7 @@ def test_a_debug_build_whose_code_is_in_a_dylib_beside_the_executable_counts(box
 
 @pytest.mark.keychain  # calls code that would run the keychain tool (tests/test_keychain_guard.py)
 def test_an_app_that_hangs_on_the_flag_is_cut_off_in_seconds(box):
-    import uninstall
+    from pointe import uninstall
 
     _mac_app(box, box.home / "Applications", hangs=True)
     item = next(i for i in footprint.plan()["own"] if footprint.UNREGISTER_FLAG in i.command)
@@ -790,7 +790,7 @@ def test_with_the_app_already_gone_its_login_items_are_still_named(box):
 
 
 def test_the_login_items_are_unregistered_by_the_app_before_it_is_deleted(box, capsys):
-    import uninstall
+    from pointe import uninstall
 
     log = _mac_app(box, box.home / "Applications")
     launchd = box.home.parent / "launchd"
@@ -811,7 +811,7 @@ def test_the_login_items_are_unregistered_by_the_app_before_it_is_deleted(box, c
 
 def test_each_copy_of_the_app_unregisters_its_own_login_items(box, capsys):
     """~/Applications and /Applications may each hold a Pointe.app, and each registers its own Open at login."""
-    import uninstall
+    from pointe import uninstall
 
     system = box.home.parent / "system-apps"
     system.mkdir()
@@ -873,7 +873,7 @@ esac
 def test_the_connector_container_is_listed_and_removed_before_the_folder_that_names_it(box, capsys):
     """Only the container voice-connector labelled, in the Docker context named, and found again by that label at the
     time it is removed: a container of the same name in another context, or of another program, is never touched."""
-    import uninstall
+    from pointe import uninstall
 
     log = _docker(box)
     groups = footprint.plan()
@@ -885,7 +885,7 @@ def test_the_connector_container_is_listed_and_removed_before_the_folder_that_na
 
 
 def test_a_connector_in_another_docker_context_than_the_current_one_is_found_where_it_was_started(box, capsys):
-    import uninstall
+    from pointe import uninstall
 
     log = _docker(box, context="colima", current="desktop-linux")
     shown = "\n".join(footprint.report())
@@ -918,7 +918,7 @@ def test_voice_connector_saves_the_docker_context_it_starts_the_connector_in(tmp
 
 def test_a_connector_without_pointes_label_is_left_to_you(box, capsys):
     """Started before voice-connector labelled its container: probably Pointe's, so listed, with the command."""
-    import uninstall
+    from pointe import uninstall
 
     log = _docker(box, label="")
     shown = "\n".join(footprint.report())
@@ -928,7 +928,7 @@ def test_a_connector_without_pointes_label_is_left_to_you(box, capsys):
 
 
 def test_a_connector_that_is_gone_is_not_listed_and_one_docker_cannot_see_is_left_to_you(box, capsys):
-    import uninstall
+    from pointe import uninstall
 
     _docker(box, container=False)
     assert "tg-pointe" not in "\n".join(footprint.report())
@@ -1026,7 +1026,7 @@ def test_the_downloads_land_where_footprint_looks(tmp_path):
     source = Path(importlib.util.find_spec("pipecat").submodule_search_locations[0]) / "services" / "kokoro" / "tts.py"
     assert 'KOKORO_CACHE_DIR = Path(os.path.expanduser("~/.cache/pipecat/kokoro-onnx"))' in source.read_text()
     assert 'home() / ".cache" / "pipecat" / "kokoro-onnx"' in (ROOT / "pointe" / "footprint.py").read_text()
-    probe = (f"import sys; sys.path[:0] = [{str(ROOT / 'pointe')!r}]; import footprint, local; "
+    probe = (f"import sys; sys.path[:0] = [{str(ROOT)!r}]; from pointe import footprint, local; "
              "print(local._hub_repo('a/b').parent); print(footprint.hf_hub())")
     for extra, hub in (({}, tmp_path / ".cache" / "huggingface" / "hub"), ({"HF_HOME": str(tmp_path / "hf")}, tmp_path / "hf" / "hub")):
         got = subprocess.run([sys.executable, "-c", probe], env={"HOME": str(tmp_path), "PATH": "/usr/bin:/bin", **extra},
@@ -1081,8 +1081,8 @@ def _recording(tmp_path, body: str, every: float = 0.05) -> dict:
     """`body` run in a process of its own after record_hosts, with every name looked up answering 127.0.0.1."""
     script = f"""
 import socket, sys, time
-sys.path[:0] = [{str(ROOT / 'pointe')!r}]
-import footprint
+sys.path[:0] = [{str(ROOT)!r}]
+from pointe import footprint
 real = socket.getaddrinfo
 socket.getaddrinfo = lambda host, *a, **k: real("127.0.0.1", *a, **k)
 footprint.record_hosts(__import__('pathlib').Path({str(tmp_path)!r}), every={every})
@@ -1195,19 +1195,19 @@ def test_pointe_footprint_runs_on_the_python_macos_ships(box, python):
     python3 is Apple's 3.9."""
     if not Path(python).exists():
         pytest.skip(f"no {python}")
-    got = subprocess.run([python, "-I", "-c", "import runpy, sys; sys.path.insert(0, sys.argv[1]); import footprint; "
+    got = subprocess.run([python, "-I", "-c", "import runpy, sys; sys.path.insert(0, sys.argv[1]); from pointe import footprint; "
                           "footprint._in_keychain = lambda name: False; footprint.keychain_entries = lambda: []; "
-                          "sys.exit(footprint.main([]))", str(ROOT / "pointe")],
+                          "sys.exit(footprint.main([]))", str(ROOT)],
                          env=box.env, capture_output=True, text=True, timeout=60)
     assert got.returncode == 0, got.stderr
     assert got.stdout.startswith("Pointe's own folder: ~/.claude-voice/") and "Claude Code hooks" in got.stdout
     text = (ROOT / "pointe" / "footprint.py").read_text()
-    imports = set(re.findall(r"^import (\w+)|^from (\w+) import", text, re.M))
+    imports = set(re.findall(r"^import (\w+)|^from (?!pointe\b)(\w+) import|^from pointe import (\w+)", text, re.M))
     assert {name for pair in imports for name in pair if name} <= set(sys.stdlib_module_names) | {"shell_alias", "__future__"}
 
 
 def test_doctor_shows_the_same_list(box):
-    import doctor
+    from pointe import doctor
 
     _run_the_writers(box)
     lines = "\n".join(doctor.footprint_lines())
@@ -1257,5 +1257,5 @@ def test_pointe_mcp_added_to_an_agent_is_listed_with_how_to_remove_it(box):
         f"The MCP server pointe in {home / '.cursor' / 'mcp.json'}":
             f"delete the pointe entry under \"mcpServers\" in {home / '.cursor' / 'mcp.json'}",
         f"The MCP server pointe in {desktop}": f"delete the pointe entry under \"mcpServers\" in {desktop}"}
-    import uninstall
+    from pointe import uninstall
     assert sum("MCP server" in i.what for i in uninstall.plan()["by_hand"]) == 7

@@ -8,7 +8,7 @@ import asyncio
 
 import pytest
 
-import brain as brain_module
+from pointe import brain as brain_module
 from first_word_rig import Recorded, Rig
 from test_orchestrator import d  # noqa: F401  (d is the daemon fixture)
 
@@ -30,7 +30,7 @@ def _turn(d, monkeypatch, rec, words="How did billing do?", ack=0.4):  # noqa: F
 
 
 def test_off_unless_set():
-    import daemon
+    from pointe import daemon
 
     assert daemon._early_ack_secs({}) is None
     assert daemon._early_ack_secs({"POINTE_EARLY_ACK_SECS": "0.4"}) == 0.4

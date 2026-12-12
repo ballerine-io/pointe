@@ -33,7 +33,7 @@ def elevenlabs(text: str) -> tuple[float, np.ndarray]:
     import urllib.request
     from core.corpus import _key
     sys.path.insert(0, str(ROOT))
-    import vendors
+    from pointe import vendors
     req = urllib.request.Request(
         f"https://api.elevenlabs.io/v1/text-to-speech/{vendors.DEFAULT_ELEVENLABS_VOICE}/stream?output_format=pcm_24000",
         data=_json.dumps({"text": text, "model_id": "eleven_v4_turbo"}).encode(),

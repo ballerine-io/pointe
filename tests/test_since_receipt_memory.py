@@ -9,9 +9,9 @@ from pathlib import Path
 
 import pytest
 
-import memory
-import receipt
-import since
+from pointe import memory
+from pointe import receipt
+from pointe import since
 
 NOW = 1796911200.0  # Thursday 2026-12-10 14:00 UTC
 SINCE = NOW - 18 * 3600  # Wednesday 20:00

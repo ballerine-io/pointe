@@ -10,9 +10,9 @@ import pytest
 pytestmark = pytest.mark.keychain  # uninstall.py and keys.py can run the keychain tool; these tests never reach it
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path[0:0] = [str(ROOT / "pointe"), str(ROOT)]
-import keys  # noqa: E402
-import uninstall  # noqa: E402
+sys.path[0:0] = [str(ROOT)]
+from pointe import keys  # noqa: E402
+from pointe import uninstall  # noqa: E402
 
 
 def test_an_open_key_window_is_an_item_that_closes_it(tmp_path, monkeypatch):

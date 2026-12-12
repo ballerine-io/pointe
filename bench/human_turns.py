@@ -329,7 +329,7 @@ def load_clips() -> dict:
 
 def bench():
     """turn_bench, pointed at these clips and at its own results file for them."""
-    sys.path[:0] = [str(HERE), str(HERE.parent / "pointe"), str(HERE.parent)]
+    sys.path[:0] = [str(HERE), str(HERE.parent)]
     import turn_bench as tb
 
     async def clips(_http) -> dict:

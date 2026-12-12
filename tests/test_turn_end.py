@@ -11,10 +11,10 @@ from pathlib import Path
 
 import pytest
 
-sys.path[0:0] = [str(Path(__file__).resolve().parents[1] / "pointe"), str(Path(__file__).resolve().parents[1])]
+sys.path[0:0] = [str(Path(__file__).resolve().parents[1])]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import sessions  # noqa: E402
-from sessions import Session  # noqa: E402
+from pointe import sessions  # noqa: E402
+from pointe.sessions import Session  # noqa: E402
 from test_orchestrator import add, d, fake_conn, no_reading_model, spoken  # noqa: E402,F401
 
 N = [0]

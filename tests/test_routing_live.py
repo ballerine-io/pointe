@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 
-sys.path[0:0] = [str(Path(__file__).resolve().parents[1] / "pointe"), str(Path(__file__).resolve().parents[1])]
+sys.path[0:0] = [str(Path(__file__).resolve().parents[1])]
 pytestmark = pytest.mark.skipif(not os.environ.get("RUN_LIVE"), reason="calls the Gemini API; set RUN_LIVE=1")
 
 CASES = [  # (user said, request, expected session or None for active/unclear)
@@ -31,10 +31,10 @@ def _transcript(tmp: Path, name: str, text: str) -> str:
 def test_routing(said, request_text, expected, tmp_path):
     (tmp_path / "token").write_text("t")
     os.environ["CLAUDE_VOICE_STATE"] = str(tmp_path)
-    import vendors
+    from pointe import vendors
     vendors.key("gemini")  # the environment first, then the Keychain, as the daemon reads it
-    import daemon
-    from sessions import Session
+    from pointe import daemon
+    from pointe.sessions import Session
 
     repo = Session(id="r", name="cv-repo/main", cwd="/tmp/cv-repo", pid=os.getpid(), transcript=_transcript(
         tmp_path, "repo", "pricing.py has apply_discount and total; test_pricing.py has two tests."))

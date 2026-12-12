@@ -20,9 +20,9 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path[0:0] = [str(ROOT / "pointe"), str(ROOT)]
+sys.path[0:0] = [str(ROOT)]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import mcp_server as m  # noqa: E402
+from pointe import mcp_server as m  # noqa: E402
 
 MODERN_META = {"_meta": {"io.modelcontextprotocol/protocolVersion": "2026-07-28",
                          "io.modelcontextprotocol/clientInfo": {"name": "codex-mcp-client", "version": "0.160.0"},
@@ -167,7 +167,7 @@ def test_unknown_method_parse_error_and_a_batch():
 # ---------- ask_human ----------
 
 def test_a_spoken_answer_comes_back_with_the_voices_own_tag():
-    import sessions
+    from pointe import sessions
 
     daemon = FakeDaemon(reads=[(200, {"state": "open"}),
                                (200, {"state": "answered", "text": "postgres", "via": "voice", "option": "postgres"})])
@@ -370,7 +370,7 @@ def test_the_process_writes_only_mcp_lines_on_stdout(tmp_path):
 
 def test_end_to_end_a_tap_answers_the_agent(d, tmp_path, monkeypatch):
     """The MCP server's HTTP calls go to the daemon's real routes (in process); the page's tap answers."""
-    import attention
+    from pointe import attention
 
     store = attention.Store(tmp_path / "state")
     monkeypatch.setattr(d, "ATTENTION", store)

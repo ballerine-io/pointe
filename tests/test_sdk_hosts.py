@@ -12,9 +12,9 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path[0:0] = [str(ROOT / "pointe"), str(ROOT)]
-import vendors  # noqa: E402
-from harnesses import claude_code  # noqa: E402
+sys.path[0:0] = [str(ROOT)]
+from pointe import vendors  # noqa: E402
+from pointe.harnesses import claude_code  # noqa: E402
 
 GATEWAY = "http://gateway.example.invalid"
 HOSTILE = {"ANTHROPIC_BASE_URL": GATEWAY, "ANTHROPIC_AUTH_TOKEN": "synthetic-gateway-token",
@@ -27,7 +27,7 @@ KEYS = {"ANTHROPIC_API_KEY": "synthetic-anthropic", "OPENAI_API_KEY": "synthetic
 PROBE = """
 import json, os, sys
 sys.path.insert(0, sys.argv[1])
-import vendors
+from pointe import vendors
 a, o, g = vendors._anthropic(), vendors._openai(), vendors._gemini()
 print(json.dumps({
     "anthropic": str(a.base_url), "auth_token": a.auth_token, "openai": str(o.base_url),
@@ -42,7 +42,7 @@ print(json.dumps({
 def _probe(extra: dict) -> dict:
     env = {"PATH": os.environ["PATH"], "HOME": os.environ["HOME"], "CLAUDE_VOICE_STATE": os.environ["CLAUDE_VOICE_STATE"],
            "ORT_DISABLE_TELEMETRY": "1", **KEYS, **extra}
-    got = subprocess.run([sys.executable, "-I", "-c", PROBE, str(ROOT / "pointe"), json.dumps(list(HOSTILE))], env=env,
+    got = subprocess.run([sys.executable, "-I", "-c", PROBE, str(ROOT), json.dumps(list(HOSTILE))], env=env,
                          capture_output=True, text=True, timeout=120)
     assert got.returncode == 0, got.stderr[-2000:]
     return json.loads(got.stdout.strip().splitlines()[-1])

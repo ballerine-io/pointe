@@ -14,8 +14,8 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path[0:0] = [str(ROOT / "pointe"), str(ROOT)]
-import addressed  # noqa: E402
+sys.path[0:0] = [str(ROOT)]
+from pointe import addressed  # noqa: E402
 from test_orchestrator import _consent_setup, client_for, d, verdicts  # noqa: E402,F401  (d is the daemon fixture)
 from test_turn_taking import _ears  # noqa: E402
 
@@ -111,7 +111,7 @@ def test_a_session_whose_name_is_an_everyday_word_needs_the_comma_or_the_verb():
 
 
 def test_the_setting_is_between_always_on_and_push_to_talk():
-    import prefs
+    from pointe import prefs
 
     assert prefs.SCHEMA["microphone"] == ("always", ("always", "addressed", "ptt"))
     assert addressed.MODE == "addressed" and addressed.COPY["setting"] == "Only when I say Pointe"

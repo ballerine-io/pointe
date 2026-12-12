@@ -9,8 +9,8 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path[0:0] = [str(ROOT / "pointe"), str(ROOT)]
-import local  # noqa: E402
+sys.path[0:0] = [str(ROOT)]
+from pointe import local  # noqa: E402
 
 COMMANDS = ["start", "attach", "open", "talk", "doctor", "footprint", "status", "log", "context", "stop", "restart", "uninstall",
             "hub", "people", "share", "labs", "machine", "machines", "agent", "agents", "mcp", "key", "setup", "join", "leave", "local", "apps",
@@ -73,7 +73,7 @@ def _people_subcommands() -> set[str]:
     import inspect
     import re
 
-    import guests
+    from pointe import guests
 
     said = set(re.findall(r'command == "([a-z]+)"', inspect.getsource(guests._people)))
     return (said | set(guests._SETTING_WORDS)) - {"list"}  # bare `pointe people` lists
@@ -93,7 +93,7 @@ def test_uninstall_counts_the_hooks_the_plugin_adds():
     import json
     import re
 
-    import uninstall
+    from pointe import uninstall
 
     count = sum(len(group["hooks"]) for groups in json.loads((ROOT / "hooks" / "hooks.json").read_text())["hooks"].values()
                 for group in groups)
@@ -102,12 +102,12 @@ def test_uninstall_counts_the_hooks_the_plugin_adds():
     assert set(re.findall(r"its (\w+) hooks", (ROOT / "pointe" / "uninstall.py").read_text())) == {word}
 
 
-@pytest.mark.parametrize("grant", __import__("nodelink").GRANTS)
+@pytest.mark.parametrize("grant", __import__("pointe.nodelink").nodelink.GRANTS)
 def test_people_grant_says_the_grant_it_set(grant, monkeypatch, capsys):
     """`pointe people grant NAME mine` was accepted and printed "may now watch only": each grant in nodelink.GRANTS has
     its own line, and no other grant's."""
-    import guests
-    import hub_nodes
+    from pointe import guests
+    from pointe import hub_nodes
 
     posted = []
     monkeypatch.setattr(hub_nodes, "_daemon", lambda method, path, body=None: posted.append((path, body)) or {"ok": True})
@@ -119,8 +119,8 @@ def test_people_grant_says_the_grant_it_set(grant, monkeypatch, capsys):
 
 
 def test_people_help_offers_every_grant(pointe):
-    import guests
-    import nodelink
+    from pointe import guests
+    from pointe import nodelink
 
     script, calls, env = pointe
     got = subprocess.run([str(script), "people", "--help"], env=env, capture_output=True, text=True)

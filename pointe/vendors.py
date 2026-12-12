@@ -9,7 +9,7 @@ Or the same names, in lower case, in ~/.claude-voice/config.json. "local" runs W
 Keychain item named here (on Linux the key file, keyfile.py, then the login keyring), and reach this process only when a role in use needs them.
 """
 
-import no_telemetry  # noqa: F401  (first: before anything loads onnxruntime)
+from pointe import no_telemetry  # noqa: F401  (first: before anything loads onnxruntime)
 import contextlib
 import contextvars
 import copy
@@ -27,10 +27,10 @@ from pathlib import Path
 
 from loguru import logger
 
-import assets
-import childenv
-import keyfile
-import setups
+from pointe import assets
+from pointe import childenv
+from pointe import keyfile
+from pointe import setups
 
 KEYS = {
     "gemini": ("GOOGLE_API_KEY", "pointe.gemini-api-key"),
@@ -1316,7 +1316,7 @@ def build_mouth(choice: str, rate: int, http):
         return DeepgramHttpTTSService(api_key=key("deepgram"), aiohttp_session=http, sample_rate=rate,
                                       settings=DeepgramHttpTTSService.Settings(voice=voice or DEFAULT_DEEPGRAM_VOICE))
     if vendor == LOCAL and model == "kokoro-mlx":
-        import kokoro_mlx
+        from pointe import kokoro_mlx
 
         return kokoro_mlx.KokoroMLXTTSService(sample_rate=rate, voice=voice or kokoro_mlx.DEFAULT_VOICE)
     if vendor == LOCAL:

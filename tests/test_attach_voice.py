@@ -15,11 +15,11 @@ from types import SimpleNamespace
 
 import pytest
 
-sys.path[0:0] = [str(Path(__file__).resolve().parents[1] / "pointe"), str(Path(__file__).resolve().parents[1])]
+sys.path[0:0] = [str(Path(__file__).resolve().parents[1])]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import harnesses  # noqa: E402
-import newsession  # noqa: E402
-from discovery import Found  # noqa: E402
+from pointe import harnesses  # noqa: E402
+from pointe import newsession  # noqa: E402
+from pointe.discovery import Found  # noqa: E402
 from test_orchestrator import Params, _consent_setup, add, client_for, d, fake_conn, model_says, verdicts  # noqa: E402,F401
 
 
@@ -136,7 +136,7 @@ def test_add_it_after_naming_the_session_is_an_ask_for_it(world, steps):
 
 @pytest.mark.parametrize("said", ["In the pentest session, add it to the notes file.", "The pentest session is slow. Add it."])
 def test_add_it_about_something_else_is_no_ask(said):
-    from guards import attach_request
+    from pointe.guards import attach_request
 
     assert attach_request(said) is None, said
 
@@ -404,7 +404,7 @@ def test_a_tap_on_one_of_the_choices_read_back_joins_that_one(world):
 
 
 def test_meeting_and_challenge_cannot_add_sessions(d):
-    import modes
+    from pointe import modes
 
     assert not modes.MEETING_LISTENING.allows_tool("add_sessions") and not modes.CHALLENGE.allows_tool("add_sessions")
 

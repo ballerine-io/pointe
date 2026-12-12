@@ -17,14 +17,14 @@ from pathlib import Path
 
 import pytest
 
-sys.path[0:0] = [str(Path(__file__).resolve().parents[1] / "pointe"), str(Path(__file__).resolve().parents[1])]
-import discovery  # noqa: E402
-import harnesses.claude_code as claude_code  # noqa: E402
-import nodelink  # noqa: E402
-from discovery import Found  # noqa: E402
-from harnesses.base import StartError  # noqa: E402
-from harnesses.codex import Codex, RpcError  # noqa: E402
-from harnesses.opencode import OpenCode  # noqa: E402
+sys.path[0:0] = [str(Path(__file__).resolve().parents[1])]
+from pointe import discovery  # noqa: E402
+from pointe.harnesses import claude_code as claude_code  # noqa: E402
+from pointe import nodelink  # noqa: E402
+from pointe.discovery import Found  # noqa: E402
+from pointe.harnesses.base import StartError  # noqa: E402
+from pointe.harnesses.codex import Codex, RpcError  # noqa: E402
+from pointe.harnesses.opencode import OpenCode  # noqa: E402
 
 FIX = Path(__file__).resolve().parent / "fixtures" / "attach"
 SID = "2353eaf4-fee8-4ea6-b4bc-d919b487479e"
@@ -377,7 +377,7 @@ def test_a_record_from_a_node_keeps_only_known_fields_cut_to_size():
 
 
 def test_a_node_sends_the_hub_no_path_socket_or_account_of_a_session_off_the_voice():
-    import node
+    from pointe import node
 
     assert not {"socket", "home", "transcript", "data", "pid"} & set(node.Node._SHARED)
 

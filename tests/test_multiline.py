@@ -5,9 +5,9 @@ import asyncio
 import sys
 from pathlib import Path
 
-sys.path[0:0] = [str(Path(__file__).resolve().parents[1] / "pointe"), str(Path(__file__).resolve().parents[1])]
+sys.path[0:0] = [str(Path(__file__).resolve().parents[1])]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import relay  # noqa: E402
+from pointe import relay  # noqa: E402
 from test_orchestrator import add, client_for, d, fake_conn, open_gates, record_dispatch, send  # noqa: E402,F401
 
 TYPED = "Rename the column to total_cents.\nThen run the migration\nand the tests."

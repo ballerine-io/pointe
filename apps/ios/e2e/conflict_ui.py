@@ -90,7 +90,7 @@ def wait(test, timeout: float, every: float = 1.0):
 
 def main() -> None:
     fresh_state()
-    import pair
+    from pointe import pair
 
     pair.STATE = STATE
     pair.setup(os.environ.get("IOS_E2E_HOST", "pointe.localtest.me"), "127.0.0.1")

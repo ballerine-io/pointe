@@ -36,8 +36,8 @@ from door_rig import BytePipe, TlsTerminator  # noqa: E402
 from page_rig import free_port  # noqa: E402
 from test_integration_join import MACHINE, Box, Phone, local, until  # noqa: E402
 
-sys.path.insert(0, str(ROOT / "pointe"))
-import nodelink  # noqa: E402
+sys.path.insert(0, str(ROOT))
+from pointe import nodelink  # noqa: E402
 
 pytestmark = pytest.mark.slow  # a real daemon and a real node
 
@@ -89,8 +89,8 @@ async def start_hub(box: Box) -> str:
     token = secrets.token_hex(24)
     (box.hub / "token").write_text(token)
     (box.hub / "first-hello").write_text("")
-    made = subprocess.run([sys.executable, "-I", "-c", "import sys; sys.path.insert(0, sys.argv[1]); import pair; "
-                           "pair.setup('127.0.0.1', '127.0.0.1')", str(ROOT / "pointe")],
+    made = subprocess.run([sys.executable, "-I", "-c", "import sys; sys.path.insert(0, sys.argv[1]); from pointe import pair; "
+                           "pair.setup('127.0.0.1', '127.0.0.1')", str(ROOT)],
                           env=box.env(box.hub, box.hub_port), capture_output=True, text=True, timeout=60)
     assert made.returncode == 0, made.stderr[-2000:]
     hub = box.start([sys.executable, "-I", str(ROOT / "tests" / "join_hub.py"), str(box.hub_port)], box.hub, box.hub_port,

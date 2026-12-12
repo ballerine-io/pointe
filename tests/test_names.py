@@ -6,7 +6,7 @@ import time
 
 import pytest
 
-import names
+from pointe import names
 
 NOW = 1796911200.0  # Thursday 2026-12-10 14:00 UTC
 

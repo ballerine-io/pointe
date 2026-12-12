@@ -15,9 +15,9 @@ import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path[0:0] = [str(ROOT / "tests"), str(ROOT / "pointe"), str(ROOT)]
+sys.path[0:0] = [str(ROOT / "tests"), str(ROOT)]
 
-import memory  # noqa: E402
+from pointe import memory  # noqa: E402
 from page_rig import until  # noqa: E402
 from test_memory_page import GEMINI, PAID, MemoryMac, close, opened, outside_history_only, seeded, token_client  # noqa: E402
 

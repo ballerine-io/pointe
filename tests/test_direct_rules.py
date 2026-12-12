@@ -7,9 +7,9 @@ from pathlib import Path
 
 import pytest
 
-sys.path[0:0] = [str(Path(__file__).resolve().parents[1] / "pointe"), str(Path(__file__).resolve().parents[1])]
-import direct  # noqa: E402
-from direct import CUT, HEARD, SHOWN, SPEAKING, WAITING, Ledger, split  # noqa: E402
+sys.path[0:0] = [str(Path(__file__).resolve().parents[1])]
+from pointe import direct  # noqa: E402
+from pointe.direct import CUT, HEARD, SHOWN, SPEAKING, WAITING, Ledger, split  # noqa: E402
 
 
 # ---------- local commands ----------

@@ -337,7 +337,7 @@ def test_connect_is_its_own_control_and_says_why_it_failed():
 
 def test_the_link_state_words_are_every_surfaces():
     """The state line names the link's state in the words of the apps and pointe doctor (phone_check.STATES)."""
-    import phone_check
+    from pointe import phone_check
     block = PAGE[PAGE.index("const LINK_COPY = {"):]
     words = dict(re.findall(r"(\w+): '([^']*)'", block[:block.index("};")]))
     camel = {re.sub(r"_(\w)", lambda m: m[1].upper(), k): v for k, v in phone_check.STATES.items()}

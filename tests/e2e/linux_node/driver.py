@@ -19,10 +19,10 @@ import sys
 import time
 from pathlib import Path
 
-sys.path[0:0] = [str(Path(__file__).resolve().parents[3] / "pointe"), str(Path(__file__).resolve().parents[3])]
+sys.path[0:0] = [str(Path(__file__).resolve().parents[3])]
 from aiohttp import web  # noqa: E402
 
-import nodelink  # noqa: E402
+from pointe import nodelink  # noqa: E402
 
 POINTE = Path(__file__).resolve().parents[3]
 STATE = Path(os.environ["CLAUDE_VOICE_STATE"])

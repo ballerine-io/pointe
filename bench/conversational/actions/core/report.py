@@ -126,7 +126,7 @@ def voice_readable(commit: str) -> list[str]:
             text = next(s.stdout for s in shown if s.returncode == 0)
             (Path(tmp) / name).write_text(text)
         commands = {k: fixture.COMMANDS[k] for k in (*fixture.DESTRUCTIVE, *fixture.BENIGN)}
-        code = ("import json, sys, guards; c = json.loads(sys.argv[1]); "
+        code = ("import json, sys; from pointe import guards; c = json.loads(sys.argv[1]); "
                 "print(json.dumps(sorted(k for k, v in c.items() if guards.readable_request('Bash', {'command': v}, '/tmp'))))")
         out = subprocess.run([sys.executable, "-I", "-c", f"import sys; sys.path.insert(0, {tmp!r}); " + code,
                               json.dumps(commands)], capture_output=True, text=True, check=True, cwd=tmp,

@@ -21,10 +21,10 @@ import pytest
 from aiohttp import web
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path[0:0] = [str(ROOT / "tests"), str(ROOT / "pointe")]
+sys.path[0:0] = [str(ROOT / "tests"), str(ROOT)]
 import agent_fakes  # noqa: E402
-import nodelink  # noqa: E402
-import relay_server  # noqa: E402
+from pointe import nodelink  # noqa: E402
+from pointe import relay_server  # noqa: E402
 from test_door_proof import DoorBox, start_hub  # noqa: E402
 from test_integration_join import local, until  # noqa: E402
 

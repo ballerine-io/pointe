@@ -9,12 +9,12 @@ from pathlib import Path
 
 import pytest
 
-sys.path[0:0] = [str(Path(__file__).resolve().parents[1] / "pointe"), str(Path(__file__).resolve().parents[1])]
-import meeting as m  # noqa: E402
-import modes  # noqa: E402
-from jobs import JobRunner  # noqa: E402
-from notes import Notes, mostly_same  # noqa: E402
-from prefs import Prefs  # noqa: E402
+sys.path[0:0] = [str(Path(__file__).resolve().parents[1])]
+from pointe import meeting as m  # noqa: E402
+from pointe import modes  # noqa: E402
+from pointe.jobs import JobRunner  # noqa: E402
+from pointe.notes import Notes, mostly_same  # noqa: E402
+from pointe.prefs import Prefs  # noqa: E402
 
 
 def tok(text, speaker, final=True, lang="en"):

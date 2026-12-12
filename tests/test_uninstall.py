@@ -12,9 +12,9 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path[0:0] = [str(ROOT / "pointe"), str(ROOT)]
-import uninstall  # noqa: E402
-import vendors  # noqa: E402
+sys.path[0:0] = [str(ROOT)]
+from pointe import uninstall  # noqa: E402
+from pointe import vendors  # noqa: E402
 
 pytestmark = pytest.mark.keychain  # every run here calls `security` by name, with only a PATH and a throwaway HOME between it and the real tool
 
@@ -151,7 +151,7 @@ def test_each_group_has_its_own_question(mac, monkeypatch):
 
 def test_the_lists_follow_their_sources():
     assert uninstall.KEY_VENDORS == tuple(vendors.KEYS)
-    assert uninstall._hf_models() == list(__import__("assets").HF_MODELS)
+    assert uninstall._hf_models() == list(__import__("pointe.assets").assets.HF_MODELS)
     assert uninstall.LINK_MARK in LINK.read_text()
 
 
@@ -259,7 +259,7 @@ def test_the_disk_images_app_in_applications_is_removed_and_another_pointe_app_i
 def test_a_throwaway_home_never_reaches_the_real_applications_folder(mac):
     """mac.env names a HOME that is not this account's: /Applications is left out, whatever is there."""
     assert "POINTE_SYSTEM_APPLICATIONS" not in mac.env
-    got = subprocess.run([sys.executable, "-I", "-c", f"import sys; sys.path.insert(0, {str(ROOT / 'pointe')!r}); import uninstall; "
+    got = subprocess.run([sys.executable, "-I", "-c", f"import sys; sys.path.insert(0, {str(ROOT)!r}); from pointe import uninstall; "
                           "print(uninstall.system_apps())"], env=mac.env, capture_output=True, text=True, timeout=30)
     assert got.stdout.strip() == "None"
 

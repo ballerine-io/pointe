@@ -16,10 +16,10 @@ import re
 import sys
 from pathlib import Path
 
-sys.path[0:0] = [str(Path(__file__).resolve().parents[1] / "pointe"), str(Path(__file__).resolve().parents[1])]
+sys.path[0:0] = [str(Path(__file__).resolve().parents[1])]
 
-import guards  # noqa: E402
-import readout  # noqa: E402
+from pointe import guards  # noqa: E402
+from pointe import readout  # noqa: E402
 
 CWD = "/tmp/project/atlas"
 SEED = 20261128

@@ -12,12 +12,12 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path[0:0] = [str(ROOT / "pointe"), str(ROOT)]
+sys.path[0:0] = [str(ROOT)]
 
-import voice_casts  # noqa: E402
-import voices  # noqa: E402
-from prefs import Prefs  # noqa: E402
-from voice_casts import Voice  # noqa: E402
+from pointe import voice_casts  # noqa: E402
+from pointe import voices  # noqa: E402
+from pointe.prefs import Prefs  # noqa: E402
+from pointe.voice_casts import Voice  # noqa: E402
 
 ERIC, JESSICA, BRIAN, WILL = "cjVigY5qzO86Huf0OWal", "cgSgspJ2msm6clMCkdW9", "nPczCjzI2devNBz1zQrb", "bIHbv24MWmeRgasZH58o"
 
@@ -34,7 +34,7 @@ def v(tmp_path, monkeypatch):
         monkeypatch.delenv(env, raising=False)
     monkeypatch.setenv("ELEVENLABS_API_KEY", "synthetic-elevenlabs")
     monkeypatch.setenv("CLAUDE_VOICE_LOCAL_ONLY", "0")
-    import vendors
+    from pointe import vendors
     monkeypatch.setattr(vendors, "_stored", lambda vendor, keep=True: __import__("os").environ.get(vendors.KEYS[vendor][0]))
     return voices
 
@@ -211,7 +211,7 @@ def test_the_call_is_built_with_pointes_chosen_voice(v):
                                     "local:kokoro-mlx"])
 def test_every_mouth_takes_a_voice_for_the_next_line(choice, monkeypatch):
     """What the table calls "a voice for each agent": a settings change that the mouth's next request reads."""
-    import vendors
+    from pointe import vendors
     for env in ("ELEVENLABS_API_KEY", "SONIOX_API_KEY", "OPENAI_API_KEY", "GOOGLE_API_KEY", "DEEPGRAM_API_KEY", "CARTESIA_API_KEY"):
         monkeypatch.setenv(env, "synthetic")
     if choice.startswith("local"):

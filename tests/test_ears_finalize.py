@@ -8,8 +8,8 @@ from pathlib import Path
 
 import pytest
 
-sys.path[0:0] = [str(Path(__file__).resolve().parents[1] / "pointe"), str(Path(__file__).resolve().parents[1])]
-import turns  # noqa: E402
+sys.path[0:0] = [str(Path(__file__).resolve().parents[1])]
+from pointe import turns  # noqa: E402
 from test_orchestrator import d  # noqa: E402,F401  (d is a fixture)
 
 FIN = '{"type": "finalize"}'

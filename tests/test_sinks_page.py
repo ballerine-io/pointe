@@ -7,12 +7,12 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path[0:0] = [str(ROOT / "pointe"), str(ROOT)]
+sys.path[0:0] = [str(ROOT)]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 
 def test_the_settings_card_is_on_the_page_and_its_words_follow_the_rules():
-    import daemon as d
+    from pointe import daemon as d
     from test_orchestrator import client_for
 
     page = client_for(d).get("/voice").text

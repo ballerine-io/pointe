@@ -27,8 +27,8 @@ import urllib.request
 
 import aiohttp
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import nodelink  # noqa: E402
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+from pointe import nodelink  # noqa: E402
 
 ALIVE = Path(os.environ.get("POINTE_ALIVE_FILE") or "/tmp/pointe-connector-alive")
 CHECK_SECS = 30.0
@@ -42,7 +42,7 @@ def log(line: str) -> None:
 
 
 def read_targets(path: Path) -> dict[str, tuple[str, int]]:
-    from agent_fleet import parse_targets  # the one parser the hub and `pointe add fleet` use
+    from pointe.agent_fleet import parse_targets  # the one parser the hub and `pointe add fleet` use
 
     lines = [l for l in path.read_text().splitlines() if l.strip() and not l.lstrip().startswith("#")]
     return {name: (t["host"], t["port"]) for name, t in parse_targets(lines).items()}

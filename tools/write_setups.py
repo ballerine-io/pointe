@@ -11,8 +11,8 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path[0:0] = [str(ROOT / "pointe"), str(ROOT)]
-import setups  # noqa: E402
+sys.path[0:0] = [str(ROOT)]
+from pointe import setups  # noqa: E402
 
 OUT = "docs/setups.md"
 START, END = "<!-- setups: written by tools/write_setups.py from setups.py -->", "<!-- end setups -->"

@@ -17,16 +17,16 @@ from types import SimpleNamespace
 
 import pytest
 
-sys.path[0:0] = [str(Path(__file__).resolve().parents[1] / "pointe"), str(Path(__file__).resolve().parents[1])]
+sys.path[0:0] = [str(Path(__file__).resolve().parents[1])]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from test_orchestrator import (CC_FINISHED, Params, add, client_for, d, fake_conn, open_gates,  # noqa: E402,F401
                                record_channel, record_dispatch, verdicts, with_permission)
 
-import challenge  # noqa: E402
+from pointe import challenge  # noqa: E402
 from fake_secrets import fake  # noqa: E402
-import guards  # noqa: E402
-import modes  # noqa: E402
-import readout  # noqa: E402
+from pointe import guards  # noqa: E402
+from pointe import modes  # noqa: E402
+from pointe import readout  # noqa: E402
 
 SECRET = fake("sk-proj-", "AbCdEf0123456789AbCdEf0123456789")
 
@@ -310,12 +310,12 @@ def fake_front(d, monkeypatch, steps):
 
 
 def say(text, i):
-    import vendors
+    from pointe import vendors
     return vendors.Step(calls=[{"id": i, "name": "speak", "args": {"text": text}}])
 
 
 def test_with_a_fake_model_a_send_attempt_reaches_nothing_and_objections_and_rebuttals_are_recorded(d, c, monkeypatch):
-    import vendors
+    from pointe import vendors
     posts = record_channel(d, monkeypatch)
     sent = record_dispatch(d, monkeypatch)
     front, spoken = fake_front(d, monkeypatch, [

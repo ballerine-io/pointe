@@ -25,15 +25,15 @@ from typing import Callable
 
 from loguru import logger
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # run as a script in isolated mode (-I)
-import harnesses  # noqa: E402
-import nodelink  # noqa: E402
-import sessions  # noqa: E402
-import skew  # noqa: E402
-from guards import valid_name  # noqa: E402
-from harnesses.remote import RemoteHarness  # noqa: E402
-from nodelink import NODE_FRAMES, decode, encode, hub_session_id  # noqa: E402
-from sessions import Machine, Registry, Session, _distinctive, _name_words, speakable  # noqa: E402
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))  # run as a script in isolated mode (-I)
+from pointe import harnesses  # noqa: E402
+from pointe import nodelink  # noqa: E402
+from pointe import sessions  # noqa: E402
+from pointe import skew  # noqa: E402
+from pointe.guards import valid_name  # noqa: E402
+from pointe.harnesses.remote import RemoteHarness  # noqa: E402
+from pointe.nodelink import NODE_FRAMES, decode, encode, hub_session_id  # noqa: E402
+from pointe.sessions import Machine, Registry, Session, _distinctive, _name_words, speakable  # noqa: E402
 
 INVITE_SECS = 600
 CODE_ALPHABET = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"  # Crockford's 32: no I, L, O or U to misread
@@ -852,7 +852,7 @@ class Hub:
     async def discover(self, since: float, cap: int) -> list:
         """What each online node lists (docs/design/attach-by-voice.md), as discovery.Found records named by machine.
         A node that does not answer in time (offline, or an older Pointe) lists nothing."""
-        from discovery import Found
+        from pointe.discovery import Found
 
         async def one(node: Node) -> list:
             req = nodelink.new_id()
@@ -1333,13 +1333,13 @@ class Hub:
 
 
 def _door_client(ws) -> str:
-    from door import client_of
+    from pointe.door import client_of
 
     return client_of(ws.scope)
 
 
 def _on_door(ws) -> bool:
-    from door import on_door
+    from pointe.door import on_door
 
     scope = getattr(ws, "scope", None)
     return isinstance(scope, dict) and on_door(scope)
@@ -1367,11 +1367,11 @@ def install(app, hub: Hub, link: Callable[[str], str] | None = None) -> None:
     from fastapi import Request, WebSocket
     from fastapi.responses import JSONResponse, PlainTextResponse
 
-    from door import client_of, on_door
-    from remote import Remote
+    from pointe.door import client_of, on_door
+    from pointe.remote import Remote
 
     if link is None:
-        from pair import invite_link as link
+        from pointe.pair import invite_link as link
     harnesses.set_remote(hub.wrap)
     hub.host.on_call = hub.on_call
     hub.host.invite = hub.invites.status
@@ -1425,7 +1425,7 @@ def install(app, hub: Hub, link: Callable[[str], str] | None = None) -> None:
             line = link(code)
         except SystemExit as e:
             hub.invites.cancel()
-            from pair import NOT_SET_UP
+            from pointe.pair import NOT_SET_UP
             # The words are the CLI's (pointe hub invite prints them); the header lets the page offer its own Phone step.
             return PlainTextResponse(str(e), status_code=409, headers={"x-pointe-fix": "phone"} if str(e) == NOT_SET_UP else None)
         hub.invites.link = line

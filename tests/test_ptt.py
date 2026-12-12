@@ -13,10 +13,10 @@ from pathlib import Path
 
 import pytest
 
-sys.path[0:0] = [str(Path(__file__).resolve().parents[1] / "pointe"), str(Path(__file__).resolve().parents[1])]
+sys.path[0:0] = [str(Path(__file__).resolve().parents[1])]
 
-import phone  # noqa: E402
-import ptt  # noqa: E402
+from pointe import phone  # noqa: E402
+from pointe import ptt  # noqa: E402
 from test_orchestrator import _read_out_setup, client_for, d, verdicts  # noqa: E402,F401  (d is a fixture)
 
 T0 = 1000.0
@@ -26,8 +26,8 @@ T0 = 1000.0
 def _always_on_after():
     """The setting is saved: put it back, so no other test runs in push to talk."""
     yield
-    if "daemon" in sys.modules:
-        sys.modules["daemon"].PREFS.update({"microphone": "always"})
+    if "pointe.daemon" in sys.modules:
+        sys.modules["pointe.daemon"].PREFS.update({"microphone": "always"})
 
 
 # ---------- the gate's truth table ----------

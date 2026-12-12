@@ -17,7 +17,7 @@ from pathlib import Path
 
 import pytest
 
-sys.path[0:0] = [str(Path(__file__).resolve().parents[1] / "pointe"), str(Path(__file__).resolve().parents[1])]
+sys.path[0:0] = [str(Path(__file__).resolve().parents[1])]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from test_orchestrator import client_for, d, fake_conn, record_channel, verdicts, with_permission  # noqa: E402,F401
 from fake_secrets import AWS_KEY_ID, GITHUB_PAT, SK_LIVE  # noqa: E402
@@ -30,7 +30,7 @@ BASE = {"cwd": "/tmp/acme-shop", "pid": os.getpid(), "transcript": "/tmp/none.js
 def two(d, monkeypatch, tmp_path):
     """Two sessions with channels; "lantern" is not active, so its permission is only announced. A store of the test's
     own: request ids repeat across these tests, and an Approve is bound to the request's item in it."""
-    import attention
+    from pointe import attention
 
     monkeypatch.setattr(d, "PREFS", d.Prefs(tmp_path / "prefs.json"))
     monkeypatch.setattr(d, "ATTENTION", attention.Store(tmp_path / "attention"))
@@ -125,7 +125,7 @@ def test_a_session_waiting_with_a_question_is_an_alert_without_actions(d, two):
 
 
 def test_a_raised_hand_is_an_alert_with_a_title_and_a_body():
-    import alerts
+    from pointe import alerts
     a = alerts.hand_alert("m1", 2, "The p95 is 300 ms, not 200", 1000.0)
     assert a == {"id": "hand:m1:2", "kind": "hand", "title": "Pointe wants to speak", "body": "The p95 is 300 ms, not 200",
                  "text": "The p95 is 300 ms, not 200", "approvable": False, "at": 1000.0}
@@ -215,14 +215,14 @@ def test_the_setting_is_a_known_pref_and_off_by_default(d, two):
 
 
 def test_the_phone_key_reaches_status_prefs_and_approve():
-    from guards import _PHONE_PATHS
+    from pointe.guards import _PHONE_PATHS
     assert {"/voice/status", "/voice/prefs", "/voice/approve", "/voice/attention"} <= _PHONE_PATHS
 
 
 # ---------- the module on its own ----------
 
 def test_redact_withholds_common_credential_shapes_and_keeps_plain_text():
-    import readout
+    from pointe import readout
     for text in ["sk-live-4f9a8b7c6d5e4f3a2b1c0d9e8f7a6b5c", AWS_KEY_ID, "xoxb-1111-2222-abcdefabcdef",
                  "api_key=abc123", "Authorization: Bearer abcdef", "-----BEGIN OPENSSH PRIVATE KEY-----",
                  "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJ4In0.c2lnbmF0dXJlLXg", "https://deploy:hunter2-synthetic@git.example.test/r"]:
@@ -235,9 +235,9 @@ def test_redact_withholds_common_credential_shapes_and_keeps_plain_text():
 
 def test_there_is_one_credential_rule():
     """The voice, the notifications and the files on screen share readout.mask; nobody keeps a copy."""
-    import alerts
-    import artifacts
-    import readout
+    from pointe import alerts
+    from pointe import artifacts
+    from pointe import readout
     assert artifacts.mask is readout.mask
     assert not hasattr(alerts, "secretish") and not hasattr(alerts, "_SECRET") and not hasattr(artifacts, "_SECRET_SHAPES")
 
@@ -250,7 +250,7 @@ def test_there_is_one_credential_rule():
     "echo password=hunter2-synthetic > creds.txt",
 ])
 def test_a_command_carrying_a_credential_is_not_read_out_and_needs_a_tap(d, command):
-    from guards import readable_request
+    from pointe.guards import readable_request
     assert readable_request("Bash", {"command": command}, "/tmp/acme-shop") is None
 
 
@@ -268,7 +268,7 @@ def test_a_credential_request_is_put_like_an_unreadable_one(d, two):
 
 
 def test_old_requests_are_forgotten_so_the_record_stays_small():
-    import alerts
+    from pointe import alerts
     for i in range(alerts.KEEP + 10):
         alerts.note_request("s1", f"r{i}", "Bash", "run: ls")
     assert len(alerts._REQUESTS) == alerts.KEEP and not alerts.approvable("s1", "r0")
@@ -318,7 +318,7 @@ def test_a_tap_reaches_a_channel_session_before_any_call_has_run(d, tmp_path, mo
 def test_a_session_and_its_alert_carry_where_it_really_runs(two):
     client, _ = two
     ask(client, "r1", "Bash", "List files", {"command": "ls"})
-    import daemon as d
+    from pointe import daemon as d
     here = d.HUB.nodes.hub_id
     status = client.get("/voice/status").json()
     assert status["machines"][0]["machine_id"] == here
@@ -327,7 +327,7 @@ def test_a_session_and_its_alert_carry_where_it_really_runs(two):
 
 
 def test_a_session_seen_through_a_link_names_the_machine_it_runs_on_and_its_id_there(d):
-    from sessions import MACHINES, Machine, Session
+    from pointe.sessions import MACHINES, Machine, Session
     MACHINES["avi-box"] = Machine(name="avi-box", id="n7", dialed=True, host_id="c0ffee12")
     MACHINES["devbox"] = Machine(name="devbox", id="n8")  # a node of one's own has no voice of its own: its link id
     try:
@@ -342,7 +342,7 @@ def test_a_session_seen_through_a_link_names_the_machine_it_runs_on_and_its_id_t
 
 @pytest.fixture
 def fresh_store(d, monkeypatch, tmp_path):  # noqa: F811
-    import attention
+    from pointe import attention
 
     store = attention.Store(tmp_path / "state")
     monkeypatch.setattr(d, "ATTENTION", store)

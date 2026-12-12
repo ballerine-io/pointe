@@ -12,11 +12,11 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path[0:0] = [str(ROOT / "pointe"), str(ROOT), str(Path(__file__).parent)]
+sys.path[0:0] = [str(ROOT), str(Path(__file__).parent)]
 
-import approvals  # noqa: E402
-import guards  # noqa: E402
-import scoped_yes  # noqa: E402
+from pointe import approvals  # noqa: E402
+from pointe import guards  # noqa: E402
+from pointe import scoped_yes  # noqa: E402
 from test_approval_fuzz import Rig, heard_in_full  # noqa: E402
 from test_orchestrator import add, d  # noqa: E402,F401  (d is the daemon fixture)
 
@@ -85,7 +85,7 @@ def test_the_setting_by_voice(words, want):
 
 
 def test_the_setting_is_a_daemon_pref_and_off_by_default():
-    import prefs
+    from pointe import prefs
 
     assert prefs.SCHEMA[scoped_yes.PREF] == (False, bool)
 
@@ -167,12 +167,12 @@ def test_another_tool_or_folder_with_the_same_input_is_asked(r):
 
 
 def _codex_change(item: str, reason: str):
-    from harnesses.codex import tool_request
+    from pointe.harnesses.codex import tool_request
     return tool_request("item/fileChange/requestApproval", {"threadId": "t", "itemId": item, "reason": reason})
 
 
 def _opencode(action: str, resources: list, message: str = ""):
-    from harnesses.opencode import tool_request
+    from pointe.harnesses.opencode import tool_request
     return tool_request({"action": action, "resources": resources, "message": message})
 
 
@@ -202,8 +202,8 @@ def test_a_request_whose_card_cannot_show_its_change_takes_a_tap_never_a_spoken_
 def test_a_nodes_read_out_of_a_request_its_card_cannot_show_is_not_taken(r, monkeypatch):
     """A Codex session on another machine: the hub drops the node's read-out of a file change (an older node still
     sends one), by the same adapter check through the remote adapter."""
-    import harnesses
-    from harnesses.remote import RemoteHarness
+    from pointe import harnesses
+    from pointe.harnesses.remote import RemoteHarness
 
     monkeypatch.setattr(harnesses, "_REMOTE", lambda session, inner: RemoteHarness(None, inner))
     there = add(r.d, "cx1", "harbor", machine="devbox", harness="codex")
@@ -217,7 +217,7 @@ def test_a_nodes_read_out_of_a_request_its_card_cannot_show_is_not_taken(r, monk
 
 
 def test_a_plain_codex_command_is_still_read_out_and_approved_by_voice(r):
-    from harnesses.codex import tool_request
+    from pointe.harnesses.codex import tool_request
     r.a.harness = "codex"
     tool, asked = tool_request("item/commandExecution/requestApproval", {"command": f"/bin/zsh -lc '{CMD}'", "reason": "tidy"})
     r.put(r.a, "r1", "", tool=tool, tool_input=asked)

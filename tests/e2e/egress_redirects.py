@@ -19,8 +19,8 @@ import urllib.request
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-sys.path[0:0] = [str(ROOT / "pointe"), str(ROOT)]
-import assets  # noqa: E402
+sys.path[0:0] = [str(ROOT)]
+from pointe import assets  # noqa: E402
 
 SMALL = 50 << 20
 seen: list[str] = []

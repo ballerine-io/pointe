@@ -9,13 +9,13 @@ import os
 import time
 from pathlib import Path
 
-import presence
-import quick
-import sinks
-import voices
-from briefing import valid_days, valid_time
-from newsession import valid_folders
-from nightshift import HOURS, MESSAGES, valid_hours, valid_messages
+from pointe import presence
+from pointe import quick
+from pointe import sinks
+from pointe import voices
+from pointe.briefing import valid_days, valid_time
+from pointe.newsession import valid_folders
+from pointe.nightshift import HOURS, MESSAGES, valid_hours, valid_messages
 
 # key -> (default, allowed values, a type, or a check)
 SCHEMA: dict[str, tuple] = {

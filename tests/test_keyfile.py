@@ -10,10 +10,10 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path[0:0] = [str(ROOT / "pointe"), str(ROOT)]
-import keyfile  # noqa: E402
-import keys  # noqa: E402
-import vendors  # noqa: E402
+sys.path[0:0] = [str(ROOT)]
+from pointe import keyfile  # noqa: E402
+from pointe import keys  # noqa: E402
+from pointe import vendors  # noqa: E402
 
 SECRET = "AIza-synthetic-file-0123456789"
 

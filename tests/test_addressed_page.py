@@ -13,9 +13,9 @@ from pathlib import Path
 
 import pytest
 
-sys.path[0:0] = [str(Path(__file__).resolve().parents[1] / "pointe"), str(Path(__file__).resolve().parents[1])]
+sys.path[0:0] = [str(Path(__file__).resolve().parents[1])]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import addressed  # noqa: E402
+from pointe import addressed  # noqa: E402
 from page_rig import CHROME, ROOT, Browser, StubMac  # noqa: E402
 from test_thinking_page import DIAL, _status, _until  # noqa: E402
 

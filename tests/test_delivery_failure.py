@@ -7,10 +7,10 @@ import sys
 from pathlib import Path
 from types import SimpleNamespace
 
-sys.path[0:0] = [str(Path(__file__).resolve().parents[1] / "pointe"), str(Path(__file__).resolve().parents[1])]
+sys.path[0:0] = [str(Path(__file__).resolve().parents[1])]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import vendors  # noqa: E402
-from sessions import Session, post_inbox  # noqa: E402
+from pointe import vendors  # noqa: E402
+from pointe.sessions import Session, post_inbox  # noqa: E402
 from test_orchestrator import _brain, _say, add, d, fake_conn, open_gates  # noqa: E402,F401
 
 

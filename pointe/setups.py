@@ -345,7 +345,7 @@ def _start() -> bool:
 def _saved_and_refused() -> tuple[set, set]:
     """The keys saved, and those among them their vendor refused (vendors.refused). Empty when this cannot be told."""
     try:
-        import vendors
+        from pointe import vendors
     except ImportError:
         return set(), set()
     return {v for v in NAMES if vendors.saved(v)}, set(vendors.refused())
@@ -355,12 +355,12 @@ def _missing_keys(s: Setup) -> list[str]:
     """The setup's keys that are neither in the environment nor in the Keychain. Empty when this cannot be told (run
     without the project's packages, as tools/write_setups.py does)."""
     try:
-        import vendors
+        from pointe import vendors
     except ImportError:
         return []
     return [v for v in s.keys if not vendors.saved(v)]
 
 
 if __name__ == "__main__":
-    sys.path.insert(0, str(Path(__file__).resolve().parent))  # run as a script in isolated mode (-I): vendors is beside it
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # run as a script in isolated mode (-I): vendors is beside it
     sys.exit(main(sys.argv[1:]))

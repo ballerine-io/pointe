@@ -6,8 +6,8 @@ from pathlib import Path
 
 import pytest
 
-sys.path[0:0] = [str(Path(__file__).resolve().parents[1] / "pointe"), str(Path(__file__).resolve().parents[1])]
-from guards import consent, permission_answer  # noqa: E402
+sys.path[0:0] = [str(Path(__file__).resolve().parents[1])]
+from pointe.guards import consent, permission_answer  # noqa: E402
 
 
 @pytest.mark.parametrize("heard", ["Ken", "Ken.", "ken, ken!"])

@@ -15,13 +15,13 @@ from pathlib import Path
 
 import pytest
 
-sys.path[0:0] = [str(Path(__file__).resolve().parents[1] / "pointe"), str(Path(__file__).resolve().parents[1])]
+sys.path[0:0] = [str(Path(__file__).resolve().parents[1])]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import harnesses  # noqa: E402
-import harnesses.claude_code as claude_code  # noqa: E402
-import newsession  # noqa: E402
-from guards import asks_first, start_request  # noqa: E402
-from harnesses.base import StartError  # noqa: E402
+from pointe import harnesses  # noqa: E402
+from pointe.harnesses import claude_code as claude_code  # noqa: E402
+from pointe import newsession  # noqa: E402
+from pointe.guards import asks_first, start_request  # noqa: E402
+from pointe.harnesses.base import StartError  # noqa: E402
 from test_new_session import PLACES, _ask, _folder, _settle, home  # noqa: E402,F401
 from test_orchestrator import client_for, d  # noqa: E402,F401
 
@@ -254,7 +254,7 @@ def test_anything_else_to_the_question_starts_nothing_and_keeps_no_yes(skip_home
                                   newsession.SKIP_ON_LINE, newsession.ASK_ON_LINE])
 def test_no_line_pointe_says_about_it_holds_a_consent_word(line):
     """Heard back through the speakers, a "say yes" would be a yes (matching.py): no tail of these lines is one."""
-    from guards import consent, permission_answer
+    from pointe.guards import consent, permission_answer
 
     words = line.split()
     for n in range(len(words)):

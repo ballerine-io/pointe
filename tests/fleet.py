@@ -83,8 +83,8 @@ class Daemon:
 
     def listen(self) -> None:
         """Its TLS listener on 127.0.0.1, as `pointe pair host 127.0.0.1` sets it up: what a person's voice dials."""
-        made = subprocess.run([sys.executable, "-I", "-c", "import sys; sys.path.insert(0, sys.argv[1]); import pair; "
-                               "pair.setup('127.0.0.1', '127.0.0.1')", str(ROOT / "pointe")],
+        made = subprocess.run([sys.executable, "-I", "-c", "import sys; sys.path.insert(0, sys.argv[1]); from pointe import pair; "
+                               "pair.setup('127.0.0.1', '127.0.0.1')", str(ROOT)],
                               env=self.env(), capture_output=True, text=True, timeout=60)
         assert made.returncode == 0, made.stderr[-2000:]
 
@@ -381,8 +381,8 @@ def _run_daemon(port: str) -> None:
     state = Path(os.environ["CLAUDE_VOICE_STATE"])
     assert ".claude-voice" not in str(state) and int(port) not in LIVE_PORTS \
         and int(os.environ["CLAUDE_VOICE_TLS_PORT"]) not in LIVE_PORTS, "never the live daemon"
-    sys.path[0:0] = [str(ROOT / "pointe"), str(ROOT)]
-    import vendors
+    sys.path[0:0] = [str(ROOT)]
+    from pointe import vendors
 
     async def no_model(*_a, **_k):
         raise RuntimeError("no model runs in a fleet")
@@ -390,15 +390,15 @@ def _run_daemon(port: str) -> None:
     vendors._stored = lambda vendor, keep=True: f"made-up-{vendor}-key"  # these keys reach nothing
     vendors.text = vendors.step = no_model
     vendors.warm = lambda choices: None
-    import harnesses.claude_code
+    from pointe import harnesses; import pointe.harnesses.claude_code
 
     harnesses.claude_code.ROSTER = False  # never this machine's real `claude agents --json`
     harnesses.claude_code.DEFAULT_HOME = state / "claude-home"
     harnesses.claude_code.MANAGED_SETTINGS = state / "managed-settings.json"
-    import mac
+    from pointe import mac
 
     mac.SYSTEM = False
-    import daemon
+    from pointe import daemon
 
     daemon.COPY_SESSIONS = False
     daemon._read_model = no_model
