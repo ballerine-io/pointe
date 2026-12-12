@@ -1,4 +1,5 @@
 import LocalAuthentication
+import os
 import SwiftUI
 #if canImport(UIKit)
 import UIKit
@@ -60,12 +61,17 @@ enum OwnerCopy {
     /// Nil when the person cancelled: they know why nothing happened.
     static func refusal(_ code: LAError.Code?) -> String? {
         switch code {
-        case .userCancel, .appCancel, .systemCancel, .userFallback: nil
-        case .passcodeNotSet: noPasscode
-        case .authenticationFailed: noMatch
-        default: notChecked
+        case .userCancel, .appCancel, .systemCancel, .userFallback: return nil
+        case .passcodeNotSet: return noPasscode
+        case .authenticationFailed: return noMatch
+        default:
+            // Which error it was: the screen says only that the check did not happen.
+            log.notice("owner check ended in LAError \(code.map { String($0.rawValue) } ?? "none", privacy: .public)")
+            return notChecked
         }
     }
+
+    private static let log = Logger(subsystem: "io.ballerine.pointe", category: "owner")
 }
 
 enum Clipboard {
