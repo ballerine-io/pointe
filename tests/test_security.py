@@ -540,7 +540,10 @@ def test_the_phone_key_gained_the_three_machines_routes_and_nothing_else():
                                      "/voice/presence",
                                      # the app's voice invite (docs/features/voice-lock.md, "The invite"): seen, Not
                                      # now, Skip or Teach; it only hides the card, and enrolment is /voice/voiceprint's
-                                     "/voice/voice-invite"}
+                                     "/voice/voice-invite",
+                                     # Watch it or No on a watch the call's voice proposed (docs/features/handoffs.md):
+                                     # only such a proposal; a watch sends nothing, it tells the owner when a turn ends
+                                     "/voice/handoffs/codes", "/voice/handoffs/confirm", "/voice/handoffs/drop"}
     assert before <= _PHONE_PATHS
 
 

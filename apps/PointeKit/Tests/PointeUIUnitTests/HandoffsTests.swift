@@ -114,4 +114,72 @@ final class HandoffsTests: XCTestCase {
             XCTAssertFalse(line.contains("\u{2014}"), line)
         }
     }
+
+    // MARK: a watch the voice proposed, confirmed in the apps (the page's card: ui_handoffs.html hoProposalCard)
+
+    private func status(_ extra: String) throws -> API.Status {
+        try JSONDecoder().decode(API.Status.self, from: Data(#"{"connected": true, "sessions": []\#(extra)}"#.utf8))
+    }
+
+    func testAWatchTheVoiceProposedComesInTheStatusAndAnOlderMacSendsNone() throws {
+        let got = try status(#", "watch_proposals": [{"id": "p-1", "name": "docs"}, {"id": 7}, {"name": "no id"}]"#)
+        XCTAssertEqual(got.watchProposals, [API.WatchProposal(id: "p-1", name: "docs")], "one this app cannot read is left out")
+        XCTAssertEqual(try status("").watchProposals, [])
+    }
+
+    func testTheCardSaysWhatThePageSays() {
+        let p = API.WatchProposal(id: "p-1", name: "docs")
+        XCTAssertEqual(HandoffsCopy.aVoice, "A voice on the call")
+        XCTAssertEqual(HandoffsCopy.asks(p), "asks Pointe to watch docs")
+        XCTAssertEqual(HandoffsCopy.proposalLine("docs"),
+                       #"If you say yes, Pointe tells you when "docs" finishes, stops with an error, or gets stuck. Nothing is watched yet."#)
+        XCTAssertEqual([HandoffsCopy.watchIt, HandoffsCopy.no], ["Watch it", "No"])
+        for line in [HandoffsCopy.asks(p), HandoffsCopy.proposalLine("docs")] { XCTAssertFalse(line.contains("\u{2014}"), line) }
+    }
+
+    private func api(_ status: Int, _ reply: String) -> API {
+        HubStub.reply = (status, reply); HubStub.bodies = []
+        let config = URLSessionConfiguration.ephemeral
+        config.protocolClasses = [HubStub.self]
+        return API(pairing: Demo.pairing, session: URLSession(configuration: config))
+    }
+
+    /// Watch it reads the proposal's one-time code and sends it, as the page's Watch it does; No takes it away.
+    func testWatchItAndNoSendThePagesRequests() async throws {
+        let p = API.WatchProposal(id: "p-1", name: "docs")
+        try await api(200, #"{"p-1": "c0de", "p-other": "x"}"#).answerWatch(p, watch: true)
+        XCTAssertEqual(HubStub.bodies.map { $0["path"] as? String }, ["/voice/handoffs/codes", "/voice/handoffs/confirm"])
+        XCTAssertEqual(HubStub.bodies.last?["body"] as? [String: String], ["id": "p-1", "code": "c0de"])
+        try await api(200, "{}").answerWatch(p, watch: false)
+        XCTAssertEqual(HubStub.bodies.map { $0["path"] as? String }, ["/voice/handoffs/drop"])
+        XCTAssertEqual(HubStub.bodies.last?["body"] as? [String: String], ["id": "p-1"])
+    }
+
+    func testARefusalSaysTheMacsReasonAndNoAnswerSaysSo() {
+        XCTAssertEqual(HandoffsCopy.refusal(API.Failure.status(409, "I can only watch that one during a call.")),
+                       "I can only watch that one during a call.")
+        XCTAssertEqual(HandoffsCopy.refusal(API.Failure.status(403, "")), "Not done: the Mac said 403.")
+        XCTAssertEqual(HandoffsCopy.refusal(URLError(.timedOut)), "The Mac did not answer, so nothing changed. Check that Pointe is running there, then try again.")
+    }
+
+    /// Watch it and No wait as an approval's Deny and Approve do (TapHold): a tap meant for what stood there is not a yes.
+    func testTheCardsButtonsWaitAsAnApprovalsDo() throws {
+        let handoffs = try Repo.source("Handoffs.swift")
+        let card = try XCTUnwrap(handoffs.range(of: "struct WatchProposalCard: View {"))
+        let answers = try XCTUnwrap(handoffs[card.lowerBound...].range(of: "HStack(spacing: 10) {  // No, Watch it"))
+        XCTAssertTrue(handoffs[answers.lowerBound...].prefix(1000).contains(".disabled(busy == proposal.id)\n            .modifier(HeldTaps(key: proposal.id))"), "both, together")
+        XCTAssertEqual(TapHold.wait, 0.7)
+    }
+
+    /// On the call screen, never beside an approval (the page's rule) nor on the road, where nothing is tapped.
+    func testTheCallScreenShowsItWhenNoRequestWaits() throws {
+        let call = try Repo.source("CallView.swift")
+        XCTAssertTrue(call.contains("WatchProposalSlot(proposal: waiting.isEmpty ? status?.watchProposals.first : nil, call: demo == nil ? call : nil)"))
+        let slot = try XCTUnwrap(call.range(of: "                watchProposal  // a voice's ask to watch"))
+        XCTAssertTrue(call[..<slot.lowerBound].suffix(300).contains("if !driving {"), "not on the road")
+        let demo = try XCTUnwrap(Demo.make(.watchProposal))
+        XCTAssertEqual(demo.status.watchProposals.first?.name, "docs")
+        XCTAssertTrue(demo.status.sessions.allSatisfy { !$0.waiting }, "no request beside it")
+    }
+
 }

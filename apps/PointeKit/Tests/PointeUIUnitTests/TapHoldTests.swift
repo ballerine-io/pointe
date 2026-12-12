@@ -7,6 +7,33 @@ final class TapHoldTests: XCTestCase {
     private let t0 = Date(timeIntervalSince1970: 1000)
     private func at(_ secs: TimeInterval) -> Date { t0.addingTimeInterval(secs) }
 
+    /// A card whose buttons now answer another thing (a voice's second proposal in the place of the first) waits anew,
+    /// though it stands where the first stood and was never off screen; the same one drawn again does not.
+    func testButtonsThatAnswerAnotherThingWaitAnewInTheSamePlace() {
+        var hold = TapHold()
+        let place = CGPoint(x: 20, y: 600)
+        hold.answers("p-a", now: t0)
+        hold.seen(at: place, now: t0)
+        XCTAssertFalse(hold.ready(at(0.6)))
+        XCTAssertTrue(hold.ready(at(0.8)))
+        hold.answers("p-a", now: at(5))
+        hold.seen(at: place, now: at(5))
+        XCTAssertTrue(hold.ready(at(5)), "the same proposal, drawn again: no new wait")
+        hold.answers("p-b", now: at(9))
+        hold.seen(at: place, now: at(9))
+        XCTAssertFalse(hold.ready(at(9.6)), "another proposal where the first was: a tap under way was meant for the first")
+        XCTAssertTrue(hold.ready(at(9.8)))
+        hold.answers(nil, now: at(20))
+        XCTAssertFalse(hold.ready(at(30)), "answering nothing: not live")
+    }
+
+    /// The proposal card's buttons say what they answer: the wait above, never the view's identity alone.
+    func testTheWatchProposalCardsButtonsSayWhichProposalTheyAnswer() throws {
+        let handoffs = try Repo.source("Handoffs.swift"), hold = try Repo.source("TapHold.swift")
+        XCTAssertTrue(handoffs.contains(".modifier(HeldTaps(key: proposal.id))"))
+        XCTAssertTrue(hold.contains(".onChange(of: key, initial: true) { _, now in\n                hold.answers(now, now: Date())"))
+    }
+
     func testItWaitsFromTheMomentItIsOnScreen() {
         var hold = TapHold()
         XCTAssertFalse(hold.ready(at(9)), "not on screen yet")

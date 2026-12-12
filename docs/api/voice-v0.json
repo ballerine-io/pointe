@@ -79,6 +79,7 @@
   "voice_invite": "null",
   "voice_lines": "list",
   "voice_lock": "object",
+  "watch_proposals": "list",
   "watching": "number",
   "whisper": "object"
  },

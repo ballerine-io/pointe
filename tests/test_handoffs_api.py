@@ -166,6 +166,139 @@ def test_nothing_answers_over_the_tls_listener(world):
     assert world.store.watched() == set()
 
 
+def _over_tls(app, path, method="GET", body=None, phone=False):
+    """A request on the TLS listener, as the phone app's key opens it (guards marks it pointe_phone) or not: (status, json)."""
+    import remote
+
+    sent = []
+    scope = {"type": "http", "method": method, "path": path, "raw_path": path.encode(), "query_string": b"",
+             "headers": [(b"content-type", b"application/json")],
+             "server": ("192.168.1.5", remote.TLS_PORT), "client": ("192.168.1.9", 5000), "scheme": "https",
+             "root_path": "", "http_version": "1.1", "state": {"pointe_phone": True} if phone else {}}
+    data = json.dumps(body or {}).encode()
+
+    async def receive():
+        return {"type": "http.request", "body": data, "more_body": False}
+
+    async def send(message):
+        sent.append(message)
+    asyncio.run(app(scope, receive, send))
+    raw = b"".join(m.get("body", b"") for m in sent if m["type"] == "http.response.body")
+    return sent[0]["status"], json.loads(raw or b"null")
+
+
+def _voice_and_cli(world):
+    """A watch the voice proposed on a call (the voice lock off), and one a command line proposed."""
+    by_voice = world.store.propose(world.sessions["billing"], client="voice", by="voice", said='"billing"').id
+    by_cli = world.store.propose(world.sessions["docs"], client="pointe-cli").id
+    return by_voice, by_cli
+
+
+def test_the_phone_confirms_a_watch_a_voice_proposed_with_the_pages_request(client, world):
+    """A paired phone's key reads a voice's proposal's code and confirms it as the page does, on a call or not. A command
+    line's proposal stays a screen's: its code never reaches the phone, and the phone cannot confirm it."""
+    by_voice, by_cli = _voice_and_cli(world)
+    app = client.app
+    status, codes = _over_tls(app, "/voice/handoffs/codes", phone=True)
+    assert status == 200 and set(codes) == {by_voice}
+    assert _over_tls(app, "/voice/handoffs/confirm", "POST", {"id": by_voice, "code": "guess"}, phone=True)[0] == 403
+    status, got = _over_tls(app, "/voice/handoffs/confirm", "POST", {"id": by_voice, "code": codes[by_voice]}, phone=True)
+    assert status == 200 and got["kind"] == "armed"
+    assert world.store.watched() == {"s-billing"} and world.store.armed()[0]["armed_how"] == "phone"
+    cli_code = world.store.codes()[by_cli]
+    assert _over_tls(app, "/voice/handoffs/confirm", "POST", {"id": by_cli, "code": cli_code}, phone=True)[0] == 403
+    assert world.store.watched() == {"s-billing"}
+
+
+def test_the_phone_says_no_only_to_a_watch_a_voice_proposed(client, world):
+    by_voice, by_cli = _voice_and_cli(world)
+    assert _over_tls(client.app, "/voice/handoffs/drop", "POST", {"id": by_cli}, phone=True)[0] == 403
+    assert _over_tls(client.app, "/voice/handoffs/drop", "POST", {"id": by_voice}, phone=True)[0] == 200
+    assert [p["id"] for p in world.store.proposals] == [by_cli]
+
+
+def test_without_the_phones_key_the_tls_listener_gives_no_code_and_confirms_nothing(client, world):
+    by_voice, _ = _voice_and_cli(world)
+    code = world.store.codes()[by_voice]
+    assert _over_tls(client.app, "/voice/handoffs/codes")[0] == 403
+    assert _over_tls(client.app, "/voice/handoffs/confirm", "POST", {"id": by_voice, "code": code})[0] == 403
+    assert _over_tls(client.app, "/voice/handoffs/drop", "POST", {"id": by_voice})[0] == 403
+    assert _over_tls(client.app, "/voice/handoffs", phone=True)[0] == 403  # the list of watches stays a screen's
+    assert world.store.watched() == set() and len(world.store.proposals) == 2
+
+
+def test_a_spoken_ask_makes_a_command_lines_proposal_the_voices(client, world):
+    """`pointe watch billing` proposed first; then the owner asked on a call. The voice says the app can confirm it, so
+    the proposal is the voice's from then on: listed for the apps, its code open to the phone."""
+    by_cli = world.store.propose(world.sessions["billing"], client="pointe-cli").id
+    assert world.store.voice_proposals() == []
+    again = world.store.propose(world.sessions["billing"], client="voice", by="voice", said='"billing"')
+    assert again.id == by_cli and again.say == handoffs.words("proposed_voice", "billing")
+    assert world.store.voice_proposals() == [{"id": by_cli, "name": "billing"}]
+    status, codes = _over_tls(client.app, "/voice/handoffs/codes", phone=True)
+    assert status == 200 and set(codes) == {by_cli}
+    assert _over_tls(client.app, "/voice/handoffs/confirm", "POST", {"id": by_cli, "code": codes[by_cli]}, phone=True)[0] == 200
+    assert world.store.watched() == {"s-billing"}
+
+
+def _guarded(world, tmp_path):
+    """The routes behind the daemon's own guards: Remote.guard on the TLS listener, then LocalAuth with a phone's key."""
+    from guards import LocalAuth
+    from remote import Remote
+
+    (tmp_path / "tls").mkdir()
+    (tmp_path / "tls" / "cert.pem").write_text("x")
+    (tmp_path / "tls" / "key.pem").write_text("x")
+    (tmp_path / "remote.json").write_text(json.dumps({"host": "phone.example.internal"}))
+    (tmp_path / "remote_token").write_text("s3cret-token")
+    remote = Remote(tmp_path)
+    app = FastAPI()
+    app.middleware("http")(remote.guard)
+    api.install(app, api.Host(handoffs=world.store, page_key=PAGE_KEY, source=world.source, followable=world.followable,
+                              made=lambda src: world.store.made(src, [src]), sendable=lambda sid: True,
+                              changed=world.changed, reply=world.reply, relay=world.relay))
+    app.add_middleware(LocalAuth, token="daemon-token", page_key=PAGE_KEY, remote=remote,
+                       phone=lambda authorization: authorization == "Bearer phone-key")
+    return TestClient(app, base_url=f"https://phone.example.internal:{remote_port()}", follow_redirects=False)
+
+
+def remote_port():
+    import remote
+    return remote.TLS_PORT
+
+
+def test_a_real_phone_key_through_the_guards_answers_a_voices_proposal(world, tmp_path):
+    by_voice, by_cli = _voice_and_cli(world)
+    client, key = _guarded(world, tmp_path), {"authorization": "Bearer phone-key"}
+    codes = client.get("/voice/handoffs/codes", headers=key)
+    assert codes.status_code == 200 and set(codes.json()) == {by_voice}
+    assert client.post("/voice/handoffs/drop", headers=key, json={"id": by_cli}).status_code == 403
+    got = client.post("/voice/handoffs/confirm", headers=key, json={"id": by_voice, "code": codes.json()[by_voice]})
+    assert got.status_code == 200 and world.store.armed()[0]["armed_how"] == "phone"
+    again = world.store.propose(world.sessions["docs"], client="voice", by="voice").id
+    assert client.post("/voice/handoffs/drop", headers=key, json={"id": again}).status_code == 200
+    assert client.get("/voice/handoffs", headers=key).status_code == 403  # the list stays a screen's
+
+
+def test_a_phone_browser_with_the_pairing_cookie_gets_no_watch_route(world, tmp_path):
+    """A browser paired with `pointe pair link` is not the phone app: Remote.guard lets it in, the routes refuse it."""
+    from remote import COOKIE
+
+    by_voice, _ = _voice_and_cli(world)
+    client = _guarded(world, tmp_path)
+    client.cookies.set(COOKIE, "s3cret-token")
+    code = world.store.codes()[by_voice]
+    assert client.get("/voice/handoffs/codes").status_code == 403
+    assert client.post("/voice/handoffs/confirm", json={"id": by_voice, "code": code}).status_code == 403
+    assert client.post("/voice/handoffs/drop", json={"id": by_voice}).status_code == 403
+    assert world.store.watched() == set() and len(world.store.proposals) == 2
+
+
+def test_a_screen_still_reads_every_proposals_code(client, world):
+    by_voice, by_cli = _voice_and_cli(world)
+    assert set(page(client).get("/voice/handoffs/codes").json()) == {by_voice, by_cli}
+
+
 # ---------- taking it back ----------
 
 def test_cancel_and_drop_need_no_screen(client, world):

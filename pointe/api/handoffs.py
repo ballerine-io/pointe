@@ -4,10 +4,10 @@
 
     GET  /voice/handoffs           what is watched (`watching`; `armed` for older apps), what a command line proposed, the
                                    outcomes not dismissed
-    GET  /voice/handoffs/codes     each proposal's one-time code: a screen only
+    GET  /voice/handoffs/codes     each proposal's one-time code: a screen; the phone, only a voice's proposals
     POST /voice/handoffs/tell      {id} or {session}: a screen arms at once; the daemon's token alone only proposes
-    POST /voice/handoffs/confirm   {id, code}: a screen confirms a proposal
-    POST /voice/handoffs/drop      {id}: a proposal is taken away
+    POST /voice/handoffs/confirm   {id, code}: a screen confirms a proposal; the phone, a voice's
+    POST /voice/handoffs/drop      {id}: a proposal is taken away; over the TLS listener, only a voice's, by the phone
     POST /voice/handoffs/cancel    {id} or {session}: stop watching; not from a screen, the inbox says so
     GET  /voice/relay/card         ?source=: the whole reply that would go, what code found in it, and its digest
     POST /voice/relay/send         {source, target, digest}: a screen sends what the card showed, through the relay
@@ -19,7 +19,9 @@ Who may do what (SECURITY.md, "Handoffs"). A request with only the daemon's toke
 shell) may read, propose, drop and cancel: none of those makes Pointe watch or send anything. Arming, confirming and
 sending need a screen: the page on this machine (its cookie) or the Mac app (its per-request proof, which LocalAuth
 checked). Both are speed bumps against code running as the user, which can read the page key; the Mac app and the page
-are the only screens for it. Nothing here answers over the TLS listener: the phone arms by voice.
+are the only screens for it. Nothing else here answers over the TLS listener. The phone app (its key, guards marks the
+request) confirms or drops only a proposal a voice on a call made (the voice lock off), which the status lists for its
+call screen: a program with the daemon's token cannot make one, and the phone never reads the list of watches.
 """
 
 import hmac
@@ -84,6 +86,10 @@ def install(app, host: Host) -> None:
     def screen(request: Request) -> str | None:
         return screen_of(request, host.page_key)
 
+    def phone(request: Request) -> bool:
+        """The phone app, by its key (guards.LocalAuth marks it): never a screen, and only for a voice's proposals."""
+        return bool(request.scope.get("state", {}).get("pointe_phone"))
+
     def refused(words: str = "forbidden", status: int = 403):
         return JSONResponse({"detail": words}, status_code=status)
 
@@ -117,7 +123,9 @@ def install(app, host: Host) -> None:
 
     @app.get("/voice/handoffs/codes")
     async def handoffs_codes(request: Request):
-        return host.handoffs.codes() if screen(request) else refused()
+        if screen(request):
+            return host.handoffs.codes()
+        return host.handoffs.codes(voice_only=True) if phone(request) else refused()
 
     @app.post("/voice/handoffs/tell")
     async def handoffs_tell(request: Request):
@@ -142,10 +150,10 @@ def install(app, host: Host) -> None:
 
     @app.post("/voice/handoffs/confirm")
     async def handoffs_confirm(request: Request):
-        where = screen(request)
+        body = await body_of(request)
+        where = screen(request) or ("phone" if phone(request) and host.handoffs.by_voice(text_of(body, "id")) else None)
         if where is None:
             return refused()
-        body = await body_of(request)
         proposal = next((p for p in host.handoffs.proposals if p["id"] == text_of(body, "id")), None)
         src = watched(proposal["source"]) if proposal else None
         try:
@@ -159,9 +167,9 @@ def install(app, host: Host) -> None:
 
     @app.post("/voice/handoffs/drop")
     async def handoffs_drop(request: Request):
-        if not here(request):
-            return refused()
         pid = text_of(await body_of(request), "id")
+        if not here(request) and not (phone(request) and host.handoffs.by_voice(pid)):
+            return refused()
         return {"dropped": pid} if host.handoffs.drop(pid) else refused("No such proposal.", 404)
 
     @app.post("/voice/handoffs/cancel")

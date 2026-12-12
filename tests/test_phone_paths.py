@@ -16,7 +16,9 @@ SOURCES = [ROOT / "apps" / "PointeKit" / "Sources" / "PointeUI", ROOT / "apps" /
 # Add a voice (API.addVoice) opens the Mac's key window, and its look again (API.recheckVoice) runs when the Mac app comes
 # to the front: only the Mac app calls them; the phone's stage only says where to add the key.
 # "Tell me when it's done" (Handoffs.swift): the menu's list of watches and its Stop watching are a screen's, and the phone
-# is not a screen for them (api/handoffs.py answers only on loopback); the phone shows /voice/status `armed`, a count.
+# is not a screen for them (api/handoffs.py answers only on loopback); the phone shows /voice/status `watching`, a count.
+# A watch a voice proposed (status `watch_proposals`) a paired phone's key confirms or drops, on a call or not: the
+# routes take only those from it.
 # Allow for what paired through the relay (door.py): on the Mac only.
 MAC_ONLY = {"/voice/phone/invite", "/voice/phone/routes", "/voice/phone/unpair", "/voice/key", "/voice/recheck",
             "/voice/handoffs", "/voice/handoffs/cancel", "/voice/link/allow", "/voice/link/deny"}
@@ -49,3 +51,9 @@ def test_the_mac_only_routes_stay_closed_to_the_phone_and_a_name_is_one_segment(
     # The apps' conversation with an agent and its profile (Direct.swift, AgentProfile.swift).
     assert guards.phone_path("/voice/direct") and guards.phone_path("/voice/agents/hermes/profile")
     assert not guards.phone_path("/voice/agents/a/b/profile") and not guards.phone_path("/voice/direct/x")
+
+
+def test_the_phone_answers_a_watch_a_voice_proposed_and_never_reads_the_list():
+    assert all(guards.phone_path(p) for p in ("/voice/handoffs/codes", "/voice/handoffs/confirm", "/voice/handoffs/drop"))
+    assert not guards.phone_path("/voice/handoffs") and not guards.phone_path("/voice/handoffs/tell")
+    assert not guards.phone_path("/voice/handoffs/cancel")
