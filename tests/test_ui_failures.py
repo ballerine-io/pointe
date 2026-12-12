@@ -444,3 +444,50 @@ def test_a_mac_that_stops_answering_is_said_once_with_one_button(width):
     got = asyncio.run(run())
     assert got["stage"].startswith("Pointe on this Mac is not running.") and got["bar"] == "", got
     assert got["buttons"] == ["Try again"], got
+
+
+class RefusingMac(StubMac):
+    """The stub Mac, refusing this page's key at once (403) once `refusing` is set, while its other answers stall."""
+
+    refusing = False
+
+    async def _status(self, request):
+        if not self.refusing:
+            return await super()._status(request)
+        self.status_hits += 1
+        return web.json_response({"detail": "not paired"}, status=403)
+
+
+@pytest.mark.parametrize("mac", [StubMac, RefusingMac], ids=["stalled", "refused"])
+def test_a_mac_with_no_status_is_drawn_without_waiting_for_its_lists(mac):
+    """The first draw waits for the home's lists only once there is a status, so a home: with every request stalled,
+    the page left its waiting state after the status gave up (4 s) and then the lists' wait (4 s more); a refused key
+    stayed on "Connecting to Pointe…" while the lists hung. Timed from the page's own first status request."""
+    drawn_at = """window.__statusAt = null;
+      const real = window.fetch; window.fetch = (u, o) => {
+        if (window.__statusAt == null && String(u).startsWith('/voice/status')) window.__statusAt = performance.now();
+        return real(u, o); };
+      new MutationObserver(() => { const b = document.body;
+        if (b && window.__drawnAt == null && b.dataset.seen && !b.classList.contains('waiting')) window.__drawnAt = performance.now();
+        if (b && b.classList.contains('waiting')) b.dataset.seen = '1'; })
+        .observe(document, {attributes: true, childList: true, subtree: true, attributeFilter: ['class']});"""
+
+    async def run():
+        stub = await mac().start()
+        stub.status = fixture(sessions=2)
+        try:
+            async with Browser() as browser:
+                page = await browser.open(stub.url)
+                await page.cdp("Page.addScriptToEvaluateOnNewDocument", {"source": drawn_at})
+                stub.delay = 30  # every answer stalls from here; the page itself is served at once
+                stub.refusing = True
+                await page.cdp("Page.navigate", {"url": stub.url})
+                return await until(page, "window.__drawnAt != null && [fails, denied, Math.round(window.__drawnAt - window.__statusAt)]",
+                                   timeout=15)
+        finally:
+            await stub.stop()
+    fails, denied, ms = asyncio.run(run())
+    if mac is RefusingMac:
+        assert denied and ms < 2000, (denied, ms)  # drawn as refused at once, not after the lists' 4 s
+    else:
+        assert fails >= 1 and ms < 6000, (fails, ms)  # the status's own 4 s, not 4 s more for the lists

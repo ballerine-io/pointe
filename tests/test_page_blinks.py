@@ -13,6 +13,7 @@ import time
 from pathlib import Path
 
 import pytest
+from aiohttp import web
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from page_rig import BLINK, CHROME, Browser, StubMac, blinks, fixture, until  # noqa: E402
@@ -34,17 +35,20 @@ def _status(**extra) -> dict:
 
 
 def watch(action: str | None = None, status: dict | None = None, width: int = 1440, slow: bool = False,
-          dark: bool = False, after: float = 2.5, fonts_late: bool = False, make=None) -> dict:
+          dark: bool = False, after: float = 2.5, fonts_late: bool = False, make=None, height: int | None = None,
+          probe: str | None = None) -> dict:
     """Loads the page with BLINK running from its first frame (the first status 1 s late, or every answer 2 s late
     when `slow`), does `action` (JavaScript, or UPDATE / OFFLINE) once the first status came, and returns what BLINK saw.
-    `make`: the stub Mac to start instead of StubMac (one with the routes a screen reads)."""
+    `make`: the stub Mac to start instead of StubMac (one with the routes a screen reads). `height`: the window's, when
+    what is under the fold matters (a Linux browser's narrower text leaves more of the page in view). `probe`: JavaScript
+    read once BLINK's watch is over, returned as `probe`."""
     async def run():
         stub = await (make() if make else StubMac()).start()
         stub.status = status or _status()
         try:
             async with Browser() as browser:
                 page = await browser.open(stub.url)
-                await page.cdp("Emulation.setDeviceMetricsOverride", {"width": width, "height": 844 if width < 500 else 900,
+                await page.cdp("Emulation.setDeviceMetricsOverride", {"width": width, "height": height or (844 if width < 500 else 900),
                                                                        "deviceScaleFactor": 1, "mobile": False})
                 await page.cdp("Emulation.setEmulatedMedia", {"features": [{"name": "prefers-color-scheme", "value": "dark" if dark else "light"}]})
                 await page.cdp("Page.addScriptToEvaluateOnNewDocument", {"source": BLINK})
@@ -66,7 +70,10 @@ def watch(action: str | None = None, status: dict | None = None, width: int = 14
                     await page.eval("window.__blink.acted()")
                     await page.eval(action)
                 await asyncio.sleep(after + (2.0 if slow else 0.0))
-                return await blinks(page)
+                got = await blinks(page)
+                if probe:
+                    got["probe"] = await page.eval(probe)
+                return got
         finally:
             await stub.stop()
     return asyncio.run(run())
@@ -517,6 +524,42 @@ def _screen_setup(name: str, tmp: Path):
     if name == "update":
         return None, _status(), "UPDATE"
     raise KeyError(name)
+
+
+# Seconds into the load: the done list (/voice/inbox, here a 404 like a Mac without it) and the tell watches and proposals
+# (/voice/handoffs); the first status comes at 1 s.
+LATE_LISTS = {"tell-late": (None, 3.5), "done-then-tell": (1.5, 2.2)}
+
+
+@pytest.mark.parametrize("name", LATE_LISTS)
+def test_a_home_list_that_answers_after_the_status_still_comes_with_the_first_draw(name, tmp_path):
+    """The home was drawn before the tell watches and proposals came, and grew by a card and two watch lines a moment
+    later, pushing the Connect panel out of view (CI, a loaded runner; in view there at 1440 x 900, as here at 1300 px
+    tall). Two ways: the lists waited for at most 1.5 s after the status ("tell-late"), and another list answering first
+    drew the home with its own render while the tell list was still out ("done-then-tell")."""
+    make, status, _ = _screen_setup("send-this-to", tmp_path)
+    done_at, tell_at = LATE_LISTS[name]
+
+    def late():
+        stub = make()
+        served = stub._handoffs
+
+        async def handoffs(request):
+            await asyncio.sleep(tell_at)
+            return await served(request)
+
+        async def done(request):
+            await asyncio.sleep(done_at)
+            return web.json_response({"detail": "not here"}, status=404)
+        stub._handoffs = handoffs
+        if done_at is not None:
+            stub.routes = lambda app: app.router.add_get("/voice/inbox", done)
+        return stub
+    drawn = "[!!document.querySelector('#inbox .ib-card[data-trust=proposal]'), !!document.querySelector('#inbox .ho-watching')]"
+    got = watch(None, status=status, width=1440, height=1300, make=late, after=4.0, probe=drawn)
+    found = {k: got[k] for k in ("blanks", "junk", "jumps", "where", "early") if got[k]}
+    assert not (got["blanks"] or got["junk"] or got["jumps"] or got["early"]), json.dumps(found)
+    assert got["probe"] == [True, True], "the tell list was drawn: its proposal card and a watch line"
 
 
 # Send this to, once its card is on screen (with every answer 2 s late, it comes with a later poll).

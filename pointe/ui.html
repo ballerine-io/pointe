@@ -2242,13 +2242,14 @@
     if (whatsNewFor) seenVersion(whatsNewFor);
     $('whatsnew').hidden = true;
   }
+  const STALLED_MS = 4000;  // a Mac that has not answered a request in this long is stalled
   async function poll() {
     const started = monoMs();
     let answered = false;
     try {
       // One poll at a time, so one that hangs (a stalled Mac, a network holding the request) would hold every later one:
-      // given up after 4 s, it counts as a failed poll and the next one goes.
-      const r = await fetch('/voice/status', {signal: AbortSignal.timeout(4000)});
+      // given up when stalled, it counts as a failed poll and the next one goes.
+      const r = await fetch('/voice/status', {signal: AbortSignal.timeout(STALLED_MS)});
       answered = true;
       // 401 or 403 is the Mac refusing this page's key: not the same as the Mac being away, and said differently
       denied = r.status === 401 || r.status === 403;
@@ -2258,8 +2259,11 @@
     } catch (e) {
       fails++; pollRefused = !answered && e.name !== 'TimeoutError';
     }
-    if (document.body.classList.contains('waiting') && window.inboxLists)
-      await Promise.race([window.inboxLists, new Promise(done => setTimeout(done, 1500))]);
+    // The home's lists come with its first draw: one drawn later pushes the page down. A list is waited for as long as the
+    // status would be, so only a stalled one is drawn late. With no status yet (none came, a refused key, an answer
+    // that was not one) there is no home to wait for.
+    if (status && document.body.classList.contains('waiting') && window.inboxLists)
+      await Promise.race([window.inboxLists, new Promise(done => setTimeout(done, STALLED_MS))]);
     settle(started);
     waited();
     render();
@@ -2285,7 +2289,9 @@
   // Draws the status the page holds. Each part writes only what changed: a same-value write still lays the page out, and
   // a list rebuilt under the pointer swallows the click whose press and release land on different elements.
   function render() {
-    if (!status && document.body.classList.contains('waiting')) return;  // a list that answered before the Mac's first status
+    // Until the first draw (poll(), once the home's lists are in), a list that answers draws nothing: drawn alone it would
+    // put the home on screen without the lists still out, and they would push it down when they came.
+    if (document.body.classList.contains('waiting')) return;
     try { draw(); } finally { holdTaps(); }
   }
   function draw() {
