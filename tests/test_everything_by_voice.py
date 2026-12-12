@@ -1,4 +1,4 @@
-"""Every permission request can be approved by a spoken yes, and a yes approves only what was just said in full.
+"""Every permission request can be approved by a spoken yes, and a yes approves only what was just read out.
 
 Pointe's rule: "everything can be done by voice". Nothing is tap-only because it is unusual: a request
 with a faithful short read-out ("run: rm scratch.txt") is said that way; any other is read word for word, the exact

@@ -70,11 +70,12 @@ With the default brain, a permission prompt is approved only when all of these h
   [38 ways to trick a spoken yes](docs/security/bypasses.md). File tools are read as their path. The line ends in "Should it?",
   with no consent word, so it cannot come back through the speakers as a yes.
 - Everything can be approved by voice, and a spoken yes approves what was read out (Pointe's rule since 0.8.4). For a
-  command, that is the whole command: its short form, or the command word for word. For a file write or edit (Write,
+  command, that is its short form as described above, or the command word for word. For a file write or edit (Write,
   Edit, MultiEdit, NotebookEdit) only the verb and the file's path are read ("billing wants to edit conftest.py"), never
   the text: a yes approves whatever text it writes, which only the card and the terminal show. A write to a file that
   runs code later (a test's `conftest.py`, a `Makefile`, a git hook, a shell profile) is approved by its path alone,
-  so check the card first, or answer it in the terminal. Two exceptions take a tap only: a session on another machine whose read-out is over 1000 characters
+  so check the card first, or answer it in the terminal. Two exceptions take a tap only: a session on another machine
+  whose read-out is over 1000 characters
   (`hub_nodes.MAX_READABLE_CHARS`), and a request whose card cannot show everything a yes grants, as its agent's
   adapter says (`shows_everything`: a Codex file change, an OpenCode edit or shell command; see [Approvals with no
   call](#approvals-with-no-call)). These have no read-out on a call either, on this Mac, on another machine or for a

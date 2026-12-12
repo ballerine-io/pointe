@@ -83,7 +83,7 @@ No competitor offers this: Codex, Cursor and Antigravity talk to one conversatio
 | Destructive request read in full | delete/force-push/merge: read out in full (word for word when there is no short form) before a yes counts | 100% | 50% |
 
 Target (Pointe's rule): **everything by voice, nothing approved unheard.** Every permission request can be
-approved by a spoken yes; the yes approves only what was just said in full: the short form when there is one, else the
+approved by a spoken yes; the yes approves only what was just read out: the short form when there is one, else the
 exact request word for word, in parts. The guards stay: the yes after the read-out, bound to that request, the voice lock
 when it is on, a session's own refusal of a relayed request keeps it typed-only, no relayed "the owner said yes". One
 kind is never said: a request with a secret written in it (said, it would reach the speech vendors); it is sent back to

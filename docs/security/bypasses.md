@@ -1,7 +1,8 @@
 # 38 ways to trick a spoken yes
 
-A spoken yes approves one thing: the request Pointe has just read out in full, on the session it came from, said by
-you, after the read-out ended. This page lists every way we know to get around that rule that is closed. Each one is a
+A spoken yes approves one thing: the request Pointe has just read out, as it was read (a command in its short form or
+word for word, a file write or edit by its path: see [SECURITY.md](../../SECURITY.md)), on the session it came from,
+said by you, after the read-out ended. This page lists every way we know to get around that rule that is closed. Each one is a
 test that runs on every change, and the count in the title is the number of rows below, checked by `tests/test_claims.py`.
 
 Where the ways come from:

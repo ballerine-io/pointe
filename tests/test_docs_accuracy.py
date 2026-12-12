@@ -378,8 +378,11 @@ def test_security_says_a_yes_to_a_file_write_approves_only_its_path_heard():
 
     text = _flat("SECURITY.md")
     assert "nothing that was not said in full" not in text
-    said = "For a file write or edit (Write, Edit, MultiEdit, NotebookEdit) only the verb and the file's path are read"
-    assert said in text and "a yes approves whatever text it writes" in text, text[text.index("Everything can be"):][:600]
+    assert "read out in full" not in _flat("docs/security/bypasses.md")
+    said = re.search(r"For a file write or edit \(([^)]*)\) only the verb and the file's path are read", text)
+    assert said and "a yes approves whatever text it writes" in text, text[text.index("Everything can be"):][:600]
+    path_only = {tool for tool, verb in guards._FILE_VERBS.items() if verb != "read"}
+    assert set(said.group(1).split(", ")) == path_only, (said.group(1), path_only)
     body = "import os  # runs at the next test run"
     for tool, tool_input, verb in (
             ("Write", {"file_path": "/work/shop/conftest.py", "content": body}, "write"),
