@@ -361,6 +361,24 @@ def test_a_record_that_grows_only_by_bookkeeping_keeps_the_wait_and_when_it_bega
     assert s.blocked_on == "" and s.blocked_since is None, "answered there: the tool ran"
 
 
+def test_turns_read_while_followed_are_not_taken_for_an_answer_once_the_call_ends(d, roster, monkeypatch, tmp_path):
+    cc, _, says = roster
+    path = record(tmp_path, ASKED)
+    s = add(d, "a", "bluebell", transcript=path)
+    s.followed = True  # a call is up: the follower reads the turns
+    grow(path, TOOL)
+    s.busy, s.active_at = True, time.time() - 60
+    says["entries"] = [entry(ME, "waiting", "permission prompt")]
+    probe(cc, s)
+    began = s.blocked_since
+    assert s.blocked_on == "permission prompt" and began
+    later(cc, monkeypatch, 3600.0)
+    grow(path, BOOKKEEPING)
+    s.followed = False  # the call ended
+    probe(cc, s)
+    assert s.blocked_on == "permission prompt" and s.blocked_since == began
+
+
 def test_a_record_written_anew_still_ends_the_wait(d, roster, monkeypatch, tmp_path):
     cc, _, says = roster
     path = record(tmp_path, ASKED, TOOL)
