@@ -538,6 +538,24 @@ class StartAsk:
                 f"name={self.name!r}, ask_first={self.ask_first})")
 
 
+def _places_in(lowered: str, places: list[tuple[str, str]]) -> list[str]:
+    from sessions import Session, name_groups
+
+    stand_ins = [Session(id=str(i), name=label, cwd=path) for i, (label, path) in enumerate(places)]
+    paths = []
+    for group in name_groups(lowered, stand_ins):
+        for s in group:
+            if s.cwd not in paths:
+                paths.append(s.cwd)
+    return paths
+
+
+def places_said(text: str, places: list[tuple[str, str]]) -> list[str]:
+    """The paths of the `places` the words name, matched as start_request matches its folder: one, several (a tie), or
+    none. "Billing." as the answer to "which folder?"."""
+    return _places_in(_lower(strip_tasks(text)), places)
+
+
 def start_request(text: str, places: list[tuple[str, str]], machines: list[str] = (), here: str = "",
                   here_folder: str | None = None) -> StartAsk | None:
     """What the user asked to start, from their own words; None if they did not ask.
@@ -547,7 +565,7 @@ def start_request(text: str, places: list[tuple[str, str]], machines: list[str] 
     folders answer to is a tie and never a guess, and a path that is not in `places` cannot be said at all. `machines`
     are the other machines' names, `here` this Mac's; `here_folder` is where "here" means (the active session's).
     """
-    from sessions import Session, _hears, _name_words, name_groups
+    from sessions import _hears, _name_words
 
     lowered = _lower(strip_tasks(text))
     if not _START.search(lowered):
@@ -587,12 +605,7 @@ def start_request(text: str, places: list[tuple[str, str]], machines: list[str] 
                 found.append(harness)
     for a, b in sorted(spans, reverse=True):
         lowered = lowered[:a] + " ; " + lowered[b:]
-    stand_ins = [Session(id=str(i), name=label, cwd=path) for i, (label, path) in enumerate(places)]
-    paths = []
-    for group in name_groups(lowered, stand_ins):
-        for s in group:
-            if s.cwd not in paths:
-                paths.append(s.cwd)
+    paths = _places_in(lowered, places)
     if not paths and here_folder and _HERE_FOLDER.search(lowered):
         paths = [here_folder]
     ties = paths if len(paths) > 1 else []
