@@ -73,6 +73,7 @@ class ClaudeCode(Harness):
         self._roster_asked: dict[str, float] = {}  # config dir -> when a read last began
         self._roster_seen: dict[str, float] = {}  # session id -> the read it last took its state from
         self._record_seen: dict[str, tuple] = {}  # session id -> (path, size, mtime) of its record when last read here
+        self._record_read: dict[str, tuple[str, int]] = {}  # session id -> (path, offset after its last whole line read)
         self._moved: dict[tuple, tuple[str | None, float]] = {}  # (home, pid, new id) -> the file found or None, and when
 
     @property
@@ -115,11 +116,23 @@ class ClaudeCode(Harness):
         if self._record_seen.get(session.id) == seen:
             return
         self._record_seen[session.id] = seen
-        if st.st_mtime > session.active_at:  # it moved, as follow_transcript's _moved: a prompt read before is stale
+        moved = self._conversation_moved(session, path, st.st_size)  # its conversation, as follow_transcript's _moved
+        if st.st_mtime > session.active_at and moved:  # a prompt read before is stale
             session.active_at = st.st_mtime
             session.blocked_on, session.blocked_since = "", None
         if (open_turn := turn_open(path)) is not None:
             session.busy = open_turn
+
+    def _conversation_moved(self, session, path: str, size: int) -> bool:
+        """Whether what the record grew by since the last read holds a line of its conversation. A first read, another
+        file, or a record shorter than read counts as moved."""
+        read = self._record_read.get(session.id)
+        self._record_read[session.id] = (path, size)
+        if read is None or read[0] != path or size < read[1]:
+            return True
+        moved, upto = conversation_grew(path, read[1], size)
+        self._record_read[session.id] = (path, upto)
+        return moved
 
     def _may_be_at_a_prompt(self, session, now: float) -> bool:
         """Worth a read: never looked at yet, known to wait, or in a tool call with a quiet record (the voice holding
@@ -624,6 +637,33 @@ def permission_mode(transcript: str) -> str:
                 span *= 4
     except (OSError, TypeError):
         return UNKNOWN_MODE
+
+
+RECORD_SCAN_BYTES = 512_000  # a record that grew by more than this between reads is taken as moved, unread
+
+
+def conversation_grew(path: str, start: int, end: int) -> tuple[bool, int]:
+    """Whether the record's bytes from `start` to `end` hold a `user` or `assistant` line of the session itself (not a
+    subagent's), and the offset after the last whole line: a line still being written is read once it is whole. Claude
+    Code also writes entries that are not the conversation into the record of a session that waits at a prompt
+    (data-flow-records): those do not answer it."""
+    if end - start > RECORD_SCAN_BYTES:
+        return True, end
+    try:
+        with open(path, "rb") as f:
+            f.seek(start)
+            grown = f.read(end - start)
+    except (OSError, TypeError, ValueError):
+        return True, end
+    whole = grown[:grown.rfind(b"\n") + 1]
+    for raw in whole.splitlines():
+        try:
+            entry = json.loads(raw)
+        except ValueError:
+            continue
+        if isinstance(entry, dict) and not entry.get("isSidechain") and entry.get("type") in ("user", "assistant"):
+            return True, start + len(whole)
+    return False, start + len(whole)
 
 
 def turn_open(transcript: str) -> bool | None:

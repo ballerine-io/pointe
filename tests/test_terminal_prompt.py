@@ -320,6 +320,62 @@ def test_with_no_call_the_record_itself_says_whether_it_may_wait(d, roster, monk
     assert len(reads) == n
 
 
+BOOKKEEPING = {"type": "data-flow-records", "v": 1, "sessionId": "s", "records": []}
+SUBAGENT = {"type": "assistant", "isSidechain": True, "message": {"role": "assistant", "content": [
+    {"type": "text", "text": "Still checking."}]}}
+
+
+def grow(path: str, *entries: dict, partial: str = "") -> None:
+    with open(path, "a") as f:
+        f.write("".join(json.dumps(e) + "\n" for e in entries) + partial)
+    os.utime(path, (time.time(),) * 2)  # the clock later() moved: what the adapter reads as now
+
+
+def test_a_record_that_grows_only_by_bookkeeping_keeps_the_wait_and_when_it_began(d, roster, monkeypatch, tmp_path):
+    """Seen on a live session: at a permission prompt for nearly eight hours, it was said to wait "about sixty-eight
+    minutes", and its alert opened again every hour. Claude Code writes entries that are not the conversation into a
+    record while it waits (data-flow-records); each write was taken as the prompt answered, and the next read began the
+    wait again. Only a line of its own conversation is an answer, as for the record's follower."""
+    cc, _, says = roster
+    path = record(tmp_path, ASKED, TOOL)
+    s = add(d, "a", "bluebell", transcript=path)
+    says["entries"] = [entry(ME, "waiting", "permission prompt")]
+    probe(cc, s)
+    began = s.blocked_since
+    assert s.blocked_on == "permission prompt" and began
+    alert = f"terminal:{s.id}:{int(began)}"
+    for written in ([BOOKKEEPING], [SUBAGENT], [BOOKKEEPING, BOOKKEEPING]):
+        later(cc, monkeypatch, 3600.0)
+        grow(path, *written)
+        probe(cc, s)
+        assert s.blocked_on == "permission prompt" and s.blocked_since == began, written
+    assert [a["id"] for a in attention(d)] == [alert], "one alert, from the first opening"
+    later(cc, monkeypatch, 3600.0)
+    grow(path, BOOKKEEPING, partial='{"type": "user", "message": {"role": "user", "content": [{"type": "tool_')
+    probe(cc, s)
+    assert s.blocked_since == began, "half a line is read when it is whole"
+    later(cc, monkeypatch)
+    grow(path, partial='result", "tool_use_id": "t1", "content": "ok"}]}}\n')
+    says["entries"] = None  # no read this round: the record alone says it was answered
+    probe(cc, s)
+    assert s.blocked_on == "" and s.blocked_since is None, "answered there: the tool ran"
+
+
+def test_a_record_written_anew_still_ends_the_wait(d, roster, monkeypatch, tmp_path):
+    cc, _, says = roster
+    path = record(tmp_path, ASKED, TOOL)
+    s = add(d, "a", "bluebell", transcript=path)
+    says["entries"] = [entry(ME, "waiting", "permission prompt")]
+    probe(cc, s)
+    assert s.blocked_on
+    later(cc, monkeypatch)
+    Path(path).write_text(json.dumps(ASKED) + "\n")  # shorter than read: not the same record grown
+    os.utime(path, (time.time(),) * 2)
+    says["entries"] = None  # no read this round: the record alone decides
+    probe(cc, s)
+    assert s.blocked_on == "" and s.blocked_since is None
+
+
 def test_a_followed_record_is_left_to_its_follower(d, roster, tmp_path):
     cc, _, says = roster
     s = add(d, "a", "bluebell", transcript=record(tmp_path, ASKED, TOOL))
