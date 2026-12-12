@@ -6,8 +6,8 @@ uv run pytest -q tests/test_orchestrator.py
 import asyncio
 import inspect
 import json
-import shutil
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -153,15 +153,29 @@ def d(tmp_path, monkeypatch):
     monkeypatch.setattr(daemon, "RECENT_FOLDERS", daemon.newsession.Recent(tmp_path / "folders.json"))
     monkeypatch.setattr(daemon, "CALL_RECORD", daemon.callrecord.CallRecord(tmp_path / "calls",  # turn ids restart per test
                                                                              secrets=daemon.CALL_RECORD.secrets))
+    # The state folder is fixed at the first import (the conftest's folder, or in a partial run the folder of the test
+    # that imported the daemon first), and a session's notes kept in it (<state>/briefs/<id>.json) reached every later
+    # test with a session of that id
+    # (tests/test_daemon_isolation.py). They go before each test; only ever in a temporary folder.
+    briefs = daemon.STATE_DIR / "briefs"
+    if briefs.resolve().is_relative_to(Path(tempfile.gettempdir()).resolve()):
+        shutil.rmtree(briefs, ignore_errors=True)
+    # An agent's question one test left open (a failed assertion before its own clean-up) named itself in the next
+    # test's greeting, so the model never got the first turn; its item stayed open and the brain kept its answer tool
+    # (tests/test_daemon_isolation.py). Each test gets its own questions, attention store and tool list.
+    monkeypatch.setattr(daemon.ASKS, "asks", {})
+    monkeypatch.setattr(daemon.ASKS, "voice_used_at", 0.0)
+    attention_store = daemon.attention.Store(tmp_path / "attention")
+    monkeypatch.setattr(daemon, "ATTENTION", attention_store)
+    # its own tool list, without the answer tool an earlier test's question added (only a question adds it)
+    monkeypatch.setattr(daemon.TOOLS, "_standard_tools", [t for t in daemon.TOOLS.standard_tools if t is not daemon.ANSWER_TOOL])
     # Past its first call: the state folder is fixed at the daemon's first import, so whether an earlier test left the
     # marker there decided the greeting (test_o125 failed alone). tests/test_first_hello.py points it elsewhere.
     (tmp_path / "past-first-call").mkdir()
     (tmp_path / "past-first-call" / "first-hello").touch()
     monkeypatch.setattr(daemon, "FIRST_HELLO", tmp_path / "past-first-call" / "first-hello")
-    # The notes on a session live in the state folder by its id (_brief_file), and tests reuse ids such as s1: notes an
-    # earlier test in this worker wrote made a session look already read (fixed_greeting said nothing).
-    shutil.rmtree(daemon.STATE_DIR / "briefs", ignore_errors=True)
-    return daemon
+    yield daemon
+    attention_store.close()
 
 
 def client_for(d):
