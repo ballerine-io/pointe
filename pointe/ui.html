@@ -522,6 +522,7 @@
   #talk li { -webkit-user-select: text; user-select: text; }
   #talk li .sr, #talk li .badges { -webkit-user-select: none; user-select: none; }
   #talk li.bot { align-self: flex-start; border-bottom-left-radius: 3px; }
+  a.reply-link { color: var(--accent); text-decoration: underline; text-underline-offset: 2px; overflow-wrap: anywhere; }
   #talk li.you { align-self: flex-end; background: var(--raised); border-color: var(--line); border-bottom-right-radius: 3px; }
   #talk li.gap { margin-top: 10px; }
   /* The empty stage is the connect panel: what pressing Connect does, or why the last try failed, and the one button. */
@@ -2080,6 +2081,103 @@
   // right (a full stop at the left end), English from the left. dir="auto" is that rule, done by the browser.
   const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls;
                                     if (text !== undefined) { e.textContent = text; e.dir = 'auto'; } return e; };
+  // Web addresses in a reply, found by the rule the daemon (pointe/links.py, which says it in full) and the apps
+  // (Links.swift) follow, held to it by tests/fixtures/links.json: http and https only, ASCII, a markdown link's own text
+  // as its name unless it reads as another site's domain, else the address without "user@", cut to LINK_SHOWN_MAX.
+  // Linear: each character is looked at once. [['text', words] | ['link', address, its text or null, as written]].
+  const LINK_SHOWN_MAX = 40;
+  const LINK_CHARS = /[A-Za-z0-9\-._~:/?#[\]@!$&'()*+,;=%]/;
+  const LINK_FOREIGN = /[\p{L}\p{M}\p{N}\p{Cf}]/u;
+  const LINK_DOMAIN = /^[a-z0-9-]+(?:\.[a-z0-9-]+)*\.[a-z][a-z0-9-]+$/;
+  const linkScheme = (t, i) => { for (const s of ['https://', 'http://']) if (t.slice(i, i + s.length).toLowerCase() === s) return s.length; return 0; };
+  const linkAlnum = c => !!c && /[A-Za-z0-9]/.test(c);
+  const linkValid = u => { const n = linkScheme(u, 0); return n > 0 && u.length > n && linkAlnum(u[n]); };
+  const linkScan = (t, i) => { while (i < t.length && LINK_CHARS.test(t[i])) i++; return i; };
+  const linkTrim = u => {
+    const count = c => u.split(c).length - 1;
+    let opens = count('('), closes = count(')'), squares = count('['), unsquares = count(']'), end = u.length;
+    for (; end; end--) {
+      const c = u[end - 1];
+      if (".,;:!?'\"*_".includes(c)) continue;
+      if (c === ')' && closes > opens) { closes--; continue; }
+      if (c === ']' && unsquares > squares) { unsquares--; continue; }
+      break;
+    }
+    return u.slice(0, end);
+  };
+  function linkHost(url) {
+    let rest = url.slice(linkScheme(url, 0)).split(/[/?#]/)[0];
+    rest = rest.slice(rest.lastIndexOf('@') + 1).split(':')[0].toLowerCase();
+    return rest.startsWith('www.') ? rest.slice(4) : rest;
+  }
+  function linkLabel(text, url) {
+    const label = text.replace(/^[ \t\r\n\f\v]+|[ \t\r\n\f\v]+$/g, '');
+    if (!label || linkScheme(label, 0)) return null;
+    let domain = label.toLowerCase().match(/^[a-z0-9.-]*/)[0].replace(/\.+$/, '');
+    if (domain.startsWith('www.')) domain = domain.slice(4);
+    if (LINK_DOMAIN.test(domain)) { const h = linkHost(url); if (h !== domain && !h.endsWith('.' + domain)) return null; }
+    return label;
+  }
+  function linkMarkdownEnd(t, i) {
+    let depth = 0;
+    for (; i < t.length && LINK_CHARS.test(t[i]) && t[i] !== '[' && t[i] !== ']'; i++) {
+      if (t[i] === '(') depth++;
+      else if (t[i] === ')') { if (!depth) return i; depth--; }
+    }
+    return -1;
+  }
+  function linkParts(text) {
+    const t = String(text), out = [];
+    let plain = '', i = 0;
+    const flush = () => { if (plain) { out.push(['text', plain]); plain = ''; } };
+    while (i < t.length) {
+      if (t[i] === '[') {
+        let close = i + 1;
+        while (close < t.length && !'[]\n'.includes(t[close])) close++;
+        if (t[close] === ']' && t[close + 1] === '(') {
+          const end = linkMarkdownEnd(t, close + 2), url = end >= 0 ? t.slice(close + 2, end) : '';
+          if (end >= 0 && linkValid(url)) {
+            flush(); out.push(['link', url, linkLabel(t.slice(i + 1, close), url), t.slice(i, end + 1)]);
+            i = end + 1; continue;
+          }
+        }
+      }
+      if (linkScheme(t, i) && !linkAlnum(t[i - 1])) {
+        const end = linkScan(t, i), url = linkTrim(t.slice(i, end));
+        if (linkValid(url) && !(end < t.length && LINK_FOREIGN.test(String.fromCodePoint(t.codePointAt(end))))) {
+          flush(); out.push(['link', url, null, url]); i += url.length;
+        } else { plain += t.slice(i, end); i = end; }
+        continue;
+      }
+      plain += t[i]; i++;
+    }
+    flush();
+    return out;
+  }
+  function linkShown(url, label) {
+    if (label) return label;
+    let s = url.slice(linkScheme(url, 0));
+    const authority = s.split(/[/?#]/)[0];
+    if (authority.includes('@')) s = s.slice(authority.lastIndexOf('@') + 1);
+    if (s.slice(0, 4).toLowerCase() === 'www.') s = s.slice(4);
+    s = s.replace(/\/+$/, '') || url;
+    return s.length <= LINK_SHOWN_MAX ? s : s.slice(0, LINK_SHOWN_MAX - 1) + '…';
+  }
+  // A reply's text as nodes, each web address a link that opens in a new tab. Text nodes and textContent only: words
+  // in a reply are never markup. The scheme is checked again on the parsed address before it becomes an href.
+  function linked(text) {
+    return linkParts(text).map(p => {
+      if (p[0] === 'text') return p[1];
+      let href = null;
+      try { const u = new URL(p[1]); if (u.protocol === 'http:' || u.protocol === 'https:') href = u.href; } catch (e) {}
+      if (!href) return p[3];
+      const a = document.createElement('a');
+      a.href = href; a.target = '_blank'; a.rel = 'noopener noreferrer'; a.className = 'reply-link';
+      a.textContent = linkShown(p[1], p[2]);
+      if (a.textContent !== p[1]) a.title = p[1];
+      return a;
+    });
+  }
   // Pointe's own sentence with names in it (a session, a machine, a person, an agent): left to right, each name its own
   // isolate. dir="auto" on the whole line took rtl from a Hebrew or Arabic name at its start, and the English ran right
   // to left (".needs approval <name>"). Each name found in `text` is put in a <bdi>; a longer name is matched first.
@@ -4003,7 +4101,7 @@
   }
   function turnItem(t, polish) {
     if (t.who !== 'user') {
-      const b = el('li', 'bot'); b.dir = 'auto'; b.append(el('span', 'sr', 'Pointe: '), t.text);  // as the user's line: its own direction
+      const b = el('li', 'bot'); b.dir = 'auto'; b.append(el('span', 'sr', 'Pointe: '), ...linked(t.text));  // as the user's line: its own direction
       return b;
     }
     const li = el('li', 'you fixable'); li.dir = 'auto';
@@ -6339,7 +6437,7 @@
       if (r.ok) replies = (await r.json()).replies || [];
     } catch (e) {}
     $('reply-list').replaceChildren(...(replies === null ? [line(REPLY_COPY.unreachable, true)]
-      : replies.length ? replies.map(x => line(String(x.text || ''))) : [line(REPLY_COPY.none, true)]));
+      : replies.length ? replies.map(x => { const p = line(''); p.append(...linked(String(x.text || ''))); return p; }) : [line(REPLY_COPY.none, true)]));
   }
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState !== 'visible') return;

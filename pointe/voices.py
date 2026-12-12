@@ -38,6 +38,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable
 
+import links
 import voice_casts
 import voice_matrix
 from voice_casts import EN, HE, Voice
@@ -396,10 +397,13 @@ def _wanted(ref: VoiceRef, mouth) -> str:
     return (ref.voice if not foreign else "") or _default_voice(mouth)
 
 
-def speak_as(ref: VoiceRef, text: str, mouth=None) -> list:
+def speak_as(ref: VoiceRef, text: str, mouth=None, exact: bool = False) -> list:
     """The frames that say `text` in `ref`'s voice, in the order they go to the mouth: a settings frame when the mouth
     is in another voice now, then the words. With no mouth to set (a test, a realtime front) only the words. A voice of
     another vendor than the mouth's cannot be said by it: the mouth's own voice says the line.
+
+    The one place a line for the mouth is made, so the last guard on it: a web address is said by its name
+    (links.spoken), never read out. `exact`: a read-out a yes approves, said as it was built, every address in it.
 
     The words carry whose they are (`pointe_ref`). `VoiceOut`, before the mouth, reads it when the line is about to be
     said: frames made ahead of time, with other lines between them, still come out each in its own voice."""
@@ -414,7 +418,7 @@ def speak_as(ref: VoiceRef, text: str, mouth=None) -> list:
             if delta is not None:
                 mouth._pointe_voice = wanted
                 frames.append(TTSUpdateSettingsFrame(delta=delta, service=mouth))
-    words = TTSSpeakFrame(text)
+    words = TTSSpeakFrame(text if exact else links.spoken(text))
     words.pointe_ref = ref
     frames.append(words)
     return frames

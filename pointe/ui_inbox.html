@@ -355,7 +355,7 @@
     if (a.kind === 'terminal') card.append(el('div', 'ib-line', said));  // Pointe's own fixed words, never the session's
     else if (a.kind === 'agent_reply') card.append(phrase('div', 'ib-line', INBOX_REPLY_WAITING(x.name), x.name));
     else if (said) {
-      const q = el('blockquote', 'ib-words', said); q.setAttribute('aria-label', `${INBOX_COPY.itsWords}: ${said}`);
+      const q = el('blockquote', 'ib-words', ''); q.append(...linked(said)); q.setAttribute('aria-label', `${INBOX_COPY.itsWords}: ${said}`);
       card.append(q);
     }
     if (/\bapprov/i.test(said)) card.append(el('div', 'ib-line', INBOX_COPY.notHeld));  // its words ask; Pointe holds nothing
@@ -387,7 +387,7 @@
     const when = inboxAgo(item.at);
     if (when) head.append(el('span', 'when', when));
     card.setAttribute('aria-labelledby', head.id);
-    const words = el('blockquote', 'ib-words', q.question); words.setAttribute('aria-label', `${INBOX_COPY.itsWords}: ${q.question}`);
+    const words = el('blockquote', 'ib-words', ''); words.append(...linked(q.question)); words.setAttribute('aria-label', `${INBOX_COPY.itsWords}: ${q.question}`);
     card.append(head, words);
     if (!q.notice) card.append(el('div', 'ib-line', INBOX_COPY.notHeld));
     const row = el('div', 'ib-actions'), busy = inboxBusy.has(a.id);

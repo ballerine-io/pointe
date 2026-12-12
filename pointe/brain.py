@@ -12,6 +12,7 @@ from types import SimpleNamespace
 from loguru import logger
 
 import conversation
+import links
 import vendors
 from brief import unsupported_in
 from guards import CODE_LEFT_OUT, CODE_LEFT_OUT_HE, code_in_speech, status_intent, without_code
@@ -167,6 +168,12 @@ def spoken_code(said: str) -> str:
 
 
 _SNAKE = re.compile(r"(?<![\w/.`])[A-Za-z][A-Za-z0-9]*(?:_[A-Za-z0-9]+)+(?![\w/`])")
+
+
+def speakable(said: str) -> str:
+    """A reply as it is said and shown: markdown out, code names as words (plain, spoken_code), each web address kept
+    whole for the screens to show as a link. The voice says a name for it (links.spoken, at the mouth)."""
+    return links.shielded(said, lambda text: spoken_code(plain(text)))
 
 
 def same_words(a: str, b: str) -> bool:
@@ -502,7 +509,7 @@ class Brain:
                     "to ask. If it could be more than one session, ask which one only.")
         if re.search(r"typed? .{0,40}terminal", lowered) and not re.search(r"merg|post|publish|delet|drop", lowered):
             return "Only a merge, a post to people outside or a delete needs typing. Do not say this one does."
-        if _UNSPEAKABLE.search(said):
+        if _UNSPEAKABLE.search(links.spoken(said)):  # an address is said by its name: only the name can hold a path
             return "That has a path or code in it. Say what it means in plain words, without file names or backticks."
         backstage = _BACKSTAGE.search(lowered)
         if backstage and not self._user_named(backstage.group(0).split()[-1]) \
@@ -832,7 +839,7 @@ class Brain:
                     text = without_code(text, hebrew) or (CODE_LEFT_OUT_HE if hebrew else CODE_LEFT_OUT)
                     code = None
                 code_asked = code_asked or bool(code)
-                said = spoken_code(plain(text))
+                said = speakable(text)
                 if early and not said.startswith(early):  # asked to go on from the sentence already said: checked as one reply
                     said = f"{early} {said}".strip()
                 problem = CODE_REFUSED.format(code) if code else self.speech_problem(said, sent, refused) if retries < 2 else None
@@ -974,7 +981,7 @@ class Brain:
         to it as if it were the whole reply (a claim, a path, a made-up fact, news that is queued, the user's language,
         a repeat, the length), so nothing is heard that would have been sent back. The rest follows once the whole reply
         passed the same checks (_run)."""
-        while not (first := conversation.opening(spoken_code(plain(live.text)), EARLY_MIN_WORDS, self.early_clauses)) and not live.over:
+        while not (first := conversation.opening(speakable(live.text), EARLY_MIN_WORDS, self.early_clauses)) and not live.over:
             live.grew.clear()
             await live.grew.wait()
         if not first or live.over or generation != self._generation:

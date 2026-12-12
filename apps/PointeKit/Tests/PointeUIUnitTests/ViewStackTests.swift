@@ -24,6 +24,16 @@ final class ViewStackTests: XCTestCase {
         var screens: [(String, AnyView)] = Demo.Screen.allCases.compactMap { screen in
             Demo.make(screen).map { ("call \(screen)", AnyView(CallView(pairing: Demo.pairing, unpair: {}, demo: $0))) }
         }
+        // A reply with links in it (Links.swift) is drawn as an AttributedString: each conversation again, with one.
+        let linked = API.Turn(id: 9_999, who: "assistant", text: "Both are up: [the summary](https://docs.example.org/s) and "
+                              + "https://pages.example.net/i/0123456789abcdef0123456789abcdef.", understood: nil, typed: nil, corrected: nil)
+        screens += Demo.Screen.allCases.compactMap { screen in
+            guard var demo = Demo.make(screen), let talk = demo.status.talk, !talk.isEmpty else { return nil }
+            var status = demo.status
+            status.talk = talk + [linked]
+            demo = Demo(screen: demo.screen, status: status, notes: demo.notes)
+            return ("call \(screen), a reply with links", AnyView(CallView(pairing: Demo.pairing, unpair: {}, demo: demo)))
+        }
         let request = try XCTUnwrap(Demo.make(.request))
         screens.append(("call, a wide Mac window", AnyView(CallView(pairing: Demo.pairing, unpair: {}, demo: request).frame(width: 1100))))
         let settings = CallSettingsModel(status: request.status, prefs: nil, microphone: "ptt", talkStyle: .hold, live: true,
@@ -33,6 +43,7 @@ final class ViewStackTests: XCTestCase {
         XCTAssertGreaterThan(screens.count, 60)
 
         var worst = (name: "", bytes: 0)
+        var worstLinked = (name: "", bytes: 0)
         for (name, view) in screens {
             let used = Self.stackUsed { _ = ImageRenderer(content: view.frame(width: 390, height: 844)).cgImage }
             XCTAssertLessThan(used, Self.budget, """
@@ -40,9 +51,11 @@ final class ViewStackTests: XCTestCase {
                 watchers off a view of their own and keep long chains off big views (CallView.body).
                 """)
             if used > worst.bytes { worst = (name, used) }
+            if name.hasSuffix("links"), used > worstLinked.bytes { worstLinked = (name, used) }
         }
         XCTAssertGreaterThan(worst.bytes, 64 * 1024, "the measure saw nothing: is the stack filled?")
         print("ViewStackTests: \(screens.count) screens, the deepest \(worst.name) at \(worst.bytes / 1024) KB")
+        print("ViewStackTests: with a reply that has links, the deepest \(worstLinked.name) at \(worstLinked.bytes / 1024) KB")
     }
 
     /// The simulator runs a Debug build with an iPhone's main thread, so every UI test (CI's ui workflow) renders its
