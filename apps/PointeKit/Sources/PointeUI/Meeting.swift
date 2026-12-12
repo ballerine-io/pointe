@@ -6,6 +6,8 @@ import SwiftUI
 // (docs/features/meeting-mode.md).
 
 enum MeetingCopy {
+    /// Over the meeting while the hub does not answer: the banner is its last word.
+    static let unreachable = "Mac not reachable. The meeting goes on there; the notes catch up when it answers."
     /// Under the speakers: how to claim a line that was given to someone else (a context menu: long press, or right-click).
     static let notYouHere = "Not you? \(Surface.isMac ? "Right-click" : "Long-press") a line in the Transcript and choose \u{201C}That was me\u{201D}."
     static let listening = "Listening"

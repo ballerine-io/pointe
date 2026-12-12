@@ -80,6 +80,7 @@ public struct PointeRoot: View {
                     }
                     .task(id: several) {
                         PhoneTalk.shared.handoff = { target in moveCall(to: target) }
+                        PhoneTalk.shared.learnedOS = { p, os in flow.learned(p, id: nil, name: nil, os: os) }
                         if several { await watch.run(flow) }
                     }
             } else {

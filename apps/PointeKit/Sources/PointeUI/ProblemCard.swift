@@ -12,8 +12,8 @@ struct ProblemCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            if let state = problem.state {  // the link's state, in the words every surface uses (LinkCopy)
-                Text(state.label).font(.brand(.footnote, .semibold)).foregroundStyle(Brand.muted)
+            if let state = problem.stateLine {  // the link's state, in the words every surface uses (LinkCopy)
+                Text(state).font(.brand(.footnote, .semibold)).foregroundStyle(Brand.muted)
                     .accessibilityIdentifier("problemState")
             }
             HStack(alignment: .top) {
@@ -98,11 +98,11 @@ struct ConnectionHelpSheet: View {
                     VStack(alignment: .leading, spacing: 8) {
                         Text(ProblemCard.rich(problem.fix)).fixedSize(horizontal: false, vertical: true)
                             .accessibilityIdentifier("helpFix")
-                        if problem.route.hint != problem.fix {
-                            Text(ProblemCard.rich(problem.route.hint)).fixedSize(horizontal: false, vertical: true)
+                        if problem.hint != problem.fix {
+                            Text(ProblemCard.rich(problem.hint)).fixedSize(horizontal: false, vertical: true)
                                 .accessibilityIdentifier("helpRouteHint")
                         }
-                        if let more = problem.route.more {
+                        if let more = problem.more {
                             Text(ProblemCard.rich(more)).fixedSize(horizontal: false, vertical: true)
                                 .accessibilityIdentifier("helpRouteMore")
                         }

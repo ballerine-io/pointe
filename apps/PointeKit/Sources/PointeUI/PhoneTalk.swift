@@ -57,6 +57,7 @@ public final class PhoneTalk: TalkLauncher, CallShell {
         fresh.onHandoff = { [weak self] target in self?.handoff?(target) }
         call = fresh
         self.pairing = pairing
+        toldOS = nil
         lastStatus = nil  // the widget, the Control and the Live Activity named the old machine until its next poll
         if carried { Task { await fresh.start() } }
         return fresh
@@ -75,6 +76,9 @@ public final class PhoneTalk: TalkLauncher, CallShell {
 
     /// "Call kite" on the call: the root switches to that machine and dials it (PointeRoot).
     var handoff: ((String) -> Void)?
+    /// The call's machine said what it runs on: the root keeps it with the pairing (PairingFlow.learned).
+    var learnedOS: ((Pairing, String) -> Void)?
+    private var toldOS: String?
 
     /// The Mac's agents changed: the app tells Shortcuts, which lists them under "Talk to <agent>".
     public var agentsChanged: (() -> Void)?
@@ -299,6 +303,10 @@ public final class PhoneTalk: TalkLauncher, CallShell {
 
     /// CallView's poll: each status the call screen fetched.
     func polled(_ status: API.Status?, reach: Reach) {
+        if let pairing, let os = status?.machines?.first(where: \.isHere)?.os, os != toldOS, os != pairing.os {
+            toldOS = os
+            learnedOS?(pairing, os)
+        }
         publish(status, reach: Self.reach(reach))
         refreshActivity()
     }

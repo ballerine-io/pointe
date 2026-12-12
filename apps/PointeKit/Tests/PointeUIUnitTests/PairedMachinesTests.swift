@@ -200,6 +200,51 @@ final class PairedMachinesTests: XCTestCase {
         XCTAssertEqual(p.storeKey, "fp:\(fp("a"))")
     }
 
+    /// What the hub runs on is kept with its pairing once a status says it, so the next launch names it before any
+    /// status; a pairing saved by an older app has none (the Mac's words).
+    func testAMachineKeepsWhatItRunsOnAndAnOlderPairingHasNone() throws {
+        var box = kite
+        box.os = "linux"
+        let again = try JSONDecoder().decode(Pairing.self, from: JSONEncoder().encode(box))
+        XCTAssertEqual(again.os, "linux")
+        XCTAssertEqual(box.using(.init(kind: "wifi", host: "192.168.1.20", port: 7443)).os, "linux", "another route is the same machine")
+        let old = try JSONDecoder().decode(Pairing.self, from: Data(#"{"host": "kite.example.internal", "port": 7443, "fingerprint": "\#(fp("b"))", "key": "\#(key)"}"#.utf8))
+        XCTAssertNil(old.os)
+
+        let (machines, _, _) = list()
+        machines.add(mac)
+        machines.add(kite)
+        let flow = flow(Keeper(machines: machines), several: true)
+        flow.select(mac)
+        flow.learned(flow.pairings[1], id: "m2", name: "kite", os: "linux")
+        XCTAssertEqual(flow.pairings.map(\.os), [nil, "linux"])
+        XCTAssertEqual(machines.ordered.map(\.os), [nil, "linux"], "kept in the store, for the next launch")
+        XCTAssertEqual(flow.pairing, mac, "learning what it runs on is not a switch")
+        flow.learned(flow.pairings[1], id: "m2", name: "kite")
+        XCTAssertEqual(flow.pairings[1].os, "linux", "a status that names no OS keeps the one learned")
+    }
+
+    /// With one machine (not several), the call's own poll keeps what the hub runs on (PhoneTalk.learnedOS): the
+    /// current pairing stays current with its key, is not written twice, and the row an older app saved under no
+    /// account is moved to the machine's own, as `add` does.
+    func testOneMachineLearnsItsOSFromTheCallAndStaysTheOneCurrentEntry() {
+        let (machines, vault, _) = list()
+        let old = Pairing(host: mac.host, port: 7443, fingerprint: mac.fingerprint, key: key)  // saved by an older app
+        vault.stored[""] = old
+        let flow = flow(Keeper(machines: machines), several: false)
+        XCTAssertEqual(flow.pairing, old)
+        flow.learned(flow.pairing!, id: nil, name: nil, os: "linux")
+        XCTAssertEqual(Array(vault.stored.keys), [old.storeKey], "one row, under the machine's own account")
+        XCTAssertEqual(vault.stored[old.storeKey]?.key, key)
+        XCTAssertEqual(vault.stored[old.storeKey]?.os, "linux")
+        XCTAssertEqual(flow.pairings.count, 1)
+        XCTAssertEqual(flow.pairing?.connection, old.connection, "the same machine, the same key: the call is not redialled")
+        XCTAssertEqual(flow.pairing?.os, "linux")
+        XCTAssertEqual(machines.current?.os, "linux", "the next launch names it before any status")
+        flow.learned(flow.pairing!, id: nil, name: nil, os: "linux")
+        XCTAssertEqual(vault.stored.count, 1)
+    }
+
     // MARK: alerts across machines
 
     private func attention(_ id: String, origin: String?, session: String = "shop", title: String = "shop needs approval") -> API.Attention {

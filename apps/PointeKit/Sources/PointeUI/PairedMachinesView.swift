@@ -62,7 +62,7 @@ final class MachinesWatch {
                     let here = status.machines?.first(where: \.isHere)
                     reach[p.storeKey] = .answering(sessions: status.sessions.count, need: here?.need ?? 0)
                     trace.kept += 1
-                    flow.learned(p, id: here?.machine_id, name: here?.name)
+                    flow.learned(p, id: here?.machine_id, name: here?.name, os: here?.os)
                     let routes = (status.routes ?? []) + (status.doors ?? [])  // a relay's last: tried after the direct ones
                     if !routes.isEmpty { flow.learned(p, routes: routes) }
                     if p.storeKey != current {  // the current machine's alerts come from the call's own poll
@@ -82,7 +82,7 @@ final class MachinesWatch {
                     let since = downSince[p.storeKey] ?? Date()
                     downSince[p.storeKey] = since
                     let first = problem ?? ConnectionProblem(cause: .other("no answer"), host: p.host, port: p.port)
-                    reach[p.storeKey] = .down(ConnectionProblem.choose(first, tailscale: other.tailscale), since: since)
+                    reach[p.storeKey] = .down(ConnectionProblem.choose(first, tailscale: other.tailscale).on(HubKind(os: p.os)), since: since)
                     trace.kept += 1
                 }
             }

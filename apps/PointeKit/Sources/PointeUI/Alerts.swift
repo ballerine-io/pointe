@@ -201,14 +201,14 @@ enum AlertAnswer {
         return body
     }
 
-    /// What to tell the user afterwards; nil when the answer reached the session.
-    static func outcome(_ error: Error?) -> String? {
+    /// What to tell the user afterwards, naming the machine's `hub`; nil when the answer reached the session.
+    static func outcome(_ error: Error?, hub: HubKind = .mac) -> String? {
         guard let error else { return nil }
         if case API.Failure.status(let code, _) = error {
             if code == 409 { return AlertCopy.alreadyAnswered }
             if code == 403 { return AlertCopy.approveInApp }
         }
-        return AlertCopy.unreachable
+        return hub.says(AlertCopy.unreachable)
     }
 }
 
@@ -465,19 +465,21 @@ final class AlertCenter: NSObject, UNUserNotificationCenterDelegate {
     private func answer(_ d: AlertAnswer.Decision, id: String, title: String) async {
         var failure: Error?
         let message: String?
-        if let link = link(for: d.machine) {
+        let target = link(for: d.machine)
+        let hub = HubKind(os: target?.pairing?.os)
+        if let link = target {
             do {
                 try await API.standalone(link).answerFromNotification(session: d.session, requestId: d.requestId, digest: d.digest,
                                                                       allow: d.allow)
             } catch {
                 failure = error
             }
-            message = AlertAnswer.outcome(failure)
+            message = AlertAnswer.outcome(failure, hub: hub)
         } else {
             message = AlertCopy.machineGone
         }
         guard let message else { return }
-        if message == AlertCopy.unreachable { posted = posted.filter { AlertPlan.id(ofKey: $0) != id } }  // still pending: post it again on the next check
+        if message == hub.says(AlertCopy.unreachable) { posted = posted.filter { AlertPlan.id(ofKey: $0) != id } }  // still pending: post it again on the next check
         let c = UNMutableNotificationContent()
         c.title = title
         c.body = message

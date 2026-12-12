@@ -40,6 +40,13 @@ enum PhoneRoute: String, Equatable, Sendable {
         }
     }
 
+    /// The hint as it names the hub. A name route to a Linux hub gets that connector's own, as `pointe doctor` says it
+    /// there (phone_check.py LINUX_NAME_HINT).
+    func hint(_ hub: HubKind) -> String { hub == .computer && self == .name ? RouteCopy.linuxNameHint : hub.says(hint) }
+
+    /// The further fix for this hub: Colima is a Mac's.
+    func more(_ hub: HubKind) -> String? { hub == .computer ? nil : more }
+
     var help: URL {
         let link: String = switch self {
         case .wifi: RouteCopy.wifiHelp
@@ -58,6 +65,8 @@ enum RouteCopy {
     static let nameLabel = "a name you route yourself (Twingate, a VPN or a tunnel)"
     static let nameHint = "Is your VPN app on, on both devices? Is the connector on the Mac running?"
     static let nameMore = "With Docker or Colima the connector stops after a restart: run `colima start`."
+    /// `pointe doctor`'s on Linux, where it says "this computer" on the hub itself.
+    static let linuxNameHint = "Is your VPN app on, on both devices? Is the connector on the computer running? `docker ps` lists it; if not, run `docker start <its name>`, or `sudo systemctl start twingate-connector` with Twingate's Linux package."
     static let tailscaleHint = "Is Tailscale connected on both?"
     static let wifiHint = "Both must be on the same Wi-Fi. Away from that Wi-Fi, use Tailscale on both."
     static let wifiHelp = "https://github.com/ballerine-io/pointe/blob/main/docs/phone/wifi.md#when-it-stops-working"
@@ -100,6 +109,37 @@ enum LinkState: Equatable, Sendable {
         case .needsUpdate: LinkCopy.needsUpdate
         }
     }
+}
+
+/// What the paired hub runs on, from its status (`machines`, the entry `here`, its `os`): a Mac, or a computer (Linux).
+/// The connection lines name it so, as the page does (ui.html onHub, held to this by tests/test_phone_check.py); with no
+/// status yet they keep the Mac's words.
+enum HubKind: Equatable, Sendable {
+    case mac, computer
+
+    init(os: String?) { self = os == "linux" ? .computer : .mac }
+
+    /// `paired`: before the first status, or from one that names no OS, what the pairing kept from an earlier one.
+    init(_ status: API.Status?, paired: Pairing? = nil) {
+        self.init(os: status?.machines?.first(where: \.isHere)?.os ?? paired?.os)
+    }
+
+    /// A connection line as it names this hub. "this Mac" is left: in the apps it is the Mac app's own device.
+    func says(_ line: String) -> String {
+        guard self == .computer else { return line }
+        let words = Self.linux.reduce(line) { $0.replacingOccurrences(of: $1.0, with: $1.1) }
+        return words.replacingOccurrences(of: #"\b(the|your|Your) Mac\b"#, with: "$1 computer", options: .regularExpression)
+    }
+
+    /// The Mac's words that change whole on Linux, before "your Mac" becomes "your computer": there is no Pointe app or
+    /// Mac app there, and a state or title starts with the hub.
+    private static let linux = [
+        (", or open the Pointe app.", ", or pointe open."),
+        ("open the Pointe app and press Start Pointe, or run pointe open", "run pointe open"),
+        (" or in the Mac app,", ","),
+        ("Mac not reachable", "Computer not reachable"),
+        ("Mac asleep", "Computer asleep"),
+    ]
 }
 
 /// Why the phone did not get through, from what it can see: the system's error, the HTTP answer, the certificate the
@@ -213,7 +253,16 @@ struct ConnectionProblem: Equatable, Sendable, Error {
     let cause: ConnectionCause
     let host: String
     let port: Int
+    /// The hub the lines name: a computer once its status says it runs Linux.
+    var hub: HubKind = .mac
     var route: PhoneRoute { PhoneRoute(host: host) }
+
+    /// The same problem, its lines naming `hub`.
+    func on(_ hub: HubKind) -> ConnectionProblem {
+        var named = self
+        named.hub = hub
+        return named
+    }
 
     /// Nothing answered on that route (no name, no network, a timeout, a refused port): another route may. Never a
     /// refusal the Mac or the pin gave, which another route must not get past.
@@ -239,7 +288,12 @@ struct ConnectionProblem: Equatable, Sendable, Error {
         }
     }
 
-    var title: String {
+    /// The state's words, as they name this hub.
+    var stateLine: String? { state.map { hub.says($0.label) } }
+
+    var title: String { hub.says(macTitle) }
+
+    private var macTitle: String {
         switch cause {
         case .nameNotFound: ProblemCopy.nameNotFoundTitle
         case .waitingForAllow: ProblemCopy.waitingTitle
@@ -260,7 +314,9 @@ struct ConnectionProblem: Equatable, Sendable, Error {
     }
 
     /// The cause in one sentence, naming the address.
-    var detail: String {
+    var detail: String { hub.says(macDetail) }
+
+    private var macDetail: String {
         switch cause {
         case .nameNotFound: ProblemCopy.nameNotFound(host)
         case .waitingForAllow(let words): ProblemCopy.waiting(words)
@@ -281,11 +337,17 @@ struct ConnectionProblem: Equatable, Sendable, Error {
     }
 
     /// What to do: the route's own hint for a road that did not get through, the one fix for the rest.
-    var fix: String {
+    var fix: String { hub.says(macFix) }
+
+    /// The route's own hint and its further fix, for this hub (How to fix).
+    var hint: String { route.hint(hub) }
+    var more: String? { route.more(hub) }
+
+    private var macFix: String {
         switch cause {
-        case .timedOut: ProblemCopy.wake(route.hint)
+        case .timedOut: ProblemCopy.wake(hint)
         case .waitingForAllow: ProblemCopy.allowOnTheMac
-        case .nameNotFound, .wrongNetwork, .other: route.hint
+        case .nameNotFound, .wrongNetwork, .other: hint
         case .tailnetOff: ProblemCopy.turnOnTailscale
         case .refused: ProblemCopy.startPointe
         case .offline: ProblemCopy.goOnline

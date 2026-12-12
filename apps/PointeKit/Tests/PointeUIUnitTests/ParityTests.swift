@@ -76,7 +76,9 @@ final class CallElsewhereTests: XCTestCase {
         XCTAssertEqual(ConnectCopy.offTitle(reach: .ok, macOnACall: false), "Not connected")
         // a stale status says nothing. The Mac app is on the Mac: it says Pointe there is not answering, not "Mac not reachable".
         XCTAssertEqual(ConnectCopy.offTitle(reach: .unreachable, macOnACall: true), Surface.isMac ? "Pointe is not answering" : "Mac not reachable")
-        XCTAssertEqual(ConnectCopy.offTitle(reach: .rejected, macOnACall: true), Surface.isMac ? "Not connected" : "Not paired")
+        // a refused key on the phone is the link's state, in the words every surface uses (LinkCopy, phone_check.STATES)
+        XCTAssertEqual(ConnectCopy.offTitle(reach: .rejected, macOnACall: true), Surface.isMac ? "Not connected" : LinkCopy.needsPairing)
+        XCTAssertEqual(LinkCopy.needsPairing, "Needs pairing")
     }
 }
 
@@ -90,7 +92,6 @@ final class ConnectCopyTests: XCTestCase {
         XCTAssertEqual(ConnectCopy.cancel, "Cancel")
         XCTAssertEqual(ConnectCopy.connectFirst, "Connect first")
         XCTAssertEqual(ConnectCopy.notConnected, "Not connected")
-        XCTAssertEqual(ConnectCopy.notPairedTitle, "Not paired")
         XCTAssertEqual(ConnectCopy.elsewhere, "On a call elsewhere")
         XCTAssertEqual(ConnectCopy.busy, "A call is already up on another page or phone. Hang up there first.")
         XCTAssertTrue(ConnectCopy.unreachable("studio.example:7443")

@@ -10,7 +10,6 @@ enum ConnectCopy {
     static let cancel = "Cancel"
     static let connectFirst = "Connect first"
     static let notConnected = "Not connected"
-    static let notPairedTitle = "Not paired"
     static let unreachableTitle = "Mac not reachable"
     static let elsewhere = "On a call elsewhere"
     /// A refused key: the page's CONNECT_COPY.cannotHear and cannotAnswer, and the action under them.
@@ -60,10 +59,11 @@ enum ConnectCopy {
             : "Pointe on your Mac sent a status this app can't read. Update the app, or Pointe on the Mac."
     }
 
-    static func offTitle(reach: Reach, macOnACall: Bool) -> String {
+    /// `hub`: what the paired hub runs on, from its last status (HubKind).
+    static func offTitle(reach: Reach, macOnACall: Bool, hub: HubKind = .mac) -> String {
         switch reach {
-        case .rejected: return Surface.isMac ? MacCopy.notConnected : notPairedTitle
-        case .unreachable: return Surface.isMac ? MacCopy.notAnswering : unreachableTitle
+        case .rejected: return Surface.isMac ? MacCopy.notConnected : LinkCopy.needsPairing
+        case .unreachable: return Surface.isMac ? MacCopy.notAnswering : hub.says(unreachableTitle)
         case .unreadable: return unreadableTitle
         case .waiting: return ProblemCopy.waitingTitle
         case .ok: return macOnACall ? elsewhere : notConnected
@@ -85,7 +85,19 @@ extension ConnectCopy {
     static let typeNoVoice = "Once Pointe has a voice, tap the keyboard to type"
     /// Under the stage's button: how typing comes in, and with no key yet, that it waits for one too.
     static func hint(addsVoice: Bool) -> String { addsVoice ? typeNoVoice : typeLaterHere }
-    static func unreachableHere(_ host: String) -> String { Surface.isMac ? MacCopy.daemonDown : unreachable(host) }
+    static func unreachableHere(_ host: String, hub: HubKind = .mac) -> String {
+        Surface.isMac ? MacCopy.daemonDown : hub.says(unreachable(host))
+    }
+
+    /// The line under the call screen's title while the status does not answer, or nil while it does.
+    static func linkLine(reach: Reach, hub: HubKind) -> String? {
+        if reach == .unreadable { return hub.says(unreadable) }
+        if reach == .waiting { return hub.says(ProblemCopy.allowOnTheMac) }
+        if Surface.isMac, reach != .ok { return reach == .rejected ? MacCopy.keyRefused : MacCopy.daemonDown }
+        if reach == .rejected { return hub.says(ProblemCopy.pairAgainHow) }
+        if reach == .unreachable { return "Is Twingate, Tailscale or the same Wi-Fi on for this phone?" }
+        return nil
+    }
 }
 
 /// Whether /voice/status answers: the Mac away, the Mac refusing this phone's key, a status this app cannot read, and
@@ -120,11 +132,14 @@ struct ConnectFace: Equatable {
     /// No voice because the Keychain would not give the key: the Mac reads it again (Try again), no key window.
     var readsKey = false
 
-    /// `noVoice`: the status's no_voice; `note`: what the last Add a voice did (the key window opened), on the Mac.
+    /// `noVoice`: the status's no_voice; `note`: what the last Add a voice did (the key window opened), on the Mac;
+    /// `hub`: what the paired hub runs on, which the reason and the problem card name.
     static func make(phase: Call.State, reach: Reach, host: String, problem: String?, macOnACall: Bool,
-                     trouble: ConnectionProblem? = nil, noVoice: API.NoVoice? = nil, note: String? = nil) -> ConnectFace {
-        let issue: String? = trouble?.detail ?? (reach == .rejected ? ConnectCopy.notPairedHere : reach == .unreachable ? ConnectCopy.unreachableHere(host)
-            : reach == .unreadable ? ConnectCopy.unreadable
+                     trouble: ConnectionProblem? = nil, noVoice: API.NoVoice? = nil, note: String? = nil, hub: HubKind = .mac) -> ConnectFace {
+        let trouble = trouble?.on(hub)
+        let issue: String? = trouble?.detail ?? (reach == .rejected ? ConnectCopy.notPairedHere
+            : reach == .unreachable ? ConnectCopy.unreachableHere(host, hub: hub)
+            : reach == .unreadable ? hub.says(ConnectCopy.unreadable)
             : (problem?.isEmpty == false ? problem : nil))
         let dialling = phase == .connecting || phase == .reconnecting
         if let noVoice, issue == nil, phase == .off, !macOnACall, noVoice.locked {
