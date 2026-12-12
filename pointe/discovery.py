@@ -276,7 +276,8 @@ def claude_open(home: Path, entries: list, home_key: str = "") -> list[Found]:
                       pid=pid, home=home_key, transcript=transcript, socket=sock if usable_socket(sock) else "",
                       kind=str(e.get("kind")), status=str(e.get("status") or ""),
                       name_given=record.get("nameSource") == "user",
-                      entrypoint=record["entrypoint"][:64] if isinstance(record.get("entrypoint"), str) else "")
+                      entrypoint=record["entrypoint"][:64] if isinstance(record.get("entrypoint"), str)
+                      and e.get("kind") == "interactive" else "")  # a background one draws no dialog of its own
         if not found.socket:
             found.joinable = False
             found.why = "Pointe cannot find how to type into it. Run /pointe:voice in that session."

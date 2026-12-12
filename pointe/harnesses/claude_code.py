@@ -61,10 +61,11 @@ class ClaudeCode(Harness):
     interrupts = "next_step"
 
     def held_without_call(self, session) -> bool:
-        """Only Claude Code in a terminal (CLAUDE_CODE_ENTRYPOINT "cli", recorded at join): its dialog is drawn while
-        the PermissionRequest hook waits on Pointe and answers it (checked 2026-12-06 on 2.1.337), and an answer there
-        moves its transcript (presence.answered_at_its_prompt). An IDE (VS Code, JetBrains), the desktop app or an
-        unknown kind was not checked. Its version (2.1.69, subagents named) is read from the transcript by the hook."""
+        """Only Claude Code in a terminal (CLAUDE_CODE_ENTRYPOINT "cli", recorded at join, or the `entrypoint` of its
+        process record for an interactive session added from discovery): its dialog is drawn while the PermissionRequest
+        hook waits on Pointe and answers it (checked 2026-12-06 on 2.1.337), and an answer there moves its transcript
+        (presence.answered_at_its_prompt). An IDE (VS Code, JetBrains), the desktop app or an unknown kind was not
+        checked. Its version (2.1.69, subagents named) is read from the transcript by the hook."""
         return session.harness_data.get("entrypoint") == "cli"
 
     def __init__(self) -> None:
