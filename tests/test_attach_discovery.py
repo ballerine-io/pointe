@@ -223,6 +223,9 @@ def test_its_kind_comes_from_its_own_record_as_pointe_voice_would_send_it(tmp_pa
         f = discovery.claude_open(home, roster, "")[0]
         assert f.entrypoint == kept, kind
         assert claude_code.ClaudeCode().attach_body(f).get("entrypoint", "") == kept
+    record_path.write_text(json.dumps({**record, "entrypoint": "cli", "kind": "background"}))
+    background = [{**roster[0], "kind": "background"}]
+    assert discovery.claude_open(home, background, "")[0].entrypoint == "", "no dialog of its own is drawn: not held"
     record_path.write_text(json.dumps({**record, "sessionId": "another-session"}))
     assert discovery.claude_open(home, roster, "")[0].entrypoint == "", "a record that names another session says nothing"
 
