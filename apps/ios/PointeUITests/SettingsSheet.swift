@@ -39,7 +39,11 @@ extension XCUIApplication {
         let bottom = windows.firstMatch.frame.maxY - 60  // clear of the screen's edge, where a tap can miss
         // A row scrolled up under the title bar still reads as hittable, but a tap there reaches the sheet's edge.
         let top = navigationBars["Settings"].frame.maxY
-        func below() -> Bool { item.exists && item.isHittable && item.frame.minY >= top }
+        // isHittable records a failure, not false, for a row the list still holds outside the window, as while it glides
+        // after a swipe ("Activation point invalid"): only a row whose middle is on the screen is asked.
+        let screen = windows.firstMatch.frame
+        func onScreen() -> Bool { item.exists && screen.contains(CGPoint(x: item.frame.midX, y: item.frame.midY)) }
+        func below() -> Bool { onScreen() && item.isHittable && item.frame.minY >= top }
         func shown() -> Bool { below() && item.frame.maxY < bottom }
         var swiped = false
         for _ in 0..<6 where !shown() { list.swipeUp(velocity: .slow); swiped = true }  // the last row stays near the edge

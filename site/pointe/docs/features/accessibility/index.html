@@ -226,7 +226,10 @@ isolated inside it (<code>&lt;bdi&gt;</code>), so the English never runs backwar
 <p>Text is 4.5:1 or more over what it sits on (3:1 when large), in the light and the dark theme.</p>
 <h2 id="large-text">Large text</h2>
 <p>The iPhone app follows Dynamic Type: the state line grows up to the second accessibility size and wraps to as many
-lines as it needs, with the mute button beside it and the microphone still in reach. The page is whole at 320 CSS pixels wide (a
+lines as it needs, with the mute button beside it and the microphone still in reach. The bottom bar's five controls
+share one row, so their labels stop growing at the default size, as a tab bar's do; each button of the row gives its name to
+iOS's Large Content Viewer instead, which shows it large on a long press at the accessibility sizes. Between the
+default size and the accessibility sizes the labels neither grow nor get the viewer, as on a tab bar. The page is whole at 320 CSS pixels wide (a
 1280-pixel window at 400% zoom): the state line wraps, and nothing scrolls sideways. The Mac app has no text-size
 setting of its own; it follows the window's size.</p>
 <h2 id="the-tests">The tests</h2>
