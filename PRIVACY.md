@@ -49,7 +49,9 @@ Your computer is where your voice and your sessions are processed. It reaches th
 (for example Anthropic, Google Gemini, OpenAI, Soniox or ElevenLabs) with **your own API keys**, kept in the macOS
 Keychain or, on Linux, the login keyring or a key file only you can read, under your own agreements with those vendors.
 On a Mac it can also run local models instead, in which case the voice does not leave the Mac. The full list of hosts
-the daemon may contact, and why, is in [docs/security/egress-allowlist.txt](docs/security/egress-allowlist.txt). Neither
+the daemon may contact, and why, is in [docs/security/egress-allowlist.txt](docs/security/egress-allowlist.txt).
+`pointe doctor` asks github.com which release is the newest, one request to the address `pointe update` reads, with no
+key or account in it; `POINTE_SKIP_RELEASE_CHECK=1` turns that off, and the fully local setup never asks. Neither
 Ballerine nor the app publisher receives any of this traffic or has access to your computer, your keys, your audio or
 your transcripts.
 
