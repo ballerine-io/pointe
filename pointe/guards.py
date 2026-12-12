@@ -213,7 +213,8 @@ def verbatim_request(tool: str, tool_input: dict) -> str | None:
 def spoken_request(tool: str, tool_input: dict, cwd: str | None = None, run_in: str | None = None) -> str | None:
     """What is read out for a permission request and what a spoken yes approves: the allowlist's faithful short form
     (readable_request) when there is one, else the request word for word (verbatim_request). Everything can be approved
-    by voice, and nothing that was not said in full."""
+    by voice, and a yes approves what was said: a command in full, a file write or edit by its verb and path only (the
+    text it writes is never read out; SECURITY.md says so)."""
     return readable_request(tool, tool_input, cwd, run_in) or verbatim_request(tool, tool_input)
 
 

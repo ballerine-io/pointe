@@ -369,3 +369,24 @@ def test_the_docs_name_no_pre_release_version():
              if not str(p.relative_to(ROOT)).startswith(skip)
              for n, line in enumerate(p.read_text().splitlines(), 1) if PRE_RELEASE.search(line)]
     assert not found, "\n".join(found)
+
+
+def test_security_says_a_yes_to_a_file_write_approves_only_its_path_heard():
+    """A write or edit is read out as its verb and path (guards.readable_request): the text it writes is never said.
+    SECURITY.md once said nothing is approved that was not said in full, which a yes to "edit conftest.py" breaks."""
+    from pointe import guards
+
+    text = _flat("SECURITY.md")
+    assert "nothing that was not said in full" not in text
+    said = "For a file write or edit (Write, Edit, MultiEdit, NotebookEdit) only the verb and the file's path are read"
+    assert said in text and "a yes approves whatever text it writes" in text, text[text.index("Everything can be"):][:600]
+    body = "import os  # runs at the next test run"
+    for tool, tool_input, verb in (
+            ("Write", {"file_path": "/work/shop/conftest.py", "content": body}, "write"),
+            ("Edit", {"file_path": "/work/shop/conftest.py", "old_string": "x = 1", "new_string": body}, "edit"),
+            ("MultiEdit", {"file_path": "/work/shop/conftest.py", "edits": [{"old_string": "x", "new_string": body}]},
+             "edit"),
+            ("NotebookEdit", {"notebook_path": "/work/shop/n.ipynb", "new_source": body}, "edit")):
+        out = guards.spoken_request(tool, tool_input, cwd="/work/shop")
+        assert out is not None and out.startswith(f"{verb} ") and "import" not in out, (tool, out)
+    assert "nothing that was not said in full" not in guards.spoken_request.__doc__
