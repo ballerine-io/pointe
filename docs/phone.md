@@ -262,7 +262,7 @@ route before they show the code, and `pointe doctor` checks the route paired now
 | "Tailscale is off on this phone" | A Tailscale route, and the phone has no Tailscale address now | Open the Tailscale app on the phone and connect, then Try again |
 | "This phone is offline" | No network on the phone | Turn off Airplane Mode or join a network |
 | "Your Mac's certificate changed" | `pointe pair rotate`, or another route was chosen | Pair again: Settings → Phone → Connect your phone |
-| "Not paired": "This phone is no longer paired with your Mac." | The phone was unpaired | Pair again: Settings → Phone → Connect your phone |
+| **Needs pairing**: "This phone is no longer paired with your Mac." | The phone was unpaired | Pair again: Settings → Phone → Connect your phone |
 | "Pointe on your Mac is too old" or "This app is too old" | Pointe on the Mac and the app speak different versions of the call | Update Pointe on the Mac (`pointe update`; the plugin updates through Claude Code), or the app from the App Store or TestFlight |
 | "The code was used": "This code has expired or was already used." | The page's code lasts 5 minutes and works once | Press Connect your phone again and scan the new code |
 | "Too many tries" | Too many wrong codes from this address | Wait a minute, then scan |
@@ -271,8 +271,13 @@ route before they show the code, and `pointe doctor` checks the route paired now
 | The app worked yesterday on Wi-Fi, and not today | The Mac's Wi-Fi address changed, or one device left that network | Join the same network, then pair again with the Wi-Fi route |
 | On Wi-Fi only, the app cannot reach the Mac ("Pointe can't use your local network") | The app's Local Network access is off (iOS asks once, the first time) | iPhone: Settings, Privacy & Security, Local Network, turn Pointe on |
 | The phone's browser shows "This browser is no longer paired with the Mac. On the Mac, run: pointe pair link…" | The browser has no pairing cookie, or Unpair all replaced the pairing secret | Run `pointe pair link` and open the new address once |
+| The page on the phone says **Needs pairing**: "This phone is no longer paired with this Mac. On the Mac, run pointe pair link and open the new address here." | Unpair all, or `pointe pair rotate`, signed this browser out | The same: `pointe pair link`, then open the new address |
+| The page on the phone says "Mac not reachable": "Can't reach your Mac at &lt;address&gt;." | The Mac sleeps, or the phone is on another network: a browser cannot tell which | Wake the Mac; away from its Wi-Fi, Tailscale must be on |
 | The phone's browser shows "forbidden" | The address's name is not the one paired, or the request was not HTTPS | Open the exact address `pointe pair link` prints |
 | The page says "Your phone cannot reach this Mac yet: Settings → Phone → Connect your phone." | No phone listener is set up | Set up a route, then pair |
 | The page lists no route and says what to install | Neither Tailscale nor a Wi-Fi address was found, and no name was set | Install Tailscale on both, or join a Wi-Fi, or type a name you set up and press Check |
 | The call drops when the Mac sleeps | On battery, or the lid closed | Use AC power and keep the lid open ([above](#the-mac-stays-awake-during-a-call), [Lid closed](lid-and-home.md)) |
+
+On a Linux hub the page says computer where these lines say Mac ("Computer not reachable", "Pointe on this computer
+is not running"), and `pointe open` where they name the Pointe app.
 

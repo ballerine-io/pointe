@@ -15,13 +15,16 @@ Every surface (the iPhone app, the page, the Mac app and `pointe doctor`) names 
 | **Mac asleep** | The connection timed out on a route that works from where the phone is: most often the Mac sleeps | Wake it (open the lid, or press a key). If it is awake, check the route ([Connect your phone](phone.md#troubleshooting)) |
 | **Wrong network** | The phone is not on the network the route needs: another Wi-Fi, cellular, or Tailscale off on the phone | Join the Mac's Wi-Fi, or turn Tailscale on in the phone ([Tailscale](phone/tailscale.md)) |
 | **Needs pairing** | The Mac's certificate changed or does not name the route, the code expired, or the phone was unpaired | Settings → Phone → Connect your phone, and scan the new code (app 0.12.6 and earlier, with a certificate that does not name the route: `pointe pair rotate` first) |
-| **Pointe stopped** | The Mac answered, and Pointe does not listen | Start Pointe: the Mac app's Start, `/pointe:voice`, or `pointe open` |
+| **Pointe stopped** | The Mac answered, and Pointe does not listen | Start Pointe: the Mac app's Start, `/pointe:voice`, or `pointe open` (on a Linux hub, `/pointe:voice` or `pointe open`) |
 | **Needs an update** | Pointe on the Mac and the app speak different versions | `pointe update` on the Mac, or update the app |
 
 A sleeping Mac and a Mac on another network look the same from the phone (nothing answers). The app says "Wrong
 network" when it can see the cause: a Wi-Fi route while the phone is on another network, or a Tailscale route while
 the phone has no VPN tunnel up. It says "Mac asleep" only when the connection timed out on a route the phone can use
-from there. Anything else it says as "Your Mac is not answering", with the error and the route's fix, and no state.
+from there. Anything else it says as "Your Mac is not answering", with the error and the route's fix, and no state
+([Troubleshooting](phone.md#troubleshooting)). The page on the Mac itself says **Pointe stopped** when nothing listens,
+and "Pointe is not answering" when Pointe does not reply in time. On a Linux hub the page says computer where these
+lines say Mac ("Computer not reachable"), and `pointe open` where they name the Pointe app.
 
 ## What a closed lid does
 

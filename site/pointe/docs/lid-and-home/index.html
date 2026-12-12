@@ -169,7 +169,7 @@ what Pointe does about it, and how to keep a voice up while your laptop is close
 <tr>
 <td><strong>Pointe stopped</strong></td>
 <td>The Mac answered, and Pointe does not listen</td>
-<td>Start Pointe: the Mac app's Start, <code>/pointe:voice</code>, or <code>pointe open</code></td>
+<td>Start Pointe: the Mac app's Start, <code>/pointe:voice</code>, or <code>pointe open</code> (on a Linux hub, <code>/pointe:voice</code> or <code>pointe open</code>)</td>
 </tr>
 <tr>
 <td><strong>Needs an update</strong></td>
@@ -181,7 +181,10 @@ what Pointe does about it, and how to keep a voice up while your laptop is close
 <p>A sleeping Mac and a Mac on another network look the same from the phone (nothing answers). The app says "Wrong
 network" when it can see the cause: a Wi-Fi route while the phone is on another network, or a Tailscale route while
 the phone has no VPN tunnel up. It says "Mac asleep" only when the connection timed out on a route the phone can use
-from there. Anything else it says as "Your Mac is not answering", with the error and the route's fix, and no state.</p>
+from there. Anything else it says as "Your Mac is not answering", with the error and the route's fix, and no state
+(<a href="../phone/#troubleshooting">Troubleshooting</a>). The page on the Mac itself says <strong>Pointe stopped</strong> when nothing listens,
+and "Pointe is not answering" when Pointe does not reply in time. On a Linux hub the page says computer where these
+lines say Mac ("Computer not reachable"), and <code>pointe open</code> where they name the Pointe app.</p>
 <h2 id="what-a-closed-lid-does">What a closed lid does</h2>
 <p>A closed lid sleeps a MacBook. While it sleeps, Pointe does not run: the phone cannot connect, a call in progress
 drops, and the sessions on that Mac stop until it wakes. Pointe does not change that, and asks for no permission to.</p>
