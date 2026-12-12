@@ -63,7 +63,7 @@ def world(d, tmp_path, monkeypatch, sockets):
             Found("claude-code", "cc-pentest", "pentest-recon", str(folders["pentest-notes"]), "open", now - 300,
                   first="Plan the pentest of the login service", keywords=["pentest", "login"], pid=os.getpid(),
                   socket=sockets[0], transcript="/tmp/none.jsonl", home="/Users/mira/.claude-work",
-                  name_given=True),
+                  name_given=True, entrypoint="cli"),
             Found("claude-code", "cc-billing", "billing", str(folders["billing"]), "open", now - 60, first="Fix the retry tests",
                   pid=os.getpid(), socket=sockets[1], transcript="/tmp/none.jsonl", approvals=False),
             Found("claude-code", "on-voice", "shop", str(folders["shop"]), "open", now),  # already on the voice: never listed
@@ -159,6 +159,15 @@ def test_a_plain_yes_joins_it_exactly_as_pointe_voice_in_it_would(world, yes):
     assert s.named_by == "user" and not s.joining  # not inside a turn of its own: its first report is news
     assert d.REGISTRY.active.name == "shop"  # adding one does not move the conversation
     assert "/Users/mira/.claude-work" in d._accounts()  # its account is read by the next discovery
+    assert harnesses.of(s).held_without_call(s), "a terminal, as its own record says: held for the screens like any"
+
+
+def test_a_session_whose_record_names_no_terminal_is_not_held_without_a_call(world):
+    d = world.d
+    run((d, "connect to all open Claude Code sessions"))
+    run((d, "yes"))
+    billing = next(s for s in d.REGISTRY.sessions.values() if s.name == "billing")
+    assert "entrypoint" not in billing.harness_data and not harnesses.of(billing).held_without_call(billing)
 
 
 def test_all_open_claude_code_sessions_are_read_back_by_count_and_name_and_join_on_yes(world):

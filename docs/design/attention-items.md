@@ -142,7 +142,7 @@ How each consumer uses it:
   inbox shows the words the same way the first screen does: from the live status entry joined on `item`, never from the file.
 - **Hold without a call** (`pointe/presence.py`, `pointe/inbox.py`; [Inbox](../features/inbox.md)): with no
   call, a request of a Claude Code in a terminal (`harness_data.entrypoint` = `cli`, from `CLAUDE_CODE_ENTRYPOINT` at
-  join; 2.1.69 or later, read from its transcript; not a subagent's, whose hook carries `agent_id`) is held when a
+  join, or from the `entrypoint` of Claude Code's `sessions/<pid>.json` for a session added from discovery; 2.1.69 or later, read from its transcript; not a subagent's, whose hook carries `agent_id`) is held when a
   screen of the user's is live as it comes, so `held` items now open with no call. Once held it is kept to its deadline even when the screens
   go. Such an item is the owner's only: `PEOPLE.offer` is not called for it. Codex is held too (0.131.0+, a plain
   command) and so is OpenCode (v2.0.4+, not an edit or a shell command), through an approvals-only watcher (`watch_approvals`); the rule is the

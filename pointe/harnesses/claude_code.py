@@ -209,8 +209,8 @@ class ClaudeCode(Harness):
         return out
 
     def attach_body(self, found) -> dict:
-        """What /pointe:voice in that session would register: its id, folder, process, transcript, account and inbox
-        socket. Checked again now: the process still runs and the socket is still this user's."""
+        """What /pointe:voice in that session would register: its id, folder, process, transcript, account, inbox
+        socket and entrypoint. Checked again now: the process still runs and the socket is still this user's."""
         import discovery
 
         if not found.pid or not discovery.ours(found.pid):
@@ -218,7 +218,8 @@ class ClaudeCode(Harness):
         if not discovery.usable_socket(found.socket):
             raise StartError(f"Pointe cannot find how to type into {found.name}. Run /pointe:voice in that session.")
         return {"id": found.id, "name": found.name, "name_given": found.name_given, "cwd": found.cwd, "pid": found.pid,
-                "transcript": found.transcript, "inbox_socket": found.socket, "config_dir": found.home}
+                "transcript": found.transcript, "inbox_socket": found.socket, "config_dir": found.home,
+                **({"entrypoint": found.entrypoint} if found.entrypoint else {})}
 
     async def reopen(self, found, start_id: str) -> dict | None:
         """`claude --resume <id>` in a new terminal window in its folder and account, in the default permission mode;

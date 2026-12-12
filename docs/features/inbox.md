@@ -174,7 +174,8 @@ Otherwise it goes to its own prompt at once, as before:
 - `approvals.hold` is `call`;
 - `approvals: terminal` is set;
 - the session is a Claude Code in an IDE (VS Code, JetBrains) or the desktop app, or of a kind it did not say (it is
-  recorded at join, from `CLAUDE_CODE_ENTRYPOINT`; only `cli` is a terminal), runs on another machine, or is an agent
+  recorded at join, from `CLAUDE_CODE_ENTRYPOINT`, or from Claude Code's record of the process for a session Pointe
+  found and added itself; only `cli` is a terminal), runs on another machine, or is an agent
   built on an agent framework. IDE sessions may follow after a check of their own dialog;
 - its Claude Code is older than 2.1.69 (read from its transcript): before that its hook does not say which requests
   are a subagent's (below);

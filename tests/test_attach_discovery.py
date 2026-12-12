@@ -207,7 +207,24 @@ def test_the_register_body_is_what_pointe_voice_would_send(tmp_path, sock):
     f = discovery.claude_open(home, roster, str(home))[0]
     body = claude_code.ClaudeCode().attach_body(f)
     assert body == {"id": SID, "name": "pentest-recon", "name_given": True, "cwd": f.cwd, "pid": os.getpid(),
-                    "transcript": f.transcript, "inbox_socket": sock, "config_dir": str(home)}
+                    "transcript": f.transcript, "inbox_socket": sock, "config_dir": str(home), "entrypoint": "cli"}
+
+
+def test_its_kind_comes_from_its_own_record_as_pointe_voice_would_send_it(tmp_path, sock):
+    """A session Pointe found and added itself is a terminal like one that ran /pointe:voice: the record Claude Code
+    keeps of the process says `entrypoint` as CLAUDE_CODE_ENTRYPOINT does. Without it the hold without a call never
+    applied to such a session (docs/features/inbox.md)."""
+    home, roster = _account(tmp_path, sock)
+    assert discovery.claude_open(home, roster, "")[0].entrypoint == "cli"
+    record_path = home / "sessions" / f"{os.getpid()}.json"
+    record = json.loads(record_path.read_text())
+    for kind, kept in (("claude-vscode", "claude-vscode"), (["cli"], ""), (None, ""), ("x" * 200, "x" * 64)):
+        record_path.write_text(json.dumps({**record, "entrypoint": kind}))
+        f = discovery.claude_open(home, roster, "")[0]
+        assert f.entrypoint == kept, kind
+        assert claude_code.ClaudeCode().attach_body(f).get("entrypoint", "") == kept
+    record_path.write_text(json.dumps({**record, "sessionId": "another-session"}))
+    assert discovery.claude_open(home, roster, "")[0].entrypoint == "", "a record that names another session says nothing"
 
 
 def test_a_session_that_closed_or_lost_its_socket_does_not_join(tmp_path, sock, monkeypatch):

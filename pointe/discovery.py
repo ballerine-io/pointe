@@ -50,6 +50,7 @@ class Found:
     kind: str = ""  # Claude Code: interactive or background
     status: str = ""  # busy, waiting, idle, when the harness says
     name_given: bool = False  # the user named it in the harness: the voice keeps that name
+    entrypoint: str = ""  # Claude Code: how it runs, from its own record ("cli" is a terminal), as CLAUDE_CODE_ENTRYPOINT says
     approvals: bool = True  # the voice can answer its permission prompts once it joins
     joinable: bool = True
     why: str = ""  # why it cannot join (or reopen), in words for the user
@@ -274,7 +275,8 @@ def claude_open(home: Path, entries: list, home_key: str = "") -> list[Found]:
                       branch=about["branch"], first=about["first"], last=about["last"], keywords=about["keywords"],
                       pid=pid, home=home_key, transcript=transcript, socket=sock if usable_socket(sock) else "",
                       kind=str(e.get("kind")), status=str(e.get("status") or ""),
-                      name_given=record.get("nameSource") == "user")
+                      name_given=record.get("nameSource") == "user",
+                      entrypoint=record["entrypoint"][:64] if isinstance(record.get("entrypoint"), str) else "")
         if not found.socket:
             found.joinable = False
             found.why = "Pointe cannot find how to type into it. Run /pointe:voice in that session."
