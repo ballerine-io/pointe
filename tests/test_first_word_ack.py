@@ -45,14 +45,17 @@ def test_off_by_default_a_slow_model_is_waited_for_in_silence(d, monkeypatch):  
 
 def test_on_a_slow_model_gets_one_sec_at_its_time_then_the_answer(d, monkeypatch):  # noqa: F811
     monkeypatch.setattr(brain_module, "FILLER_AFTER_SECS", 1.0)  # the brain's own "one sec" would come at 1 s here
-    monkeypatch.setattr(d.thinking, "CUE_POLL_SECS", 0.3)  # the watch sleeps to the acknowledgement's time, not a poll
+    # The watch sleeps to the acknowledgement's time, not a poll: with a poll this long, one that waited for its next
+    # round would speak after the answer, so the order alone shows which it did. No upper time bound: a busy machine
+    # runs the loop late, and that is not what this test is about.
+    monkeypatch.setattr(d.thinking, "CUE_POLL_SECS", 4.0)
     rig, out = _turn(d, monkeypatch, SLOW)
     texts = [text for _, text in rig.pushed]
     assert texts[0] == d.EARLY_ACK and texts.count(d.EARLY_ACK) == 1, texts  # said once: the brain's filler stays quiet
     assert texts[1] == "Billing passed every check."
     taken = d.state.timing.at["settled"]
-    assert 0.4 <= rig.pushed[0][0] - taken < 0.45, rig.pushed[0][0] - taken
-    assert out["ack_ms"] < 450 and out["record"]["ack"] >= out["record"]["settled"]  # the timing line says which it was
+    assert rig.pushed[0][0] - taken >= 0.4, rig.pushed[0][0] - taken  # never before its time
+    assert out["ack_ms"] >= 400 and out["record"]["ack"] >= out["record"]["settled"]  # the timing line says which it was
 
 
 def test_on_a_reply_already_on_its_way_needs_none(d, monkeypatch):  # noqa: F811
