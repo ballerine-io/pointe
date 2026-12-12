@@ -185,7 +185,7 @@ a connection from any other program on the hub is closed before anything reaches
 <tbody>
 <tr>
 <td>Connector pods</td>
-<td>one per cluster (two for cover during a node drain). Each enrols with the fleet's token and gets a key of its own; at most 4 per fleet: a fifth makes room by removing the unlinked one seen longest ago, or waits while all 4 are linked.</td>
+<td>one per cluster (two for cover during a node drain). Each enrols with the fleet's token and gets a key of its own; at most 4 per fleet: a fifth makes room by removing one, oldest first: an unlinked one waiting for Allow, one gone for 5 minutes, a linked one waiting for Allow, then any other unlinked one. It waits while all 4 are linked and allowed.</td>
 </tr>
 <tr>
 <td>A new pod</td>

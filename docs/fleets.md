@@ -54,7 +54,7 @@ a connection from any other program on the hub is closed before anything reaches
 
 | | |
 |---|---|
-| Connector pods | one per cluster (two for cover during a node drain). Each enrols with the fleet's token and gets a key of its own; at most 4 per fleet: a fifth makes room by removing the unlinked one seen longest ago, or waits while all 4 are linked. |
+| Connector pods | one per cluster (two for cover during a node drain). Each enrols with the fleet's token and gets a key of its own; at most 4 per fleet: a fifth makes room by removing one, oldest first: an unlinked one waiting for Allow, one gone for 5 minutes, a linked one waiting for Allow, then any other unlinked one. It waits while all 4 are linked and allowed. |
 | A new pod | a notice in `pointe fleet list`: "prod: a new connector joined, pod-…, from 10.0.3.7". A restarted pod is a new instance; one not seen for a day is removed. |
 | Streams | the hub opens one per connection, through the linked instance enrolled first; at most 64 per instance (past that the connection is refused, never moved to a newer instance), and one whose far side stops reading is closed past 1 MB: a reply larger than that, arriving faster than it is read, is cut. |
 | Targets | checked every 30 seconds; `pointe fleet list` says which answer. |
