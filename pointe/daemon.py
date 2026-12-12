@@ -269,6 +269,7 @@ from pointe.sessions import (
     recent_history,
     session_record,
     session_title,
+    sounds_like_name,
     speakable,
     voice_message,
     inbox_need,
@@ -8928,10 +8929,12 @@ def _ask_which(said: str, tied: list[Session]) -> str:
 
 
 def _named_elsewhere(said: str) -> Session | None:
-    """In session mode, the one other session these words send the request to ("tell quarry to ..."): it takes the
-    request, and the pin follows it (_send_now). A name only mentioned inside a task is not one."""
+    """In session mode, the one other session these words say the request is for ("tell quarry to ...", "send it to
+    quarry", "quarry, ..."): it takes the request, and the pin follows it (_send_now). A name only mentioned inside a
+    task is not one, nor one that may or may not be an address ("in quarry", "the quarry branch"): _pinned_refusal
+    asks about those."""
     active = REGISTRY.active
-    groups = name_groups(said, list(REGISTRY.sessions.values()), addressed=True)
+    groups = name_groups(said, list(REGISTRY.sessions.values()), addressed=True, strong=True)
     return groups[0][0] if len(groups) == 1 and len(groups[0]) == 1 and groups[0][0] is not active else None
 
 
@@ -9016,13 +9019,14 @@ def _aimed_elsewhere(targets: list[Session], how: str, said: str = "", answering
     (session mode), the conversation's session, the active one, or the classifier's pick. Asked, never redirected: on
     a call on 2026-12-01 two sends the brain aimed at one session went to the pinned one and were said as sent there.
     Also when the words name a session without saying it is for that one: the session the brain aimed at, or with no
-    aim the conversation's, is asked about. Against the conversation's session, only "tell X", "send it to X" and the
-    like say so; a bare mention keeps it there (_kept_on_thread). An answer to the voice's "which one?" is not asked."""
+    aim the conversation's, is asked about. Only "tell X", "send it to X" and the like say so, whatever the brain aimed
+    at; against the conversation's session a bare mention keeps it there (_kept_on_thread). An answer to the voice's
+    "which one?" is not asked."""
     if how == "named":
         if answering:
             return None
         aimed = _aim_of_send()
-        if aimed is None or aimed in targets or _addressed(said, strong=aimed is _thread()) \
+        if aimed is None or aimed in targets or _addressed(said, strong=True) \
                 or any(t in handed(whole or said, list(REGISTRY.sessions.values())) for t in targets):
             return None
         return aimed
@@ -9945,8 +9949,11 @@ def _brain_named(said: str, alone: bool = False, asked: Asked | None = None) -> 
     thread = _thread()
     if len(REGISTRY.sessions) == 2 and thread is not None and chosen is not thread and _THE_OTHER_ONE.search(said):
         return chosen  # two sessions, and "the other one": not the one they were talking with, so this one, and no question
-    if named_sessions(said, [chosen]):
-        return chosen
+    if named_sessions(said, [chosen]) or sounds_like_name(said, chosen):
+        # Session mode: only words that say whom it is for move the pin to another session (_pin_follows)
+        if _routing_mode(asked.text) != "session" or chosen is REGISTRY.active \
+                or name_groups(said, [chosen], addressed=True, strong=True):
+            return chosen
     if alone:
         return None if named_sessions(asked.text, [chosen]) else chosen
     # Or the answer to the bot's clarifying question about a request that named it: "Ask orchard to run two commands." /

@@ -514,13 +514,21 @@ def speakable(name: str) -> bool:
 
 
 def _hears(word: str, spoken: str) -> bool:
+    """The spoken word is this name word: the whole word, or its possessive ("billing's"). Never a word that only looks
+    like it: "invoice" is not Voice, "latest" not test, "building" not billing, "remove" not remote. A misheard name is
+    the voice's to recognise (sounds_like_name)."""
     if word.isdigit():
         return NUMBERS.get(spoken, spoken) == word
     if _HEBREW.search(spoken) and word.isascii():
         return _sounds_like(word, spoken)
-    if len(spoken) < 3:  # "we" is not "web": a short word can only match exactly
-        return word == spoken
-    return _similar(word, spoken) >= WORD_MATCH
+    return word == spoken or word == spoken.removesuffix("'s")
+
+
+def sounds_like_name(utterance: str, session: Session) -> bool:
+    """A word of the utterance is close to a distinctive word of the session's name ("bluebel", "bluebell"). Only ever
+    agrees with a session the voice already chose; it never picks one."""
+    words = [w for w in _name_words(session.name) if _distinctive(w) and len(w) >= 4]
+    return any(_similar(w, t) >= WORD_MATCH for w in words for t in _words(utterance) if len(t) >= 3)
 
 
 # A Latin name said in a Hebrew sentence may come back in Hebrew letters: "דבר עם הרמס" is "talk to hermes". Both are

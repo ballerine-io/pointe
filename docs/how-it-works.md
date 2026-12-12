@@ -20,12 +20,16 @@ Built on [Pipecat](https://github.com/pipecat-ai/pipecat).
   "Okay, tell me more" does not count. Neither does a yes to any other question, or one older than two minutes. The page shows
   the exact request.
 - **Targeting:** a request or a switch goes to another session only if you said its name, or said yes to a question that named
-  it. Fuzzy, so "nights lantern" finds `river-lantern/main`; a full tie means it asks. Generic words like "dev" never select a session,
+  it. A name counts only as the whole word ("billing", "billing's"), never a word that looks like it ("invoice" is not
+  Voice, "remove" is not remote): "nights lantern" finds `river-lantern/main` by "lantern", and a name the ears misheard
+  is left to the voice, which knows the names. A full tie means it asks. Generic words like "dev" never select a session,
   and a session named after its Claude Code title ("Slack thread on Dana's offsite") needs two words of that title:
   "ask Omer about it in Slack" names no session. Small words of a title ("it", "for") count only beside another word of it,
   and "set up a podcast session" asks for a kind of session, not the one called Podcast. A follow-up stays with the session
   you are talking with unless you say whom it is for: a word of another session's name inside what you explain never
-  moves it, and when the voice's pick and your words disagree it asks.
+  moves it, and when the voice's pick and your words disagree it asks. Only words that say whom it is for ("tell X",
+  "send it to X", "X, ...") send a request away from the session the voice chose, or move session mode's pin; any other
+  mention of a name keeps the voice's choice or asks.
 - **Corrections:** "I meant quarry", or "why did you send it there?" after a request went somewhere the voice did not aim
   it, sends the same request to the right session. The session that got it by mistake is told to ignore it only if you
   say yes when asked.

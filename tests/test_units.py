@@ -43,7 +43,12 @@ def test_named_session_matches():
 
 def test_misheard_name_still_matches():
     assert match_session("switch to nights lantern", [BLUEBELL, LANTERN]) is LANTERN
-    assert match_session("go to bluebel", [BLUEBELL, LANTERN]) is BLUEBELL
+
+
+def test_a_word_close_to_a_name_is_not_that_name():
+    """Code hears a name only as the whole word: "bluebel" is left to the voice, which knows the sessions'
+    names (tests/test_everyday_words_name_no_session.py), as "invoice" is never the session called voice."""
+    assert match_session("go to bluebel", [BLUEBELL, LANTERN]) is None
 
 
 def test_hebrew_sentence_with_english_name_matches():

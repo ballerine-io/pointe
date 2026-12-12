@@ -1732,7 +1732,7 @@ def test_r05_session_mode_sends_a_task_that_merely_mentions_a_name(d, monkeypatc
     assert sent == [("bluebell/dev", message)], result
 
 
-@pytest.mark.parametrize("said", ["in claude voice, fix the settings page", "claude voice, fix the settings page"])
+@pytest.mark.parametrize("said", ["claude voice, fix the settings page", "tell claude voice to fix the settings page"])
 def test_r05_control_session_mode_sends_to_an_addressed_other_session(d, monkeypatch, said):
     add(d, "e", "bluebell/dev"), add(d, "v", "claude-voice/main")
     d.REGISTRY.mode = "session"
@@ -1740,6 +1740,16 @@ def test_r05_control_session_mode_sends_to_an_addressed_other_session(d, monkeyp
     open_gates(d, monkeypatch, said)
     asyncio.run(send(d, "Fix the settings page"))
     assert sent == [("claude-voice/main", "Fix the settings page")]
+
+
+def test_r05_control_session_mode_asks_about_a_session_only_perhaps_addressed(d, monkeypatch):
+    """"In X, ..." may say where the work is, or whom it is for: the pin moves only on words that say whom."""
+    add(d, "e", "bluebell/dev"), add(d, "v", "claude-voice/main")
+    d.REGISTRY.mode = "session"
+    sent = record_dispatch(d, monkeypatch)
+    open_gates(d, monkeypatch, "in claude voice, fix the settings page")
+    result = asyncio.run(send(d, "Fix the settings page"))
+    assert sent == [] and "claude" in result["ask"].lower() and d.REGISTRY.active.name == "bluebell/dev", result
 
 
 def test_r05_control_session_mode_still_refuses_everyone(d, monkeypatch):

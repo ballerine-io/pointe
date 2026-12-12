@@ -52,7 +52,9 @@ def test_the_brain_cannot_send_an_unnamed_sentence_to_the_session_another_senten
     assert ("billing/main", DOCS) not in sent
 
 
-def test_a_named_sentence_still_routes_by_its_name(d, monkeypatch):
+def test_a_sentence_that_starts_with_a_name_against_the_brains_choice_is_asked(d, monkeypatch):
+    """The brain is wrong here, but a sentence that starts with a name may or may not say whom it is for: only "tell
+    billing", "send it to billing" or "billing, ..." would override the brain's choice. Billing or docs is asked."""
     _, sent = _three(d, monkeypatch)
-    asyncio.run(_send(d, BILLING, "docs/main"))  # the brain is wrong; the words name billing for this sentence
-    assert sent == [("billing/main", BILLING)]
+    result = asyncio.run(_send(d, BILLING, "docs/main"))
+    assert sent == [] and "billing" in result["ask"] and "docs" in result["ask"], result
