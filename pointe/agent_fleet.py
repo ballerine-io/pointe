@@ -34,6 +34,7 @@ from loguru import logger
 from pointe import nodelink
 
 MAX_INSTANCES = 4
+NOTICES = 20  # the newest kept, as many as `pointe fleet list` shows
 UNSEEN_SECS = 24 * 3600.0
 MAX_STREAMS = 64
 MAX_BUFFER = 1 << 20  # bytes waiting for one stream's slow side: over this, the stream is closed
@@ -161,13 +162,16 @@ class Fleets:
         if any(v["name"] == pod and i in live for i, v in mine.items()):
             return 409, f"a live instance of {name} is called {pod}"
         # Full: the unlinked instance seen longest ago makes room (a Deployment names each new pod anew, so pods that
-        # were replaced would otherwise lock the fleet out for a day). An instance is never replaced by its name: a
-        # token holder could take a real pod's place while it reconnects.
+        # were replaced would otherwise lock the fleet out for a day), else the one waiting for Allow longest: linked
+        # instances nobody allowed hold no place. An instance is never replaced by its name: a token holder could take
+        # a real pod's place while it reconnects.
         while len(mine) >= MAX_INSTANCES:
             idle = [i for i in mine if i not in live]
-            if not idle:
+            waits = [i for i in mine if mine[i].get("waiting")]
+            if not idle and not waits:
                 return 429, f"the fleet {name} has {MAX_INSTANCES} instances linked: try again later"
-            oldest = min(idle, key=lambda i: mine[i].get("seen", 0))
+            oldest = (min(idle, key=lambda i: mine[i].get("seen", 0)) if idle
+                      else min(waits, key=lambda i: mine[i]["waiting"]))
             del mine[oldest], self.instances[oldest]
         instance, key = secrets.token_hex(8), nodelink.new_key()
         now = self._clock()
@@ -177,7 +181,7 @@ class Fleets:
         self.save()
         line = (f"{name}: a new connector joined, {pod}, from {address or 'an unknown address'}"
                 + (", and waits for Allow on the hub" if strict else ""))
-        self.notices.append(line)
+        self.notices = [*self.notices, line][-NOTICES:]
         logger.info(f"fleet {line}")
         return 200, {"id": instance, "key": key, "fleet": name}
 
@@ -641,7 +645,7 @@ def install(app, hub: FleetHub) -> None:
 
     @app.get("/voice/fleets")
     async def fleets(request: Request):
-        return {"fleets": hub.status(), "notices": hub.fleets.notices[-20:]} if owner(request) else refused
+        return {"fleets": hub.status(), "notices": hub.fleets.notices} if owner(request) else refused
 
     @app.post("/voice/fleets")
     async def fleets_change(request: Request):
