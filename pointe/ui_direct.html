@@ -160,7 +160,7 @@
   function directReply(r, name) {
     const li = el('li', r.error ? 'pointe' : ''); li.id = 'direct-reply-' + r.id;
     li.append(el('div', 'dwho', r.error ? DIRECT_COPY.pointe : name));
-    const lines = words => { const box = el('div', 'dscreen'); box.append(...String(words).split('\n').map(l => el('div', '', l))); return box; };
+    const lines = words => { const box = el('div', 'dscreen'); box.append(...String(words).split('\n').map(l => { const d = el('div', '', ''); d.append(...linked(l)); return d; })); return box; };
     if (r.error) { li.append(lines(r.screen || r.text || '')); return li; }
     const said = (r.sentences || []).length ? r.sentences : (!r.screen && r.text ? [{text: r.text, state: 'waiting'}] : []);
     if (said.length) {

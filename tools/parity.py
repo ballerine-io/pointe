@@ -184,6 +184,8 @@ GROUPS: list[tuple[str, list[Feature]]] = [
           web=['id="problem"'], swift=[r"shownProblem|store\.notice|\.notice\b"]),
         F("call.rtl", "Hebrew lines read right to left",
           web=['dir="auto"'], swift=[r"enum TextDirection\b"]),
+        F("call.reply-links", "A web address in a reply is a link to tap, shown short",
+          web=[r"function linked\(", r"rel = 'noopener noreferrer'"], swift=[r"static func attributed\(", r"Links\.text\(turn\.text\)"]),
         F("call.context", "How full the voice model's context is",
           web=['id="ctx"'], swift=[ident("contextTokens")]),
         F("call.recent", "Recent requests and where each went",

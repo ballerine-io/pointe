@@ -190,13 +190,14 @@ struct InboxHome: View {
                 if !item.detail.isEmpty {
                     // All of it, wrapped: what Approve lets run, or the agent's words. Nothing is cut, and the answers
                     // are under it, so they are reached past every line of it.
-                    Text(item.detail)
+                    (item.trust == .held ? Text(item.detail) : Links.text(item.detail))  // what Approve runs stays as written
                         .font(item.trust == .held ? .system(.footnote, design: .monospaced) : .brand(.subheadline))
                         .fixedSize(horizontal: false, vertical: true)
                         .textSelection(.enabled)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(10)
                         .background(Brand.raised, in: RoundedRectangle(cornerRadius: 10))
+                        .environment(\.openURL, Links.openAction)
                 }
                 if let note = item.note {
                     Text(note).font(.brand(.footnote)).foregroundStyle(Brand.muted).fixedSize(horizontal: false, vertical: true)

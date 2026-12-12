@@ -24,6 +24,16 @@ final class ViewStackTests: XCTestCase {
         var screens: [(String, AnyView)] = Demo.Screen.allCases.compactMap { screen in
             Demo.make(screen).map { ("call \(screen)", AnyView(CallView(pairing: Demo.pairing, unpair: {}, demo: $0))) }
         }
+        // A reply with links in it (Links.swift) is drawn as an AttributedString: each conversation again, with one.
+        let linked = API.Turn(id: 9_999, who: "assistant", text: "Both are up: [the summary](https://docs.example.org/s) and "
+                              + "https://pages.example.net/i/0123456789abcdef0123456789abcdef.", understood: nil, typed: nil, corrected: nil)
+        screens += Demo.Screen.allCases.compactMap { screen in
+            guard var demo = Demo.make(screen), let talk = demo.status.talk, !talk.isEmpty else { return nil }
+            var status = demo.status
+            status.talk = talk + [linked]
+            demo = Demo(screen: demo.screen, status: status, notes: demo.notes)
+            return ("call \(screen), a reply with links", AnyView(CallView(pairing: Demo.pairing, unpair: {}, demo: demo)))
+        }
         let request = try XCTUnwrap(Demo.make(.request))
         screens.append(("call, a wide Mac window", AnyView(CallView(pairing: Demo.pairing, unpair: {}, demo: request).frame(width: 1100))))
         let settings = CallSettingsModel(status: request.status, prefs: nil, microphone: "ptt", talkStyle: .hold, live: true,

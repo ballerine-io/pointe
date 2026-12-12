@@ -94,6 +94,7 @@ from pointe import meeting as meetings
 from pointe import memory
 from pointe.api import memory as memory_api
 from pointe import standing
+from pointe import links
 from pointe import modes
 from pointe import mute
 from pointe import phrases
@@ -850,6 +851,8 @@ question with more, never fill a silence, and never say that you are waiting or 
 latest utterance, even if everything before it was in another language. Hebrew in, Hebrew out. Keep \
 technical terms in English.
 - Never read code, diffs, paths or tables aloud. Summarize them.
+- To give the user a link, write it as a markdown link with a short name: [the release notes](https://...). The \
+screen shows it to tap and the voice says only the name. Never spell out a web address or its hash in words.
 - If interrupted, drop what you were saying and follow the new topic.
 
 Sessions and modes: one session is active. Just call send_to_claude_code with the request; the daemon routes it \
@@ -1461,6 +1464,7 @@ class FeedInjector(FrameProcessor):
         return True
 
     async def inject(self, text: str, respond: bool) -> None:
+        links.learn(text)  # a session's names for its links, said later when an address comes back bare
         if respond and self._parked(text):
             return
         if respond and _is_update(text):
@@ -2450,14 +2454,16 @@ def _asks_where(text: str) -> bool:
     return len(named_sessions(question, list(REGISTRY.sessions.values()))) >= 2
 
 
-def _bot_says(text: str, request_id: str | None = None) -> None:
+def _bot_says(text: str, request_id: str | None = None, exact: bool = False) -> None:
     """Words on their way to the mouth, told to everything that follows the bot's speech."""
     if request_id is None and _asks_where(text):
         state.target_asked = state.last_user_speech_at  # the request waits for their answer (_send_now)
     # The whole text, up front: the echo guard can match all of it, and memory keeps real words (TTS sends word by word).
-    ECHO.bot_said(text)
+    # Both hear a link by the name the voice says for it (voices.speak_as); the conversation keeps the address.
+    heard = text if exact else links.spoken(text)
+    ECHO.bot_said(heard)
     state.bot_lines += 1  # any line after a read-back means a yes may answer that line instead (_readback_answer)
-    state.floor.said(text, time.time())
+    state.floor.said(heard, time.time())
     _note_bot_speech(text, request_id)
     last = state.conversation[-1] if state.conversation else None
     if not (last and last[0] == "assistant" and last[1].rstrip().endswith(text.strip())):
@@ -2466,10 +2472,10 @@ def _bot_says(text: str, request_id: str | None = None) -> None:
         _challenge_spoke(text)
 
 
-async def _pointe_says(push, text: str) -> None:
+async def _pointe_says(push, text: str, exact: bool = False) -> None:
     """Every line Pointe itself says goes to the mouth here, in Pointe's own voice: after an agent's words in the
     agent's voice, the mouth is put back first (voices.speak_as), so an approval or a status is never in its voice."""
-    for frame in voices.speak_as(voices.voice_for(None, "he" if direct.hebrew(text) else "en"), text, state.mouth):
+    for frame in voices.speak_as(voices.voice_for(None, "he" if direct.hebrew(text) else "en"), text, state.mouth, exact):
         await push(frame)
 
 
@@ -2519,10 +2525,13 @@ class BrainFront(FrameProcessor):
         state.bot_spoke.append((time.time(), text))
         # in a meeting the bot's words can quote the room, which the log never keeps
         logger.info(f"speak: ({len(text)} chars, meeting)" if state.meeting else f"speak: {text!r}")
-        _bot_says(text, request_id)
+        # A permission's read-out is what a yes approves: said as built, a web address in it too. An agent's question
+        # (ask:<id>) is its words, and a link in them is said by its name like any other.
+        exact = request_id is not None and not request_id.startswith("ask:")
+        _bot_says(text, request_id, exact)
         if readback is not None:
             _said_readback(readback)
-        await _pointe_says(self.push_frame, text)
+        await _pointe_says(self.push_frame, text, exact)
 
     async def _speak_first(self, first: str) -> None:
         """The first sentence of a reply the brain is still reading from the model: to the mouth now. The log's `speak:`

@@ -50,6 +50,7 @@ struct ConversationView: View {
             .motion(.smooth(duration: 0.35), value: turns.last?.id)
             .motion(.smooth(duration: 0.2), value: outgoing)
             .motion(.smooth(duration: 0.35), value: hearing.isEmpty)
+            .environment(\.openURL, Links.openAction)
         }
     }
 }
@@ -70,7 +71,7 @@ struct Bubble: View {
                         Text(turn.text).readingDirection(of: turn.text).font(.brand(.footnote)).foregroundStyle(Brand.muted)
                         Text(understood).readingDirection(of: understood)
                     } else {
-                        Text(turn.text).readingDirection(of: turn.text)
+                        (turn.mine ? Text(turn.text) : Links.text(turn.text)).readingDirection(of: turn.text)
                     }
                 }
                 .selectableOnMac()

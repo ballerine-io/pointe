@@ -396,6 +396,7 @@ struct DirectReplyCard: View {
                     .padding(.trailing, 28)
                     .accessibilityElement(children: .combine)
                     .accessibilityIdentifier("directOnScreen.\(reply.id)")
+                    .environment(\.openURL, Links.openAction)
                 }
             }
             .accessibilityElement(children: .contain)
@@ -408,7 +409,7 @@ struct DirectReplyCard: View {
     private func lines(_ text: String) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             ForEach(Array(text.split(separator: "\n", omittingEmptySubsequences: false).enumerated()), id: \.offset) { _, line in
-                Text(String(line)).font(.brand(.callout)).monospacedDigit().textSelection(.enabled)
+                Links.text(String(line)).font(.brand(.callout)).monospacedDigit().textSelection(.enabled)
                     .fixedSize(horizontal: false, vertical: true)
                     .readingDirection(of: String(line))
                     .frame(maxWidth: .infinity, alignment: .leading)

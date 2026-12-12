@@ -94,7 +94,7 @@ struct AgentReplySheet: View {
                 Section {
                     if let replies, !replies.isEmpty {
                         ForEach(Array(replies.enumerated()), id: \.offset) { _, r in
-                            Text(r.text).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
+                            Links.text(r.text).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
                                 .readingDirection(of: r.text)
                                 .accessibilityIdentifier("agentReplyText")
                         }
@@ -114,6 +114,7 @@ struct AgentReplySheet: View {
                 }
             }
             .scrollContentBackground(.hidden)
+            .environment(\.openURL, Links.openAction)
             .sheetTitle(AgentReplyCopy.title(name))
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
             .task {

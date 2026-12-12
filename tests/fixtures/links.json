@@ -1,0 +1,403 @@
+{
+ "shown_max": 40,
+ "cases": [
+  {
+   "text": "See https://example.com/report for it.",
+   "parts": [
+    [
+     "text",
+     "See "
+    ],
+    [
+     "link",
+     "https://example.com/report",
+     null,
+     "example.com/report"
+    ],
+    [
+     "text",
+     " for it."
+    ]
+   ],
+   "spoken": "See a link on example.com for it."
+  },
+  {
+   "text": "Open [the summary](https://docs.example.org/s/1a2b) now.",
+   "parts": [
+    [
+     "text",
+     "Open "
+    ],
+    [
+     "link",
+     "https://docs.example.org/s/1a2b",
+     "the summary",
+     "the summary"
+    ],
+    [
+     "text",
+     " now."
+    ]
+   ],
+   "spoken": "Open the summary now."
+  },
+  {
+   "text": "It is at https://pages.example.net/i/0123456789abcdef0123456789abcdef",
+   "parts": [
+    [
+     "text",
+     "It is at "
+    ],
+    [
+     "link",
+     "https://pages.example.net/i/0123456789abcdef0123456789abcdef",
+     null,
+     "pages.example.net/i/0123456789abcdef012\u2026"
+    ]
+   ],
+   "spoken": "It is at a link on pages.example.net"
+  },
+  {
+   "text": "Links: https://a.example.com/x and https://a.example.com/y.",
+   "parts": [
+    [
+     "text",
+     "Links: "
+    ],
+    [
+     "link",
+     "https://a.example.com/x",
+     null,
+     "a.example.com/x"
+    ],
+    [
+     "text",
+     " and "
+    ],
+    [
+     "link",
+     "https://a.example.com/y",
+     null,
+     "a.example.com/y"
+    ],
+    [
+     "text",
+     "."
+    ]
+   ],
+   "spoken": "Links: two links on a.example.com."
+  },
+  {
+   "text": "https://one.example/a, https://two.example/b",
+   "parts": [
+    [
+     "link",
+     "https://one.example/a",
+     null,
+     "one.example/a"
+    ],
+    [
+     "text",
+     ", "
+    ],
+    [
+     "link",
+     "https://two.example/b",
+     null,
+     "two.example/b"
+    ]
+   ],
+   "spoken": "two links"
+  },
+  {
+   "text": "- https://q.example.com/1\n- https://q.example.com/2\n- https://q.example.com/3",
+   "parts": [
+    [
+     "text",
+     "- "
+    ],
+    [
+     "link",
+     "https://q.example.com/1",
+     null,
+     "q.example.com/1"
+    ],
+    [
+     "text",
+     "\n- "
+    ],
+    [
+     "link",
+     "https://q.example.com/2",
+     null,
+     "q.example.com/2"
+    ],
+    [
+     "text",
+     "\n- "
+    ],
+    [
+     "link",
+     "https://q.example.com/3",
+     null,
+     "q.example.com/3"
+    ]
+   ],
+   "spoken": "- three links on q.example.com"
+  },
+  {
+   "text": "Summary: https://p.example.com/1 Walkthrough: https://p.example.com/2 Both need sign-in.",
+   "parts": [
+    [
+     "text",
+     "Summary: "
+    ],
+    [
+     "link",
+     "https://p.example.com/1",
+     null,
+     "p.example.com/1"
+    ],
+    [
+     "text",
+     " Walkthrough: "
+    ],
+    [
+     "link",
+     "https://p.example.com/2",
+     null,
+     "p.example.com/2"
+    ],
+    [
+     "text",
+     " Both need sign-in."
+    ]
+   ],
+   "spoken": "Summary: a link on p.example.com Walkthrough: a link on p.example.com Both need sign-in."
+  },
+  {
+   "text": "[Notes](https://n.example.com/a) and https://n.example.com/b",
+   "parts": [
+    [
+     "link",
+     "https://n.example.com/a",
+     "Notes",
+     "Notes"
+    ],
+    [
+     "text",
+     " and "
+    ],
+    [
+     "link",
+     "https://n.example.com/b",
+     null,
+     "n.example.com/b"
+    ]
+   ],
+   "spoken": "Notes and a link on n.example.com"
+  },
+  {
+   "text": "(see https://example.com/a_(b)).",
+   "parts": [
+    [
+     "text",
+     "(see "
+    ],
+    [
+     "link",
+     "https://example.com/a_(b)",
+     null,
+     "example.com/a_(b)"
+    ],
+    [
+     "text",
+     ")."
+    ]
+   ],
+   "spoken": "(see a link on example.com)."
+  },
+  {
+   "text": "Is it https://example.com/x?",
+   "parts": [
+    [
+     "text",
+     "Is it "
+    ],
+    [
+     "link",
+     "https://example.com/x",
+     null,
+     "example.com/x"
+    ],
+    [
+     "text",
+     "?"
+    ]
+   ],
+   "spoken": "Is it a link on example.com?"
+  },
+  {
+   "text": "**https://example.com/b**",
+   "parts": [
+    [
+     "text",
+     "**"
+    ],
+    [
+     "link",
+     "https://example.com/b",
+     null,
+     "example.com/b"
+    ],
+    [
+     "text",
+     "**"
+    ]
+   ],
+   "spoken": "**a link on example.com**"
+  },
+  {
+   "text": "HTTPS://WWW.Example.COM/Path/",
+   "parts": [
+    [
+     "link",
+     "HTTPS://WWW.Example.COM/Path/",
+     null,
+     "Example.COM/Path"
+    ]
+   ],
+   "spoken": "a link on example.com"
+  },
+  {
+   "text": "http://deploy@build.example.com:8080/x?y=1&z=2#top",
+   "parts": [
+    [
+     "link",
+     "http://deploy@build.example.com:8080/x?y=1&z=2#top",
+     null,
+     "deploy@build.example.com:8080/x?y=1&z=2\u2026"
+    ]
+   ],
+   "spoken": "a link on build.example.com"
+  },
+  {
+   "text": "[https://example.com/a](https://example.com/a)",
+   "parts": [
+    [
+     "link",
+     "https://example.com/a",
+     null,
+     "example.com/a"
+    ]
+   ],
+   "spoken": "a link on example.com"
+  },
+  {
+   "text": "\u05e8\u05d0\u05d4 https://example.com/he \u05e2\u05db\u05e9\u05d9\u05d5",
+   "parts": [
+    [
+     "text",
+     "\u05e8\u05d0\u05d4 "
+    ],
+    [
+     "link",
+     "https://example.com/he",
+     null,
+     "example.com/he"
+    ],
+    [
+     "text",
+     " \u05e2\u05db\u05e9\u05d9\u05d5"
+    ]
+   ],
+   "spoken": "\u05e8\u05d0\u05d4 a link on example.com \u05e2\u05db\u05e9\u05d9\u05d5"
+  },
+  {
+   "text": "[\ud83d\ude80 launch](https://example.com/l) is up",
+   "parts": [
+    [
+     "link",
+     "https://example.com/l",
+     "\ud83d\ude80 launch",
+     "\ud83d\ude80 launch"
+    ],
+    [
+     "text",
+     " is up"
+    ]
+   ],
+   "spoken": "\ud83d\ude80 launch is up"
+  },
+  {
+   "text": "<script>alert(1)</script> https://example.com/x\"><img src=x onerror=alert(2)>",
+   "parts": [
+    [
+     "text",
+     "<script>alert(1)</script> "
+    ],
+    [
+     "link",
+     "https://example.com/x",
+     null,
+     "example.com/x"
+    ],
+    [
+     "text",
+     "\"><img src=x onerror=alert(2)>"
+    ]
+   ],
+   "spoken": "<script>alert(1)</script> a link on example.com\"><img src=x onerror=alert(2)>"
+  },
+  {
+   "text": "[click](javascript:alert(1)) [file](file:///etc/hosts) pointe://open data:text/html,x ftp://example.com/f",
+   "parts": [
+    [
+     "text",
+     "[click](javascript:alert(1)) [file](file:///etc/hosts) pointe://open data:text/html,x ftp://example.com/f"
+    ]
+   ],
+   "spoken": "[click](javascript:alert(1)) [file](file:///etc/hosts) pointe://open data:text/html,x ftp://example.com/f"
+  },
+  {
+   "text": "xhttps://example.com/a https:// https://-bad.example",
+   "parts": [
+    [
+     "text",
+     "xhttps://example.com/a https:// https://-bad.example"
+    ]
+   ],
+   "spoken": "xhttps://example.com/a https:// https://-bad.example"
+  },
+  {
+   "text": "[label](https://example.com/a b)",
+   "parts": [
+    [
+     "text",
+     "[label]("
+    ],
+    [
+     "link",
+     "https://example.com/a",
+     null,
+     "example.com/a"
+    ],
+    [
+     "text",
+     " b)"
+    ]
+   ],
+   "spoken": "[label](a link on example.com b)"
+  },
+  {
+   "text": "No link here, only atlas/main and 12/01.",
+   "parts": [
+    [
+     "text",
+     "No link here, only atlas/main and 12/01."
+    ]
+   ],
+   "spoken": "No link here, only atlas/main and 12/01."
+  }
+ ]
+}
