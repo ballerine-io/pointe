@@ -581,7 +581,7 @@ route before they show the code, and <code>pointe doctor</code> checks the route
 <td>Pair again: Settings → Phone → Connect your phone</td>
 </tr>
 <tr>
-<td>"Not paired": "This phone is no longer paired with your Mac."</td>
+<td>"Not paired" (state <strong>Needs pairing</strong>): "This phone is no longer paired with your Mac."</td>
 <td>The phone was unpaired</td>
 <td>Pair again: Settings → Phone → Connect your phone</td>
 </tr>
@@ -626,6 +626,16 @@ route before they show the code, and <code>pointe doctor</code> checks the route
 <td>Run <code>pointe pair link</code> and open the new address once</td>
 </tr>
 <tr>
+<td>The page on the phone says <strong>Needs pairing</strong>: "This phone is no longer paired with this Mac. On the Mac, run pointe pair link and open the new address here."</td>
+<td>Unpair all signed this browser out</td>
+<td>The same: <code>pointe pair link</code>, then open the new address</td>
+</tr>
+<tr>
+<td>The page on the phone says "Mac not reachable": "Can't reach your Mac at &lt;address&gt;."</td>
+<td>The Mac sleeps, or the phone is on another network: a browser cannot tell which</td>
+<td>Wake the Mac; away from its Wi-Fi, Tailscale must be on</td>
+</tr>
+<tr>
 <td>The phone's browser shows "forbidden"</td>
 <td>The address's name is not the one paired, or the request was not HTTPS</td>
 <td>Open the exact address <code>pointe pair link</code> prints</td>
@@ -647,6 +657,9 @@ route before they show the code, and <code>pointe doctor</code> checks the route
 </tr>
 </tbody>
 </table></div>
+<p>On a Linux hub, once it has heard from the hub, the page's connection lines (the title and the reason under it) say
+computer where they say Mac ("Computer not reachable", "Pointe on this computer is not running"), and <code>pointe open</code>
+where they name the Pointe app.</p>
 </article>
 <p class="pg-small dx-source">This page is <a href="https://github.com/ballerine-io/pointe/blob/main/docs/phone.md">docs/phone.md</a> in the repository.</p>
 <nav class="dx-pager" aria-label="Previous and next"><a class="dx-prev" href="../keep-running/"><span class="pg-small">Previous</span>Keep Pointe running</a><a class="dx-next" href="wifi/"><span class="pg-small">Next</span>Connect over Wi-Fi</a></nav>
