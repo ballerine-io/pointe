@@ -106,7 +106,10 @@ def seeded(tmp_path, **lines) -> memory.Memory:
     store = memory.Memory(tmp_path / "state", prefs=lambda: None)
     for section, texts in lines.items():
         for i, text in enumerate(texts):
-            got = store.add(text, section, how="voiceprint" if i % 2 == 0 else "ptt", now=at(20 - i),
+            # A week's Focus ends on its last day (Friday by default): one seeded 20 hours before a run on a Saturday
+            # morning has ended. Seconds ago, in the same order, it is live whatever the day.
+            when = time.time() - (len(texts) - i) if section == "focus" else at(20 - i)
+            got = store.add(text, section, how="voiceprint" if i % 2 == 0 else "ptt", now=when,
                             **({"scope": "week"} if section == "focus" else {}))
             assert got.kind == "kept", got
     return store
