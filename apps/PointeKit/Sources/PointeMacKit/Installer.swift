@@ -8,7 +8,7 @@ import Foundation
 /// pinned in it, uv installed the checked way, `~/.local/bin/pointe` linked. No Terminal, no sudo.
 public struct Installer: Sendable {
     /// install.sh's SHA-256. `tools/release_tarball.py pin` and `app` write it; tests/test_install.py holds it to the file.
-    public static let scriptSHA256 = "dc1aa9515a482dfd2bab50a6508b3a0158f4093ef7a470321b69a62037f19ec1"
+    public static let scriptSHA256 = "54651023dd59b15a02a72861dde2a9fd2ab94d98ea30ffe1103e8d21a800f40f"
 
     public enum Problem: Error, Equatable, Sendable {
         /// The app was built without install.sh.
@@ -115,7 +115,10 @@ public struct Installer: Sendable {
         if text.hasPrefix("Installing Pointe's Python packages") {
             return Progress(0.35, "Installing Pointe's Python: about 180 MB the first time, under a minute on a fast connection…", slow: true)
         }
-        if text.hasPrefix("ok") && text.contains("is installed in") { return Progress(0.97, "Pointe \(version) is installed.") }
+        // "is set up in": not installed yet, which waits for the restarted Pointe to answer; an older release says "installed in"
+        if text.hasPrefix("ok") && (text.contains("is set up in") || text.contains("is installed in")) {
+            return Progress(0.97, "Pointe \(version) is set up.")
+        }
         if text.contains("is installed already, newer than") { return Progress(0.97, "A newer Pointe is installed already.") }
         if text.hasPrefix("Adding Pointe to Claude Code") { return Progress(0.98, "Adding Pointe to Claude Code…") }
         if text.hasPrefix("ok") && text.contains(" is added to Claude Code") { return Progress(0.99, "Pointe is added to Claude Code.") }

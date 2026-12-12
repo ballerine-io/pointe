@@ -187,6 +187,9 @@ case "$cmd" in
   update)  # the standalone install updates itself and its plugin (install.sh --update); a GitHub plugin through Claude Code
            INSTALLED="$("$BIN/pointe-installs" list)"
            STANDALONE="$(awk -F '\t' '$1 == "standalone" { print $3; exit }' <<<"$INSTALLED")"
+           # this copy, left unfinished by an install.sh that was stopped: its own install.sh sets it up again or moves
+           # past it (an older install.sh would call it up to date)
+           grep -qs '^staged ' "$BIN/../.pointe-install" && STANDALONE="$(cd "$BIN/.." && pwd -P)"
            if grep -q '^plugin' <<<"$INSTALLED" && [ -z "$STANDALONE" ]; then  # a standalone install's plugin follows it
              echo "The Claude Code plugin updates through Claude Code: claude plugin marketplace update pointe, then claude plugin update pointe@pointe, then pointe restart."
            fi

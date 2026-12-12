@@ -76,7 +76,7 @@ import Testing
         let lines = [
             "Pointe 1.0.0, a conversational layer for your coding agents.", "Downloading Pointe 1.0.0...",
             "ok       SHA-256 matches (\(String(repeating: "c", count: 64)))", "ok       uv 0.12.21 installed in /Users/x/.local/bin",
-            "Installing Pointe's Python packages (about 180 MB the first time)...", "ok       Pointe 1.0.0 is installed in ~/.pointe/1.0.0",
+            "Installing Pointe's Python packages (about 180 MB the first time)...", "ok       Pointe 1.0.0 is set up in ~/.pointe/1.0.0",
             "Adding Pointe to Claude Code...", "ok       Pointe 0.12.6 is added to Claude Code. New Claude Code sessions join the voice by themselves.",
         ]
         let steps = lines.compactMap { Installer.progress(after: $0, version: "1.0.0") }
@@ -86,6 +86,7 @@ import Testing
         #expect(steps[1].line.contains("SHA-256 built into this app"))
         #expect(steps[2].slow)
         #expect(steps.last?.fraction ?? 0 > 0.9)
+        #expect(Installer.progress(after: "ok       Pointe 0.12.6 is installed in ~/.pointe/0.12.6", version: "0.12.6")?.fraction == 0.97)
     }
 
     @Test func aFailureCarriesTheScriptsReasonWithoutItsName() async throws {

@@ -18,7 +18,7 @@
 set -euo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
 POINTE_HOME="${POINTE_HOME:-$HOME/.pointe}"
-MARKER=".pointe-install"  # install.sh writes it after the release's SHA-256 matched; tests/test_install.py
+MARKER=".pointe-install"  # install.sh writes it after the release's SHA-256 matched ("staged" until finished); tests/test_install.py
 
 version_of() {  # the manifest's version, or nothing when the folder is not Pointe
   local manifest="$1/.claude-plugin/plugin.json"
@@ -31,7 +31,10 @@ kind_of() {
   case "$root" in
     */plugins/cache/pointe/pointe/*) [ -e "$root/.orphaned_at" ] && echo clone || echo plugin ;;
     *) local home; home="$(cd "$POINTE_HOME" 2>/dev/null && pwd -P || true)"
-       if [ -n "$home" ] && [ "$(dirname "$root")" = "$home" ] && [ -f "$root/$MARKER" ]; then echo standalone; else echo clone; fi ;;
+       # a marker that says "staged": install.sh has not finished it (it is checked once its restart answers), so it is
+       # no install a start hands over to or the command follows
+       if [ -n "$home" ] && [ "$(dirname "$root")" = "$home" ] && [ -f "$root/$MARKER" ] \
+          && ! grep -qs '^staged ' "$root/$MARKER"; then echo standalone; else echo clone; fi ;;
   esac
 }
 

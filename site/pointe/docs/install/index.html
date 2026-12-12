@@ -315,7 +315,12 @@ resolves the dependencies again instead of installing the hashes in <code>uv.loc
   checks it against the SHA-256 published with it, installs it beside the old one, restarts Pointe on it if Pointe ran
   from the old one, and then removes the old one. It asks first; <code>--yes</code> for a script. A restart ends a call, so during
   one it changes nothing and says so; <code>--during-call</code> ends the call. <code>bash install.sh</code> run again during a call
-  installs, and Pointe runs on from the old folder, which stays, until <code>pointe restart</code>.</p>
+  installs, and Pointe runs on from the old folder, which stays, until <code>pointe restart</code>. The new version counts as
+  installed only once it is set up and, where Pointe ran, the restarted Pointe answers from it. If either fails, the
+  update is undone: the new folder goes, <code>pointe</code> runs the old version again, Pointe is started on it if the restart had
+  stopped it, and the update ends with an error that says so. An update stopped half way (Ctrl-C, the terminal
+  closed) is undone the same way, or, if it was cut off at once (power lost), set up again by the next <code>pointe update</code>. An
+  update that installs during a call says the old version runs until the call is over and ends with exit 3, not 0.</p>
 </li>
 <li>
 <p><strong>The plugin added by the installer or the Mac app</strong> follows the standalone install: <code>pointe update</code> moves

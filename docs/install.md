@@ -169,7 +169,12 @@ resolves the dependencies again instead of installing the hashes in `uv.lock`.
   checks it against the SHA-256 published with it, installs it beside the old one, restarts Pointe on it if Pointe ran
   from the old one, and then removes the old one. It asks first; `--yes` for a script. A restart ends a call, so during
   one it changes nothing and says so; `--during-call` ends the call. `bash install.sh` run again during a call
-  installs, and Pointe runs on from the old folder, which stays, until `pointe restart`.
+  installs, and Pointe runs on from the old folder, which stays, until `pointe restart`. The new version counts as
+  installed only once it is set up and, where Pointe ran, the restarted Pointe answers from it. If either fails, the
+  update is undone: the new folder goes, `pointe` runs the old version again, Pointe is started on it if the restart had
+  stopped it, and the update ends with an error that says so. An update stopped half way (Ctrl-C, the terminal
+  closed) is undone the same way, or, if it was cut off at once (power lost), set up again by the next `pointe update`. An
+  update that installs during a call says the old version runs until the call is over and ends with exit 3, not 0.
 - **The plugin added by the installer or the Mac app** follows the standalone install: `pointe update` moves
   `~/.pointe/.claude-marketplace` to the new version before the old one goes, and updates the Claude Code plugin added
   from it. The app never installs a second copy beside a plugin.

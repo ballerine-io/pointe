@@ -39,19 +39,28 @@ version_in() { grep -qs '"name": *"pointe"' "$1/$MANIFEST" && sed -n 's/.*"versi
 newer() { [ "$1" != "$2" ] && [ "$(printf '%s\n%s\n' "$1" "$2" | sort -V | tail -1)" = "$1" ]; }  # is $1 newer than $2
 fetch() { curl -fsSL --proto '=https,file' --proto-redir '=https' --tlsv1.2 --retry 2 -o "$2" "$1"; }
 pretty() { case "$1" in "$HOME"/*) printf '~/%s' "${1#"$HOME"/}" ;; *) printf '%s' "$1" ;; esac; }
-standalone() {  # the folders an earlier run of this installer finished, newest first: version, tab, folder
+# A release is unpacked with its marker saying "staged", and the marker says "standalone" only once it is set up and,
+# where Pointe ran from an older folder, the restarted Pointe answers from it: a run that stopped half way leaves a
+# folder that is not an installed version, and the next run sets it up again.
+finished() { [ -f "$1/$MARKER" ] && ! grep -qs '^staged ' "$1/$MARKER"; }
+standalone() {  # the folders an earlier run of this installer finished, newest first: version, tab, folder. With "any",
+  # also those a run unpacked and never finished
   local dir
   for dir in "$POINTE_HOME"/*/; do
-    [ -f "$dir$MARKER" ] && printf '%s\t%s\n' "$(version_in "$dir")" "${dir%/}"
+    [ -f "$dir$MARKER" ] || continue
+    [ "${1:-}" = any ] || finished "$dir" || continue
+    printf '%s\t%s\n' "$(version_in "$dir")" "${dir%/}"
   done | sort -t "$(printf '\t')" -k1,1Vr
   return 0
 }
+release() { [[ "$1" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; }  # a release's number: it names a folder that a run replaces
 
 YES=""; VERSION=""; URL=""; SHA=""; MODE=install; ROOT=""; ROLE="${POINTE_ROLE:-}"; CLAUDE_PLUGIN=add; JOIN=""
 while [ $# -gt 0 ]; do
   case "$1" in
     -y|--yes)   YES=1 ;;
-    --version)  VERSION="${2:?--version needs X.Y.Z}"; VERSION="${VERSION#v}"; shift ;;
+    --version)  VERSION="${2:?--version needs X.Y.Z}"; VERSION="${VERSION#v}"; shift
+                release "$VERSION" || die "--version takes a release number such as 0.13.0, not $VERSION" ;;
     --url)      URL="${2:?--url needs a URL}"; shift ;;
     --sha256)   SHA="${2:?--sha256 needs a hash}"; shift ;;
     --update)   MODE=update ;;
@@ -99,7 +108,7 @@ if [ "$MODE" = activate ]; then
     say "Installing Pointe's Python packages (about 180 MB the first time)..."
     "$ROOT/$UV_SYNC" --quiet --project "$ROOT"
   fi
-  say "ok       Pointe $(version_in "$ROOT") is installed in $(pretty "$ROOT")"
+  say "ok       Pointe $(version_in "$ROOT") is set up in $(pretty "$ROOT")"
   exit 0
 fi
 
@@ -142,7 +151,7 @@ if [ "$MODE" = update ]; then
     LATEST="$(curl -fsS --proto '=https' --tlsv1.2 -o /dev/null -w '%{redirect_url}' "$REPO/releases/latest")" \
       || die "could not reach github.com to find the newest release"
     VERSION="${LATEST##*/tag/v}"
-    case "$VERSION" in [0-9]*.[0-9]*.[0-9]*) ;; *) die "github.com did not name a release ($LATEST)" ;; esac
+    release "$VERSION" || die "github.com did not name a release ($LATEST)"
   fi
   if ! newer "$VERSION" "$HAVE"; then
     say "Pointe $HAVE is up to date: $VERSION is not newer."
@@ -170,13 +179,16 @@ fi
 [ -z "$SHA" ] || [[ "$SHA" =~ ^[0-9a-f]{64}$ ]] || die "--sha256 must be 64 lowercase hex digits"
 
 DEST="$POINTE_HOME/$VERSION"
-OLD="$(standalone | awk -F '\t' -v v="$VERSION" '$1 != v { print $2 }')"  # replaced once this one works
-RESTART=""  # the daemon runs from a folder this replaces: it starts again on the new one
+OLD="$(standalone any | awk -F '\t' -v v="$VERSION" '$1 != v { print $2 }')"  # replaced once this one works
+BACK="$(standalone | awk -F '\t' -v v="$VERSION" '$1 != v { print $2; exit }')"  # what stays installed if this one fails
+RESTART=""; RAN=""  # the daemon runs from a folder this replaces: it starts again on the new one
 if [ -f "$STATE/daemon.pid" ] && kill -0 "$(cat "$STATE/daemon.pid")" 2>/dev/null; then
   RAN="$(cd "$(cat "$STATE/daemon.root" 2>/dev/null)" 2>/dev/null && pwd -P || true)"
   while IFS= read -r dir; do
     [ -n "$dir" ] && [ -n "$RAN" ] && [ "$(cd "$dir" && pwd -P)" = "$RAN" ] && RESTART=1
   done <<<"$OLD"
+  # this version's own folder, left unfinished by a run that stopped after its restart: started again, and checked
+  [ -n "$RAN" ] && [ -d "$DEST" ] && ! finished "$DEST" && [ "$(cd "$DEST" && pwd -P)" = "$RAN" ] && RESTART=1
 fi
 
 say "Pointe $VERSION, a voice layer for your coding agents."
@@ -210,7 +222,10 @@ mkdir -p "$POINTE_HOME"
 for venv in "$POINTE_HOME"/.venvs/*/; do  # a version's Python whose folder is gone (removed by hand, or an old run)
   if [ -d "$venv" ] && [ ! -d "$POINTE_HOME/$(basename "$venv")" ]; then rm -rf "$venv"; fi
 done
-WORK="$(mktemp -d "$POINTE_HOME/.download.XXXXXX")"; trap 'rm -rf "$WORK"' EXIT
+WORK="$(mktemp -d "$POINTE_HOME/.download.XXXXXX")"
+ARMED=""  # set once the new folder is in place: until it is finished, any end of this run undoes it (undo, below)
+finish() { local rc=$?; trap - EXIT INT TERM HUP; rm -rf "$WORK"; [ -z "$ARMED" ] || undo "was stopped before it finished"; exit "$rc"; }
+trap finish EXIT; trap 'exit 130' INT; trap 'exit 143' TERM; trap 'exit 129' HUP  # Ctrl-C, kill, a closed terminal
 say "Downloading Pointe $VERSION..."
 fetch "$URL" "$WORK/pointe.tar.gz" || die "could not download $URL"
 if [ -z "$SHA" ]; then
@@ -222,7 +237,11 @@ GOT="$(sha256 "$WORK/pointe.tar.gz")"
 [ "$GOT" = "$SHA" ] || die "the download does not match $WHY (expected $SHA, got $GOT): not installing, nothing changed"
 say "ok       SHA-256 matches ($SHA)"
 
-if [ -f "$DEST/$MARKER" ] && [ "$(version_in "$DEST")" = "$VERSION" ]; then
+FRESH=""  # the folder was not an installed version before this run: it goes again if the release does not set up and run
+if finished "$DEST" && [ "$(version_in "$DEST")" = "$VERSION" ]; then
+  say "ok       Pointe $VERSION is already unpacked in $(pretty "$DEST")"
+elif grep -qsx "staged $VERSION sha256 $SHA" "$DEST/$MARKER" && [ "$(version_in "$DEST")" = "$VERSION" ]; then
+  FRESH=1  # unpacked whole by a run that stopped later (it got its marker before the move): set up again, not replaced
   say "ok       Pointe $VERSION is already unpacked in $(pretty "$DEST")"
 else
   mkdir "$WORK/x"
@@ -230,12 +249,87 @@ else
   TOP="$WORK/x/pointe-$VERSION"
   [ "$(version_in "$TOP")" = "$VERSION" ] || die "the archive does not hold Pointe $VERSION: not installing"
   [ -x "$TOP/$ENTRY" ] || die "the archive has no $ENTRY: not installing"
-  printf 'standalone %s sha256 %s\n' "$VERSION" "$SHA" >"$TOP/$MARKER"
-  rm -rf "$DEST"  # a half-unpacked folder from an interrupted run: it never got its marker
-  mv "$TOP" "$DEST"
+  printf 'staged %s sha256 %s\n' "$VERSION" "$SHA" >"$TOP/$MARKER"
+  rm -rf "$DEST"  # left by a run that stopped half way: half unpacked, or never set up
+  mv "$TOP" "$DEST"; FRESH=1
 fi
+DEST_REAL="$(cd "$DEST" && pwd -P)"
+LINK="${POINTE_LINK_DIR:-$HOME/.local/bin}/pointe"
+# What this run takes back on a failure: the new folder when it was not installed before, or when it replaces the folder
+# Pointe ran from (an earlier run left it installed during a call); and the role, which --activate writes
+REMOVE=""; { [ -n "$FRESH" ] || { [ -n "$RESTART" ] && [ -n "$BACK" ]; }; } && REMOVE=1
+ROLE_WAS="$(cat "$STATE/role" 2>/dev/null || echo -)"
 
-"$DEST/install.sh" --activate "$DEST"
+running() { [ -f "$STATE/daemon.pid" ] && kill -0 "$(cat "$STATE/daemon.pid")" 2>/dev/null; }
+runs_from() {  # the folder the running Pointe started from (daemon.root), resolved; nothing when none runs
+  local root; root="$(cat "$STATE/daemon.root" 2>/dev/null || true)"
+  running && [ -n "$root" ] && (cd "$root" 2>/dev/null && pwd -P) || true
+}
+answers() {  # the restarted Pointe runs from the new folder and its own process answers, as $VERSION where it says one
+  local body said
+  for _ in 1 2 3 4 5; do
+    if [ "$(runs_from)" = "$DEST_REAL" ] && body="$("$DEST/bin/voice-ask" cli /voice/status -m 3 2>/dev/null)"; then
+      # every "version" with a string value in the status is the running version's (its changelog line repeats it)
+      said="$(grep -o '"version": *"[^"]*"' <<<"$body" | head -1 | sed 's/.*"\([^"]*\)"$/\1/' || true)"
+      { [ "$said" = "$VERSION" ] || { [ -z "$said" ] && [ "$ROLE" = node ]; }; } && return 0  # a node's names none
+    fi
+    sleep 1
+  done
+  return 1
+}
+undo() {  # $1: what went wrong. Puts back what this run replaced, says what is installed and runs now, exits 1.
+  # A second Ctrl-C would leave it half done (the folder gone, nothing started). A handler, not '': an ignored signal is
+  # inherited by the Pointe started below, which could then not be stopped with it.
+  ARMED=""; trap ':' INT TERM HUP
+  local now="" from
+  [ "$(runs_from)" = "$DEST_REAL" ] && { "$DEST/bin/voice-daemon" stop >/dev/null 2>&1 || true; }  # never left running
+  if [ "$ROLE_WAS" = - ]; then rm -f "$STATE/role"; else mkdir -p "$STATE" && printf '%s\n' "$ROLE_WAS" >"$STATE/role"; fi
+  if [ -n "$REMOVE" ]; then
+    rm -f "$DEST/$MARKER"  # first: a removal cut short must not leave a folder a later run takes as unpacked whole
+    rm -rf "$DEST" "$POINTE_HOME/.venvs/$VERSION"
+    if [ -n "$BACK" ] && [ "$(readlink "$POINTE_HOME/.claude-marketplace" 2>/dev/null)" = "$VERSION" ]; then
+      ln -sfn "$(basename "$BACK")" "$POINTE_HOME/.claude-marketplace"  # an earlier run finished it during a call
+      [ -x "$BACK/bin/pointe-claude-plugin" ] && { "$BACK/bin/pointe-claude-plugin" update >/dev/null 2>&1 || true; }
+    fi
+    if [ -n "$BACK" ]; then "$BACK/bin/link-pointe" --quiet || true
+    elif grep -qsF "exec $(printf '%q' "$DEST_REAL/bin/pointe") " "$LINK"; then rm -f "$LINK"; fi
+  fi
+  if [ -n "$RESTART" ]; then  # Pointe ran before this run: it runs after it, from the folder it ran from where that stays
+    if [ -z "$(runs_from)" ]; then
+      from="$RAN"; [ -x "$from/bin/voice-daemon" ] || from="$BACK"
+      [ -n "$from" ] && { "$from/bin/voice-daemon" ensure >/dev/null 2>&1 || true; }
+    fi
+    from="$(runs_from)"
+    if [ -n "$from" ]; then now=", and Pointe $(version_in "$from" || true) runs"
+    else now=". Pointe did not start again: pointe doctor says why"; fi
+  fi
+  if [ -z "$REMOVE" ]; then die "Pointe $VERSION $1; its folder is as it was before this run$now."
+  elif [ -n "$BACK" ]; then die "Pointe $VERSION $1, so the update was undone: Pointe $(version_in "$BACK") is installed$now."
+  else die "Pointe $VERSION $1, so it was not installed: run this again to retry$now."; fi
+}
+
+ARMED=1
+"$DEST/install.sh" --activate "$DEST" || undo "could not be set up"
+
+KEEP=""  # a call kept Pointe running from its old folder: that one stays
+if [ -n "$RESTART" ]; then
+  # A restart ends a live call: at a terminal bin/pointe asks; --yes is no one's answer to that, so with it the restart
+  # has no terminal and is refused during a call (exit 3), and Pointe runs on from the old folder. pointe update
+  # --during-call says the person chose to end it (POINTE_DURING_CALL).
+  RC=0; DURING=(); [ -z "${POINTE_DURING_CALL:-}" ] || DURING=(--during-call)
+  if [ -n "$YES" ]; then "$DEST/$ENTRY" restart ${DURING[@]+"${DURING[@]}"} </dev/null >/dev/null 2>"$WORK/restart.err" || RC=$?
+  else "$DEST/$ENTRY" restart ${DURING[@]+"${DURING[@]}"} >/dev/null || RC=$?; fi
+  if [ "$RC" = 0 ]; then
+    answers || undo "did not answer from its own folder after the restart"
+    say "ok       Pointe restarted on $VERSION"
+  elif [ "$RC" = 3 ]; then say "note     a call is live: Pointe $(version_in "$RAN") runs on until it is over. Then: pointe restart"; KEEP="$RAN"
+  else
+    [ -s "$WORK/restart.err" ] && cat "$WORK/restart.err" >&2
+    undo "did not start"
+  fi
+fi
+printf 'standalone %s sha256 %s\n' "$VERSION" "$SHA" >"$DEST/$MARKER.new"  # set up, and running where Pointe ran
+mv -f "$DEST/$MARKER.new" "$DEST/$MARKER"; ARMED=""
 # Claude Code's marketplace for this install reads ~/.pointe/.claude-marketplace (bin/pointe-claude-plugin): moved to
 # this version before any old one goes, plugin box ticked or not, so no Claude Code is left reading a removed folder.
 ln -sfn "$VERSION" "$POINTE_HOME/.claude-marketplace"
@@ -251,21 +345,6 @@ if [ -x "$DEST/bin/pointe-claude-plugin" ]; then
   fi
 fi
 
-KEEP=""  # a refused restart leaves Pointe running from its old folder: that one stays
-if [ -n "$RESTART" ]; then
-  # A restart ends a live call: at a terminal bin/pointe asks; --yes is no one's answer to that, so with it the restart
-  # has no terminal and is refused during a call (exit 3), and Pointe runs on from the old folder. pointe update
-  # --during-call says the person chose to end it (POINTE_DURING_CALL).
-  RC=0; DURING=(); [ -z "${POINTE_DURING_CALL:-}" ] || DURING=(--during-call)
-  if [ -n "$YES" ]; then "$DEST/$ENTRY" restart ${DURING[@]+"${DURING[@]}"} </dev/null >/dev/null 2>"$WORK/restart.err" || RC=$?
-  else "$DEST/$ENTRY" restart ${DURING[@]+"${DURING[@]}"} >/dev/null || RC=$?; fi
-  if [ "$RC" = 0 ]; then say "ok       Pointe restarted on $VERSION"
-  elif [ "$RC" = 3 ]; then say "note     a call is live: Pointe $(version_in "$RAN") runs on until it is over. Then: pointe restart"; KEEP="$RAN"
-  else
-    [ -s "$WORK/restart.err" ] && cat "$WORK/restart.err" >&2
-    say "note     Pointe did not restart on $VERSION: pointe doctor says why, then pointe restart"; KEEP="$RAN"
-  fi
-fi
 read_by_claude() {  # a Claude Code config folder's marketplace still names this folder (an older Pointe pointed it there)
   local real
   real="$(cd "$1" && pwd -P)"
@@ -284,6 +363,9 @@ while IFS= read -r dir; do
   else rm -rf "$dir" "$POINTE_HOME/.venvs/$(basename "$dir")" && say "ok       removed $(pretty "$dir")"; fi
 done <<<"$OLD"
 "$DEST/$INSTALLS" advise 2>/dev/null | sed 's/^/note     /' || true  # an older Pointe plugin would break /pointe:voice
+if [ "$MODE" = update ] && [ -n "$KEEP" ]; then  # installed, and the old one runs: exit 3, as pointe restart's own
+  say "Pointe $VERSION is installed, and Pointe $(version_in "$KEEP") runs until the call is over. Then: pointe restart"; exit 3
+fi
 if [ "$MODE" = update ]; then say "Pointe is updated to $VERSION."; exit 0; fi
 # Claude Code's sessions join and are approved by voice only through the plugin's command and hooks (bin/pointe-claude-plugin).
 if [ "$CLAUDE_PLUGIN" = add ] && [ -x "$DEST/bin/pointe-claude-plugin" ]; then
