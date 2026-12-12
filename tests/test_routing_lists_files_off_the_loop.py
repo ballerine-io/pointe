@@ -93,3 +93,32 @@ def test_routing_a_request_lists_file_names_off_the_loop(d, monkeypatch):  # noq
     (_, _), took, longest = asyncio.run(_ticking(d._route("Fix the pricing rules.")))
     assert longest < 0.1, "the loop kept turning while git ran"
     assert sorted(asked) == [f"/tmp/repo{i}" for i in range(4)]
+
+
+def test_a_name_many_sessions_share_lists_file_names_off_the_loop(d, monkeypatch):  # noqa: F811
+    """"Tell marmot to ..." with ten marmot sessions: the tie is broken by the lexical match, before the classifier."""
+    for i in range(10):
+        add(d, f"t{i}", f"marmot/w{i}x", cwd=f"/tmp/marmot{i}", named_by="user")
+    d.REGISTRY.mode = "orchestrator"
+    asked = _slow_git(d, monkeypatch)
+
+    async def classify(message, sessions, tie=False, **_):
+        return None
+
+    monkeypatch.setattr(d, "_classify_target", classify)
+    open_gates(d, monkeypatch, "Tell marmot to run the linter.")
+    _, _, longest = asyncio.run(_ticking(d._route("Run the linter.")))
+    assert longest < 0.1, "the loop kept turning while git ran"
+    assert len(asked) == 10
+
+
+def test_routing_never_runs_git_for_names_it_keeps(d, monkeypatch):  # noqa: F811
+    """A copy that grows old while a request is routed (the classifier takes a second or two) is still read as it is:
+    git runs only in _list_files, off the loop."""
+    sessions = _four(d)
+    asked = _slow_git(d, monkeypatch)
+    asyncio.run(d._list_files(sessions))
+    assert len(asked) == 4
+    for s in sessions:
+        d.state.fleet_files[s.id] = (0.0, d.state.fleet_files[s.id][1])
+    assert all("pricing/rules.py" in d._fleet_files(s) for s in sessions) and len(asked) == 4

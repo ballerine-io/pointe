@@ -8221,16 +8221,14 @@ def _fleet_heard(text: str) -> None:
 
 
 FILES_SECS = 120  # how long routing keeps a session's file names
+LIST_AT_ONCE = 8  # sessions listed at the same time
 
 
 def _fleet_files(s: Session) -> str:
-    """A session's file names for routing (the lexical match, the classifier's prompt), kept FILES_SECS: git runs once
-    per session in that time, not once per request. Routing fills them off the loop first (_list_files); only a caller
-    that did not is listed here."""
+    """A session's file names for routing (the lexical match, the classifier's prompt), as _list_files last read them:
+    never git here, on the loop. A copy that grew old while a request was routed is still used."""
     kept = state.fleet_files.get(s.id)
-    if kept is None or time.time() - kept[0] > FILES_SECS:
-        kept = state.fleet_files[s.id] = (time.time(), _tracked_files(s))
-    return kept[1]
+    return kept[1] if kept else ""
 
 
 async def _list_files(sessions: list[Session]) -> None:
@@ -8239,9 +8237,10 @@ async def _list_files(sessions: list[Session]) -> None:
     second each on a busy Mac."""
     now = time.time()
     stale = [s for s in sessions if (kept := state.fleet_files.get(s.id)) is None or now - kept[0] > FILES_SECS]
-    listed = await asyncio.gather(*(asyncio.to_thread(_tracked_files, s) for s in stale))
-    for s, files in zip(stale, listed):
-        state.fleet_files[s.id] = (now, files)
+    for at in range(0, len(stale), LIST_AT_ONCE):  # the threads are the loop's shared pool: a big fleet takes a few
+        part = stale[at:at + LIST_AT_ONCE]
+        for s, files in zip(part, await asyncio.gather(*(asyncio.to_thread(_tracked_files, s) for s in part))):
+            state.fleet_files[s.id] = (now, files)
 
 
 def _fleet_docs(sessions: list[Session]) -> list[scale.Doc]:
@@ -8758,6 +8757,8 @@ async def _route(message: str, said: str | None = None, asked: Asked | None = No
             return [elsewhere], "named"
         return ([REGISTRY.active] if REGISTRY.active else []), "session mode"
     sessions = list(REGISTRY.sessions.values())
+    if scale.enabled():
+        await _list_files(sessions)  # a tie among a name's sessions is narrowed by them too (_fleet_tie)
     if broadcast_intent(said):
         excluded = excluded_sessions(said, sessions)
         scope = machines_named(said, sessions)  # "everyone on devbox"
@@ -8791,7 +8792,6 @@ async def _route(message: str, said: str | None = None, asked: Asked | None = No
         return claude, "harness"
     pool, scoped, who = sessions, False, ""
     if scale.enabled():  # stage one, in code: the classifier sees at most eight sessions whatever the fleet's size
-        await _list_files(sessions)
         who = _fleet_who(said, sessions)
         pool, matched, scoped = _fleet_candidates(said, message, sessions, who)
         nobody = who and (not matched if len(sessions) > scale.CANDIDATES_MAX else  # over the floor on a big fleet;
