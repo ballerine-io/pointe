@@ -626,14 +626,10 @@ def test_a_description_two_sessions_share_is_asked_with_their_two_names(rig):
 
 def test_the_same_task_for_another_session_some_turns_later_is_not_a_correction(rig, monkeypatch):
     """5x20, clear_name-04 (r2 order 42): "Tell outpost to write a changelog entry for today's change." Five turns
-    before, the same task had gone to tide; tide was told "Drop my last request", as after "I meant outpost"."""
+    before, the same task had gone to tide; tide was told "Drop my last request", as after "I meant outpost". Now it
+    is only offered (said on a yes), and only right after the first send."""
     d = rig.d
     first, second = [s for s in rig.by_id.values() if not s.machine and s.name != "shop"][:2]
-    withdrawn: list[str] = []
-
-    async def withdraw(session, message, since, *_):
-        withdrawn.append(session.name)
-    monkeypatch.setattr(d, "_withdraw", withdraw)
 
     def say(text: str, send: bool = True) -> None:
         open_gates(d, monkeypatch, text)
@@ -645,13 +641,14 @@ def test_the_same_task_for_another_session_some_turns_later_is_not_a_correction(
     for between in (True, False):
         d.state = d.State()
         d.state.conn = fake_conn()
-        rig.sent.clear(), withdrawn.clear()
+        rig.sent.clear()
         say(f"Tell {first.name} to write a changelog entry for today's change.")
         if between:
             say("What is blocked on me?", send=False)
         say(f"Tell {second.name} to write a changelog entry for today's change.")
         assert [name for name, _ in rig.sent] == [first.name, second.name]
-        assert withdrawn == ([] if between else [first.name])  # right after it, it is still "I meant the other one"
+        offered = [s.name for s in rig.by_id.values() if d.state.drop_offer and s.id == d.state.drop_offer[0]]
+        assert offered == ([] if between else [first.name])  # right after it, it is still "I meant the other one"
 
 
 def test_sends_join_the_block_four_at_a_time_and_a_report_leaves_it_at_once(rig):

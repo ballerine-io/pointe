@@ -22,7 +22,13 @@ Built on [Pipecat](https://github.com/pipecat-ai/pipecat).
 - **Targeting:** a request or a switch goes to another session only if you said its name, or said yes to a question that named
   it. Fuzzy, so "nights lantern" finds `river-lantern/main`; a full tie means it asks. Generic words like "dev" never select a session,
   and a session named after its Claude Code title ("Slack thread on Dana's offsite") needs two words of that title:
-  "ask Omer about it in Slack" names no session.
+  "ask Omer about it in Slack" names no session. Small words of a title ("it", "for") count only beside another word of it,
+  and "set up a podcast session" asks for a kind of session, not the one called Podcast. A follow-up stays with the session
+  you are talking with unless you say whom it is for: a word of another session's name inside what you explain never
+  moves it, and when the voice's pick and your words disagree it asks.
+- **Corrections:** "I meant quarry", or "why did you send it there?" after a request went somewhere the voice did not aim
+  it, sends the same request to the right session. The session that got it by mistake is told to ignore it only if you
+  say yes when asked.
 - **One yes, one delivery:** nothing is sent unless you spoke since that session's last request, so reconnects never replay
   history and the model cannot chain tasks on its own.
 - **Echo:** the bot's own voice through the speakers is never taken as your words, and never answers a permission. See

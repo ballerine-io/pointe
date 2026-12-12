@@ -243,6 +243,8 @@ from sessions import (
     online,
     owner_of,
     name_groups,
+    delegated,
+    handed,
     named_sessions,
     pick_nudge,
     post_inbox,
@@ -843,8 +845,9 @@ from them, then the others in a few words each ("billing and docs are working, l
 the session you last talked about. Session mode: only the pinned session.
 - A correction of what you heard ("no, I said building, not billing", "I meant the staging one") replaces their last \
 words: act on the corrected version, and if you already did something with the misheard words, say what and fix it. \
-A request that went to the wrong session ("I meant quarry, not billing"): send the same request to the right one; Pointe \
-then takes it back from the wrong one, so send that one nothing. \
+A request that went to the wrong session ("I meant quarry, not billing", or "why did you send it there?" when you had \
+aimed it elsewhere): send the same request to the right one. Then ask whether to tell the wrong one to ignore it, \
+and send that one nothing unless the user says yes. \
 [the user corrected the transcript] is the same thing, typed in the app.
 - "Close / disconnect / drop / remove <session>", several sessions, or "close all except X and Y" takes them off the \
 voice: call disconnect_session once; the daemon picks the sessions from the user's words. They keep running in their \
@@ -3568,6 +3571,9 @@ class State:
     pause_hold: int = 0  # a bare "wait" (PAUSE_ONLY): utterances left until its hold ends on its own
     last_sent: tuple[float, str] = (0.0, "")  # (speech time, session name) of the last request sent
     last_aimed: str = ""  # the session the brain named for that request
+    # (session id, message, since, at): a request re-aimed away from that session, which is told to ignore it only if
+    # the user says yes to the offer (_drop_offer_taken); at is when the correction was said
+    drop_offer: tuple[str, str, float, float] | None = None
     owner_words: dict[str, list[str]] = field(default_factory=dict)  # per session: what the user said that was meant for it
     last_report: dict[str, str] = field(default_factory=dict)  # per session: what its last report told the user
     brain_target: str | None = None  # the session the brain chose for the request being sent
@@ -8547,7 +8553,11 @@ async def _route(message: str, said: str | None = None, asked: Asked | None = No
         return [], "unmatched"
     if picked is not None and who and scale.singled_out(who, _fleet_docs(sessions), picked.id):
         return [picked], "auto"  # "whoever has ledger.py": only it has that, so the words point at it (off thread too)
-    if thread is not None and picked is not None and picked is not thread and not (picked.open_questions or picked.needs) \
+    # A session with an open question takes an answer to it, unless the brain aimed this at the conversation's session:
+    # then the pick is only the classifier's reading of the topic, and it is asked.
+    answers = (picked is not None and bool(picked.open_questions or picked.needs) and thread is not None
+               and (state.brain_target or "").strip().lower() != thread.name.lower())
+    if thread is not None and picked is not None and picked is not thread and not answers \
             and not _just_mentioned(picked, asked.talk) and not (_RETURNS_TO.search(said) and picked.last_delegation_at > state.connected_at) \
             and not _points_to(said, picked, [s for s in sessions if s is not picked]):
         state.off_thread = (thread.name, picked.name)
@@ -8608,7 +8618,13 @@ def _thread() -> Session | None:
     return REGISTRY.sessions.get(state.thread[0])
 
 
-def _unrouted(how: str, said: str, aimed: Session | None = None) -> str:
+def _unrouted(how: str, said: str, aimed: Session | None = None, instead: Session | None = None) -> str:
+    if how == "again":
+        return (f"Not sent: it already went to {state.last_sent[1]}, and the user's words object to that. Do not "
+                f"send it there again; the user is asked where it should go.")
+    if how == "aimed" and aimed is not None and instead is not None:
+        return (f"Not sent: it is not clear whether this is for {aimed.name} or {instead.name}. A word of what the user "
+                f"said sounds like {instead.name}, but nothing says it is for that session. Ask the user which one.")
     if how == "aimed" and aimed is not None:
         pinned = REGISTRY.mode == "session" and REGISTRY.active is not None
         other = REGISTRY.active.name if pinned else (_thread() or REGISTRY.active or aimed).name
@@ -8636,6 +8652,7 @@ def _unrouted(how: str, said: str, aimed: Session | None = None) -> str:
 
 
 UNROUTED_NOTES = {"aimed": "aimed at another session than the words or the pin; asked which",
+                  "again": "already went there, and the user objected; asked where",
                   "unmatched": "nothing said which session; asked which", "unnamed": "no session named for that part; asked which", "off-thread": "sounded like another session; asked which", "ambiguous": "fits more than one session; asked which",
                   "closed": "that session closed", "session mode": "no session in focus", "active": "no session to send to"}
 
@@ -8706,20 +8723,68 @@ def _pinned_ask(said: str) -> str:
             f"session?")
 
 
-def _aimed_ask(aimed: Session) -> str:
-    """The same for a send aimed at a session no word of the user's picks (_aimed_elsewhere)."""
+def _aimed_ask(aimed: Session, instead: Session | None = None) -> str:
+    """The same for a send aimed at a session no word of the user's picks (_aimed_elsewhere). `instead`: the session a
+    word inside the request sounded like."""
     pinned = REGISTRY.mode == "session" and REGISTRY.active is not None
-    other = REGISTRY.active if pinned else (_thread() or REGISTRY.active)
+    other = instead or (REGISTRY.active if pinned else (_thread() or REGISTRY.active))
     if other is None or other is aimed:
         return f"I didn't send it. Is it for {_spoken_names(aimed.name)}?"
+    if instead is not None:
+        return f"I didn't send it. Is it for {_spoken_names(aimed.name)}, or for {_spoken_names(instead.name)}?"
     return (f"I didn't send it: I'm on {_spoken_names(other.name)}, and nothing you said picked "
             f"{_spoken_names(aimed.name)}. Send it to {_spoken_names(other.name)}, or to {_spoken_names(aimed.name)}?")
 
 
-def _aimed_elsewhere(targets: list[Session], how: str) -> Session | None:
+def _aim_of_send() -> Session | None:
+    """The session the brain named for this send, or with none, the conversation's."""
+    wanted = (state.brain_target or "").strip().lower()
+    return next((s for s in REGISTRY.sessions.values() if s.name.lower() == wanted), None) if wanted else _thread()
+
+
+def _kept_on_thread(targets: list[Session], said: str, whole: str = "") -> Session | None:
+    """The conversation's session, when the send is aimed there and the words name another one only in passing ("the
+    old app was a security problem"): not where work is handed to it, and nowhere they say whom it is for. A topic word
+    never takes a follow-up away; a hand-off or an address is asked about or followed (_aimed_elsewhere)."""
+    thread = _thread()
+    if thread is None or _aim_of_send() is not thread or thread in targets or thread.on_hold or len(targets) != 1:
+        return None
+    if _addressed(said) or delegated(said, targets[0]) \
+            or targets[0] in handed(whole or said, list(REGISTRY.sessions.values())):
+        return None
+    return thread
+
+
+def _addressed(said: str, strong: bool = False) -> bool:
+    """The words say whom they are for ("tell security ...", "send it to security", "the mirror session"), not only
+    carry a word of a session's name inside what they ask or explain ("it was a security problem"). Unless `strong`,
+    also "in mirror" and a sentence that starts with the name ("Billing adds a marker file.")."""
+    sessions = list(REGISTRY.sessions.values())
+    if name_groups(said, sessions, addressed=True, strong=True):
+        return True
+    if strong:
+        return False
+    if name_groups(said, sessions, addressed=True):
+        return True
+    return any(name_groups(" ".join(s.split()[:3]), sessions) for s in re.split(r"(?<=[.!?;])\s+", said.strip()) if s)
+
+
+def _aimed_elsewhere(targets: list[Session], how: str, said: str = "", answering: bool = False,
+                     whole: str = "") -> Session | None:
     """The session the brain aimed this at, when the router would send it elsewhere on no word of the user's: the pin
     (session mode), the conversation's session, the active one, or the classifier's pick. Asked, never redirected: on
-    a call on 2026-12-01 two sends the brain aimed at one session went to the pinned one and were said as sent there."""
+    a call on 2026-12-01 two sends the brain aimed at one session went to the pinned one and were said as sent there.
+    Also when the words name a session without saying it is for that one: the session the brain aimed at, or with no
+    aim the conversation's, is asked about. Against the conversation's session, only "tell X", "send it to X" and the
+    like say so; a bare mention keeps it there (_kept_on_thread). An answer to the voice's "which one?" is not asked."""
+    if how == "named":
+        if answering:
+            return None
+        aimed = _aim_of_send()
+        if aimed is None or aimed in targets or _addressed(said, strong=aimed is _thread()) \
+                or any(t in handed(whole or said, list(REGISTRY.sessions.values())) for t in targets):
+            return None
+        return aimed
     if how not in ("session mode", "thread", "active", "auto"):
         return None
     wanted = (state.brain_target or "").strip().lower()
@@ -9082,6 +9147,12 @@ async def _send_now(message: str, call: Call | None = None) -> dict:
     if ack_only(asked.text) and "?" not in last_bot[-200:]:
         _record(message, [], "blocked: only an acknowledgment", asked=asked)
         return {"error": "Not sent: the user only acknowledged. Do not mention it."}
+    if (dropped := _drop_offer_taken(asked)) is not None:
+        await _withdraw(dropped, state.drop_offer[1], state.drop_offer[2], asked)
+        state.drop_offer = None
+        state.last_delegation_at = max(state.last_delegation_at, asked.at)
+        return {"sent_to": [dropped.name], "routing": "taken back",
+                "note": f"{dropped.name} was told to ignore the request it got by mistake. Say so in a few words."}
     live_pending = state.pending_route and time.time() - state.pending_route[0] < PENDING_ROUTE_SECS
     # A bare yes, for the same request: "okay, Dana" answers something else.
     confirmed = (REGISTRY.sessions.get(state.pending_route[1]) if live_pending and consent(asked.text) == "allow"
@@ -9166,20 +9237,36 @@ async def _send_now(message: str, call: Call | None = None) -> dict:
     if named and named.on_hold and not named_sessions(asked.text, [named]):
         _record(message, [], "blocked: that session is on hold", asked=asked)
         return {"error": f"Not sent: the user said to hold {named.name}. Say so, and ask if they want to lift that."}
+    meant = None if confirmed or answered or not _corrects_last_send(message, asked) else _meant(asked)
     targets, how = ([confirmed], "confirmed") if confirmed else ([answered], "answered") if answered \
-        else ([named], "brain") if named else await _route(message, said, asked=asked)
+        else ([meant], "corrected") if meant else ([named], "brain") if named \
+        else await _route(message, said, asked=asked)
     if unnamed and how != "brain" and any(named_sessions(asked.text, [t]) for t in targets):
         targets, how = [], "unnamed"  # the session another sentence names is the one place this part surely is not for
-    if (aimed := _aimed_elsewhere(targets, how)) is not None:
+    instead = targets[0] if how == "named" and len(targets) == 1 else None
+    # The answer to "which one?" is a name, said short: not the same sentence again, which still only mentions it.
+    marked = _answer_marked(asked.text) if answering else None
+    named_answer = bool(answering) and (len(asked.text.split()) <= 4 or marked is not None)
+    if marked is not None and how == "named" and marked in targets:
+        targets = [marked]  # "that goes to mirror, security is the topic": the one the answer marks
+    if how == "named" and not named_answer and (kept := _kept_on_thread(targets, said, asked.text)) is not None:
+        targets, how, instead = [kept], "thread", None
+    if (aimed := _aimed_elsewhere(targets, how, said, named_answer, asked.text)) is not None:
         targets, how = [], "aimed"
+    if not named_answer and (again := _again_where_it_went(message, targets, asked)) is not None:
+        aimed, targets, how = again, [], "again"
     if not targets:
         picked = next((s.id for s in REGISTRY.sessions.values() if state.off_thread and s.name == state.off_thread[1]), None)
-        picked = aimed.id if aimed is not None else picked if how == "off-thread" else None
+        if how == "again" and aimed is not None and aimed.name == state.last_sent[1]:
+            picked = None  # a yes never sends it a second time where it already went
+        else:
+            picked = aimed.id if aimed is not None else picked if how == "off-thread" else None
         state.pending_route = (time.time(), picked, message)
         state.target_asked = asked.at
         _record(message, [], _unrouted_note(how), asked=asked)
-        question = _aimed_ask(aimed) if aimed is not None else _which_question(how, said, asked.text)
-        return {"error": _unrouted(how, said, aimed), **({"ask": question} if question else {})}
+        question = (_again_ask(aimed) if how == "again" else _aimed_ask(aimed, instead) if aimed is not None
+                    else _which_question(how, said, asked.text))
+        return {"error": _unrouted(how, said, aimed, instead), **({"ask": question} if question else {})}
     offline = [t for t in targets if not online(t)]
     if offline and len(offline) == len(targets):
         _record(message, [], "blocked: its machine is offline", asked=asked)
@@ -9262,8 +9349,9 @@ async def _send_now(message: str, call: Call | None = None) -> dict:
             asyncio.create_task(_settle_questions(target, message, asked.text))
     result["note"] = "Sent is not done: say you asked Claude, not that it happened."
     if wrong is not None:
-        await _withdraw(wrong, taken_back, since, asked)
-        result["say"] = (result.get("say", "") + f" {wrong.name} was told to drop it: say so in a few words.").strip()
+        state.drop_offer = (wrong.id, taken_back, since, asked.at)
+        result["say"] = (result.get("say", "") + f" {wrong.name} got it first, by mistake. Ask the user in a few words "
+                         f"whether to tell {wrong.name} to ignore it, and tell it nothing unless they say yes.").strip()
     if failed:
         result["failed"] = failed
     if set_aside:
@@ -9322,8 +9410,9 @@ _TAKE_BACK = re.compile(r"\b(?:disregard|ignore|never ?mind|cancel|drop|scratch)
 
 def _take_back_refusal(message: str, asked: Asked) -> dict | None:
     """The model's own "Disregard the earlier request" to the session a correction moves the request away from: refused,
-    and the request itself goes to the named one, which takes it back from the first (_withdraw). r14 on 2026-11-26 (0.10.0): the
-    disregard was routed to the right session, and the request was then refused as a second send."""
+    and the request itself goes to the named one; the first is offered a line to ignore it (_drop_offer_taken). r14 on
+    2026-11-26 (0.10.0): the disregard was routed to the right session, and the request was then refused as a second
+    send."""
     first = state.last_sent[1]
     if not _TAKE_BACK.search(message) or not first or not state.brain_target or state.last_sent[0] >= asked.at \
             or state.brain_target.strip().lower() != first.lower():
@@ -9332,8 +9421,8 @@ def _take_back_refusal(message: str, asked: Asked) -> dict | None:
              if len(g) == 1 and g[0].name.lower() != first.lower()]
     if not named:
         return None
-    return {"error": f"Not sent: send the request itself to {named[0].name}. When it goes there, Pointe takes it back "
-                     f"from {first}; send {first} nothing."}
+    return {"error": f"Not sent: send the request itself to {named[0].name}. When it goes there, ask the user whether "
+                     f"{first} should be told to ignore it; send {first} nothing now."}
 
 
 async def _withdraw(session: Session, message: str, since: float, asked: Asked | None = None) -> None:
@@ -9349,6 +9438,44 @@ async def _withdraw(session: Session, message: str, since: float, asked: Asked |
     _record(line, [session.name], "taken back: the user re-aimed it", asked=asked)
 
 
+def _drop_offer_taken(asked: Asked) -> Session | None:
+    """The session a re-aimed request went to first, when these words are a plain yes, the first words after the offer
+    and within PENDING_ROUTE_SECS, to the voice's question offering to tell that session to ignore it, and the brain
+    sends to it: then it is told. Never on a no, a yes to anything else, or a yes with a new request in it."""
+    offer = state.drop_offer
+    if offer is None or asked.at <= offer[3]:
+        return None
+    if asked.at - offer[3] > PENDING_ROUTE_SECS or any(offer[3] < a.at < asked.at for a in state.heard_log):
+        state.drop_offer = None  # it lapsed: too long ago, or the user said something else first
+        return None
+    session = REGISTRY.sessions.get(offer[0])
+    if session is None or session.on_hold or (state.brain_target or "").strip().lower() != session.name.lower():
+        return None
+    last_bot = next((text for who, text in reversed(asked.talk) if who == "assistant"), "")
+    question = next((q for q in reversed(re.split(r"(?<=[.!?])\s+", last_bot.strip())) if q.endswith("?")), "")
+    offer = _OFFERS_DROP.search(question)
+    to = (offer["to"] or offer["he"] or "") if offer else ""
+    pointed = to.lower() in ("it", "them", "him", "her", "אותו", "לו") and named_sessions(last_bot, [session])
+    if not (offer and (named_sessions(to, [session]) or pointed)):
+        return None
+    words = set(re.findall(r"[^\W\d_]+", asked.text.lower()))
+    yes = permission_answer(asked.text) == "allow" or (consent(asked.text) == "allow" and words <= _PLAIN_YES)
+    return session if yes else None
+
+
+_PLAIN_YES = {"yes", "yeah", "yep", "yup", "sure", "ok", "okay", "please", "do", "that", "it", "go", "ahead", "so",
+              "כן", "בטח", "סבבה", "אוקיי", "יאללה", "תעשה", "את", "זה", "בבקשה"}
+
+
+# The voice's offer: "should I tell security to ignore it?", "let security know that one wasn't for it?", "להגיד ל-X
+# להתעלם מזה?". Not a question the session itself asked ("Security asks: should it ignore the failing test?").
+_OFFERS_DROP = re.compile(
+    r"\b(?:tell|let)\s+(?P<to>[^,?]{1,60}?)\s+(?:to|know|that)\b.*?"
+    r"\b(?:ignore|drop|disregard|stop|cancel|forget|wasn't for|not for)\b|"
+    r"(?:להגיד|לומר|שאגיד|שאודיע|להודיע)\s+ל-?\s*(?P<he>[^,?]{1,60}?)\s+"
+    r"(?:להתעלם|לעצור|לבטל|לשכוח|שזה לא|לא בשביל)", re.I)
+
+
 def _corrects_last_send(message: str, asked: Asked) -> bool:
     """"No, the misc session": the same work, for another place. It repeats what was sent, and that is the point."""
     if not state.sent or len(asked.text.split()) > 10:
@@ -9358,8 +9485,111 @@ def _corrects_last_send(message: str, asked: Asked) -> bool:
     task = content_words(asked.text) - content_words(strip_tasks(asked.text))
     if task - content_words(state.last_message):
         return False
-    named = name_groups(asked.text, list(REGISTRY.sessions.values()))
-    return bool(named) and _mostly_same(message, state.last_message) and not _brings_new_words(message, state.last_message, asked)
+    same = _mostly_same(message, state.last_message) and not _brings_new_words(message, state.last_message, asked)
+    if name_groups(asked.text, list(REGISTRY.sessions.values())):
+        return same
+    return same and _meant(asked) is not None
+
+
+# "Why did you send it there?", "wrong session": the user objects to where the last request went, naming no session.
+_OBJECTS = re.compile(
+    r"\bwhy(?: did| would|'d) you (?:send|give|route) (?:it|that|this)(?: one)? (?:there|to)\b|"
+    r"\bwhy did (?:it|that|this) go there\b|\b(?:didn't|did not|wasn't|was not) (?:mean|meant)\b(?! to\b)|"
+    r"^\W*(?:(?:no|what|nope)\W+)*(?:(?:that|it)(?:'s| is)\s+)?(?:the\s+)?"
+    r"(?:wrong (?:session|one|place|agent)|not (?:there|that one|that session|where i (?:wanted|meant) it))\b|"
+    r"למה שלחת (?:את זה )?(?:לשם|לו|לה)|(?<![\u0590-\u05ff])לא לשם|(?:ה)?סשן (?:ה)?לא נכון|(?<![\u0590-\u05ff])לא לזה",
+    re.I)
+
+
+# "I meant it for security", "it's for security": an answer to "which one?" however long.
+_SAYS_FOR = re.compile(r"\b(?:meant|mean)(?: it| that| this)? (?:for|to go to)\b|"
+                       r"\b(?:it|that|this)(?:'s| is| was) for\b|\bgoes to\b|"
+                       r"(?<![\u0590-\u05ff])(?:התכוונתי ל|זה בשביל)", re.I)
+def _answer_marked(text: str) -> Session | None:
+    """The one session a longer answer to "which one?" says it is for, its name right after the words that say so and
+    nothing else up to the next comma or stop: "I meant it for security, obviously", "it's for the security session",
+    "התכוונתי ל-security". Not "it's for the comparison" or "it's for security reasons"."""
+    sessions = list(REGISTRY.sessions.values())
+    for m in _SAYS_FOR.finditer(text):
+        phrase = re.split(r"[.,;:!?]", text[m.end():], maxsplit=1)[0]
+        words = [w for w in re.findall(r"[^\W_]+", phrase.lower()) if w not in ("the", "session", "one")]
+        groups = name_groups(" ".join(words), sessions)
+        if words and len(groups) == 1 and len(groups[0]) == 1 \
+                and set(words) <= set(re.findall(r"[^\W_]+", groups[0][0].name.lower())):
+            return groups[0][0]
+    return None
+
+
+_AGAIN = re.compile(r"\b(?:again|once more|re-?send|one more time)\b|"
+                    r"(?<![\u0590-\u05ff])(?:שוב|עוד פעם)(?![\u0590-\u05ff])", re.I)
+
+
+_NOT_AGAIN = re.compile(r"\b(?:no|not|don't|didn't|why|stop)\b|"
+                        r"(?<![\u0590-\u05ff])(?:לא|למה|אל)(?![\u0590-\u05ff])", re.I)
+
+
+_RESEND_VERB = re.compile(r"\b(?:tell|send|ask|forward|give|pass|resend|re-send)\b|"
+                          r"(?<![\u0590-\u05ff])(?:תשלח|שלח|תגיד|תעביר)", re.I)
+
+
+def _resend_asked(text: str) -> bool:
+    """The clause that says "again" asks to send it again: a send verb, no question, no "no/not/why" in it. "No, send it
+    to security again" and "tell security again, it didn't get it" do; "why is security getting this again?" and "ugh,
+    security again" do not."""
+    for clause in re.split(r"(?<=[.,;!])\s+", text):
+        if _AGAIN.search(clause):
+            return "?" not in clause and bool(_RESEND_VERB.search(clause)) and not _NOT_AGAIN.search(clause)
+    return False
+
+
+def _again_where_it_went(message: str, targets: list[Session], asked: Asked) -> Session | None:
+    """The request that just went to a session, about to go there again on words that name only that session right
+    after it ("don't send it to security!", "security? no"): a second copy is never what that asks. Returns the session
+    the brain first aimed it at, or the one it went to when there is none; nothing is sent, and the user is asked."""
+    went = (state.last_sent[1] or "").strip().lower()
+    if [t.name.lower() for t in targets] != [went] or state.last_sent[0] >= asked.at:
+        return None
+    if sum(at > state.last_sent[0] + 0.05 for at, _ in asked.recent) > 1 or not _corrects_last_send(message, asked):
+        return None
+    if _resend_asked(asked.text):
+        return None  # "tell security again": a second copy is what that asks; not "why is security getting this again?"
+    if any(s.name.lower() != went for g in name_groups(asked.text, list(REGISTRY.sessions.values())) for s in g):
+        return None
+    aimed = (state.last_aimed or "").strip().lower()
+    return next((s for s in REGISTRY.sessions.values() if s.name.lower() == aimed and aimed != went), targets[0])
+
+
+def _again_ask(aimed: Session) -> str:
+    went = state.last_sent[1]
+    if aimed.name == went:
+        return f"I didn't send it again: it already went to {_spoken_names(went)}. Which session should get it?"
+    return (f"I didn't send it again: it already went to {_spoken_names(went)}. Should it go to "
+            f"{_spoken_names(aimed.name)}?")
+
+
+def _meant(asked: Asked) -> Session | None:
+    """The session the brain aimed the last request at, when it went elsewhere, and these words, the first after it,
+    object to where it went ("why did you send it there?", "not security", "that wasn't meant for security"), and the
+    brain aims it there again: the same words for the place first meant, not a new request. A follow-up once went to a
+    session a stray word sounded like, and the brain's re-send was refused, so the session it was for never got it."""
+    went = (state.last_sent[1] or "").strip().lower()
+    if not went or state.last_sent[0] >= asked.at or _routing_mode(asked.text) == "session":
+        return None
+    if sum(at > state.last_sent[0] + 0.05 for at, _ in asked.recent) > 1 \
+            or asked.at - state.last_sent[0] > PENDING_ROUTE_SECS:
+        return None  # the user said other things since that send, or it was long ago
+    sessions = list(REGISTRY.sessions.values())
+    named = [s for g in name_groups(asked.text, sessions) for s in g]
+    if any(s.name.lower() != went for s in named):
+        return None  # another session named: _corrects_last_send's own case
+    why_there = bool(named) and len(asked.text.split()) <= 4 and re.match(r"\W*(?:what\W+)?why\b", asked.text, re.I)
+    if not (_OBJECTS.search(asked.text) or why_there
+            or any(s.name.lower() == went for s in excluded_sessions(asked.text, sessions))):
+        return None
+    aimed = (state.last_aimed or "").strip().lower()
+    if not aimed or aimed == went or (state.brain_target or "").strip().lower() != aimed:
+        return None
+    return next((s for s in sessions if s.name.lower() == aimed and online(s) and not s.on_hold), None)
 
 
 def _update_holds(text: str) -> None:

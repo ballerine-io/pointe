@@ -475,6 +475,13 @@ def _words(text: str) -> list[str]:
 # "claude" and "code": everyone says "tell Claude to ..." for whichever session is meant, so they never name one.
 GENERIC_WORDS = {"main", "master", "dev", "develop", "staging", "prod", "the", "and", "session", "claude", "code"}
 ADDRESS_NOUNS = {"session", "branch", "one", "worktree", "repo", "tab"}
+# Words every sentence has. In a name ("IT review notes for client") one is heard only beside another word of that name
+# ("the IT review one"): "for some reason ... when I tried it" once named that session, and a follow-up went there.
+FUNCTION_WORDS = {"it", "its", "for", "of", "to", "in", "on", "at", "by", "with", "or", "from", "as", "is", "my", "me",
+                  "we", "you", "this", "that", "about", "into", "up", "an", "be", "do", "so", "if", "no", "not"}
+# "a podcast session" is a kind of session the user wants, not the session of that name (_kinds)
+_KIND = {"a", "an", "another", "new", "extra", "other", "some"}
+_DEFINITE = {"the", "that", "this", "my", "your", "our", "have", "has", "got", "there", "there's", "theres"}
 WORD_MATCH = 0.8
 
 
@@ -615,6 +622,25 @@ def _negated(tokens: list[str], vocab: set[str]) -> set[int]:
     return out
 
 
+def _kinds(tokens: list[str], vocab: set[str]) -> set[int]:
+    """The name words in "a podcast session", "another api one": a kind of session the user wants, not the session of
+    that name ("set up a podcast session for me" once sent a research request to the session called Podcast)."""
+    out: set[int] = set()
+    for i, t in enumerate(tokens):
+        if t not in _KIND or (i and tokens[i - 1] in _KIND | _DEFINITE):
+            continue  # "the other api session", "I have a billing session open": that session
+        j = i + 1
+        while j < len(tokens) and tokens[j] in _KIND:
+            j += 1
+        run = []
+        while j < len(tokens) and tokens[j] not in ADDRESS_NOUNS and any(_hears(v, tokens[j]) for v in vocab):
+            run.append(j)
+            j += 1
+        if run and j < len(tokens) and tokens[j] in ADDRESS_NOUNS:
+            out.update(run)
+    return out
+
+
 _TELL = {"tell", "ask", "get", "remind", "instruct", "תגיד", "תגידי", "תבקש", "תבקשי", "תשאל", "תשאלי",
          "ותגיד", "ותגידי", "ותבקש", "ותבקשי", "ותשאל", "ותשאלי"}
 _MOVE = {"switch", "go", "back", "move", "jump", "change", "talk", "over", "head", "come", "work", "focus", "pin",
@@ -633,8 +659,23 @@ _LEAD = {"the", "ל", "מ", "את", "עם", "אל", "אותי"}
 _JOIN = {"and", "ו", "ול", "ומ", ","}
 
 
-def _address(tokens: list[str], vocab: set[str]) -> set[int]:
-    """Where the words say where something goes: "tell X", "switch to X", "in X", "the X session", "X, ..."."""
+_SEND = {"send", "forward", "pass", "give", "hand", "route", "תשלח", "תשלחי", "שלח", "תעביר", "תעבירי"}
+_SENT_THING = {"it", "this", "that", "these", "them", "the", "request", "message", "one", "over", "on",
+               "את", "זה", "זאת"}
+
+
+def _sends_it(before: list[str]) -> bool:
+    """"send this to", "forward that over to", "תשלח את זה ל": a send verb, then only what is sent as a pointer. Not
+    "give more weight to" or "send a notification to"."""
+    at = max((k for k, t in enumerate(before) if t in _SEND), default=None)
+    return at is not None and all(t in _SENT_THING for t in before[at + 1:])
+
+
+def _address(tokens: list[str], vocab: set[str], strong: bool = False) -> set[int]:
+    """Where the words say where something goes: "tell X", "switch to X", "in X", "the X session", "X, ...".
+
+    strong: only where they say whom it is for, never a preposition inside what they explain ("a hole in security"),
+    and also "send this to X" and a closing "..., X." """
     slot: set[int] = set()
 
     def take(j: int, ends: set[str]) -> None:
@@ -661,25 +702,44 @@ def _address(tokens: list[str], vocab: set[str]) -> set[int]:
             names(i + 1)
         elif t in _SAID_HE and i and name(i - 1):
             slot.add(i - 1)
-        elif t in _JOIN - {","} and ";" in tokens[:i]:  # "tell X to A and lantern to B": a second target
+        elif t in _JOIN - {","} and ";" in tokens[:i] and not (strong and not _told_someone(tokens[:i], vocab)):
+            # "tell X to A and lantern to B": a second target
             end = names(i + 1)
             if end == i + 1 or not (end == len(tokens) or tokens[end] in (";", "to", "should")
                                     or tokens[end][0] in "לש"):
                 slot.difference_update(range(i + 1, end))
         elif t in ("to", "on", "onto", "with", "ל") and i and tokens[i - 1] in _MOVE:
             take(i + 1, _ENDS)
-        elif t in _PREPOSITIONS:
+        elif t in ("to", "ל") and strong and _sends_it(tokens[max(0, i - 4):i]):
+            end = names(i + 1)  # "send this to X", "תשלח את זה ל X"; not "send my notes to the client team"
+            if end < len(tokens) and tokens[end] not in _ENDS:
+                slot.difference_update(range(i + 1, end))
+        elif t in _PREPOSITIONS and not strong:
             take(i + 1, _ENDS)
-        elif t in ADDRESS_NOUNS:
+        elif t in ("session", "one") and strong:
+            # "the security session", "the security one, ...": the name right before it, and nothing after it but
+            # the end or what it is asked. Not "security is one thing", "one security session bug".
+            after = tokens[i + 1] if i + 1 < len(tokens) else ""
+            if after in _ENDS | {"", ";", "to", "should", "can", "could", "will", "must", "needs"}:
+                j = i - 1
+                while j >= 0 and tokens[j] not in ADDRESS_NOUNS and any(_hears(v, tokens[j]) for v in vocab):
+                    slot.add(j)
+                    j -= 1
+        elif t in ADDRESS_NOUNS and not strong:
             j = i - 1
             while j >= max(0, i - 3) and tokens[j] not in _ENDS:
                 slot.add(j)
                 j -= 1
-    if "," in tokens[:4]:
-        slot.update(range(tokens.index(",")))
+    if "," in tokens[:4] and not (strong and not all(name(j) or tokens[j] in _LEAD for j in range(tokens.index(",")))):
+        slot.update(range(tokens.index(",")))  # strong: "Security, check ...", never "On security, the old app ..."
     words = [i for i, t in enumerate(tokens) if t not in _ENDS]
     if len(words) == 1 and _HEBREW.search(tokens[words[0]]):  # a name alone in Hebrew letters: "הרמס", to "which one?"
         slot.add(words[0])
+    if strong and tokens.count(",") == 1:  # "check the firewall rules, security.": said to it, at the end; not a list
+        last = tokens.index(",")
+        tail = [j for j in range(last + 1, len(tokens)) if tokens[j] not in _ENDS]
+        if tail and tokens[last + 1] not in ("and", "or") and all(name(j) or tokens[j] in _LEAD for j in tail):
+            slot.update(tail)
     return slot
 
 
@@ -725,11 +785,16 @@ def _score(s: Session, tokens: list[str], idx: list[int], address=()) -> tuple[t
         words = _name_words(label)
         repo = _name_words(label.split("/")[0])
         heard, where = set(), set()
-        for w in words:
-            # A word in Hebrew letters names a session only where the words say who it is for ("דבר עם הרמס"): its
-            # consonants alone match ordinary words too ("מבלבל" sounds like bluebell).
-            hits = {i for i in (address if w in machine else idx) if _hears(w, tokens[i])
-                    and (i in address or not _HEBREW.search(tokens[i]))}
+        # A word in Hebrew letters names a session only where the words say who it is for ("דבר עם הרמס"): its
+        # consonants alone match ordinary words too ("מבלבל" sounds like bluebell).
+        found = {w: {i for i in (address if w in machine else idx) if _hears(w, tokens[i])
+                     and (i in address or not _HEBREW.search(tokens[i]))} for w in words}
+        for k, w in enumerate(words):
+            hits = found[w]
+            if w in FUNCTION_WORDS and any(x not in FUNCTION_WORDS for x in words) and len(words) > 1:
+                # beside the word next to it in the name: "IT security", "do not track"
+                hits = {i for i in hits if (k + 1 < len(words) and i + 1 in found[words[k + 1]])
+                        or (k and i - 1 in found[words[k - 1]])}
             if hits:
                 heard.add(w)
                 if _distinctive(w):
@@ -768,20 +833,22 @@ def _joined(tokens: list[str], vocab: set[str]) -> list[str]:
     return out
 
 
-def name_groups(utterance: str, sessions: list[Session], addressed: bool = False) -> list[list[Session]]:
+def name_groups(utterance: str, sessions: list[Session], addressed: bool = False,
+                strong: bool = False) -> list[list[Session]]:
     """The sessions the user named, one group per name they said. A group of several is a tie: ask.
 
     Words inside a task ("tell X to fix the voice settings") are not names, nor are negated ones. When the
     words say where something goes ("tell X", "in X"), only those count. Among sessions heard in the same
     words, the one that accounts for more of what was said wins ("bluebell crm" names bluebell-crm, not
     bluebell); a generic branch word ("dev", "main") never selects a session on its own. `addressed` counts only
-    the words that say where something goes, never a name word inside a request ("fix the voice settings").
+    the words that say where something goes, never a name word inside a request ("fix the voice settings"); `strong`
+    with it, only those that say whom it is for (_address).
     """
     vocab = _vocab(sessions)
     tokens = _joined(_tokens(strip_tasks(utterance)), vocab)
-    negated = _negated(tokens, vocab)
+    negated = _negated(tokens, vocab) | _kinds(tokens, vocab)
     live = [i for i in range(len(tokens)) if i not in negated]
-    address = sorted(set(live) & _address(tokens, vocab))
+    address = sorted(set(live) & _address(tokens, vocab, strong))
     found = {}
     for idx in ((address,) if addressed else (address, live)):
         found = {k: sc for k, s in enumerate(sessions) if (sc := _score(s, tokens, idx, address))}
@@ -799,6 +866,70 @@ def name_groups(utterance: str, sessions: list[Session], addressed: bool = False
             tied = [k for k in tied if not sessions[k].owner]
         groups.append(tied)
     return [[sessions[k] for k in g] for g in sorted(groups)]
+
+
+_DELEGATE_BEFORE = {"have", "let", "get", "want", "need", "for", "give", "make"}
+_DELEGATE_AFTER = {"should", "can", "could", "will", "would", "must", "needs", "has", "to", ":"}
+
+
+def delegated(utterance: str, session: Session) -> bool:
+    """A word of this session's name stands where work is handed to someone: "have security check ...", "security
+    should ...", "I want security to ...", "for security: ...". Not where it is only talked about ("a security
+    problem"). Not an address either: a hint, asked about rather than acted on."""
+    tokens = _tokens(utterance)
+    words = [w for w in _name_words(session.name) if w not in FUNCTION_WORDS] or _name_words(session.name)
+    for i, t in enumerate(tokens):
+        if not any(_hears(w, t) or _hears(w, re.sub(r"'s$", "", t)) for w in words):
+            continue
+        if t.endswith("'s"):
+            return True  # "that one is security's job"
+        j = i - 1
+        while j >= 0 and tokens[j] in ("the", "my", "our"):
+            j -= 1
+        before = tokens[j] if j >= 0 else ""
+        clause = tokens[max(0, max((k for k in range(i) if tokens[k] in _CLAUSE_ENDS), default=-1)):i]
+        if before in _DELEGATE_BEFORE or (i + 1 < len(tokens) and tokens[i + 1] in _DELEGATE_AFTER) \
+                or (before in ("to", "ל") and any(x in _SEND for x in clause)) \
+                or (before == "about" and j and tokens[j - 1] in ("what", "how")):
+            return True  # "give the firewall task to security", "what about security"
+    return False
+
+
+def handed(utterance: str, sessions: list[Session]) -> list[Session]:
+    """The sessions a second clause hands work to after "tell X to ...": "tell bluebell to run lint and lantern to pull
+    dev", "..., and river lantern should pull dev", "תגיד ל bluebell ... ול lantern למשוך dev". Said to them, as the
+    first "tell" is. A sentence of its own that starts with a name ("security should come first") is not one."""
+    tokens, vocab = _tokens(utterance), _vocab(sessions) - FUNCTION_WORDS
+    out: list[Session] = []
+    for i in range(1, len(tokens)):
+        if tokens[i - 1] not in {"and", "ו", "ול"} or not _told_someone(tokens[:i - 1], vocab):
+            continue
+        j = i
+        while j < len(tokens) and any(_hears(v, tokens[j]) for v in vocab):
+            j += 1
+        if j == i or j >= len(tokens):
+            continue
+        after, then = tokens[j], tokens[j + 1] if j + 1 < len(tokens) else ""
+        if (after == "to" and then not in _STATE_WORDS | {"the", "a", "an"}) \
+                or (after in ("should", "must") and then not in _STATE_WORDS) \
+                or (_HEBREW.search(after) and after.startswith("ל") and after not in _HE_NOT_INFINITIVE):
+            out += [g[0] for g in name_groups(" ".join(tokens[i:j]), sessions) if len(g) == 1]
+    return out
+
+
+_PRONOUNS = {"it", "him", "her", "them", "me", "us", "you", ";", "לו", "לה", "להם", "אותו", "אותה", "אותם", ""}
+
+
+def _told_someone(tokens: list[str], vocab: set[str]) -> bool:
+    """A "tell"/"ask" earlier in the words names a session: not "tell it (Claude, the agent) to add X, and security
+    should ...", where the first one was to the conversation's own session and what follows is the request."""
+    def whom(k: int) -> str:
+        return next((x for x in tokens[k + 1:k + 3] if x not in _LEAD), "")
+    return any(t in _TELL and whom(k) not in _PRONOUNS and any(_hears(v, whom(k)) for v in vocab)
+               for k, t in enumerate(tokens))
+# "security should be the top criterion", "security must come first": what it is, not work for it.
+_STATE_WORDS = {"be", "come", "matter", "have", "been", "stay", "remain", "always", "never", "not", "also"}
+_HE_NOT_INFINITIVE = {"לא", "לי", "לו", "לה", "לך", "לנו", "להם", "למה", "לגבי", "לפני", "לכן", "לפעמים"}
 
 
 def named_sessions(utterance: str, sessions: list[Session]) -> list[Session]:
