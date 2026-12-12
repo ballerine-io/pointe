@@ -31,8 +31,10 @@ Built on [Pipecat](https://github.com/pipecat-ai/pipecat).
   "send it to X", "X, ...") send a request away from the session the voice chose, or move session mode's pin; any other
   mention of a name keeps the voice's choice or asks.
 - **Corrections:** "I meant quarry", or "why did you send it there?" after a request went somewhere the voice did not aim
-  it, sends the same request to the right session. The session that got it by mistake is told to ignore it only if you
-  say yes when asked.
+  it, sends the same request to the right session. Only the first words after a send, soon after it, do this, and only
+  when they say nothing but where it goes ("no, quarry", "I meant quarry", "quarry."): the request just sent goes to the
+  session they name. A question ("what did quarry say?") or any other follow-up is checked as a request of its own. The
+  session that got it by mistake is told to ignore it only if you say yes when asked.
 - **One yes, one delivery:** nothing is sent unless you spoke since that session's last request, so reconnects never replay
   history and the model cannot chain tasks on its own.
 - **Echo:** the bot's own voice through the speakers is never taken as your words, and never answers a permission. See

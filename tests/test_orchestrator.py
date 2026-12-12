@@ -3252,6 +3252,7 @@ def test_o122_a_correction_of_where_it_went_is_not_a_replay(d, monkeypatch):
     d.REGISTRY.active_id = a.id
     sent = record_dispatch(d, monkeypatch)
     d.state.sent, d.state.last_message = ["alpha: Bump the Node version."], "Bump the Node version."
+    d.state.last_sent = (time.time() - 1, "alpha")  # it went there just now
     _gates_open(d, monkeypatch, "no no, it should be beta")
 
     async def no(*_a):
@@ -3419,6 +3420,7 @@ def test_a_correction_sends_what_was_sent_not_what_the_model_wrote(d, monkeypatc
     d.REGISTRY.active_id = "a"
     sent = record_dispatch(d, monkeypatch)
     d.state.sent, d.state.last_message = ["alpha: run the unit tests"], "run the unit tests"
+    d.state.last_sent = (time.time() - 1, "alpha")
     d.state.last_utterance, d.state.last_user_speech_at, d.state.last_delegation_at = "no, beta", time.time(), 0.0
     d._remember("user", "no, beta")
     d.state.brain_target = "beta"

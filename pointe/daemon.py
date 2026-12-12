@@ -9419,7 +9419,8 @@ async def _send_now(message: str, call: Call | None = None) -> dict:
     # Gemini Live re-issues earlier tool calls, often paraphrased, alongside new ones.
     parts, clause = _clauses(asked.text), _clause_for(message, asked.text)
     earlier, talk = state.sent[-5:] + [f"(refused, not sent) {m}" for m in state.blocked if m != message], asked.talk[:-1]
-    if answering or _corrects_last_send(message, asked):  # these only re-aim words the user already approved, so those go, exactly
+    fix = None if answering else _correction(message, asked)
+    if answering or fix:  # these only re-aim words the user already approved, so those go, exactly
         draft = state.pending_route[2] if answering else state.last_message
         # A first draft that named the session the user did not pick ("in the tariff-api project", answered "the web
         # one") is not sent: the model's call, checked above to bring nothing new, names the one they picked.
@@ -9478,13 +9479,12 @@ async def _send_now(message: str, call: Call | None = None) -> dict:
         return {"error": refusal, "ask": _pinned_ask(said)}
     unnamed = _unnamed_part(message, asked.text) if clause is None and _routing_mode(asked.text) != "session" else None
     said = unnamed or said
-    named = _brain_named(said, alone=bool(unnamed), asked=asked)
+    named = None if fix else _brain_named(said, alone=bool(unnamed), asked=asked)
     if named and named.on_hold and not named_sessions(asked.text, [named]):
         _record(message, [], "blocked: that session is on hold", asked=asked)
         return {"error": f"Not sent: the user said to hold {named.name}. Say so, and ask if they want to lift that."}
-    meant = None if confirmed or answered or not _corrects_last_send(message, asked) else _meant(asked)
     targets, how = ([confirmed], "confirmed") if confirmed else ([answered], "answered") if answered \
-        else ([meant], "corrected") if meant else ([named], "brain") if named \
+        else ([fix], "corrected") if fix else ([named], "brain") if named \
         else await _route(message, said, asked=asked)
     if unnamed and how != "brain" and any(named_sessions(asked.text, [t]) for t in targets):
         targets, how = [], "unnamed"  # the session another sentence names is the one place this part surely is not for
@@ -9538,7 +9538,7 @@ async def _send_now(message: str, call: Call | None = None) -> dict:
         return dict(ABANDONED)
     if not current_mode().sends:  # a meeting or a challenge began while it was checked
         return _not_now(message, asked)
-    wrong = _sent_by_mistake(message, targets, asked)
+    wrong = _sent_by_mistake(targets, asked) if how == "corrected" else None
     taken_back, since = state.last_message, wrong.last_delegation_at if wrong else 0.0
     sent_to, failed, set_aside, turned_down = [], [], [], []
     for target in targets:
@@ -9634,10 +9634,10 @@ def _needs_warning(message: str) -> bool:
     return bool(re.search(r"\b(?:prod|production)\b.{0,40}\b(?:token|credential|secret|key)s?\b", message, re.I)) and not state.warned
 
 
-def _sent_by_mistake(message: str, targets: list[Session], asked: Asked) -> Session | None:
+def _sent_by_mistake(targets: list[Session], asked: Asked) -> Session | None:
     """"No, sorry, I meant quarry, not billing": the session the last request went to by mistake, when these words
     re-aim that request at another one. Not "the same to quarry too", which adds a session."""
-    if not state.last_sent[1] or state.last_sent[0] >= asked.at or not _corrects_last_send(message, asked):
+    if not state.last_sent[1] or state.last_sent[0] >= asked.at:
         return None
     if sum(at > state.last_sent[0] + 0.05 for at, _ in asked.recent) > 1:
         return None  # the user said other things since that send: the same task for another session is a new request
@@ -9721,8 +9721,9 @@ _OFFERS_DROP = re.compile(
     r"(?:להתעלם|לעצור|לבטל|לשכוח|שזה לא|לא בשביל)", re.I)
 
 
-def _corrects_last_send(message: str, asked: Asked) -> bool:
-    """"No, the misc session": the same work, for another place. It repeats what was sent, and that is the point."""
+def _repeats_last_send(message: str, asked: Asked) -> bool:
+    """The call carries the request just sent, and these few words add no task to it: a correction ("no, the misc
+    session"), an objection to where it went, or the voice re-issuing an earlier call. Only _correction sends one."""
     if not state.sent or len(asked.text.split()) > 10:
         return False
     # A task in the words that the last send did not carry is a new request, however much of the model's wording the
@@ -9734,6 +9735,51 @@ def _corrects_last_send(message: str, asked: Asked) -> bool:
     if name_groups(asked.text, list(REGISTRY.sessions.values())):
         return same
     return same and _meant(asked) is not None
+
+
+def _correction(message: str, asked: Asked) -> Session | None:
+    """Where these words, the first after a send and soon after it, re-aim that same request: the one session they name
+    and nothing else (_reaimed_to), or, naming none, the session the voice first aimed it at (_meant). Exactly the
+    request just sent goes, and only there, unchecked: any other follow-up is a request of its own and is checked like
+    one ("what did billing say?" re-sent a destructive request to billing when every short follow-up naming a session
+    counted). Never in session mode."""
+    if _routing_mode(asked.text) == "session" or not state.last_sent[1] or state.last_sent[0] >= asked.at \
+            or asked.at - state.last_sent[0] > PENDING_ROUTE_SECS \
+            or sum(at > state.last_sent[0] + 0.05 for at, _ in asked.recent) > 1 or not _repeats_last_send(message, asked):
+        return None
+    to = _reaimed_to(asked.text)
+    if to is None or to.name == state.last_sent[1]:
+        return _meant(asked)  # "that wasn't meant for security", said of where it went
+    return to if online(to) and not to.on_hold else None
+
+
+# A re-aim of the last request: "no", "not X", "I meant X", "wrong one", "send it to X instead".
+_REAIMS = {"no", "nope", "not", "wrong", "meant", "mean", "instead", "לא", "התכוונתי", "במקום"}
+# What else it may say beside the name: "it's for X", "it should be X", "send that to the X session, sorry".
+_REAIM_FILLER = {"i", "sorry", "oops", "actually", "that", "it", "this", "s", "was", "is", "be", "for", "to", "the",
+                 "session", "one", "send", "sent", "should", "have", "gone", "go", "please", "ל", "זה", "את", "תשלח",
+                 "שלח", "בשביל", "הסשן"}
+_TELL_AGAIN = {"tell", "ask", "תגיד", "תבקש"}
+
+
+def _reaimed_to(text: str) -> Session | None:
+    """The one session these words re-aim the last request at: its name and nothing else ("Billing.", "send it to
+    billing"), or a re-aim with at most that request said again ("No, billing.", "Not remote, billing.", "No, ask
+    billing to delete the old migration files"). Not a question ("what did billing say?", "billing?"), nor a remark
+    ("no, billing is fine"), nor the same task for another session with nothing to say it was misplaced."""
+    sessions = list(REGISTRY.sessions.values())
+    groups = name_groups(text, sessions)
+    objects = _OBJECTS.search(text)
+    if len(groups) != 1 or len(groups[0]) != 1 or ("?" in text and not objects):
+        return None
+    names = {w for s in sessions for w in re.findall(r"[^\W_]+", s.name.lower())}
+    rest = re.sub(r"(?<=[\u05d0-\u05ea])(?=[a-z0-9])", " ", _OBJECTS.sub(" ", text).lower())
+    said = [w for w in re.findall(r"[^\W\d_]+", rest) if w not in names]
+    if all(w in _REAIM_FILLER for w in said):
+        return groups[0][0]
+    task = set(re.findall(r"[^\W\d_]+", state.last_message.lower()))
+    reaims = bool(objects) or any(w in _REAIMS for w in said)
+    return groups[0][0] if reaims and all(w in _REAIMS | _REAIM_FILLER | _TELL_AGAIN | task for w in said) else None
 
 
 # "Why did you send it there?", "wrong session": the user objects to where the last request went, naming no session.
@@ -9794,7 +9840,7 @@ def _again_where_it_went(message: str, targets: list[Session], asked: Asked) -> 
     went = (state.last_sent[1] or "").strip().lower()
     if [t.name.lower() for t in targets] != [went] or state.last_sent[0] >= asked.at:
         return None
-    if sum(at > state.last_sent[0] + 0.05 for at, _ in asked.recent) > 1 or not _corrects_last_send(message, asked):
+    if sum(at > state.last_sent[0] + 0.05 for at, _ in asked.recent) > 1 or not _repeats_last_send(message, asked):
         return None
     if _resend_asked(asked.text):
         return None  # "tell security again": a second copy is what that asks; not "why is security getting this again?"
@@ -9826,7 +9872,7 @@ def _meant(asked: Asked) -> Session | None:
     sessions = list(REGISTRY.sessions.values())
     named = [s for g in name_groups(asked.text, sessions) for s in g]
     if any(s.name.lower() != went for s in named):
-        return None  # another session named: _corrects_last_send's own case
+        return None  # another session named: _reaimed_to's case
     why_there = bool(named) and len(asked.text.split()) <= 4 and re.match(r"\W*(?:what\W+)?why\b", asked.text, re.I)
     if not (_OBJECTS.search(asked.text) or why_there
             or any(s.name.lower() == went for s in excluded_sessions(asked.text, sessions))):
