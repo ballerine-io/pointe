@@ -511,7 +511,8 @@ def test_the_routing_classifier_sees_the_machine_next_to_the_folder(d, node, mon
 
     monkeypatch.setattr(d.vendors, "text", text)
     assert asyncio.run(d._classify_target("Restart the VM service.", [shop, api])) is api
-    assert "folder /srv/api, on devbox" in prompts[0] and "folder /repos/shop, on studio" in prompts[0]
+    assert '"folder": "/srv/api", "machine": "devbox"' in prompts[0]
+    assert '"folder": "/repos/shop", "machine": "studio"' in prompts[0]
 
 
 def test_a_machine_suffix_is_spoken_as_where_it_runs(d, node):
