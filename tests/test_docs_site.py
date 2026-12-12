@@ -56,6 +56,13 @@ def test_every_feature_page_is_in_the_nav():
         assert f"docs/features/{page.name}" in listed, f"docs/features/{page.name}: add it to FEATURES in tools/build_docs.py"
 
 
+def test_the_labs_features_sit_under_labs_in_the_nav_and_nowhere_else():
+    """The features index's "## Labs" section says which pages are Labs: the nav lists them there, not under Features."""
+    nav = dict(build_docs.NAV)
+    assert {"features/meeting-mode.md", "features/challenge.md"} <= set(nav.get("Labs", [])), nav.get("Labs")
+    assert not set(nav["Labs"]) & set(nav["Features"])
+
+
 def test_every_link_on_a_docs_page_lands_on_a_page_and_its_anchor():
     """A link between docs pages must reach a file the site serves, and a #anchor an id on that page. A failure here is
     usually a moved section or a renamed heading in docs/: fix the link there, then rebuild."""

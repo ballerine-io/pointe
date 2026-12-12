@@ -15,7 +15,6 @@ from any voice denies a pending request, in every mode.
 | [Push to talk](push-to-talk.md) | Nothing leaves the Mac unless you hold the key or the button |
 | [Audio briefings](briefings.md) | "Brief me on the night": what each session did, failed and waits on |
 | [Brain dump](brain-dump.md) | Dump your thoughts; Pointe structures them into a prompt in your words, and sends it only when you say |
-| [Challenge me](challenge.md) | The voice argues against your plan, grounded in your sessions, and cannot send; in Labs |
 | [Watch and desktop alerts](alerts.md) | A session needs you: the iPhone and its mirrored watch alert, the desktop notifies |
 | [Show while it says](show-while-it-says.md) | The file, diff or failing test appears on screen as the voice mentions it |
 | [Whisper mode](whisper-mode.md) | Quiet replies, a raised microphone, the same approval rules |
@@ -33,7 +32,6 @@ from any voice denies a pending request, in every mode.
 | [Approvals record](approvals-record.md) | Each answer that went through Pointe: when, by voice or by a tap, the exact request, the voice lock's score; and "yes for this session", which approves the exact same request again |
 | [Accessibility](accessibility.md) | A name for every control, nothing told by sound, motion or colour alone, Reduce Motion, large text |
 | [Conflict alarm](conflict-alarm.md) | Two sessions claim opposite things about the same work: you hear it at once |
-| [Meeting mode](meeting-mode.md) | Notes, lookups and a raised hand in a meeting, with consent and no sends; in Labs |
 | [Start a new session](new-session.md) | "Start a Codex session in shop": read back, started on your yes, only in folders you already work in |
 | [Add sessions](add-sessions.md) | "Connect to the session about the pentest", "reopen yesterday's session about billing": found, read back, joined on your yes; no typing in the session |
 | [Night shift](night-shift.md) | "Tonight: billing fixes the retry tests": the sessions work while you sleep, nothing is approved for you, and the morning briefing leads with it |
@@ -107,6 +105,13 @@ opened from elsewhere (over the private network) shows them without the switch.
   switch says; with no person invited, the warning about people and their settings go. On a machine where People was
   already off before this version, the people invited then stay until removed, or until the switch goes on and off.
 - Linking another machine of your own (`pointe people invite <name> --mine`) is never refused.
+
+Each Labs feature with a page of its own:
+
+| Feature | In one line |
+|---|---|
+| [Meeting mode](meeting-mode.md) | Notes, lookups and a raised hand in a meeting, with consent and no sends; in Labs |
+| [Challenge me](challenge.md) | The voice argues against your plan, grounded in your sessions, and cannot send; in Labs |
 
 The rule and its tests: `pointe/labs.py`, `tests/test_labs.py`, `tests/test_labs_page.py`; the apps: `Labs.swift`,
 `LabsTests`, `LabsUITests` and the Mac's `MacFlowsUITests`; the Linux hub end to end turns one off and on with `pointe labs`.

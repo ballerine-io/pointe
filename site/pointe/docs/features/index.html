@@ -91,7 +91,6 @@
 <li><a href="push-to-talk/">Push to talk</a></li>
 <li><a href="briefings/">Audio briefings</a></li>
 <li><a href="brain-dump/">Brain dump</a></li>
-<li><a href="challenge/">Challenge me (devil&#x27;s advocate)</a></li>
 <li><a href="alerts/">Watch and desktop alerts</a></li>
 <li><a href="show-while-it-says/">Show while it says</a></li>
 <li><a href="whisper-mode/">Whisper mode</a></li>
@@ -108,7 +107,6 @@
 <li><a href="approvals-record/">Approvals record</a></li>
 <li><a href="accessibility/">Accessibility</a></li>
 <li><a href="conflict-alarm/">Conflict alarm</a></li>
-<li><a href="meeting-mode/">Meeting mode</a></li>
 <li><a href="new-session/">Start a new session</a></li>
 <li><a href="add-sessions/">Add sessions</a></li>
 <li><a href="night-shift/">Night shift</a></li>
@@ -118,6 +116,11 @@
 <li><a href="voice-stays-local/">Voice stays on your Mac</a></li>
 <li><a href="local/">Fully local</a></li>
 <li><a href="openai-url/">OpenAI models from another host</a></li>
+</ul>
+<p class="dx-nav-h">Labs</p>
+<ul>
+<li><a href="meeting-mode/">Meeting mode</a></li>
+<li><a href="challenge/">Challenge me (devil&#x27;s advocate)</a></li>
 </ul>
 <p class="dx-nav-h">Contributing</p>
 <ul>
@@ -167,10 +170,6 @@ from any voice denies a pending request, in every mode.</p>
 <tr>
 <td><a href="brain-dump/">Brain dump</a></td>
 <td>Dump your thoughts; Pointe structures them into a prompt in your words, and sends it only when you say</td>
-</tr>
-<tr>
-<td><a href="challenge/">Challenge me</a></td>
-<td>The voice argues against your plan, grounded in your sessions, and cannot send; in Labs</td>
 </tr>
 <tr>
 <td><a href="alerts/">Watch and desktop alerts</a></td>
@@ -239,10 +238,6 @@ from any voice denies a pending request, in every mode.</p>
 <tr>
 <td><a href="conflict-alarm/">Conflict alarm</a></td>
 <td>Two sessions claim opposite things about the same work: you hear it at once</td>
-</tr>
-<tr>
-<td><a href="meeting-mode/">Meeting mode</a></td>
-<td>Notes, lookups and a raised hand in a meeting, with consent and no sends; in Labs</td>
 </tr>
 <tr>
 <td><a href="new-session/">Start a new session</a></td>
@@ -573,6 +568,25 @@ opened from elsewhere (over the private network) shows them without the switch.<
 <p>Linking another machine of your own (<code>pointe people invite &lt;name&gt; --mine</code>) is never refused.</p>
 </li>
 </ul>
+<p>Each Labs feature with a page of its own:</p>
+<div class="dx-table"><table>
+<thead>
+<tr>
+<th>Feature</th>
+<th>In one line</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="meeting-mode/">Meeting mode</a></td>
+<td>Notes, lookups and a raised hand in a meeting, with consent and no sends; in Labs</td>
+</tr>
+<tr>
+<td><a href="challenge/">Challenge me</a></td>
+<td>The voice argues against your plan, grounded in your sessions, and cannot send; in Labs</td>
+</tr>
+</tbody>
+</table></div>
 <p>The rule and its tests: <code>pointe/labs.py</code>, <code>tests/test_labs.py</code>, <code>tests/test_labs_page.py</code>; the apps: <code>Labs.swift</code>,
 <code>LabsTests</code>, <code>LabsUITests</code> and the Mac's <code>MacFlowsUITests</code>; the Linux hub end to end turns one off and on with <code>pointe labs</code>.</p>
 <h2 id="core">Core</h2>

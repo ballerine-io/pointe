@@ -34,15 +34,23 @@ HOST = "https://eng.ballerine.com/"
 ORIGIN = HOST + "pointe/"
 SITEMAP = ROOT / "site" / "sitemap.xml"
 
-def _features() -> list[str]:
-    """The features index, then each feature page in the order the index lists it, then any page it does not list."""
+def _linked(text: str, pages: list[str]) -> list[str]:
+    return [name for name in dict.fromkeys(re.findall(r"\]\(([\w-]+\.md)(?:#[^)]*)?\)", text)) if name in pages]
+
+
+def _features() -> tuple[list[str], list[str]]:
+    """The features index, then each feature page in the order the index lists it, then any page it does not list; and,
+    apart, the pages its "## Labs" section links to (features still taking shape, under Labs in the nav)."""
     index = (ROOT / "docs" / "features" / "README.md").read_text()
     pages = sorted(p.name for p in (ROOT / "docs" / "features").glob("*.md") if p.name != "README.md")
-    listed = [name for name in dict.fromkeys(re.findall(r"\]\(([\w-]+\.md)(?:#[^)]*)?\)", index)) if name in pages]
-    return ["features/README.md"] + [f"features/{name}" for name in listed + [p for p in pages if p not in listed]]
+    labs_section = re.search(r"^## Labs\n(.*?)(?=^## )", index, re.M | re.S)
+    labs = _linked(labs_section.group(1), pages) if labs_section else []
+    listed = [name for name in _linked(index, pages) if name not in labs]
+    rest = [p for p in pages if p not in listed and p not in labs]
+    return (["features/README.md"] + [f"features/{name}" for name in listed + rest], [f"features/{name}" for name in labs])
 
 
-FEATURES = _features()
+FEATURES, LABS = _features()
 
 # (section, [source paths: under docs/, or a root file given as "/NAME.md"])
 NAV = [
@@ -53,6 +61,7 @@ NAV = [
     ("Models and setups", ["models.md", "setups.md", "benchmarks.md"]),
     ("Architecture", ["architecture.md", "how-it-works.md", "harnesses.md", "multi-machine.md", "fleets.md", "cloud-sessions.md"]),
     ("Features", FEATURES),
+    ("Labs", LABS),
     ("Contributing", ["/CONTRIBUTING.md", "releases.md", "/SECURITY.md", "security/bypasses.md"]),
 ]
 # Docs with a page of their own elsewhere on the site.

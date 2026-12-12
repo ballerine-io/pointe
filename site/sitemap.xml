@@ -39,7 +39,6 @@
   <url><loc>https://eng.ballerine.com/pointe/docs/features/push-to-talk/</loc></url>
   <url><loc>https://eng.ballerine.com/pointe/docs/features/briefings/</loc></url>
   <url><loc>https://eng.ballerine.com/pointe/docs/features/brain-dump/</loc></url>
-  <url><loc>https://eng.ballerine.com/pointe/docs/features/challenge/</loc></url>
   <url><loc>https://eng.ballerine.com/pointe/docs/features/alerts/</loc></url>
   <url><loc>https://eng.ballerine.com/pointe/docs/features/show-while-it-says/</loc></url>
   <url><loc>https://eng.ballerine.com/pointe/docs/features/whisper-mode/</loc></url>
@@ -56,7 +55,6 @@
   <url><loc>https://eng.ballerine.com/pointe/docs/features/approvals-record/</loc></url>
   <url><loc>https://eng.ballerine.com/pointe/docs/features/accessibility/</loc></url>
   <url><loc>https://eng.ballerine.com/pointe/docs/features/conflict-alarm/</loc></url>
-  <url><loc>https://eng.ballerine.com/pointe/docs/features/meeting-mode/</loc></url>
   <url><loc>https://eng.ballerine.com/pointe/docs/features/new-session/</loc></url>
   <url><loc>https://eng.ballerine.com/pointe/docs/features/add-sessions/</loc></url>
   <url><loc>https://eng.ballerine.com/pointe/docs/features/night-shift/</loc></url>
@@ -66,6 +64,8 @@
   <url><loc>https://eng.ballerine.com/pointe/docs/features/voice-stays-local/</loc></url>
   <url><loc>https://eng.ballerine.com/pointe/docs/features/local/</loc></url>
   <url><loc>https://eng.ballerine.com/pointe/docs/features/openai-url/</loc></url>
+  <url><loc>https://eng.ballerine.com/pointe/docs/features/meeting-mode/</loc></url>
+  <url><loc>https://eng.ballerine.com/pointe/docs/features/challenge/</loc></url>
   <url><loc>https://eng.ballerine.com/pointe/docs/contributing/</loc></url>
   <url><loc>https://eng.ballerine.com/pointe/docs/releases/</loc></url>
   <url><loc>https://eng.ballerine.com/pointe/docs/security/</loc></url>
