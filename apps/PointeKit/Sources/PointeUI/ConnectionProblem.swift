@@ -111,8 +111,11 @@ enum LinkState: Equatable, Sendable {
 enum HubKind: Equatable, Sendable {
     case mac, computer
 
-    init(_ status: API.Status?) {
-        self = status?.machines?.first(where: \.isHere)?.os == "linux" ? .computer : .mac
+    init(os: String?) { self = os == "linux" ? .computer : .mac }
+
+    /// `paired`: before the first status, or from one that names no OS, what the pairing kept from an earlier one.
+    init(_ status: API.Status?, paired: Pairing? = nil) {
+        self.init(os: status?.machines?.first(where: \.isHere)?.os ?? paired?.os)
     }
 
     /// A connection line as it names this hub. "this Mac" is left: in the apps it is the Mac app's own device.
@@ -247,6 +250,13 @@ struct ConnectionProblem: Equatable, Sendable, Error {
     /// The hub the lines name: a computer once its status says it runs Linux.
     var hub: HubKind = .mac
     var route: PhoneRoute { PhoneRoute(host: host) }
+
+    /// The same problem, its lines naming `hub`.
+    func on(_ hub: HubKind) -> ConnectionProblem {
+        var named = self
+        named.hub = hub
+        return named
+    }
 
     /// Nothing answered on that route (no name, no network, a timeout, a refused port): another route may. Never a
     /// refusal the Mac or the pin gave, which another route must not get past.

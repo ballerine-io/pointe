@@ -332,15 +332,62 @@ final class HubKindTests: XCTestCase {
         XCTAssertEqual(HubKind(try JSONDecoder().decode(API.Status.self, from: Data(#"{"connected": false, "sessions": []}"#.utf8))), .mac)
     }
 
+    /// Before the first status (a cold launch, a machine that is not answering) the hub is what its pairing kept from
+    /// an earlier status; a pairing saved before that keeps the Mac's words. A status that names the OS wins.
+    func testBeforeAnyStatusTheHubIsWhatThePairingKept() throws {
+        let key = String(repeating: "k", count: 43), fp = String(repeating: "a", count: 64)
+        var linux = Pairing(host: "box.example.internal", port: 7443, fingerprint: fp, key: key)
+        linux.os = "linux"
+        let older = Pairing(host: "studio.example.internal", port: 7443, fingerprint: fp, key: key)
+        XCTAssertEqual(HubKind(nil, paired: linux), .computer)
+        XCTAssertEqual(HubKind(nil, paired: older), .mac)
+        XCTAssertEqual(HubKind(os: "linux"), .computer)
+        XCTAssertEqual(HubKind(os: "macos"), .mac)
+        XCTAssertEqual(HubKind(os: nil), .mac)
+        XCTAssertEqual(HubKind(try status(#"[{"id": "hub", "name": "studio", "here": true, "os": "macos"}]"#), paired: linux), .mac)
+        XCTAssertEqual(HubKind(try status(#"[{"id": "hub", "name": "box", "here": true}]"#), paired: linux), .computer,
+                       "a status that names no OS leaves the kept one")
+        let down = ConnectionProblem(cause: .timedOut, host: "box.example.internal", port: 7443).on(HubKind(nil, paired: linux))
+        XCTAssertEqual(MachineCopy.state(.down(down, since: Date())).hasSuffix(": Computer asleep"), true)
+        XCTAssertEqual(MachineCopy.state(.down(ConnectionProblem(cause: .timedOut, host: "h", port: 1), since: Date())).hasSuffix(": Mac asleep"), true)
+    }
+
     func testOnAMacEveryLineIsTheOneItWasByteForByte() {
-        for host in hosts {
-            for cause in causes {
-                let before = ConnectionProblem(cause: cause, host: host, port: 7443)
-                let mac = ConnectionProblem(cause: cause, host: host, port: 7443, hub: .mac)
-                XCTAssertEqual([mac.title, mac.detail, mac.fix, mac.hint, mac.stateLine ?? ""],
-                               [before.title, before.detail, before.fix, before.route.hint, before.state?.label ?? ""], "\(cause)")
+        let hint = "Is your VPN app on, on both devices? Is the connector on the Mac running?"
+        let pairAgain = "Pair again: on the Mac, Settings → Phone → Connect your phone, then scan the new code."
+        let table: [(ConnectionCause, String, String, String)] = [
+            (.nameNotFound, "Can't find your Mac", "This phone can't look up pointe.example.internal.", hint),
+            (.timedOut, "Your Mac did not answer", "Nothing answered at pointe.example.internal:7443.",
+             "Wake your Mac (open the lid, or press a key), then try again. Still nothing? \(hint)"),
+            (.refused, "Pointe is not answering", "pointe.example.internal answered, but nothing listens on port 7443.",
+             "On the Mac, open the Pointe app and press Start Pointe, or run pointe open in a terminal. Then try again."),
+            (.offline, "This phone is offline", "This phone has no network connection.", "Turn off Airplane Mode or join a network, then try again."),
+            (.wrongNetwork, "Not on your Mac's Wi-Fi", "Your Mac is at pointe.example.internal on its Wi-Fi, and this phone is not on that network.", hint),
+            (.localNetworkOff, "Pointe can't use your local network", "This phone is on your Mac's Wi-Fi, but iOS keeps Pointe off the local network.",
+             "On this iPhone: Settings → Privacy & Security → Local Network, turn Pointe on, then try again."),
+            (.tailnetOff, "Tailscale is off on this phone", "Your Mac is on Tailscale, and this phone's Tailscale is not connected.",
+             "Open the Tailscale app on this phone and connect, then try again."),
+            (.certificateChanged, "Your Mac's certificate changed", "pointe.example.internal answered with a certificate this phone was not paired with.", pairAgain),
+            (.notPaired, "Not paired", "This phone is no longer paired with your Mac.", pairAgain),
+            (.macTooOld, "Pointe on your Mac is too old", "Pointe on your Mac is older than this app.",
+             "Update Pointe on the Mac: pointe update in a terminal (it says how for the Claude Code plugin). Then try again."),
+            (.appTooOld, "This app is too old", "This app is older than Pointe on your Mac.", "Update Pointe from the App Store, or TestFlight if you test it there."),
+            (.codeSpent, "The code was used", "This code has expired or was already used.", pairAgain),
+            (.tooManyTries, "Too many tries", "Your Mac refused this phone after too many wrong codes.", "Wait a minute, then scan the code again."),
+            (.waitingForAllow("blue otter"), "Waiting for Allow",
+             "Your Mac has not allowed \(Surface.thisDevice) yet. Allow it there if it shows the words blue otter.",
+             "On your Mac: Allow on the page or in the Mac app, or run pointe link allow."),
+            (.other("The request timed out."), "Your Mac is not answering", "Nothing got through to pointe.example.internal:7443: The request timed out.", hint),
+        ]
+        for paired in [nil, Pairing(host: "pointe.example.internal", port: 7443, fingerprint: String(repeating: "a", count: 64),
+                                    key: String(repeating: "k", count: 43))] {
+            let hub = HubKind(nil, paired: paired)
+            for (cause, title, detail, fix) in table {
+                let p = ConnectionProblem(cause: cause, host: "pointe.example.internal", port: 7443, hub: hub)
+                XCTAssertEqual([p.title, p.detail, p.fix], [title, detail, fix], "\(cause)")
             }
         }
+        XCTAssertEqual(Set(table.map { "\($0.0)".prefix(while: { $0 != "(" }) }).count, causes.count, "every cause has its row")
         let asleep = ConnectionProblem(cause: .timedOut, host: "192.168.1.20", port: 7443)
         XCTAssertEqual(asleep.stateLine, "Mac asleep")
         XCTAssertEqual(asleep.title, "Your Mac did not answer")

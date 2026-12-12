@@ -20,6 +20,9 @@ struct Pairing: Codable, Hashable {
     var routes: [Route]? = nil
     /// An SSH route's target (`user@host`): the Mac app runs its own ssh to it, and `host` is the tunnel's local end.
     var ssh: String? = nil
+    /// What the machine runs on ("macos", "linux"), from its status: the connection lines name it before the next
+    /// status answers. Nil from a pairing saved before, which keeps the Mac's words.
+    var os: String? = nil
     /// Paired through a relay, the four words the Mac shows while it waits for Allow there. Never stored.
     var waiting: String? = nil
 
@@ -60,14 +63,16 @@ struct Pairing: Codable, Hashable {
         }
         if route.kind == "ssh" {
             return Pairing(host: "127.0.0.1", port: route.port, fingerprint: pin, key: key, id: id, name: name, via: "ssh",
-                           routes: others, ssh: route.host)
+                           routes: others, ssh: route.host, os: os)
         }
-        return Pairing(host: route.host, port: route.port, fingerprint: pin, key: key, id: id, name: name, via: route.kind, routes: others)
+        return Pairing(host: route.host, port: route.port, fingerprint: pin, key: key, id: id, name: name, via: route.kind, routes: others,
+                       os: os)
     }
 
     /// Dialled through a tunnel's local end: the same pinned certificate, another port on this Mac.
     func through(port local: Int) -> Pairing {
-        Pairing(host: "127.0.0.1", port: local, fingerprint: fingerprint, key: key, id: id, name: name, via: via, routes: routes, ssh: ssh)
+        Pairing(host: "127.0.0.1", port: local, fingerprint: fingerprint, key: key, id: id, name: name, via: via, routes: routes, ssh: ssh,
+                os: os)
     }
 
     static let supportedVersion = 1
@@ -128,12 +133,12 @@ struct Pairing: Codable, Hashable {
     }
 
     init(host: String, port: Int, fingerprint: String, key: String, id: String? = nil, name: String? = nil, via: String? = nil,
-         routes: [Route]? = nil, ssh: String? = nil) {
+         routes: [Route]? = nil, ssh: String? = nil, os: String? = nil) {
         self.host = host; self.port = port; self.fingerprint = fingerprint; self.key = key
-        self.id = id; self.name = name; self.via = via; self.routes = routes; self.ssh = ssh
+        self.id = id; self.name = name; self.via = via; self.routes = routes; self.ssh = ssh; self.os = os
     }
 
-    private enum CodingKeys: String, CodingKey { case host, port, fingerprint, key, id, name, via, routes, ssh }
+    private enum CodingKeys: String, CodingKey { case host, port, fingerprint, key, id, name, via, routes, ssh, os }
 
     /// From the Keychain: a pairing an older version saved with a host that makes no URL is not used. One saved before
     /// several machines has no id, name or route.
@@ -145,7 +150,8 @@ struct Pairing: Codable, Hashable {
                   key: try c.decode(String.self, forKey: .key), id: try c.decodeIfPresent(String.self, forKey: .id),
                   name: try c.decodeIfPresent(String.self, forKey: .name), via: try c.decodeIfPresent(String.self, forKey: .via),
                   routes: try? c.decodeIfPresent([Route].self, forKey: .routes),
-                  ssh: (try? c.decodeIfPresent(String.self, forKey: .ssh)).flatMap { $0.flatMap { SSHRoute.valid($0) ? $0 : nil } })
+                  ssh: (try? c.decodeIfPresent(String.self, forKey: .ssh)).flatMap { $0.flatMap { SSHRoute.valid($0) ? $0 : nil } },
+                  os: (try? c.decodeIfPresent(String.self, forKey: .os)) ?? nil)
     }
 
     // Never forced: a URL that cannot be made goes nowhere instead of crashing the app.

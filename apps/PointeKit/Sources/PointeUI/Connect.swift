@@ -136,7 +136,7 @@ struct ConnectFace: Equatable {
     /// `hub`: what the paired hub runs on, which the reason and the problem card name.
     static func make(phase: Call.State, reach: Reach, host: String, problem: String?, macOnACall: Bool,
                      trouble: ConnectionProblem? = nil, noVoice: API.NoVoice? = nil, note: String? = nil, hub: HubKind = .mac) -> ConnectFace {
-        let trouble = trouble.map { var named = $0; named.hub = hub; return named }
+        let trouble = trouble?.on(hub)
         let issue: String? = trouble?.detail ?? (reach == .rejected ? ConnectCopy.notPairedHere
             : reach == .unreachable ? ConnectCopy.unreachableHere(host, hub: hub)
             : reach == .unreadable ? hub.says(ConnectCopy.unreadable)
