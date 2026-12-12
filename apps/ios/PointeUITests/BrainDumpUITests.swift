@@ -123,6 +123,6 @@ final class BrainDumpUITests: XCTestCase {
         XCTAssertEqual(any("dump.discard").label, "Discard the dump?", "the first tap asks")
         any("dump.discard").tap()
         XCTAssertTrue(app.buttons["Brain dump"].waitForExistence(timeout: 5), "gone: the bar offers a new one")
-        XCTAssertFalse(any("dump.review").exists)
+        XCTAssertTrue(any("dump.review").waitForNonExistence(timeout: 5), "and the review's sheet goes (the bar can show first)")
     }
 }
