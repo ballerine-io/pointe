@@ -6,6 +6,7 @@ uv run pytest -q tests/test_orchestrator.py
 import asyncio
 import inspect
 import json
+import shutil
 import os
 import subprocess
 import sys
@@ -157,6 +158,9 @@ def d(tmp_path, monkeypatch):
     (tmp_path / "past-first-call").mkdir()
     (tmp_path / "past-first-call" / "first-hello").touch()
     monkeypatch.setattr(daemon, "FIRST_HELLO", tmp_path / "past-first-call" / "first-hello")
+    # The notes on a session live in the state folder by its id (_brief_file), and tests reuse ids such as s1: notes an
+    # earlier test in this worker wrote made a session look already read (fixed_greeting said nothing).
+    shutil.rmtree(daemon.STATE_DIR / "briefs", ignore_errors=True)
     return daemon
 
 
