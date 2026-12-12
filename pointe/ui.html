@@ -2099,24 +2099,51 @@
   // right (a full stop at the left end), English from the left. dir="auto" is that rule, done by the browser.
   const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls;
                                     if (text !== undefined) { e.textContent = text; e.dir = 'auto'; } return e; };
-  // Web addresses in a reply, found by the rule the daemon (pointe/links.py) and the apps (Links.swift) follow, held to
-  // it by tests/fixtures/links.json: http and https only, ASCII, a markdown link's own text as its name, else the
-  // address cut to LINK_SHOWN_MAX. [['text', words] | ['link', address, its text or null, as written]].
+  // Web addresses in a reply, found by the rule the daemon (pointe/links.py, which says it in full) and the apps
+  // (Links.swift) follow, held to it by tests/fixtures/links.json: http and https only, ASCII, a markdown link's own text
+  // as its name unless it reads as another site's domain, else the address without "user@", cut to LINK_SHOWN_MAX.
+  // Linear: each character is looked at once. [['text', words] | ['link', address, its text or null, as written]].
   const LINK_SHOWN_MAX = 40;
   const LINK_CHARS = /[A-Za-z0-9\-._~:/?#[\]@!$&'()*+,;=%]/;
+  const LINK_FOREIGN = /[\p{L}\p{M}\p{N}\p{Cf}]/u;
+  const LINK_DOMAIN = /^[a-z0-9-]+(?:\.[a-z0-9-]+)*\.[a-z][a-z0-9-]+$/;
   const linkScheme = (t, i) => { for (const s of ['https://', 'http://']) if (t.slice(i, i + s.length).toLowerCase() === s) return s.length; return 0; };
   const linkAlnum = c => !!c && /[A-Za-z0-9]/.test(c);
   const linkValid = u => { const n = linkScheme(u, 0); return n > 0 && u.length > n && linkAlnum(u[n]); };
-  const linkScan = (t, i, stop) => { while (i < t.length && LINK_CHARS.test(t[i]) && !(stop || '').includes(t[i])) i++; return i; };
+  const linkScan = (t, i) => { while (i < t.length && LINK_CHARS.test(t[i])) i++; return i; };
   const linkTrim = u => {
     const count = c => u.split(c).length - 1;
-    while (u) {
-      const c = u[u.length - 1];
-      if (".,;:!?'\"*_".includes(c) || (c === ')' && count(')') > count('(')) || (c === ']' && count(']') > count('['))) u = u.slice(0, -1);
-      else break;
+    let opens = count('('), closes = count(')'), squares = count('['), unsquares = count(']'), end = u.length;
+    for (; end; end--) {
+      const c = u[end - 1];
+      if (".,;:!?'\"*_".includes(c)) continue;
+      if (c === ')' && closes > opens) { closes--; continue; }
+      if (c === ']' && unsquares > squares) { unsquares--; continue; }
+      break;
     }
-    return u;
+    return u.slice(0, end);
   };
+  function linkHost(url) {
+    let rest = url.slice(linkScheme(url, 0)).split(/[/?#]/)[0];
+    rest = rest.slice(rest.lastIndexOf('@') + 1).split(':')[0].toLowerCase();
+    return rest.startsWith('www.') ? rest.slice(4) : rest;
+  }
+  function linkLabel(text, url) {
+    const label = text.replace(/^[ \t\r\n\f\v]+|[ \t\r\n\f\v]+$/g, '');
+    if (!label || linkScheme(label, 0)) return null;
+    let domain = label.toLowerCase().split('/')[0];
+    if (domain.startsWith('www.')) domain = domain.slice(4);
+    if (LINK_DOMAIN.test(domain)) { const h = linkHost(url); if (h !== domain && !h.endsWith('.' + domain)) return null; }
+    return label;
+  }
+  function linkMarkdownEnd(t, i) {
+    let depth = 0;
+    for (; i < t.length && LINK_CHARS.test(t[i]) && t[i] !== '[' && t[i] !== ']'; i++) {
+      if (t[i] === '(') depth++;
+      else if (t[i] === ')') { if (!depth) return i; depth--; }
+    }
+    return -1;
+  }
   function linkParts(text) {
     const t = String(text), out = [];
     let plain = '', i = 0;
@@ -2126,17 +2153,19 @@
         let close = i + 1;
         while (close < t.length && !'[]\n'.includes(t[close])) close++;
         if (t[close] === ']' && t[close + 1] === '(') {
-          const end = linkScan(t, close + 2, '()'), url = t.slice(close + 2, end);
-          if (t[end] === ')' && linkValid(url)) {
-            const label = t.slice(i + 1, close).trim();
-            flush(); out.push(['link', url, label && !linkScheme(label, 0) ? label : null, t.slice(i, end + 1)]);
+          const end = linkMarkdownEnd(t, close + 2), url = end >= 0 ? t.slice(close + 2, end) : '';
+          if (end >= 0 && linkValid(url)) {
+            flush(); out.push(['link', url, linkLabel(t.slice(i + 1, close), url), t.slice(i, end + 1)]);
             i = end + 1; continue;
           }
         }
       }
       if (linkScheme(t, i) && !linkAlnum(t[i - 1])) {
-        const url = linkTrim(t.slice(i, linkScan(t, i)));
-        if (linkValid(url)) { flush(); out.push(['link', url, null, url]); i += url.length; continue; }
+        const end = linkScan(t, i), url = linkTrim(t.slice(i, end));
+        if (linkValid(url) && !(end < t.length && LINK_FOREIGN.test(String.fromCodePoint(t.codePointAt(end))))) {
+          flush(); out.push(['link', url, null, url]); i += url.length;
+        } else { plain += t.slice(i, end); i = end; }
+        continue;
       }
       plain += t[i]; i++;
     }
@@ -2146,8 +2175,10 @@
   function linkShown(url, label) {
     if (label) return label;
     let s = url.slice(linkScheme(url, 0));
+    const authority = s.split(/[/?#]/)[0];
+    if (authority.includes('@')) s = s.slice(authority.lastIndexOf('@') + 1);
     if (s.slice(0, 4).toLowerCase() === 'www.') s = s.slice(4);
-    s = s.replace(/\/+$/, '');
+    s = s.replace(/\/+$/, '') || url;
     return s.length <= LINK_SHOWN_MAX ? s : s.slice(0, LINK_SHOWN_MAX - 1) + '…';
   }
   // A reply's text as nodes, each web address a link that opens in a new tab. Text nodes and textContent only: words

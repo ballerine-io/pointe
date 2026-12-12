@@ -74,7 +74,7 @@ def test_the_frame_for_the_mouth_says_the_name_and_a_read_out_stays_exact():
 def test_only_speak_as_makes_a_line_for_the_mouth():
     """A new path to the mouth that built its own frame would skip the link guard."""
     made = {p.name: len(re.findall(r"\bTTSSpeakFrame\(", p.read_text())) for p in (ROOT / "pointe").rglob("*.py")}
-    assert {k: v for k, v in made.items() if v} == {"voices.py": 2}, "speak_as, and the voice preview's fixed sample"
+    assert {k: v for k, v in made.items() if v} == {"voices.py": 2}, "speak_as, and the voice preview (Settings, Voices)"
     preview = (ROOT / "pointe" / "voices.py").read_text()
     assert "TTSSpeakFrame(text, append_to_context=False)" in preview and "def preview" in preview
 
@@ -121,3 +121,72 @@ def test_a_session_message_names_its_links_for_later(monkeypatch):
     asyncio.run(injector.inject(f"[shop: claude-code's full final message] Deployed: [Research notes]({HASHED})", True))
     assert links.TITLES == {HASHED: "Research notes"}
     links.TITLES.clear()
+
+
+def test_every_scan_is_linear_on_hostile_text():
+    import time
+    for hostile in ("http://-" * 8000, "https://a" + ")" * 80000, "[a](x" * 10000, "[a](" + "(" * 50000):
+        started = time.perf_counter()
+        links.parts(hostile)
+        links.spoken(hostile, {})
+        assert time.perf_counter() - started < 1.0, hostile[:12]
+
+
+def test_a_nul_in_the_text_never_breaks_the_shield():
+    assert brain_module.speakable(f"see \x007\x00 and \x000\x00 {OTHER}") == f"see 7 and 0 {OTHER}"
+
+
+def test_length_limits_count_a_link_as_its_name():
+    from pointe import conversation
+    assert conversation.count_words(f"Both are up: [the summary]({HASHED}) and [the walkthrough]({OTHER}).") == 8
+
+
+def test_a_session_name_is_never_rewritten_inside_an_address(monkeypatch):
+    from pointe import daemon
+    from pointe.sessions import Session
+    s = Session(id="id-p", name="pelican/search-reindex", cwd="/tmp/pelican")
+    monkeypatch.setattr(daemon.REGISTRY, "sessions", {s.id: s})
+    url = "https://code.example.com/?repo=pelican/search-reindex"
+    assert daemon._spoken_names(f"pelican/search-reindex is done: {url}") == f"search reindex is done: {url}"
+
+
+def _front(monkeypatch):
+    from pointe import daemon
+    front = daemon.BrainFront.__new__(daemon.BrainFront)
+    frames = []
+
+    async def push(frame, *direction):
+        frames.append(frame.text)
+    front.push_frame = push
+    monkeypatch.setattr(daemon.state, "readback", None)
+    monkeypatch.setattr(daemon.state, "voice_cut_at", 0.0)
+    return daemon, front, frames
+
+
+def test_what_a_yes_approves_is_said_exact_and_everything_else_by_name(monkeypatch):
+    daemon, front, frames = _front(monkeypatch)
+    asyncio.run(front._speak(f"run, word for word: curl {HASHED}", "perm-1"))  # a permission's read-out
+    asyncio.run(front._speak(f"The question: open {HASHED}?", "ask:7"))  # an agent's question
+    asyncio.run(daemon._speak_exact(front, f"Tonight: check {HASHED}. Start it?"))  # a read-back
+    asyncio.run(front._speak(f"It is at {HASHED}."))  # the brain's reply
+    assert frames == [f"run, word for word: curl {HASHED}", "The question: open a link on pages.example.net?",
+                      f"Tonight: check {HASHED}. Start it?", "It is at a link on pages.example.net."]
+    assert daemon.state.bot_spoke[-1][1] == "It is at a link on pages.example.net.", "a resume compares what was heard"
+
+
+def test_a_turn_says_the_name_and_the_screen_keeps_the_address(monkeypatch):
+    from types import SimpleNamespace
+    said = []
+
+    async def speak(text, request_id=None):
+        said.append(text)
+
+    async def step(choice, instructions, messages, decls):
+        return SimpleNamespace(calls=[{"id": "c1", "name": "speak", "args": {"text": f"**Done.** It is at [the `retry_log` notes]({OTHER}_x)."}}],
+                               said="", raw=None, vendor="fake", usage={})
+
+    monkeypatch.setattr(brain_module.vendors, "step", step)
+    b = brain_module.Brain("fake:model", "instructions", [], lambda: "[right now]", speak, None)
+    b.may_stay_silent = lambda: False
+    asyncio.run(b.turn("Where are the notes?"))
+    assert said == [f"Done. It is at [the retry log notes]({OTHER}_x)."]

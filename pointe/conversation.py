@@ -6,6 +6,8 @@ before it speaks."""
 import re
 from dataclasses import dataclass, field
 
+from pointe import links
+
 # ---------- concise by default ----------
 
 
@@ -55,7 +57,8 @@ def _hebrew(text: str) -> bool:
 
 
 def count_words(text: str) -> int:
-    return len(re.findall(r"[\w'’]+", text))
+    """Words as they are heard: a web address counts as the name the voice says for it (links.spoken)."""
+    return len(re.findall(r"[\w'’]+", links.spoken(text)))
 
 
 def split_sentences(text: str) -> list[str]:

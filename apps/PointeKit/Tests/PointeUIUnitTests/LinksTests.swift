@@ -53,6 +53,15 @@ final class LinksTests: XCTestCase {
         XCTAssertTrue(Links.opens(URL(string: "HTTP://example.com")!))
     }
 
+    func testHostileTextIsScannedInLinearTime() {
+        for hostile in [String(repeating: "http://-", count: 8000), "https://a" + String(repeating: ")", count: 80000),
+                        String(repeating: "[a](x", count: 10000)] {
+            let started = Date()
+            _ = Links.attributed(hostile)
+            XCTAssertLessThan(Date().timeIntervalSince(started), 1.0, String(hostile.prefix(12)))
+        }
+    }
+
     func testWordsWithNoAddressAreTheSamePlainText() {
         XCTAssertEqual(Links.attributed("Billing finished: all 12 tests pass."), AttributedString("Billing finished: all 12 tests pass."))
     }

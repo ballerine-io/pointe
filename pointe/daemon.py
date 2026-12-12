@@ -1710,7 +1710,12 @@ def _open_items() -> str | None:
 
 def _spoken_names(text: str) -> str:
     """"pelican/search-reindex" is read as "pelican slash search dash reindex": say the part a person would. A name
-    suffixed with its machine to tell it apart ("shop devbox") is said with where it runs: "shop on devbox"."""
+    suffixed with its machine to tell it apart ("shop devbox") is said with where it runs: "shop on devbox". Never
+    inside a web address: the screens show it as a link."""
+    return links.shielded(text, _names_said)
+
+
+def _names_said(text: str) -> str:
     here = _here() if _multi_machine() else None
     for s in sorted(REGISTRY.sessions.values(), key=lambda s: -len(s.name)):  # "shop/main devbox" before "shop/main"
         base, where = s.name, ""
@@ -2479,6 +2484,18 @@ async def _pointe_says(push, text: str, exact: bool = False) -> None:
         await push(frame)
 
 
+# Set while a read-back a yes answers is said (_speak_exact): its words go to the mouth as built, a web address too.
+SAID_EXACT: contextvars.ContextVar[bool] = contextvars.ContextVar("pointe_said_exact", default=False)
+
+
+async def _speak_exact(front, line: str) -> None:
+    token = SAID_EXACT.set(True)
+    try:
+        await front._speak(line)
+    finally:
+        SAID_EXACT.reset(token)
+
+
 class BrainFront(FrameProcessor):
     """The brain in the pipeline: words in, TTSSpeakFrames out. Only the first thing the user hears is the wait."""
 
@@ -2522,12 +2539,13 @@ class BrainFront(FrameProcessor):
         since_cut = time.time() - state.voice_cut_at
         if 0 <= since_cut < SPEAK_AFTER_CUT_SECS:
             await asyncio.sleep(SPEAK_AFTER_CUT_SECS - since_cut)
-        state.bot_spoke.append((time.time(), text))
+        # A permission's read-out and a read-back are what a yes approves: said as built, a web address in them too. An
+        # agent's question (ask:<id>) is its words, and a link in them is said by its name like any other.
+        exact = (SAID_EXACT.get() or readback is not None
+                 or (request_id is not None and not request_id.startswith("ask:")))
+        state.bot_spoke.append((time.time(), text if exact else links.spoken(text)))  # what was heard
         # in a meeting the bot's words can quote the room, which the log never keeps
         logger.info(f"speak: ({len(text)} chars, meeting)" if state.meeting else f"speak: {text!r}")
-        # A permission's read-out is what a yes approves: said as built, a web address in it too. An agent's question
-        # (ask:<id>) is its words, and a link in them is said by its name like any other.
-        exact = request_id is not None and not request_id.startswith("ask:")
         _bot_says(text, request_id, exact)
         if readback is not None:
             _said_readback(readback)
@@ -2536,7 +2554,7 @@ class BrainFront(FrameProcessor):
     async def _speak_first(self, first: str) -> None:
         """The first sentence of a reply the brain is still reading from the model: to the mouth now. The log's `speak:`
         line stays one per reply, written with the whole of it (_speak_rest)."""
-        state.bot_spoke.append((time.time(), first))
+        state.bot_spoke.append((time.time(), links.spoken(first)))
         first = _spoken_names(first)
         logger.info(f"speak first: {first!r}")
         _bot_says(first)
@@ -2545,7 +2563,7 @@ class BrainFront(FrameProcessor):
     async def _speak_rest(self, rest: str, whole: str) -> None:
         logger.info(f"speak: {_spoken_names(whole)!r}")
         if rest:
-            state.bot_spoke.append((time.time(), rest))
+            state.bot_spoke.append((time.time(), links.spoken(rest)))
             rest = _spoken_names(rest)
             _bot_says(rest)
             await _pointe_says(self.push_frame, rest)
@@ -3939,7 +3957,7 @@ def _verbatim_answer(final: str, asked: str) -> str | None:
     """Claude's short answer, said as it came: markdown dropped, code names and file names as words. None when it needs
     the model: too long, in another language than the user spoke, or holding code, a table, a link or a secret."""
     text = final.strip()
-    if (not text or "```" in text or re.search(r"https?://|www\.", text) or re.search(r"(?m)^\s*\|.*\|\s*$", text)
+    if (not text or "```" in text or re.search(r"https?://|www\.", text, re.I) or re.search(r"(?m)^\s*\|.*\|\s*$", text)
             or readout.redact(text) is None):
         return None
     text = _plain_speech(text)
@@ -5296,7 +5314,7 @@ async def _night_words(heard: str) -> bool:
     if line and state.front is not None and state.conn is not None:
         await state.conn.injector.inject(f"[read out to the user, by the daemon: tonight's plan, not started yet. Their "
                                          f"next yes or no answers it; the daemon takes it] {line}", False)
-        await state.front._speak(line, None)
+        await _speak_exact(state.front, line)
         _said_readback(line)
     elif line:
         await say(f"[night shift read back] Say this line once, exactly as it is, and wait for the answer: {line}")
@@ -6621,7 +6639,7 @@ async def _say_exactly(line: str, tag: str, readback: bool = False, room: bool =
         CALL_RECORD.room(line)
     if state.front is not None:
         await state.conn.injector.inject(f"[{tag}; said to the user, by the daemon] {line} Do not say it again.", False)
-        await state.front._speak(line)
+        await (_speak_exact(state.front, line) if readback else state.front._speak(line))
         if readback:
             _said_readback(line)
     else:
@@ -7046,7 +7064,7 @@ async def _say_as_agent(session: Session, sentences: list[str]) -> None:
     if not sentences or front is None:
         return
     for text in sentences:
-        state.bot_spoke.append((time.time(), text))
+        state.bot_spoke.append((time.time(), links.spoken(text)))
         _bot_says(text)
         ref = voices.voice_for(session.name, "he" if direct.hebrew(text) else "en")
         for frame in voices.speak_as(ref, text, state.mouth):

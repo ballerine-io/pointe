@@ -43,6 +43,7 @@ final class ViewStackTests: XCTestCase {
         XCTAssertGreaterThan(screens.count, 60)
 
         var worst = (name: "", bytes: 0)
+        var worstLinked = (name: "", bytes: 0)
         for (name, view) in screens {
             let used = Self.stackUsed { _ = ImageRenderer(content: view.frame(width: 390, height: 844)).cgImage }
             XCTAssertLessThan(used, Self.budget, """
@@ -50,9 +51,11 @@ final class ViewStackTests: XCTestCase {
                 watchers off a view of their own and keep long chains off big views (CallView.body).
                 """)
             if used > worst.bytes { worst = (name, used) }
+            if name.hasSuffix("links"), used > worstLinked.bytes { worstLinked = (name, used) }
         }
         XCTAssertGreaterThan(worst.bytes, 64 * 1024, "the measure saw nothing: is the stack filled?")
         print("ViewStackTests: \(screens.count) screens, the deepest \(worst.name) at \(worst.bytes / 1024) KB")
+        print("ViewStackTests: with a reply that has links, the deepest \(worstLinked.name) at \(worstLinked.bytes / 1024) KB")
     }
 
     /// The simulator runs a Debug build with an iPhone's main thread, so every UI test (CI's ui workflow) renders its

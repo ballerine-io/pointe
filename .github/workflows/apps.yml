@@ -35,6 +35,7 @@ on:
       - "pointe/ui_whisper.html"
       - "pointe/ui_voice_invite.html"
       - "pointe/ui_handoffs.html"
+      - "tests/fixtures/links.json"
   pull_request:
     paths: *paths
   workflow_dispatch:

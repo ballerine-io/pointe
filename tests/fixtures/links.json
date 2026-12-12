@@ -276,7 +276,7 @@
      "link",
      "http://deploy@build.example.com:8080/x?y=1&z=2#top",
      null,
-     "deploy@build.example.com:8080/x?y=1&z=2\u2026"
+     "build.example.com:8080/x?y=1&z=2#top"
     ]
    ],
    "spoken": "a link on build.example.com"
@@ -311,7 +311,7 @@
      " \u05e2\u05db\u05e9\u05d9\u05d5"
     ]
    ],
-   "spoken": "\u05e8\u05d0\u05d4 a link on example.com \u05e2\u05db\u05e9\u05d9\u05d5"
+   "spoken": "\u05e8\u05d0\u05d4 \u05e7\u05d9\u05e9\u05d5\u05e8 \u05d1-example.com \u05e2\u05db\u05e9\u05d9\u05d5"
   },
   {
    "text": "[\ud83d\ude80 launch](https://example.com/l) is up",
@@ -357,7 +357,7 @@
      "[click](javascript:alert(1)) [file](file:///etc/hosts) pointe://open data:text/html,x ftp://example.com/f"
     ]
    ],
-   "spoken": "[click](javascript:alert(1)) [file](file:///etc/hosts) pointe://open data:text/html,x ftp://example.com/f"
+   "spoken": "[click](javascript:alert(1)) [file](file:///etc/hosts) pointe://open data:text/html,x a link"
   },
   {
    "text": "xhttps://example.com/a https:// https://-bad.example",
@@ -367,7 +367,7 @@
      "xhttps://example.com/a https:// https://-bad.example"
     ]
    ],
-   "spoken": "xhttps://example.com/a https:// https://-bad.example"
+   "spoken": "xhttps://example.com/a https:// a link"
   },
   {
    "text": "[label](https://example.com/a b)",
@@ -388,6 +388,102 @@
     ]
    ],
    "spoken": "[label](a link on example.com b)"
+  },
+  {
+   "text": "https://accounts.example.com-signin-secure-verify-session@evil.example/x",
+   "parts": [
+    [
+     "link",
+     "https://accounts.example.com-signin-secure-verify-session@evil.example/x",
+     null,
+     "evil.example/x"
+    ]
+   ],
+   "spoken": "a link on evil.example"
+  },
+  {
+   "text": "[good.example](https://evil.example/x) [example.com](https://docs.example.com/a) [v0.13.0](https://example.com/r)",
+   "parts": [
+    [
+     "link",
+     "https://evil.example/x",
+     null,
+     "evil.example/x"
+    ],
+    [
+     "text",
+     " "
+    ],
+    [
+     "link",
+     "https://docs.example.com/a",
+     "example.com",
+     "example.com"
+    ],
+    [
+     "text",
+     " "
+    ],
+    [
+     "link",
+     "https://example.com/r",
+     "v0.13.0",
+     "v0.13.0"
+    ]
+   ],
+   "spoken": "a link on evil.example example.com v0.13.0"
+  },
+  {
+   "text": "https://ex\u0430mple.com/ and https://\u4f8b\u3048.jp/x and https://a.example/c\u200b/d",
+   "parts": [
+    [
+     "text",
+     "https://ex\u0430mple.com/ and https://\u4f8b\u3048.jp/x and https://a.example/c\u200b/d"
+    ]
+   ],
+   "spoken": "a link and a link and a link"
+  },
+  {
+   "text": "See [the t](https://example.com/c_(d)) and www.example.com/i/0123456789abcdef.",
+   "parts": [
+    [
+     "text",
+     "See "
+    ],
+    [
+     "link",
+     "https://example.com/c_(d)",
+     "the t",
+     "the t"
+    ],
+    [
+     "text",
+     " and www.example.com/i/0123456789abcdef."
+    ]
+   ],
+   "spoken": "See the t and a link."
+  },
+  {
+   "text": "[  spaced name\t](https://example.com/s) https://www./",
+   "parts": [
+    [
+     "link",
+     "https://example.com/s",
+     "spaced name",
+     "spaced name"
+    ],
+    [
+     "text",
+     " "
+    ],
+    [
+     "link",
+     "https://www./",
+     null,
+     "https://www./"
+    ]
+   ],
+   "spoken": "spaced name a link"
   },
   {
    "text": "No link here, only atlas/main and 12/01.",
