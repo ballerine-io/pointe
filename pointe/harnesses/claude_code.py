@@ -104,6 +104,8 @@ class ClaudeCode(Harness):
         if ROSTER and not session.followed:
             # Off the loop: a transcript that moved is found by a scan of every project, which held it for half a second.
             self._from_record(session, await asyncio.to_thread(self.transcript_path, session))
+        elif ROSTER:
+            self._read_by_follower(session)
         await self._see_prompt(session)
 
     def _from_record(self, session, path: str) -> None:
@@ -123,6 +125,13 @@ class ClaudeCode(Harness):
             session.blocked_on, session.blocked_since = "", None
         if (open_turn := turn_open(path)) is not None:
             session.busy = open_turn
+
+    def _read_by_follower(self, session) -> None:
+        """The follower reads its turns: once it stops (the call ended), the record is read from here on."""
+        try:
+            self._record_read[session.id] = (session.transcript, os.stat(session.transcript).st_size)
+        except (OSError, TypeError, ValueError):
+            pass
 
     def _conversation_moved(self, session, path: str, size: int) -> bool:
         """Whether what the record grew by since the last read holds a line of its conversation. A first read, another
