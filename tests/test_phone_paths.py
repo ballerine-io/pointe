@@ -20,8 +20,10 @@ SOURCES = [ROOT / "apps" / "PointeKit" / "Sources" / "PointeUI", ROOT / "apps" /
 # A watch a voice proposed (status `watch_proposals`) a paired phone's key confirms or drops, on a call or not: the
 # routes take only those from it.
 # Allow for what paired through the relay (door.py): on the Mac only.
+# Since you were last here (Since.swift): the Mac menu reads it from the Mac it runs on, never from a paired machine; the
+# iPhone does not show it, and it holds what you sent and the things you said you would do.
 MAC_ONLY = {"/voice/phone/invite", "/voice/phone/routes", "/voice/phone/unpair", "/voice/key", "/voice/recheck",
-            "/voice/handoffs", "/voice/handoffs/cancel", "/voice/link/allow", "/voice/link/deny"}
+            "/voice/handoffs", "/voice/handoffs/cancel", "/voice/link/allow", "/voice/link/deny", "/voice/since"}
 
 
 def app_paths() -> set[str]:
