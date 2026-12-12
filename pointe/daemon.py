@@ -744,6 +744,22 @@ NOTES_EVERY_TURNS = 5
 BRIEF_RECORD_CHARS = 400_000  # first read of a session; later reads add to the notes
 BRIEF_UPDATE_CHARS = 30_000
 SEND_WORDS = re.compile(r"\b(?:send|tell|ask|go ahead|do it|go for it)\b|שלח|תגיד|תבקש|קדימה")
+# "Wait." or "hold on, let me check" is a pause, not "send nothing until I say so": it holds the words after it, then ends.
+PAUSE_ONLY = re.compile(r"^\W*(?:no,?\s+)?(?:wait|hold on)\W*(?:$|let me\b)|^\W*(?:רגע|חכה)\W*$", re.I)
+# The voice offering a send, and nothing more, as its whole last question: "Want me to send it to alpha?", "Should I tell
+# alpha now?", "לשלוח את זה ל-alpha?". A plain yes to it is the go-ahead a hold waits for, when the one it goes to, if
+# named, is a session. Anything else in the question (a condition, a time, a "not", the user as the one it goes to) and
+# the yes does not end the hold: they can still say "send it".
+_TARGET = r"[\w.-]+(?:\s+(?:session|one))?"
+SEND_OFFER = re.compile(
+    r"^(?:(?:so|ok|okay|alright|and|got it),?\s+)*(?:should i|shall i|can i|do you want me to|want me to|"
+    r"would you like me to|ready to|ok to|okay to)?\s*(?:go ahead and\s+)?"
+    r"(?:(?:(?:send|forward)\s+(?:it|this|that|them|the (?:request|message|question|task))(?:\s+(?:on|over|along))?|"
+    r"pass\s+(?:it|this|that|them)\s+(?:on|over|along))"
+    rf"(?:\s+to\s+(?:the\s+)?(?P<to>{_TARGET}))?|(?:tell|ask)\s+(?:the\s+)?(?P<asked>{_TARGET}))(?:\s+(?:now|right away))?\W*\?$|"
+    r"^(?:(?:אז|טוב|אוקיי|בסדר),?\s+)?(?:(?:האם\s+|(?:אתה\s+|את\s+)?(?:רוצה|תרצה)\s+)?ש?אשלח|לשלוח)"
+    r"(?:\s+(?:את זה|אותו|אותה|את הבקשה|את ההודעה|את השאלה))?(?:\s+ל[-\u05be]?\s?(?P<le>[\w.-]+))?"
+    r"(?:\s+עכשיו)?\W*\?$", re.I)
 STANDING_HOLD = re.compile(r"hold off|not yet|don't (?:send|apply|merge|run|touch|deploy|flip)|do not (?:send|apply|merge|run|touch|deploy|flip)|אל ת|עוד לא")
 PENDING_ROUTE_SECS = 120.0  # how long "which session is that for?" can still be answered with a name
 CLOSE_CONFIRM_SECS = 60.0  # how long a read-back of sessions to close can still be answered yes
@@ -3578,6 +3594,7 @@ class State:
     digesting: int = 0  # reports being written now
     warned: float = 0.0  # production credentials: the risk was said once, for this call
     holding: bool = False  # "don't send anything yet": nothing goes until the user says to
+    pause_hold: int = 0  # a bare "wait" (PAUSE_ONLY): utterances left until its hold ends on its own
     last_sent: tuple[float, str] = (0.0, "")  # (speech time, session name) of the last request sent
     last_aimed: str = ""  # the session the brain named for that request
     owner_words: dict[str, list[str]] = field(default_factory=dict)  # per session: what the user said that was meant for it
@@ -9565,7 +9582,30 @@ def _update_holds(text: str) -> None:
     if named and SEND_WORDS.search(lowered):
         for s in named:
             s.on_hold = False
-    state.holding = hold_intent(text) or (state.holding and not SEND_WORDS.search(lowered))
+    if hold_intent(text):
+        standing = state.holding and not state.pause_hold  # "not yet", then "wait": still held until they say to send
+        # "Wait, let me think, don't send anything yet" says more than a pause: it stands
+        pause = PAUSE_ONLY.match(lowered) and not (STANDING_HOLD.search(lowered) or re.search(r"\bsen[dt]|\bbefore\b|שלח", lowered))
+        state.holding, state.pause_hold = True, 2 if pause and not standing else 0
+    elif state.holding and (SEND_WORDS.search(lowered) or _yes_to_send_offer(text)):
+        state.holding, state.pause_hold = False, 0
+    elif state.pause_hold:
+        state.pause_hold -= 1
+        state.holding = state.pause_hold > 0
+
+
+def _yes_to_send_offer(text: str) -> bool:
+    """A plain yes to the voice's own offer to send, the last thing it asked. The voice offers while a hold is on, and
+    the user saying yes to it is the user saying to send."""
+    talk = state.conversation
+    if len(talk) < 2 or talk[-2][0] != "assistant" or consent(text) != "allow":
+        return False
+    question = re.search(r"[^.!?]*\?\s*$", talk[-2][1])
+    offer = SEND_OFFER.match(question[0].strip()) if question else None
+    if not offer:
+        return False
+    target = offer["to"] or offer["asked"] or offer["le"]
+    return not target or bool(named_sessions(target, list(REGISTRY.sessions.values())))
 
 
 def _brings_new_words(message: str, earlier: str, asked: Asked) -> bool:
@@ -14921,6 +14961,7 @@ async def _on_connect(conn: Connection) -> None:
     state.pending_actions, state.readback = None, None
     state.utterance_spent = False
     state.owner_words, state.last_report, state.holding, state.last_sent, state.warned = {}, {}, False, (0.0, ""), 0.0
+    state.pause_hold = 0
     state.last_speaker = None
     _stop_briefing()  # a briefing does not carry over into a new call
     VOICE.new_call()
