@@ -8220,13 +8220,28 @@ def _fleet_heard(text: str) -> None:
     _fleet_touch(*named_sessions(text, sessions))
 
 
+FILES_SECS = 120  # how long routing keeps a session's file names
+
+
 def _fleet_files(s: Session) -> str:
-    """A session's file names for the lexical match, read at most every two minutes: git runs once per session here,
-    not once per request."""
+    """A session's file names for routing (the lexical match, the classifier's prompt), kept FILES_SECS: git runs once
+    per session in that time, not once per request. Routing fills them off the loop first (_list_files); only a caller
+    that did not is listed here."""
     kept = state.fleet_files.get(s.id)
-    if kept is None or time.time() - kept[0] > 120:
+    if kept is None or time.time() - kept[0] > FILES_SECS:
         kept = state.fleet_files[s.id] = (time.time(), _tracked_files(s))
     return kept[1]
+
+
+async def _list_files(sessions: list[Session]) -> None:
+    """The file names of the sessions not listed in the last FILES_SECS, read off the loop and all together. Routing
+    ran `git ls-files` on the loop the call's audio shares, one session after another, for every request: up to a
+    second each on a busy Mac."""
+    now = time.time()
+    stale = [s for s in sessions if (kept := state.fleet_files.get(s.id)) is None or now - kept[0] > FILES_SECS]
+    listed = await asyncio.gather(*(asyncio.to_thread(_tracked_files, s) for s in stale))
+    for s, files in zip(stale, listed):
+        state.fleet_files[s.id] = (now, files)
 
 
 def _fleet_docs(sessions: list[Session]) -> list[scale.Doc]:
@@ -8777,6 +8792,7 @@ async def _route(message: str, said: str | None = None, asked: Asked | None = No
         return claude, "harness"
     pool, scoped, who = sessions, False, ""
     if scale.enabled():  # stage one, in code: the classifier sees at most eight sessions whatever the fleet's size
+        await _list_files(sessions)
         who = _fleet_who(said, sessions)
         pool, matched, scoped = _fleet_candidates(said, message, sessions, who)
         nobody = who and (not matched if len(sessions) > scale.CANDIDATES_MAX else  # over the floor on a big fleet;
@@ -9121,11 +9137,12 @@ async def _classify_target(message: str, sessions: list[Session], tie: bool = Fa
     """A fast model picks the session a request belongs to; None when it is not clear."""
     lines = []
     several = _multi_machine()
+    await _list_files(sessions)
     for s in sessions:
         latest = recent_history(s, max_entries=2, max_chars=500).replace("\n", " ")
         notes = _brief_of(s) or {}
         about = f"goal: {notes['goal']}; " if notes.get("goal") else ""
-        files = _tracked_files(s)
+        files = _fleet_files(s)
         about += f"files: {files}; " if files else ""
         lines.append(f"- {s.name} ({harnesses.of(s).agent} session, folder {s.cwd}{f', on {_machine_of(s)}' if several else ''})"
                      f"{' [active]' if s is REGISTRY.active else ''}: {about}latest: {latest}")
