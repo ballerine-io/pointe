@@ -94,3 +94,12 @@ def test_the_benchmark_pages_name_the_release_not_a_commit_hash():
     for page in pages:
         hashes = [h for h in re.findall(r"\b[0-9a-f]{7,40}\b", page.read_text()) if re.search(r"[a-f]", h)]
         assert hashes == [], f"{page.relative_to(ROOT)}: {hashes}"
+
+
+def test_the_run_commands_say_what_to_do_when_the_release_tag_is_not_there():
+    """The commands name the tag they ran on; a clone without that tag gets a current release, with other numbers."""
+    release = json.loads((RELEASES[-1] / "summary.json").read_text())["release"]
+    for page in (ROOT / "docs" / "benchmarks" / "README.md", ROOT / "site" / "pointe" / "benchmarks" / "index.html"):
+        text = " ".join(re.sub(r"<[^>]+>", "", page.read_text()).split())
+        assert (f"if the {release} tag is not in your clone, use a current release in place of it, and expect other "
+                "numbers") in text, page.relative_to(ROOT)
