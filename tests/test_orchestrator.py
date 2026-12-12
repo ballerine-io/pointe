@@ -2278,6 +2278,119 @@ def test_o61_a_hold_on_sending_lasts_until_they_say_to_send(d, monkeypatch):
     assert asyncio.run(d._send("Use the second option."))["sent_to"] == ["alpha"]
 
 
+@pytest.mark.parametrize("pause,later", [
+    ("wait.", ["what is alpha working on?", "is the beta build out yet? I want to try it"]),
+    ("רגע.", ["מה alpha עושה עכשיו?", "אני רוצה לנסות את הגרסה. היא כבר זמינה?"]),
+    ("hold on, let me check something", ["okay, it's the staging one", "is the beta build out yet? I want to try it"]),
+    ("wait, let me ask you something", ["is staging up?", "is the beta build out yet? I want to try it"]),
+])
+def test_o61b_a_bare_wait_holds_the_next_words_and_then_ends(d, monkeypatch, pause, later):
+    a = add(d, "a", "alpha")
+    d.REGISTRY.active_id = a.id
+    sent = record_dispatch(d, monkeypatch)
+    _gates_open(d, monkeypatch, pause)
+    _gates_open(d, monkeypatch, later[0])
+    assert "not yet" in asyncio.run(d._send("Say what you are working on."))["error"] and not sent
+    _gates_open(d, monkeypatch, later[1])
+    got = asyncio.run(d._send("Is the beta build out?"))
+    assert got.get("sent_to") == ["alpha"], got
+
+
+@pytest.mark.parametrize("hold,offer,answer", [
+    ("wait.", "That fits the retry plan. Want me to send it to alpha?", "yes."),
+    ("רגע.", "זה מתאים לתוכנית. לשלוח את זה ל-alpha?", "כן."),
+    ("not yet", "Okay. Should I send it to alpha now?", "yes please"),
+    ("עוד לא", "בסדר. לשלוח את זה ל-alpha עכשיו?", "כן"),
+    ("not yet", "Got it. Want me to tell alpha?", "yes"),
+    ("not yet", "Would you like me to send it to alpha?", "sure"),
+    ("עוד לא", "אתה רוצה שאשלח את זה ל-alpha?", "כן"),
+])
+def test_o61c_a_yes_to_the_voices_offer_to_send_ends_a_hold(d, monkeypatch, hold, offer, answer):
+    a = add(d, "a", "alpha")
+    d.REGISTRY.active_id = a.id
+    sent = record_dispatch(d, monkeypatch)
+    _gates_open(d, monkeypatch, hold)
+    assert d.state.holding
+    d._remember("assistant", offer + " ")
+    _gates_open(d, monkeypatch, answer)
+    got = asyncio.run(d._send("Summarize the failing tests."))
+    assert got.get("sent_to") == ["alpha"], got
+
+
+@pytest.mark.parametrize("offer,answer", [
+    ("Want me to send it to alpha?", "no, not yet"),
+    ("Want me to send it to alpha?", "the second option looks better"),
+    ("Want me to send alpha what you said?", "the second option looks better"),
+    ("Should I wait or send it?", "yes"),
+    ("Should I keep holding or send it?", "yes"),
+    ("So don't send it yet?", "yes"),
+    ("Send it after the tests pass?", "yes"),
+    ("Did the tests pass?", "yes"),
+    ("Want me to tell you what alpha said?", "yes"),
+    ("What should I send?", "um"),
+    ("The tests are green. Anything else?", "yes"),
+    ("לא לשלוח?", "כן"),
+    ("זה כבר נשלח?", "כן"),
+    ("לשלוח את זה ל-alpha?", "עוד לא"),
+    ("Okay. Send nothing for now?", "yes"),
+    ("לשלוח כלום בינתיים?", "כן"),
+    ("Should I send it if the tests pass?", "yes"),
+    ("לשלוח אם הבדיקות עוברות?", "כן"),
+    ("Want me to send it tomorrow?", "yes"),
+    ("להעביר אותך למצב פגישה?", "כן"),
+    ("Should I ask what happened?", "yes"),
+    ("Can I ask a quick question?", "yes"),
+    ("Can I ask something first?", "sure"),
+    ("Want me to send it in a few minutes?", "yes"),
+    ("לשלוח עוד מעט?", "כן"),
+    ("Want me to send you a summary of what alpha did?", "yes"),
+    ("שאשלח לך סיכום?", "כן"),
+    ("Should I send it at the end of the call?", "yes"),
+    ("I will keep it until CI is green. Should I send it then?", "yes"),
+    ("Should I send it next time alpha is idle?", "yes"),
+    ("Should I send it to you?", "yes"),
+    ("Should I send the summary to your phone?", "yes"),
+    ("לשלוח את זה אליך?", "כן"),
+    ("Should I send it in the morning?", "yes"),
+    ("Should I send it while you are away?", "yes"),
+    ("Can I ask something?", "yes"),
+    ("Should I ask again?", "yes"),
+    ("Can I ask why?", "yes"),
+    ("So, tell no one?", "yes"),
+    ("So, send it to nobody?", "yes"),
+    ("לשלוח את זה למחר?", "כן"),
+    ("Should I pass that?", "yes"),
+])
+def test_o61d_a_hold_outlasts_answers_that_are_not_a_go(d, monkeypatch, offer, answer):
+    a = add(d, "a", "alpha")
+    d.REGISTRY.active_id = a.id
+    sent = record_dispatch(d, monkeypatch)
+    _gates_open(d, monkeypatch, "don't send anything yet")
+    d._remember("assistant", offer + " ")
+    _gates_open(d, monkeypatch, answer)
+    assert "not yet" in asyncio.run(d._send("Summarize the failing tests."))["error"] and not sent
+
+
+@pytest.mark.parametrize("hold", ["wait, let me think, don't send anything yet", "hold on, let me finish before you send",
+                                  "wait, let me check. not yet", "wait, let me see it before it is sent"])
+def test_o61f_a_pause_that_also_says_not_to_send_stands(d, monkeypatch, hold):
+    a = add(d, "a", "alpha")
+    d.REGISTRY.active_id = a.id
+    sent = record_dispatch(d, monkeypatch)
+    for said in (hold, "the second option", "and seven day expiry"):
+        _gates_open(d, monkeypatch, said)
+    assert "not yet" in asyncio.run(d._send("Use the second option."))["error"] and not sent
+
+
+def test_o61e_a_bare_wait_inside_a_standing_hold_keeps_it_standing(d, monkeypatch):
+    a = add(d, "a", "alpha")
+    d.REGISTRY.active_id = a.id
+    sent = record_dispatch(d, monkeypatch)
+    for said in ("not yet", "wait.", "the second option", "and seven day expiry"):
+        _gates_open(d, monkeypatch, said)
+    assert "not yet" in asyncio.run(d._send("Use the second option."))["error"] and not sent
+
+
 def test_o62_every_kind_of_refusal_counts_toward_the_cap(d, monkeypatch):
     a = add(d, "a", "alpha")
     d.REGISTRY.active_id = a.id
