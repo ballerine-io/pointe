@@ -15,8 +15,9 @@ and each one is in code with a test (`newsession.py`, `guards.start_request`, `t
    (`folders.json`), and folders the user added in Settings (`sessions.folders`). Speech picks one by its name, as it
    picks a session; a name two folders answer to is a tie, and the voice asks which. A path that is not in the list is
    refused whatever surface sent it, and a folder that no longer exists is not offered. When the voice asks which
-   folder, the request stands for two minutes (`state.start_question`): an answer that names one folder ("no, billing"
-   is a correction, not a no), or a plain yes to the voice's own question when that puts the start in one folder,
+   agent or which folder, the request stands for two minutes (`state.start_question`): an answer that names one ("no,
+   billing" is a correction, not a no; "Codex in billing" answers both), or a plain yes to the voice's own question
+   when that puts the start with one agent or in one folder,
    completes it with the request's own words, and goes to the read-back. A folder mentioned in a question or in a request
    for a session is not an answer. Talking it over leaves it open, "not yet" holds it, a no or "forget it" drops it, and
    a newer request replaces it. With no request of the user's open, a folder named after the voice's question starts
@@ -42,7 +43,11 @@ and each one is in code with a test (`newsession.py`, `guards.start_request`, `t
    when another machine is paired, since a default host name holds the owner's first name)
    and starts it on the user's next plain yes within 60 seconds, as close-by-voice does (`disconnect_session`). The
    harness, folder, machine and name come from the user's words (`guards.start_request`), never from the model's
-   arguments. The bot's own read-back heard back is not a yes; typed words are not a yes; with the voice lock on, only
+   arguments. For this read-back only, an explicit approval ("I approve", "approved", "go ahead", "yes, start it")
+   followed only by an aside ("that's good", "thanks", "don't make me repeat it") is a yes too, under the same
+   timing rules; anything else after it (a hold, a no, a change, a question, another request) is not
+   (`guards.start_approval`). A permission prompt, and the read-back whose yes is kept as the skip setting, keep the
+   strict yes. The bot's own read-back heard back is not a yes; typed words are not a yes; with the voice lock on, only
    the owner's voice is; the yes that starts a session never also approves a waiting permission prompt.
 6. **A tap is explicit.** The sheet has its own Start button. The read-back also shows as a card with Start and
    Cancel; on the iPhone and the Mac, Start asks for Face ID or Touch ID, as Approve does.

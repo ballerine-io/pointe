@@ -176,6 +176,8 @@ from pointe.guards import (relays_approval, remote_readable,
     disconnect_intent,
     start_request,
     places_said,
+    start_answer,
+    start_approval,
     asks_first,
     attach_request,
     strip_tasks,
@@ -3642,9 +3644,9 @@ class State:
     last_close_at: float = 0.0
     # A new session read back and not started yet: (when, {id, harness, folder, name, line}). Starts on the next yes.
     pending_start: tuple[float, dict] | None = None
-    # (when, the words it was asked in, the folders tied): a start that ended in "which folder?". An answer within
-    # PENDING_ROUTE_SECS completes it.
-    start_question: tuple[float, str, list] | None = None
+    # A start that ended in "which agent?" or "which folder?" (_ask_start_question); an answer within PENDING_ROUTE_SECS
+    # completes it.
+    start_question: dict | None = None
     pending_relay: tuple[float, dict] | None = None  # a relay read back, waiting for the user's spoken yes (agent_relay.py)
     last_relay_at: float = 0.0
     # Sessions found and read back, not joined yet: (when, {id, line, items (Found), choose}). Joins on the next yes, or
@@ -10519,6 +10521,11 @@ async def start_session(params: FunctionCallParams):
     if pending:
         state.pending_start = None
         verdict = _readback_answer(said, pending[1]["line"])
+        # "I approve, don't make me repeat it": a start's read-back only. Never a permission prompt, nor the read-back
+        # whose yes is kept as a standing setting (mode "confirm": sessions.skip_ok)
+        if verdict != "allow" and pending[1].get("mode") != "confirm" and start_approval(said) \
+                and _readback_pick(said, pending[1]["line"]):
+            verdict = "allow"
         asks_again = start_request(said, []) is not None
         # "Ask first" to a read-back that would skip prompts: that one session starts asking, under a yes's rules
         ask_instead = pending[1].get("mode") in ("skip", "confirm") and asks_first(said) \
@@ -10575,24 +10582,26 @@ async def start_session(params: FunctionCallParams):
     here_folder = newsession.real(active.cwd) if active and not active.machine and newsession.find(active.cwd, folders) else None
     asked = next((t for at, t in reversed(state.recent_said) if time.time() - at < SWITCH_WORDS_SECS
                   and at > state.last_start_at and start_request(t, places) is not None), said)
-    question, answered = state.start_question, None
-    if question and time.time() - question[0] < PENDING_ROUTE_SECS and start_request(asked, places) is None:
+    question, picked = state.start_question, {}
+    if question and time.time() - question["at"] < PENDING_ROUTE_SECS and start_request(asked, places) is None:
         # Before the voice's own offer: its question re-worded as a whole offer is still the answer to this request
-        refusal, answered = _start_question_answer(said, places, folders, question[2])
+        refusal, picked = _start_question_answer(said, places, folders, question)
         if refusal:
             await params.result_callback({"error": refusal})
             return
-        asked = question[1]
+        asked = question["words"]
     elif start_request(asked, places) is None:
         asked = _start_the_bot_offered(places) or asked
     ask = start_request(asked, places, [m.name for m in paired_machines()], _here(), here_folder)
     if ask is None:
         await params.result_callback({"error": "Not started. The user did not ask to start a session."})
         return
-    if answered:
-        ask.folder, ask.ties = answered, []
-    else:
-        state.start_question = None  # a newer request replaces it; its own "which folder?" sets it again
+    if picked.get("harness"):
+        ask.harness, ask.harnesses = picked["harness"], []
+    if picked.get("folder"):
+        ask.folder, ask.ties = picked["folder"], []
+    if not picked:
+        state.start_question = None  # a newer request replaces it; its own question sets it again
     state.last_start_at = time.time()
     if ask.machine:
         there = next((m for m in paired_machines() if m.name == ask.machine), None)
@@ -10603,24 +10612,28 @@ async def start_session(params: FunctionCallParams):
         return
     available = [h for h in _start_harnesses() if h["available"]]
     if ask.harnesses:
+        _ask_start_question(asked, "agent", ask.harnesses, picked)
         await params.result_callback({"error": "Not started. One session at a time: ask which agent first, "
                                       + " or ".join(_harness_title(h) for h in ask.harnesses) + "."})
         return
     harness = ask.harness or next((h["name"] for h in available if h["name"] == "claude-code"), None) \
         or (available[0]["name"] if len(available) == 1 else None)
     if harness is None:
+        if available:
+            _ask_start_question(asked, "agent", [h["name"] for h in available], picked)
         await params.result_callback({"error": "Not started. Ask which agent: "
                                       + (", ".join(h["title"] for h in available) or "none can be started on this Mac") + "."})
         return
     if ask.ties:
         tied = [newsession.said_folder(f, folders) for f in folders if f["path"] in ask.ties]
-        state.start_question = (time.time(), asked, ask.ties)
+        _ask_start_question(asked, "folder", ask.ties, picked)
         await params.result_callback({"error": f"Not started. Those words fit more than one folder. Ask which: "
                                       f"{', '.join(tied)}."})
         return
     if ask.folder is None:
         names = ", ".join(newsession.said_folder(f, folders) for f in folders[:8])
-        state.start_question = (time.time(), asked, []) if names else None
+        if names:
+            _ask_start_question(asked, "folder", [], picked)
         await params.result_callback({"error": "Not started. The user did not name a folder they already work in; a "
                                       "session starts only in one of those. " + (f"Ask which: {names}." if names else
                                       "There is none yet: a session must join from a folder first, or the user adds "
@@ -10653,32 +10666,53 @@ PLACE_ASKED = re.compile(r"\b(?:in|inside|into|under|use|using)\s+(?:the\s+)?([\
 NOT_AN_ANSWER = re.compile(r"^(?!\W*(?:how|what)\s+about\b)(?:\W*(?:(?:and|so|but),?\s+)?(?:what|when|where|why|how|who|is|"
                            r"are|does|did|will|would|has|have)\b|(?:\S+\s+){3,}.*\?\s*$)", re.I)
 UNSURE = re.compile(r"\b(?:don'?t|do not) know\b|\bnot sure\b", re.I)
+NOT_THIS = re.compile(r"^\W*(?:no\W+)?(?:not|no)\s+", re.I)
 
 
-def _start_question_answer(said: str, places, folders: list[dict], ties: list) -> tuple[str | None, str | None]:
-    """The user's words after the voice asked which folder, for a start the user asked for: (why nothing starts, None),
-    or (None, the folder they pick). They pick it by naming one ("no, billing" corrects, it is not a no), or by a plain
-    yes to the voice's own question when that puts the start in one folder. "Not yet" keeps the question open, a no or
-    "forget it" drops it, and anything else (talking it over) leaves it open."""
-    tied = [f for f in folders if f["path"] in ties] or folders[:8]
-    again = "The request stands; ask which: " + ", ".join(newsession.said_folder(f, folders) for f in tied) + "."
+def _ask_start_question(words: str, which: str, options: list, picked: dict) -> None:
+    """The voice is to ask which agent or which folder: the request's own words, and what earlier answers picked, wait for
+    the answer. `options`: the agents or folder paths to pick from (none: any folder in the list)."""
+    state.start_question = {"at": time.time(), "words": words, "ask": which, "options": options, "picked": picked}
+
+
+def _start_question_answer(said: str, places, folders: list[dict], question: dict) -> tuple[str | None, dict]:
+    """The user's words after the voice asked which agent or which folder, for a start the user asked for: (why nothing
+    starts, {}), or (None, what is picked so far). They pick by naming one ("no, billing" corrects, it is not a no; "Codex
+    in billing" picks both), or by a plain yes to the voice's own question when that puts the start with one agent or in
+    one folder. "Not yet" keeps the question open, a no or "forget it" drops it, and anything else (talking it over)
+    leaves it open."""
+    if question["ask"] == "agent":
+        again = "The request stands; ask which agent: " + " or ".join(_harness_title(h) for h in question["options"]) + "."
+    else:
+        tied = [f for f in folders if f["path"] in question["options"]] or folders[:8]
+        again = "The request stands; ask which: " + ", ".join(newsession.said_folder(f, folders) for f in tied) + "."
     if state.heard_own_words or ECHO.repeats_bot(said):
-        return f"Not started yet: those were the voice's own words. {again}", None
+        return f"Not started yet: those were the voice's own words. {again}", {}
     if hold_intent(said):
-        return ("Not started: the user said not yet. Their request stands; when they name the folder, call "
-                "start_session again."), None
-    named = [] if NOT_AN_ANSWER.search(said) or strip_tasks(said).strip() != said.strip() else places_said(said, places)
-    if len(named) == 1:
-        return None, named[0]
-    if permission_answer(UNSURE.sub(" ", said)) == "deny" or withdrawn(said):
+        return ("Not started: the user said not yet. Their request stands; when they answer, call start_session "
+                "again."), {}
+    picks = {}
+    if not NOT_AN_ANSWER.search(said) and strip_tasks(said).strip() == said.strip():
+        agents, paths = start_answer(said, places)
+        picks = {**({"harness": agents[0]} if len(agents) == 1 else {}), **({"folder": paths[0]} if len(paths) == 1 else {})}
+    if picks:
+        return None, {**question["picked"], **picks}
+    not_this = NOT_THIS.match(said)  # "Not Codex.", "not shop": the other one, not a no to the start
+    if (permission_answer(UNSURE.sub(" ", said)) == "deny" and not (not_this and any(start_answer(said[not_this.end():], places)))) \
+            or withdrawn(said):
         state.start_question = None
-        return "Not started: the user said no, and that request is dropped.", None
-    question = None if named else _yes_to_last_question(said)
-    if question and START_ASKED.search(question) and strip_tasks(question).strip() == question.strip():
-        placed = places_said(" ; ".join(m[0] or m[1] for m in PLACE_ASKED.findall(question)), places)
-        if len(placed) == 1 and places_said(question, places) == placed:  # "in shop or billing?" picks neither
-            return None, placed[0]
-    return f"Not started yet: those words do not pick one folder. {again}", None
+        return "Not started: the user said no, and that request is dropped.", {}
+    asked = _yes_to_last_question(said)
+    if asked and START_ASKED.search(asked) and strip_tasks(asked).strip() == asked.strip():
+        agents, everywhere = start_answer(asked, places)
+        placed = places_said(" ; ".join(m[0] or m[1] for m in PLACE_ASKED.findall(asked)), places)
+        # "with Codex or Claude Code?", "in shop or billing?": a yes picks neither. The voice's wording of the agent
+        # counts only when it asked which agent: the user's own words named it otherwise.
+        picks = {**({"harness": agents[0]} if len(agents) == 1 and question["ask"] == "agent" else {}),
+                 **({"folder": placed[0]} if len(placed) == 1 and everywhere == placed else {})}
+        if picks:
+            return None, {**question["picked"], **picks}
+    return f"Not started yet: those words do not pick one. {again}", {}
 
 
 def _start_the_bot_offered(places) -> str | None:
