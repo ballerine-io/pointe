@@ -18,6 +18,8 @@
     lede: 'What you sent and approved, and what your sessions did.',
     finished: 'Finished', failed: 'Failed', stuck: 'Stuck', loops: 'Things you said you would do',
     done: 'Done', notMine: 'Not mine', none: 'none', meeting: 'from a meeting',
+    // a send whose words are not quoted (the model wrote them): named as speech names it (since.py _sent_sentence)
+    aMessageTo: 'a message to',
   };
   let sinceData = null, sinceAt = -Infinity;
 
@@ -47,7 +49,7 @@
     const s = sinceData;
     if (!s) return null;
     const rows = [];
-    const sent = (s.sent || []).map(x => x.words ? `${x.to.join(', ')} "${x.words}"` : x.to.join(', '));
+    const sent = (s.sent || []).map(x => x.words ? `${x.to.join(' and ')} "${x.words}"` : `${SINCE_COPY.aMessageTo} ${x.to.join(' and ')}`);
     if (s.meeting_sends) sent.push(`${s.meeting_sends} ${SINCE_COPY.meeting}`);
     if (sent.length) rows.push(sinceLine(SINCE_COPY.sent, sent.join('; ')));
     const ap = (s.approved || []).map(a => `${a.allow} (${a.session})` + (a.deny ? `, ${SINCE_COPY.denied} ${a.deny}` : ''));

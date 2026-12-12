@@ -636,3 +636,25 @@ def test_since_says_what_it_holds_names_the_loops_and_leaves_the_watches_to_the_
     assert "What you sent and approved, and what your sessions did." in text, text
     assert "Things you said you would do" in text and "check the migration about billing, by Dana" in text, text
     assert "Armed" not in text and "tell me when it is done" not in text, text
+
+
+def test_a_send_with_no_words_says_a_message_to_its_sessions_as_speech_does():
+    """A send whose words are not quoted (the model's own message) showed only the session's name after "You sent:",
+    as if the name were what was sent. It reads as speech says it (since.py `_sent_sentence`): a message to the session."""
+    since = {**SINCE, "sent": [{"to": ["billing"], "words": "check the migration"}, {"to": ["docs"], "words": None},
+                               {"to": ["api", "web"], "words": None}, {"to": ["api", "web"], "words": "ship it"}]}
+
+    class SinceMac(StubMac):
+        def routes(self, app):
+            async def answer(request):
+                return web.json_response(since)
+            app.router.add_get("/voice/since", answer)
+
+    async def act(page, stub):
+        line = "[...document.querySelectorAll('#inbox .sn-line')].find(d => d.textContent.startsWith('You sent: '))"
+        await until(page, f"!!({line})")
+        return {"sent": await page.eval(f"({line}).textContent")}
+
+    sent = asyncio.run(_home(act=act, mac=SinceMac))["sent"]
+    # several sessions are joined as speech joins them, with or without words
+    assert sent == 'You sent: billing "check the migration"; a message to docs; a message to api and web; api and web "ship it"', sent

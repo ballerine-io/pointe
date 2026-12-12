@@ -11,6 +11,8 @@ enum SinceCopy {
     static let stuck = "Stuck"
     static let loops = "Things you said you would do"
     static let meeting = "from a meeting"
+    /// A send whose words are not quoted (the model wrote them): named as speech names it (since.py _sent_sentence).
+    static let aMessageTo = "a message to"
 }
 
 extension API {
@@ -62,7 +64,7 @@ extension API {
                 return head + TextDirection.isolated(value.count > room ? String(value.prefix(room)) + "…" : value)
             }
             var rows: [String] = []
-            var sent = self.sent.map { x in given(x.words).map { "\(x.to.joined(separator: ", ")) \"\($0)\"" } ?? x.to.joined(separator: ", ") }
+            var sent = self.sent.map { x in given(x.words).map { "\(x.to.joined(separator: " and ")) \"\($0)\"" } ?? "\(SinceCopy.aMessageTo) \(x.to.joined(separator: " and "))" }
             if meeting_sends > 0 { sent.append("\(meeting_sends) \(SinceCopy.meeting)") }
             if !sent.isEmpty { rows.append(row(SinceCopy.sent, sent.joined(separator: "; "))) }
             let approved = self.approved.map { a in "\(a.allow) (\(a.session))" + (a.deny.flatMap { $0 != 0 ? ", \(SinceCopy.denied) \($0)" : nil } ?? "") }

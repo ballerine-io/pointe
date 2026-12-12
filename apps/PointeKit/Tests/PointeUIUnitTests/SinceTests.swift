@@ -84,7 +84,7 @@ final class SinceTests: XCTestCase {
 
     func testAnEntryThisAppCannotReadIsLeftOut() throws {
         let odd = try since(#"{"sent": [{"words": "no target"}, {"to": ["docs"]}], "stuck": [{"session": "x"}], "loops": null}"#)
-        XCTAssertEqual(odd.rows, ["You sent: \u{2068}docs\u{2069}"])
+        XCTAssertEqual(odd.rows, ["You sent: \u{2068}a message to docs\u{2069}"])
     }
 
     // MARK: when the menu reads it (SinceMenu)
