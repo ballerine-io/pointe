@@ -63,6 +63,11 @@ public final class MacSession: CallShell {
     // stopped from here that the Mac has not dropped from its list yet.
     var handoffs = API.Handoffs()
     var watchesCanceled: Set<String> = []
+    // Since you were last here (Since.swift), read with "Done since" while the menu is open. A section that comes or goes
+    // above "Needs you" moves the list, as the problem line does.
+    var since = SinceMenu() {
+        didSet { if oldValue.rows.isEmpty != since.rows.isEmpty { inboxArming.again(now: Date()) } }
+    }
 
     /// `daemon`: where the app verified Pointe to be on this Mac. A demo given at launch (`-demo call`) needs none.
     public init(daemon: LocalDaemon) {
