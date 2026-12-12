@@ -148,12 +148,23 @@ final class SettingsUITests: XCTestCase {
 
         XCTAssertTrue(approve.waitToBeLive(), "it takes a tap a moment after it shows (TapHold)")
         approve.tap()
-        // A match sent before the Face ID sheet is up is lost (1 failure in 3 on a loaded runner): send it again.
-        var answered = false
+        // A match sent before the Face ID sheet is up is lost (1 failure in 3 on a loaded runner): send it again. A check
+        // that ended in an error says so under the card, and then no check waits for a match (a run found it so): tap again.
+        let notChecked = app.staticTexts["Not approved: Pointe could not check that it is you. Try again."]
+        var answered = false, tappedAgain = 0
         for _ in 0..<3 where !answered {
+            if notChecked.exists, approve.waitToBeLive() {
+                tappedAgain += 1  // kept in the result, so how often a check ends in an error stays visible
+                approve.tap()
+            }
             sleep(1)
             Biometry.match(true)
             answered = approve.waitForNonExistence(timeout: 5)
+        }
+        if tappedAgain > 0 {
+            let note = XCTAttachment(string: "An owner check ended in an error; Approve was tapped again \(tappedAgain) time(s).")
+            note.lifetime = .keepAlways
+            add(note)
         }
         XCTAssertTrue(answered, "the owner's face answers the request")
         XCTAssertFalse(app.buttons["Deny"].exists)
