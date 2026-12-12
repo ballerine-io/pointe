@@ -88,9 +88,32 @@ final class TapHoldTests: XCTestCase {
         XCTAssertTrue(hold.ready(at(60.8)))
     }
 
+    /// Face ID's sheet over the app: while it comes up and while it goes, a tap is not the owner's at the card; once it
+    /// is gone, the card waits again before it takes one.
+    func testATapThroughASystemSheetThatIsPresentingOrClosingCountsForNothing() {
+        var hold = TapHold()
+        hold.seen(at: CGPoint(x: 20, y: 600), now: t0)
+        XCTAssertTrue(hold.ready(at(1)), "live before the sheet")
+        hold.scene(active: false, now: at(1))  // the sheet presenting
+        XCTAssertFalse(hold.ready(at(1)))
+        XCTAssertFalse(hold.ready(at(3)), "nor while it closes, however long")
+        hold.scene(active: true, now: at(3.2))  // gone
+        XCTAssertFalse(hold.ready(at(3.8)), "the wait after it is gone")
+        XCTAssertTrue(hold.ready(at(4)))
+    }
+
+    func testTheCardTakesNoTapWhileASystemSheetIsOverTheApp() throws {
+        let hold = try Repo.source("TapHold.swift")
+        XCTAssertTrue(hold.contains("hold.scene(active: now == .active, now: Date())\n                live = false"),
+                      "the iPhone: Face ID or the passcode over the app, presenting or closing, holds the card")
+        XCTAssertTrue(hold.contains("didResignActiveNotification).merge(with: NotificationCenter.default.publisher(for: NSWindow.didResignKeyNotification))"),
+                      "the Mac: the app or the card's window gives way to another, Touch ID's among them")
+        XCTAssertTrue(hold.contains("didResignActiveNotification)) { _ in hold.left() }"), "and the Call menu's keys")
+    }
+
     func testTheCardAndItsKeysWaitAgainWhenTheAppIsComeBackTo() throws {
         let hold = try Repo.source("TapHold.swift"), call = try Repo.source("CallView.swift")
-        XCTAssertTrue(hold.contains("guard now == .active else { return }\n                hold.again(now: Date())"), "the iPhone: unlocked, or the app opened")
+        XCTAssertTrue(hold.contains("hold.scene(active: now == .active, now: Date())"), "the iPhone: unlocked, or the app opened")
         XCTAssertTrue(hold.contains("didBecomeActiveNotification)) { _ in\n                hold.again(now: Date())"), "the Mac: the app in front")
         XCTAssertTrue(hold.contains("didBecomeActiveNotification)) { _ in again() }") && call.contains("KeysWatch("), "and the Call menu's keys")
     }
