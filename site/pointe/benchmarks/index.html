@@ -151,6 +151,7 @@
   <section class="pg-section" id="raw" aria-labelledby="h-raw">
     <div class="pg-section-head"><h2 class="pg-h2" id="h-raw">Raw results and how to run them</h2></div>
     <p class="bm-q">Everything above comes from <a href="https://github.com/ballerine-io/pointe/tree/main/bench/results/2026-11-25-v0.8.5">the release folder</a> in the repository: the manifest (commits, versions, machine, load, commands), the summary, every row and the spend ledger. Downloads: <a href="2026-11-25-v0.8.5/manifest.json">manifest.json</a>, <a href="2026-11-25-v0.8.5/summary.json">summary.json</a>, <a href="2026-11-25-v0.8.5/rows.tar.gz">all rows, .tar.gz</a>.</p>
+    <p class="bm-q">Measured on Pointe 0.8.5 (2026-11-25). The commands record how the rows were made; if the v0.8.5 tag is not in your clone, use a current release in place of it, and expect other numbers.</p>
     <pre class="bm-code"><code>uv sync --locked --extra local
 uv run --locked --extra local python bench/conversational/dialogues/run.py run --arm pointe,llm-router --commit v0.8.5 --workers 3 --port-base 9800 --label rel085-suiteN --budget-usd &lt;ledger total + run&gt;
 uv run --locked --extra local python bench/conversational/dialogues/run.py judge &lt;run-id&gt; [--judge openai:gpt-6-sol]

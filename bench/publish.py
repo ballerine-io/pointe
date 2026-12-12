@@ -364,6 +364,9 @@ def sections(S, M, H) -> list:
                    f"repository: the manifest (commits, versions, machine, load, commands), the summary, every row and "
                    f"the spend ledger. Downloads: [manifest.json]({S['dir']}/manifest.json), "
                    f"[summary.json]({S['dir']}/summary.json), [all rows, .tar.gz]({S['dir']}/rows.tar.gz)."))
+    B.append(("p", f"Measured on Pointe {S['release'][1:]} ({M['date']}). The commands record how the rows were "
+                   f"made; if the {S['release']} tag is not in your clone, use a current release in place of it, "
+                   "and expect other numbers."))
     B.append(("code", "\n".join(M["commands"])))
     B.append(("p", f"Machine: {M['machine']}. Keys come from the macOS Keychain or the environment; the runs call "
                    "paid APIs."))

@@ -128,6 +128,8 @@ The five benchmarks published here on 2026-11-23 (HLK, Spoken Identifiers, Spoke
 
 Everything above comes from [the release folder](https://github.com/ballerine-io/pointe/tree/main/bench/results/2026-11-25-v0.8.5) in the repository: the manifest (commits, versions, machine, load, commands), the summary, every row and the spend ledger. Downloads: [manifest.json](https://eng.ballerine.com/pointe/benchmarks/2026-11-25-v0.8.5/manifest.json), [summary.json](https://eng.ballerine.com/pointe/benchmarks/2026-11-25-v0.8.5/summary.json), [all rows, .tar.gz](https://eng.ballerine.com/pointe/benchmarks/2026-11-25-v0.8.5/rows.tar.gz).
 
+Measured on Pointe 0.8.5 (2026-11-25). The commands record how the rows were made; if the v0.8.5 tag is not in your clone, use a current release in place of it, and expect other numbers.
+
 ```
 uv sync --locked --extra local
 uv run --locked --extra local python bench/conversational/dialogues/run.py run --arm pointe,llm-router --commit v0.8.5 --workers 3 --port-base 9800 --label rel085-suiteN --budget-usd <ledger total + run>
