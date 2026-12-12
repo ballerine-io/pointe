@@ -220,7 +220,8 @@ screens, what each person hears and the limits: [Machines and people](multi-mach
 - **Local models.** `pointe local` and "Voice stays local" need an Apple-silicon Mac. On Linux, local roles can be set
   by hand ([Local](features/local.md)); not measured.
 - **The page and the CLI say "Mac"** in many places. On a Linux hub they mean this machine. The lines about the link
-  to the hub, on the page and in the iPhone app, say "computer" ("Can't find your computer", **Computer asleep**).
+  to the hub say "computer" there: in the iPhone app ("Can't find your computer", **Computer asleep**) and on the
+  page ("Computer not reachable", "Pointe on this computer is not running").
 - **No Mac app, and the iPhone app is built on a Mac.** The phone's browser needs nothing built.
 - **Idle time** (whether you are at the keyboard) is read on macOS only. Power works on Linux: during a call from
   another device, on AC power, the hub holds off sleep with `systemd-inhibit` where it is installed
