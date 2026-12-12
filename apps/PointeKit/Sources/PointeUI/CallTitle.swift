@@ -5,14 +5,15 @@ import Foundation
 /// of these that holds is the line.
 enum CallTitle {
     @MainActor
+    /// `hub`: what the hub runs on, when the screen knows more than `status` says (the pairing kept it).
     static func line(phase: Call.State, reach: Reach, status: API.Status?, call: Call, macName: String, dumping: Bool, talking: Bool,
-                     speaking: Bool, muted: Bool) -> String {
+                     speaking: Bool, muted: Bool, hub: HubKind? = nil) -> String {
         switch phase {
         case .off:
             if reach == .ok, status?.connected != true, let missing = status?.no_voice {  // no key yet, or none the Keychain gives
                 return missing.locked ? ConnectCopy.cantRead : ConnectCopy.addVoice
             }
-            return ConnectCopy.offTitle(reach: reach, macOnACall: status?.connected == true, hub: HubKind(status))
+            return ConnectCopy.offTitle(reach: reach, macOnACall: status?.connected == true, hub: hub ?? HubKind(status))
         case .connecting: return pressBeforeLive(call) ?? ConnectCopy.connecting(macName)
         case .reconnecting: return pressBeforeLive(call) ?? "Reconnecting…"
         case .live:

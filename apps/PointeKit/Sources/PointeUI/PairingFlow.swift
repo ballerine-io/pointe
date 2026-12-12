@@ -279,13 +279,14 @@ final class PairingFlow {
         reload()
     }
 
-    /// The machine's status named it: kept with its id and name, so its entry is found again by its id. Not a change
-    /// of machine: the current one stays.
-    func learned(_ p: Pairing, id: String?, name: String?) {
+    /// The machine's status named it: kept with its id, name and OS, so its entry is found again by its id and its
+    /// lines name it before the next status. Not a change of machine: the current one stays.
+    func learned(_ p: Pairing, id: String?, name: String?, os: String? = nil) {
         guard let entry = pairings.first(where: { PairedMachines.same($0, p) }) else { return }
         var better = entry
         better.id = entry.id ?? id
         better.name = name ?? entry.name
+        better.os = os ?? entry.os
         guard better != entry else { return }
         let wasCurrent = pairing.map { PairedMachines.same($0, entry) } ?? false
         keeper.add(better)

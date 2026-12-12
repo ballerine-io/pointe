@@ -200,6 +200,30 @@ final class PairedMachinesTests: XCTestCase {
         XCTAssertEqual(p.storeKey, "fp:\(fp("a"))")
     }
 
+    /// What the hub runs on is kept with its pairing once a status says it, so the next launch names it before any
+    /// status; a pairing saved by an older app has none (the Mac's words).
+    func testAMachineKeepsWhatItRunsOnAndAnOlderPairingHasNone() throws {
+        var box = kite
+        box.os = "linux"
+        let again = try JSONDecoder().decode(Pairing.self, from: JSONEncoder().encode(box))
+        XCTAssertEqual(again.os, "linux")
+        XCTAssertEqual(box.using(.init(kind: "wifi", host: "192.168.1.20", port: 7443)).os, "linux", "another route is the same machine")
+        let old = try JSONDecoder().decode(Pairing.self, from: Data(#"{"host": "kite.example.internal", "port": 7443, "fingerprint": "\#(fp("b"))", "key": "\#(key)"}"#.utf8))
+        XCTAssertNil(old.os)
+
+        let (machines, _, _) = list()
+        machines.add(mac)
+        machines.add(kite)
+        let flow = flow(Keeper(machines: machines), several: true)
+        flow.select(mac)
+        flow.learned(flow.pairings[1], id: "m2", name: "kite", os: "linux")
+        XCTAssertEqual(flow.pairings.map(\.os), [nil, "linux"])
+        XCTAssertEqual(machines.ordered.map(\.os), [nil, "linux"], "kept in the store, for the next launch")
+        XCTAssertEqual(flow.pairing, mac, "learning what it runs on is not a switch")
+        flow.learned(flow.pairings[1], id: "m2", name: "kite")
+        XCTAssertEqual(flow.pairings[1].os, "linux", "a status that names no OS keeps the one learned")
+    }
+
     // MARK: alerts across machines
 
     private func attention(_ id: String, origin: String?, session: String = "shop", title: String = "shop needs approval") -> API.Attention {
