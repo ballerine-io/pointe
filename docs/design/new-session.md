@@ -14,7 +14,13 @@ and each one is in code with a test (`newsession.py`, `guards.start_request`, `t
    in the request: folders of sessions on the voice now, folders of sessions that joined in the last 30 days
    (`folders.json`), and folders the user added in Settings (`sessions.folders`). Speech picks one by its name, as it
    picks a session; a name two folders answer to is a tie, and the voice asks which. A path that is not in the list is
-   refused whatever surface sent it, and a folder that no longer exists is not offered.
+   refused whatever surface sent it, and a folder that no longer exists is not offered. When the voice asks which
+   folder, the request stands for two minutes (`state.start_question`): an answer that names one folder ("no, billing"
+   is a correction, not a no), or a plain yes to the voice's own question when that puts the start in one folder,
+   completes it with the request's own words, and goes to the read-back. A folder mentioned in a question or in a request
+   for a session is not an answer. Talking it over leaves it open, "not yet" holds it, a no or "forget it" drops it, and
+   a newer request replaces it. With no request of the user's open, a folder named after the voice's question starts
+   nothing.
 2. **The list is changed only at the Mac.** `sessions.folders` is refused from the phone's key and from a page opened
    over the network: a lost phone cannot add a folder and then start an agent in it.
 3. **Skip prompts only by the setting, and only for a new Claude Code session.** Changed 2026-11-25 by the owner's

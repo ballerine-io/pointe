@@ -174,6 +174,7 @@ from pointe.guards import (relays_approval, remote_readable,
     close_request,
     disconnect_intent,
     start_request,
+    places_said,
     asks_first,
     attach_request,
     strip_tasks,
@@ -761,7 +762,7 @@ SEND_OFFER = re.compile(
     r"(?:\s+(?:את זה|אותו|אותה|את הבקשה|את ההודעה|את השאלה))?(?:\s+ל[-\u05be]?\s?(?P<le>[\w.-]+))?"
     r"(?:\s+עכשיו)?\W*\?$", re.I)
 STANDING_HOLD = re.compile(r"hold off|not yet|don't (?:send|apply|merge|run|touch|deploy|flip)|do not (?:send|apply|merge|run|touch|deploy|flip)|אל ת|עוד לא")
-PENDING_ROUTE_SECS = 120.0  # how long "which session is that for?" can still be answered with a name
+PENDING_ROUTE_SECS = 120.0  # how long "which session is that for?" (or "which folder?") can still be answered with a name
 CLOSE_CONFIRM_SECS = 60.0  # how long a read-back of sessions to close can still be answered yes
 PORT = int(os.environ.get("CLAUDE_VOICE_DAEMON_PORT") or 7860)  # main() sets the one it listens on
 MAX_REFUSALS_PER_UTTERANCE = 2  # Gemini re-words and re-sends a refused call about once a second
@@ -3614,6 +3615,9 @@ class State:
     last_close_at: float = 0.0
     # A new session read back and not started yet: (when, {id, harness, folder, name, line}). Starts on the next yes.
     pending_start: tuple[float, dict] | None = None
+    # (when, the words it was asked in, the folders tied): a start that ended in "which folder?". An answer within
+    # PENDING_ROUTE_SECS completes it.
+    start_question: tuple[float, str, list] | None = None
     pending_relay: tuple[float, dict] | None = None  # a relay read back, waiting for the user's spoken yes (agent_relay.py)
     last_relay_at: float = 0.0
     # Sessions found and read back, not joined yet: (when, {id, line, items (Found), choose}). Joins on the next yes, or
@@ -9594,14 +9598,20 @@ def _update_holds(text: str) -> None:
         state.holding = state.pause_hold > 0
 
 
+def _yes_to_last_question(text: str) -> str | None:
+    """The voice's own last question, when the user's words are a plain yes to it: the voice spoke last before them."""
+    talk = state.conversation
+    if len(talk) < 2 or talk[-2][0] != "assistant" or consent(text) != "allow":
+        return None
+    question = re.search(r"[^.!?]*\?\s*$", talk[-2][1])
+    return question[0].strip() if question else None
+
+
 def _yes_to_send_offer(text: str) -> bool:
     """A plain yes to the voice's own offer to send, the last thing it asked. The voice offers while a hold is on, and
     the user saying yes to it is the user saying to send."""
-    talk = state.conversation
-    if len(talk) < 2 or talk[-2][0] != "assistant" or consent(text) != "allow":
-        return False
-    question = re.search(r"[^.!?]*\?\s*$", talk[-2][1])
-    offer = SEND_OFFER.match(question[0].strip()) if question else None
+    question = _yes_to_last_question(text)
+    offer = SEND_OFFER.match(question) if question else None
     if not offer:
         return False
     target = offer["to"] or offer["asked"] or offer["le"]
@@ -10538,12 +10548,24 @@ async def start_session(params: FunctionCallParams):
     here_folder = newsession.real(active.cwd) if active and not active.machine and newsession.find(active.cwd, folders) else None
     asked = next((t for at, t in reversed(state.recent_said) if time.time() - at < SWITCH_WORDS_SECS
                   and at > state.last_start_at and start_request(t, places) is not None), said)
-    if start_request(asked, places) is None:
+    question, answered = state.start_question, None
+    if question and time.time() - question[0] < PENDING_ROUTE_SECS and start_request(asked, places) is None:
+        # Before the voice's own offer: its question re-worded as a whole offer is still the answer to this request
+        refusal, answered = _start_question_answer(said, places, folders, question[2])
+        if refusal:
+            await params.result_callback({"error": refusal})
+            return
+        asked = question[1]
+    elif start_request(asked, places) is None:
         asked = _start_the_bot_offered(places) or asked
     ask = start_request(asked, places, [m.name for m in paired_machines()], _here(), here_folder)
     if ask is None:
         await params.result_callback({"error": "Not started. The user did not ask to start a session."})
         return
+    if answered:
+        ask.folder, ask.ties = answered, []
+    else:
+        state.start_question = None  # a newer request replaces it; its own "which folder?" sets it again
     state.last_start_at = time.time()
     if ask.machine:
         there = next((m for m in paired_machines() if m.name == ask.machine), None)
@@ -10565,11 +10587,13 @@ async def start_session(params: FunctionCallParams):
         return
     if ask.ties:
         tied = [newsession.said_folder(f, folders) for f in folders if f["path"] in ask.ties]
+        state.start_question = (time.time(), asked, ask.ties)
         await params.result_callback({"error": f"Not started. Those words fit more than one folder. Ask which: "
                                       f"{', '.join(tied)}."})
         return
     if ask.folder is None:
         names = ", ".join(newsession.said_folder(f, folders) for f in folders[:8])
+        state.start_question = (time.time(), asked, []) if names else None
         await params.result_callback({"error": "Not started. The user did not name a folder they already work in; a "
                                       "session starts only in one of those. " + (f"Ask which: {names}." if names else
                                       "There is none yet: a session must join from a folder first, or the user adds "
@@ -10582,6 +10606,7 @@ async def start_session(params: FunctionCallParams):
         return
     mode = _start_mode(harness, what["folder"]["path"], ask.ask_first)
     line = _start_line(what, mode, ask.ask_first)
+    state.start_question = None
     state.pending_start = (time.time(), {"id": secrets.token_hex(8), "harness": harness, "folder": what["folder"]["path"],
                                          "name": what["name"], "name_given": bool(ask.name), "line": line,
                                          "said_folder": what["said_folder"], "mode": mode})
@@ -10589,6 +10614,44 @@ async def start_session(params: FunctionCallParams):
     state.readback = line
     await params.result_callback({"confirm_first": line, "note": "Nothing is started yet. Say this line once, as it is, "
                                   "and wait. When the user answers, call start_session again."})
+
+
+# The voice's own question puts the start in one folder ("Should I start it in billing?", "Use billing for the new
+# session?"): a plain yes to it picks that folder, and only a folder in a place's position counts.
+START_ASKED = re.compile(r"\b(?:start|open|launch|spin\s+up|create)\s+(?:it|this|that|one|(?:the|a)\s+(?:new\s+)?"
+                         r"(?:[\w-]+\s+){0,2}?(?:session|one))\b|\b(?:want|like|put|have|use|for|as)\s+(?:the|a)\s+new\s+(?:[\w-]+\s+){0,2}?session\b|להתחיל|לפתוח|סשן", re.I)
+PLACE_ASKED = re.compile(r"\b(?:in|inside|into|under|use|using)\s+(?:the\s+)?([\w.-]+)|(?<!\w)ב[-־]?\s?([\w.-]+)", re.I)
+# "What is billing doing?", "tell billing to run the tests": a folder's name said about something else. A short
+# "Billing?" or "how about billing" is an answer: the ears write a rising answer with a question mark.
+NOT_AN_ANSWER = re.compile(r"^(?!\W*(?:how|what)\s+about\b)(?:\W*(?:(?:and|so|but),?\s+)?(?:what|when|where|why|how|who|is|"
+                           r"are|does|did|will|would|has|have)\b|(?:\S+\s+){3,}.*\?\s*$)", re.I)
+UNSURE = re.compile(r"\b(?:don'?t|do not) know\b|\bnot sure\b", re.I)
+
+
+def _start_question_answer(said: str, places, folders: list[dict], ties: list) -> tuple[str | None, str | None]:
+    """The user's words after the voice asked which folder, for a start the user asked for: (why nothing starts, None),
+    or (None, the folder they pick). They pick it by naming one ("no, billing" corrects, it is not a no), or by a plain
+    yes to the voice's own question when that puts the start in one folder. "Not yet" keeps the question open, a no or
+    "forget it" drops it, and anything else (talking it over) leaves it open."""
+    tied = [f for f in folders if f["path"] in ties] or folders[:8]
+    again = "The request stands; ask which: " + ", ".join(newsession.said_folder(f, folders) for f in tied) + "."
+    if state.heard_own_words or ECHO.repeats_bot(said):
+        return f"Not started yet: those were the voice's own words. {again}", None
+    if hold_intent(said):
+        return ("Not started: the user said not yet. Their request stands; when they name the folder, call "
+                "start_session again."), None
+    named = [] if NOT_AN_ANSWER.search(said) or strip_tasks(said).strip() != said.strip() else places_said(said, places)
+    if len(named) == 1:
+        return None, named[0]
+    if permission_answer(UNSURE.sub(" ", said)) == "deny" or withdrawn(said):
+        state.start_question = None
+        return "Not started: the user said no, and that request is dropped.", None
+    question = None if named else _yes_to_last_question(said)
+    if question and START_ASKED.search(question) and strip_tasks(question).strip() == question.strip():
+        placed = places_said(" ; ".join(m[0] or m[1] for m in PLACE_ASKED.findall(question)), places)
+        if len(placed) == 1 and places_said(question, places) == placed:  # "in shop or billing?" picks neither
+            return None, placed[0]
+    return f"Not started yet: those words do not pick one folder. {again}", None
 
 
 def _start_the_bot_offered(places) -> str | None:
@@ -14953,7 +15016,7 @@ async def _on_connect(conn: Connection) -> None:
     state.last_utterance = ""
     state.unconfirmed, state.blocked, state.pending_route, state.notes_turns = {}, [], None, {}
     state.pending_close, state.last_close_at = None, now
-    state.pending_start, state.last_start_at = None, now
+    state.pending_start, state.last_start_at, state.start_question = None, now, None
     state.pending_attach, state.last_attach_at = None, now
     state.pending_shift, state.last_shift_at = None, now
     if NIGHT.latest is not None and not NIGHT.latest.on:

@@ -495,6 +495,284 @@ def test_a_yes_to_anything_else_starts_nothing(home):
     assert "error" in asyncio.run(scenario()) and home.started == []
 
 
+# ---------- answering the voice's own question about a start it could not settle ----------
+
+ASK_WHICH = "Which folder should the new Codex session use: shop or billing?"
+
+
+async def _asked_which(d, request: str = "Start a new Codex session for the importer.", question: str = ASK_WHICH) -> dict:
+    """The user asked for a session the words do not settle, and the voice asked which folder."""
+    first = await _ask(d, request)
+    d._remember("assistant", question)
+    return first
+
+
+@pytest.mark.parametrize("request_words", ["Start a new Codex session for the importer.",
+                                           "Start a new Codex session in shop or billing for the importer."])
+def test_a_folder_named_in_the_answer_reads_back_the_start_the_user_asked_for(home, request_words):
+    """On a call the voice asked which folder, the user named one, then said yes, and each was refused as "the user did
+    not ask to start a session". The answer completes the request it answers, which keeps its own words (Codex)."""
+    d = home.d
+    home.d.RECENT_FOLDERS.note(_folder(home.tmp, "billing-wt-tidy-fox"))  # a worktree whose name starts the same
+
+    async def scenario():
+        first = await _asked_which(d, request_words)
+        read_back = await _ask(d, "Billing.")
+        done = await _ask(d, "yes")
+        await _settle(d)
+        return first, read_back, done
+
+    first, read_back, done = asyncio.run(scenario())
+    assert "Ask which" in first["error"], first
+    assert read_back.get("confirm_first") == "Start a Codex session in billing, named billing-2?", read_back
+    assert done.get("starting") == "billing-2", done
+    assert [(h, cwd, name) for h, cwd, name, _ in home.started] == [("codex", home.billing, "billing-2")]
+
+
+def test_a_plain_yes_to_the_voices_question_naming_one_folder_reads_it_back(home):
+    async def scenario():
+        await _asked_which(home.d, question="Should I start it in billing?")
+        return await _ask(home.d, "Yes.")
+
+    result = asyncio.run(scenario())
+    assert result.get("confirm_first", "").startswith("Start a Codex session in billing"), result
+    assert home.started == []
+
+
+def test_talking_it_over_keeps_the_question_open_and_a_later_folder_completes_it(home):
+    d = home.d
+
+    async def scenario():
+        await _asked_which(d)
+        talk = await _ask(d, "wait, make it about the exporter too")
+        d._remember("assistant", "Sure. Which folder, shop or billing?")
+        return talk, await _ask(d, "shop")
+
+    talk, result = asyncio.run(scenario())
+    assert "error" in talk and "shop" in talk["error"] and "billing" in talk["error"], talk
+    assert result.get("confirm_first", "").startswith("Start a Codex session in shop"), result
+
+
+def test_not_yet_holds_the_question_and_a_folder_later_completes_it(home):
+    d = home.d
+
+    async def scenario():
+        await _asked_which(d)
+        held = await _ask(d, "Not yet.")
+        kept = d.state.start_question is not None
+        return held, kept, await _ask(d, "OK, billing.")
+
+    held, kept, result = asyncio.run(scenario())
+    assert "not yet" in held["error"].lower() and kept, held
+    assert result.get("confirm_first", "").startswith("Start a Codex session in billing"), result
+
+
+@pytest.mark.parametrize("no", ["No, never mind.", "cancel that", "don't start it", "Not sure, cancel it.",
+                                "I don't know, no."])
+def test_a_no_drops_the_question_and_a_folder_after_it_starts_nothing(home, no):
+    d = home.d
+
+    async def scenario():
+        await _asked_which(d)
+        refused = await _ask(d, no)
+        return refused, await _ask(d, "Billing.")
+
+    refused, after = asyncio.run(scenario())
+    assert "error" in refused and "error" in after, (refused, after)
+    assert d.state.pending_start is None and home.started == []
+
+
+def test_a_folder_named_after_the_voices_own_question_starts_nothing_the_user_did_not_ask_for(home):
+    """The model's own idea: it asked which folder for a session nobody asked for."""
+    d = home.d
+
+    async def scenario():
+        await d.on_user_utterance("What is shop doing?")
+        d._remember("assistant", ASK_WHICH)
+        return await _ask(d, "Billing.")
+
+    assert "error" in asyncio.run(scenario()) and d.state.pending_start is None and home.started == []
+
+
+@pytest.mark.parametrize("question", [
+    "Shop is running its tests. Want me to check billing too?",
+    "Want me to ask the billing session to start the tests?", "Should I open the billing PR?",
+    "Should I tell billing to open a pull request?", "Is the billing folder the one with the invoices?",
+    "Do you want billing to start now?", "Should I run the tests in billing?",
+    "Want me to tell shop to start a new session in billing?", "Should I start it in shop or billing?",
+    "Should I run the tests in billing before the new session?", "Is the new session in billing working?"])
+def test_a_yes_to_another_question_while_the_folder_is_open_starts_nothing(home, question):
+    d = home.d
+
+    async def scenario():
+        await _asked_which(d)
+        await d.on_user_utterance("What is shop doing?")
+        d._remember("assistant", question)
+        return await _ask(d, "Yes.")
+
+    assert "error" in asyncio.run(scenario()) and d.state.pending_start is None and home.started == []
+
+
+@pytest.mark.parametrize("offer", ["Should I start a new Codex session in billing?",
+                                   "Do you want the new Codex session in billing?", "Start the Codex session in billing?"])
+def test_a_yes_to_the_voices_offer_naming_the_agent_reads_back_the_request(home, offer):
+    async def scenario():
+        await _asked_which(home.d)
+        home.d._remember("assistant", offer)
+        return await _ask(home.d, "Yes.")
+
+    result = asyncio.run(scenario())
+    assert result.get("confirm_first", "").startswith("Start a Codex session in billing"), result
+
+
+@pytest.mark.parametrize("answer", ["Billing?", "How about billing?", "how about billing", "What about billing",
+                                    "Can you use billing", "Could you do billing", "Do billing."])
+def test_short_answers_that_sound_like_questions_still_pick_the_folder(home, answer):
+    async def scenario():
+        await _asked_which(home.d)
+        return await _ask(home.d, answer)
+
+    result = asyncio.run(scenario())
+    assert result.get("confirm_first", "").startswith("Start a Codex session in billing"), result
+
+
+@pytest.mark.parametrize("unsure", ["I don't know.", "I'm not sure."])
+def test_not_knowing_yet_keeps_the_question_open(home, unsure):
+    async def scenario():
+        await _asked_which(home.d)
+        await _ask(home.d, unsure)
+        return await _ask(home.d, "Billing.")
+
+    result = asyncio.run(scenario())
+    assert result.get("confirm_first", "").startswith("Start a Codex session in billing"), result
+
+
+@pytest.mark.parametrize("correction", ["No, billing.", "Not shop, billing.", "Billing, not shop.",
+                                        "I don't know, maybe billing"])
+def test_a_correction_naming_the_other_folder_is_the_answer_not_a_no(home, correction):
+    async def scenario():
+        await _asked_which(home.d, question="Should I start it in shop?")
+        return await _ask(home.d, correction)
+
+    result = asyncio.run(scenario())
+    assert result.get("confirm_first", "").startswith("Start a Codex session in billing"), result
+
+
+@pytest.mark.parametrize("said", ["What is billing doing?", "And when did billing last push?",
+                                  "tell billing to run the tests"])
+def test_a_folder_mentioned_in_a_question_or_a_request_is_not_the_answer(home, said):
+    d = home.d
+
+    async def scenario():
+        await _asked_which(d)
+        mentioned = await _ask(d, said)
+        return mentioned, d.state.start_question is not None
+
+    mentioned, still_open = asyncio.run(scenario())
+    assert "error" in mentioned and d.state.pending_start is None and still_open, mentioned
+
+
+def test_a_yes_to_the_voices_offer_keeps_the_name_and_ask_first_the_user_said(home):
+    """The voice's question re-worded as a whole offer ("a new session in billing") is still the answer to the user's
+    request, not a request of its own: what the user said about the session stays."""
+    d = home.d
+    d.PREFS.update({"sessions.permissions": "skip"})
+
+    async def scenario():
+        await _asked_which(d, "Start a new Claude Code session named importer that asks first.")
+        d._remember("assistant", "Should I start a new session in billing?")
+        return await _ask(d, "Yes.")
+
+    line = asyncio.run(scenario()).get("confirm_first", "")
+    assert "in billing" in line and "named importer" in line and "asking before actions" in line, line
+
+
+def test_the_voice_heard_back_neither_answers_nor_drops_the_question(home):
+    d = home.d
+
+    async def scenario():
+        await _asked_which(d)
+        echo_folder = await _ask(d, "Billing.", heard_own_words=True)
+        no_folder = d.state.pending_start is None
+        echo_no = await _ask(d, "No.", heard_own_words=True)
+        return echo_folder, no_folder, echo_no, await _ask(d, "Billing.")
+
+    echo_folder, no_folder, echo_no, answer = asyncio.run(scenario())
+    assert "error" in echo_folder and no_folder and "error" in echo_no, (echo_folder, echo_no)
+    assert answer.get("confirm_first", "").startswith("Start a Codex session in billing"), answer
+
+
+def test_once_read_back_the_question_is_answered_and_another_folder_starts_nothing_more(home):
+    d = home.d
+
+    async def scenario():
+        await _asked_which(d)
+        await _ask(d, "Billing.")
+        await _ask(d, "yes")
+        await _settle(d)
+        return await _ask(d, "Shop.")
+
+    assert "error" in asyncio.run(scenario()) and d.state.pending_start is None
+    assert [name for _, _, name, _ in home.started] == ["billing-2"]
+
+
+def test_a_newer_request_replaces_the_question(home):
+    """A newer request that stops at another question ("which agent?") is the one standing: a folder named after it
+    does not complete the older one."""
+    d = home.d
+
+    async def scenario():
+        await _asked_which(d)
+        await _ask(d, "Start a claude session and a codex session in shop.")
+        return await _ask(d, "Billing.")
+
+    assert "error" in asyncio.run(scenario()) and d.state.pending_start is None
+
+
+def test_a_new_call_forgets_the_question(home):
+    d = home.d
+
+    async def scenario():
+        await _asked_which(d)
+        await d._on_connect(fake_conn())
+        return await _ask(d, "Billing.")
+
+    assert "error" in asyncio.run(scenario()) and d.state.pending_start is None
+
+
+def test_forget_it_drops_the_question(home):
+    d = home.d
+
+    async def scenario():
+        await _asked_which(d)
+        await _ask(d, "forget it")
+        return await _ask(d, "Billing.")
+
+    assert "error" in asyncio.run(scenario()) and d.state.pending_start is None
+
+
+def test_after_a_tie_the_voice_asks_again_among_the_tied_folders(home):
+    home.d.RECENT_FOLDERS.note(_folder(home.tmp, "docs"))
+
+    async def scenario():
+        await _asked_which(home.d, "Start a new Codex session in shop or billing.")
+        return await _ask(home.d, "hmm, let me think")
+
+    error = asyncio.run(scenario())["error"]
+    assert "shop" in error and "billing" in error and "docs" not in error, error
+
+
+def test_an_answer_long_after_the_question_starts_nothing(home):
+    d = home.d
+
+    async def scenario():
+        await _asked_which(d)
+        d.state.start_question = (d.state.start_question[0] - d.PENDING_ROUTE_SECS - 1, d.state.start_question[1])
+        return await _ask(d, "Billing.")
+
+    assert "error" in asyncio.run(scenario()) and d.state.pending_start is None and home.started == []
+
+
 async def _rename(d, said: str, new_name: str) -> dict:
     await d.on_user_utterance(said)
     p = Params(new_name=new_name)
