@@ -88,10 +88,57 @@ final class TapHoldTests: XCTestCase {
         XCTAssertTrue(hold.ready(at(60.8)))
     }
 
+    /// Face ID's sheet over the app: while it comes up and while it goes, a tap is not the owner's at the card; once it
+    /// is gone, the card waits again before it takes one.
+    func testATapThroughASystemSheetThatIsPresentingOrClosingCountsForNothing() {
+        var hold = TapHold()
+        hold.seen(at: CGPoint(x: 20, y: 600), now: t0)
+        XCTAssertTrue(hold.ready(at(1)), "live before the sheet")
+        hold.scene(active: false, now: at(1))  // the sheet presenting
+        XCTAssertFalse(hold.ready(at(1)))
+        XCTAssertFalse(hold.ready(at(3)), "nor while it closes, however long")
+        hold.scene(active: true, now: at(3.2))  // gone
+        XCTAssertFalse(hold.ready(at(3.8)), "the wait after it is gone")
+        XCTAssertTrue(hold.ready(at(4)))
+    }
+
+    /// Under the sheet nothing arms the wait: a card that moved, came on screen or was looked at again stays held until
+    /// the app has the screen back; then it waits from that moment, however long it had waited before.
+    func testWhileTheAppIsAwayNothingArmsTheWaitAndComingBackWaitsAnew() {
+        var hold = TapHold()
+        hold.seen(at: CGPoint(x: 20, y: 600), now: t0)
+        hold.scene(active: false, now: at(1))
+        hold.seen(at: CGPoint(x: 20, y: 400), now: at(1.5))  // another request's card took the place
+        hold.back(now: at(1.6))
+        hold.again(now: at(1.7))
+        XCTAssertFalse(hold.ready(at(9)), "held under the sheet")
+        hold.scene(active: true, now: at(10))
+        XCTAssertFalse(hold.ready(at(10.6)))
+        XCTAssertTrue(hold.ready(at(10.8)))
+        hold.seen(at: CGPoint(x: 20, y: 400), now: at(11))
+        hold.scene(active: true, now: at(11.5))  // given back again while already waiting: it waits from now
+        XCTAssertFalse(hold.ready(at(12)))
+        XCTAssertTrue(hold.ready(at(12.3)))
+    }
+
+    func testTheCardTakesNoTapWhileASystemSheetIsOverTheApp() throws {
+        let hold = try Repo.source("TapHold.swift")
+        XCTAssertTrue(hold.contains("hold.scene(active: now == .active, now: Date())\n                live = false"),
+                      "the iPhone: Face ID or the passcode over the app, presenting or closing, holds the card")
+        XCTAssertTrue(hold.contains("if scene != .active { hold.scene(active: false, now: Date()) }"), "and a card that comes under one")
+        XCTAssertTrue(hold.contains("""
+            guard note.name == NSApplication.didResignActiveNotification || probe.isIn(note.object) else { return }
+                            hold.scene(active: false, now: Date())
+            """), "the Mac: the app, or the card's own window, gives way to another (Touch ID's among them)")
+        XCTAssertTrue(hold.contains("if front != (wasFront ?? true) { hold.scene(active: front, now: Date()); live = false }"),
+                      "and comes back by what is so, not only by a notice")
+        XCTAssertTrue(hold.contains("var front: Bool { NSApp.isActive && view?.window?.isKeyWindow == true }"))
+    }
+
     func testTheCardAndItsKeysWaitAgainWhenTheAppIsComeBackTo() throws {
         let hold = try Repo.source("TapHold.swift"), call = try Repo.source("CallView.swift")
-        XCTAssertTrue(hold.contains("guard now == .active else { return }\n                hold.again(now: Date())"), "the iPhone: unlocked, or the app opened")
-        XCTAssertTrue(hold.contains("didBecomeActiveNotification)) { _ in\n                hold.again(now: Date())"), "the Mac: the app in front")
+        XCTAssertTrue(hold.contains("hold.scene(active: now == .active, now: Date())"), "the iPhone: unlocked, or the app opened")
+        XCTAssertTrue(hold.contains("didBecomeActiveNotification)) { _ in\n                hold.scene(active: probe.front, now: Date())"), "the Mac: the app in front")
         XCTAssertTrue(hold.contains("didBecomeActiveNotification)) { _ in again() }") && call.contains("KeysWatch("), "and the Call menu's keys")
     }
 
