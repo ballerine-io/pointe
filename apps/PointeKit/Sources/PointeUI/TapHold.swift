@@ -9,27 +9,33 @@ struct TapHold: Equatable {
     private var place: CGPoint?
     /// When taps count again; nil while the buttons are not on screen.
     private(set) var until: Date?
+    /// The app does not have the screen (a system sheet over it, presenting or closing; another app or window in
+    /// front): nothing arms the wait until it is given back, not a move, not the card coming on screen.
+    private(set) var away = false
 
     mutating func seen(at now: CGPoint, now time: Date) {
         if until != nil, let place, abs(place.x - now.x) <= Self.slack, abs(place.y - now.y) <= Self.slack { return }
         place = now
-        until = time.addingTimeInterval(Self.wait)
+        if !away { until = time.addingTimeInterval(Self.wait) }
     }
 
     /// Off the screen: the app in the background, the card gone.
     mutating func left() { until = nil }
 
     mutating func back(now: Date) {
-        if until == nil { until = now.addingTimeInterval(Self.wait) }
+        if until == nil, !away { until = now.addingTimeInterval(Self.wait) }
     }
 
     /// Come back to: the app in front again, a phone unlocked. What came meanwhile was seen by nobody.
-    mutating func again(now: Date) { until = now.addingTimeInterval(Self.wait) }
+    mutating func again(now: Date) {
+        if !away { until = now.addingTimeInterval(Self.wait) }
+    }
 
     /// Whether the app has the screen. A system sheet over it (Face ID, the passcode, Touch ID), while it presents and
     /// while it closes, takes it away: a tap then was not aimed at the card. Given back, the card waits again.
     mutating func scene(active: Bool, now: Date) {
-        if active { again(now: now) } else { left() }
+        away = !active
+        until = active ? now.addingTimeInterval(Self.wait) : nil
     }
 
     func ready(_ now: Date) -> Bool { until.map { now >= $0 } ?? false }
@@ -64,7 +70,12 @@ private struct HoldWatch: View {
                 hold.seen(at: place, now: Date())
                 live = hold.ready(Date())
             }
-            .onAppear { hold.back(now: Date()) }
+            .onAppear {
+                #if os(iOS)
+                if scene != .active { hold.scene(active: false, now: Date()) }  // came on screen under a system sheet
+                #endif
+                hold.back(now: Date())
+            }
             #if os(iOS)
             .onChange(of: scene) { _, now in  // inactive: Face ID or the passcode over the app, coming or going
                 hold.scene(active: now == .active, now: Date())
@@ -72,7 +83,7 @@ private struct HoldWatch: View {
             }
             #else  // a window of AppKit's, whose scene phase says nothing sure: the app brought to the front
             .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
-                hold.again(now: Date())
+                hold.scene(active: probe.front, now: Date())
                 live = false
             }
             .onReceive(NotificationCenter.default.publisher(for: NSApplication.didResignActiveNotification).merge(with: NotificationCenter.default.publisher(for: NSWindow.didResignKeyNotification))) { note in
@@ -82,16 +93,24 @@ private struct HoldWatch: View {
             }
             .onReceive(NotificationCenter.default.publisher(for: NSWindow.didBecomeKeyNotification)) { note in  // another over it gone
                 guard probe.isIn(note.object) else { return }
-                hold.again(now: Date())
+                hold.scene(active: probe.front, now: Date())
                 live = false
             }
             #endif
             .task {  // under a sheet, or in a window nobody sees, they are not on screen
                 var was = false
+                #if os(macOS)
+                var wasFront: Bool?  // read again here too: a notice missed, the card would stay held
+                #endif
                 while !Task.isCancelled {
                     let shown = probe.shown
                     if !shown { hold.left() } else if !was { hold.again(now: Date()); live = false }
                     was = shown
+                    #if os(macOS)
+                    let front = probe.front
+                    if front != (wasFront ?? true) { hold.scene(active: front, now: Date()); live = false }
+                    wasFront = front
+                    #endif
                     try? await Task.sleep(for: .milliseconds(150))
                 }
             }
@@ -120,7 +139,6 @@ struct KeysWatch: View {
                 if now != nil { hold.back(now: Date()) }
             }
             #if os(macOS)
-            .onReceive(NotificationCenter.default.publisher(for: NSApplication.didResignActiveNotification)) { _ in hold.left() }
             .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in again() }
             .onReceive(NotificationCenter.default.publisher(for: NSWindow.didBecomeKeyNotification)) { note in
                 if probe.isIn(note.object) { again() }  // reopened, or its sheet gone
@@ -160,6 +178,9 @@ struct KeysWatch: View {
         guard let window = view?.window else { return false }
         return window.occlusionState.contains(.visible) && window.attachedSheet == nil
     }
+
+    /// The app in front and this window its key one: what a click on the card goes to.
+    var front: Bool { NSApp.isActive && view?.window?.isKeyWindow == true }
     #endif
 }
 
