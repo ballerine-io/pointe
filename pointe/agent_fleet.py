@@ -34,6 +34,7 @@ from loguru import logger
 from pointe import nodelink
 
 MAX_INSTANCES = 4
+NOTICES = 20  # the newest kept, as many as `pointe fleet list` shows
 UNSEEN_SECS = 24 * 3600.0
 MAX_STREAMS = 64
 MAX_BUFFER = 1 << 20  # bytes waiting for one stream's slow side: over this, the stream is closed
@@ -160,14 +161,20 @@ class Fleets:
         mine = {i: v for i, v in self.instances.items() if v["fleet"] == name}
         if any(v["name"] == pod and i in live for i, v in mine.items()):
             return 409, f"a live instance of {name} is called {pod}"
-        # Full: the unlinked instance seen longest ago makes room (a Deployment names each new pod anew, so pods that
-        # were replaced would otherwise lock the fleet out for a day). An instance is never replaced by its name: a
-        # token holder could take a real pod's place while it reconnects.
+        # Full: an instance nobody allowed holds no place, linked or not, so the one waiting for Allow longest makes
+        # room first (unlinked before linked). Then the unlinked instance seen longest ago (a Deployment names each new
+        # pod anew, so pods that were replaced would otherwise lock the fleet out for a day). An allowed linked one
+        # never. An instance is never replaced by its name: a token holder could take a real pod's place while it
+        # reconnects. FleetHub.close_removed_now ends the link of one removed here.
         while len(mine) >= MAX_INSTANCES:
+            waits = sorted((i for i in mine if mine[i].get("waiting")), key=lambda i: (i in live, mine[i]["waiting"]))
             idle = [i for i in mine if i not in live]
-            if not idle:
+            if waits:
+                oldest = waits[0]
+            elif idle:
+                oldest = min(idle, key=lambda i: mine[i].get("seen", 0))
+            else:
                 return 429, f"the fleet {name} has {MAX_INSTANCES} instances linked: try again later"
-            oldest = min(idle, key=lambda i: mine[i].get("seen", 0))
             del mine[oldest], self.instances[oldest]
         instance, key = secrets.token_hex(8), nodelink.new_key()
         now = self._clock()
@@ -177,7 +184,7 @@ class Fleets:
         self.save()
         line = (f"{name}: a new connector joined, {pod}, from {address or 'an unknown address'}"
                 + (", and waits for Allow on the hub" if strict else ""))
-        self.notices.append(line)
+        self.notices = [*self.notices, line][-NOTICES:]
         logger.info(f"fleet {line}")
         return 200, {"id": instance, "key": key, "fleet": name}
 
@@ -310,6 +317,7 @@ class FleetHub:
         self.links: dict[str, Link] = {}
         self._waiting: dict[str, int] = {}  # address -> sockets there not yet proven
         self._servers: dict[tuple[str, str], asyncio.base_events.Server] = {}
+        self._closing: set[asyncio.Task] = set()
 
     def live(self) -> set[str]:
         return set(self.links)
@@ -483,6 +491,13 @@ class FleetHub:
             with contextlib.suppress(Exception):
                 await link.ws.close(code=1001)
 
+    def close_removed_now(self) -> None:
+        """An enrolment removed an instance to make room: its link is closed now, in the background, not at the next
+        minute, so enrolments cannot pile up links that carry nothing."""
+        task = asyncio.ensure_future(self.close_removed())
+        self._closing.add(task)
+        task.add_done_callback(self._closing.discard)
+
     async def close_removed(self) -> None:
         """Links whose instance is gone (denied, removed after a day unseen) are closed: their connector enrols again."""
         for link in [l for l in self.links.values() if l.instance not in self.fleets.instances]:
@@ -628,6 +643,7 @@ def install(app, hub: FleetHub) -> None:
         status, answer = hub.fleets.enroll(body, door.client_of(request.scope), hub.live())
         if status != 200:
             return PlainTextResponse(answer, status_code=status)
+        hub.close_removed_now()
         return JSONResponse({**answer, "hub": hub.hub_id()})
 
     @app.websocket(CONNECTOR_PATH)
@@ -641,7 +657,7 @@ def install(app, hub: FleetHub) -> None:
 
     @app.get("/voice/fleets")
     async def fleets(request: Request):
-        return {"fleets": hub.status(), "notices": hub.fleets.notices[-20:]} if owner(request) else refused
+        return {"fleets": hub.status(), "notices": hub.fleets.notices} if owner(request) else refused
 
     @app.post("/voice/fleets")
     async def fleets_change(request: Request):

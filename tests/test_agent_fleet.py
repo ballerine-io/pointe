@@ -686,6 +686,76 @@ def test_deny_removes_the_waiting_instance_and_turning_strict_off_allows_those_w
     assert not fleets.deny(two["id"]), "deny is for one that waits"
 
 
+def test_in_a_strict_fleet_instances_waiting_for_allow_never_lock_out_a_new_pod(tmp_path):
+    """A token holder that links MAX_INSTANCES connectors nobody allowed holds no place: the one waiting longest makes
+    room. An allowed linked instance is never the one removed."""
+    clock = Clock()
+    fleets = fleet.Fleets(tmp_path, clock)
+    token = fleets.add("prod", fleet.parse_targets(TARGETS), strict=True)
+    _, real = fleets.enroll({"token": token, "name": "pod-real"}, "10.0.3.7", set())
+    assert fleets.allow(real["id"])
+    waiting = []
+    for n in range(fleet.MAX_INSTANCES - 1):
+        clock.now += 1
+        waiting.append(fleets.enroll({"token": token, "name": f"stranger-{n}"}, "203.0.113.9", set())[1]["id"])
+    linked = set(fleets.instances)
+    clock.now += 1
+    status, new = fleets.enroll({"token": token, "name": "pod-new"}, "10.0.3.7", linked)
+    assert status == 200, f"a new pod was locked out by instances nobody allowed: {new}"
+    assert waiting[0] not in fleets.instances and real["id"] in fleets.instances and new["id"] in fleets.instances
+    fleets.allow(new["id"])
+    for n in range(2):
+        clock.now += 1
+        fleets.enroll({"token": token, "name": f"again-{n}"}, "203.0.113.9", set(fleets.instances))
+    assert {real["id"], new["id"]} <= set(fleets.instances), "an allowed linked instance never makes room"
+
+
+def test_an_allowed_instance_that_is_reconnecting_keeps_its_place_over_instances_nobody_allowed(tmp_path):
+    clock = Clock()
+    fleets = fleet.Fleets(tmp_path, clock)
+    token = fleets.add("prod", fleet.parse_targets(TARGETS), strict=True)
+    _, real = fleets.enroll({"token": token, "name": "pod-real"}, "10.0.3.7", set())
+    fleets.allow(real["id"])
+    strangers = [fleets.enroll({"token": token, "name": f"stranger-{n}"}, "203.0.113.9", set())[1]["id"] for n in range(3)]
+    clock.now += 1
+    assert fleets.enroll({"token": token, "name": "stranger-3"}, "203.0.113.9", set(strangers))[0] == 200
+    assert real["id"] in fleets.instances, "the allowed pod, unlinked for a moment, lost its place to a stranger"
+
+
+def test_a_connector_whose_place_went_to_a_new_pod_is_closed_at_once_not_at_the_next_minute(tmp_path):
+    async def go():
+        hub, agents, conns, token = await cluster(tmp_path, "ace")
+        try:
+            hub.fleets.fleets.set_strict("prod", True)
+            for n in range(fleet.MAX_INSTANCES - 1):  # linked, waiting for Allow; slow to come back once closed
+                c = connector_module.Connector(hub.line(token), {"ace": ("127.0.0.1", agents["ace"].port)},
+                                               f"stranger-{n}", backoff=lambda a: 30)
+                c.task = asyncio.create_task(c.run())
+                await asyncio.wait_for(c.linked.wait(), 10)
+                conns.append(c)
+            first = conns[1].identity["id"]
+            new = connector_module.Connector(hub.line(token), {"ace": ("127.0.0.1", agents["ace"].port)}, "pod-new",
+                                             backoff=lambda a: 30)
+            new.task = asyncio.create_task(new.run())
+            conns.append(new)
+            await asyncio.wait_for(new.linked.wait(), 10)
+            assert first not in hub.fleets.fleets.instances
+            await until("the removed connector's link is closed", lambda: first not in hub.fleets.links, timeout=5)
+            assert await through(hub, "ace") == b"ace:hello", "the allowed pod carries on"
+        finally:
+            await teardown(hub, conns)
+
+    run(go())
+
+
+def test_the_notices_keep_only_what_the_owner_is_shown(tmp_path):
+    fleets = fleet.Fleets(tmp_path)
+    token = fleets.add("prod", fleet.parse_targets(TARGETS))
+    for n in range(fleet.NOTICES + 5):
+        fleets.enroll({"token": token, "name": f"pod-{n}"}, "", set())
+    assert len(fleets.notices) == fleet.NOTICES and fleets.notices[-1].endswith(f"pod-{fleet.NOTICES + 4}, from an unknown address")
+
+
 def test_a_waiting_instance_not_allowed_in_ten_minutes_is_removed(tmp_path):
     clock = Clock()
     fleets = fleet.Fleets(tmp_path, clock)
