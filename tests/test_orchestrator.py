@@ -157,6 +157,11 @@ def d(tmp_path, monkeypatch):
     monkeypatch.setattr(daemon, "RECENT_FOLDERS", daemon.newsession.Recent(tmp_path / "folders.json"))
     monkeypatch.setattr(daemon, "CALL_RECORD", daemon.callrecord.CallRecord(tmp_path / "calls",  # turn ids restart per test
                                                                              secrets=daemon.CALL_RECORD.secrets))
+    # Memory's routes keep the store the daemon made at its import (api/memory.py), so that one object takes a fresh
+    # store's state: a line one test kept on a screen was announced at a later test's yes, which then approved nothing.
+    fresh_memory = daemon.memory.Memory(tmp_path / "memory", prefs=lambda: daemon.PREFS)
+    for name, value in vars(fresh_memory).items():
+        monkeypatch.setattr(daemon.MEMORY, name, value, raising=False)
     # The state folder is fixed at the first import (the conftest's folder, or in a partial run the folder of the test
     # that imported the daemon first), and a session's notes kept in it (<state>/briefs/<id>.json) reached every later
     # test with a session of that id

@@ -52,3 +52,20 @@ def test_what_a_daemon_test_keeps_for_a_session_that_left_ends_with_it(request):
     d.REGISTRY.remove(s.id)
     assert all(s.id in getattr(d.REGISTRY, kept) for kept in shared)
     assert not [kept for kept, store in shared.items() if s.id in store]
+
+
+def test_a_daemon_test_starts_with_no_memory_line_an_earlier_test_kept_on_a_screen(request, monkeypatch, tmp_path):
+    """Memory's routes keep the store the daemon made at its import (api/memory.py), so a test that patched d.MEMORY
+    still kept its screen's line in the shared one (tests/test_memory_hook.py's confirm). The line waited to be said at
+    the next turn surely in the owner's voice, in any later test of that process: in tests/test_drive.py that turn was
+    a yes in drive mode, the announcement closed the request's window, and the yes approved nothing."""
+    from test_orchestrator import client_for
+
+    earlier = daemon.memory.Memory(tmp_path / "earlier", prefs=lambda: daemon.PREFS)
+    for name, value in vars(earlier).items():  # the shared store holds the earlier test's lines until this test ends
+        monkeypatch.setattr(daemon.MEMORY, name, value, raising=False)
+    daemon.MEMORY.add("release notes go last", how="typed", where="page")
+    d = request.getfixturevalue("d")
+    assert not d.MEMORY.unannounced() and not d.memory.unannounced()
+    assert client_for(d).post("/voice/memory/add", json={"text": "tests run first"}).json()["kind"] == "kept"
+    assert [line.text for line in d.MEMORY.unannounced()] == ["tests run first"]  # the routes' store is this test's own
