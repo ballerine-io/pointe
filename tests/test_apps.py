@@ -93,6 +93,27 @@ def setting(build: list[str], name: str) -> str | None:
     return next((a.split("=", 1)[1] for a in build if a.startswith(name + "=")), None)
 
 
+GIT = ["git", "-c", "user.name=Test", "-c", "user.email=test@example.invalid", "-c", "commit.gpgsign=false",
+       "-c", "tag.gpgsign=false"]
+
+
+def checkout(tmp: Path, tag: str | None = None) -> tuple[Path, str]:
+    """A git checkout of the two apps' projects at one commit, for POINTE_APPS_ROOT, and that commit's sha7. Not this
+    repository's own HEAD: CI runs on a release tag too, and a release's build keeps the project's number."""
+    root = tmp / "checkout"
+    for project in (apps.MAC_PROJECT, apps.IOS_PROJECT):
+        (root / project).mkdir(parents=True)
+        shutil.copy(ROOT / project / "project.pbxproj", root / project)
+    subprocess.run([*GIT, "init", "-q", str(root)], check=True)
+    subprocess.run([*GIT, "-C", str(root), "add", "-A"], check=True)
+    subprocess.run([*GIT, "-C", str(root), "commit", "-q", "-m", "one"], check=True)
+    if tag:
+        subprocess.run([*GIT, "-C", str(root), "tag", tag], check=True)
+    sha = subprocess.run(["git", "-C", str(root), "rev-parse", "--short=7", "HEAD"], capture_output=True, text=True,
+                         check=True).stdout.strip()
+    return root, sha
+
+
 # ---------- the team and the bundle ID ----------
 
 def test_the_team_is_the_certificates_organizational_unit_not_the_id_in_its_name():
@@ -289,14 +310,14 @@ def test_sim_builds_unsigned_for_the_newest_iphone_simulator_and_opens_it(rig):
 def test_an_iphone_build_from_a_checkout_names_its_commit_too(rig):
     """The iPhone app read a checkout's build as the release: its build number was never stamped. Both builds of it, the
     Simulator's and the iPhone's, carry "<n>.dev.<sha7>" with the iPhone project's own <n>, as the Mac's does."""
-    sha = subprocess.run(["git", "-C", str(ROOT), "rev-parse", "--short=7", "HEAD"], capture_output=True, text=True).stdout.strip()
-    number = apps.project_build_number(project=apps.IOS_PROJECT)
-    assert rig.run("ios", "--sim", FAKE_IDENTITIES="find_identity_none.txt").returncode == 0
-    assert rig.run("ios", "--no-launch", "--team", TEAM).returncode == 0
+    root, sha = checkout(rig.tmp)
+    number = apps.project_build_number(root, apps.IOS_PROJECT)
+    assert rig.run("ios", "--sim", FAKE_IDENTITIES="find_identity_none.txt", POINTE_APPS_ROOT=str(root)).returncode == 0
+    assert rig.run("ios", "--no-launch", "--team", TEAM, POINTE_APPS_ROOT=str(root)).returncode == 0
     for build in rig.builds():
         assert setting(build, "CURRENT_PROJECT_VERSION") == f"{number}.dev.{sha}", build
         assert setting(build, "MARKETING_VERSION") is None
-    assert number != apps.project_build_number(), "the iPhone's own number, not the Mac's"
+    assert number != apps.project_build_number(root), "the iPhone's own number, not the Mac's"
 
 
 def test_sim_without_an_iphone_simulator_says_where_to_get_one(rig):
@@ -335,11 +356,19 @@ def test_the_mac_app_is_built_without_get_task_allow(tmp_path, team):
 def test_a_mac_build_from_a_checkout_names_its_commit_in_its_build_number(rig):
     """Every build said 0.12.6: the release, main and any branch. The version stays; the build number carries the commit
     ("<n>.dev.<sha7>"), which the app reads as the daemon's `build` says it (AppVersion.identity)."""
-    got = rig.run("mac", "--no-open", FAKE_IDENTITIES="find_identity_none.txt")
-    sha = subprocess.run(["git", "-C", str(ROOT), "rev-parse", "--short=7", "HEAD"], capture_output=True, text=True).stdout.strip()
+    root, sha = checkout(rig.tmp)
+    got = rig.run("mac", "--no-open", FAKE_IDENTITIES="find_identity_none.txt", POINTE_APPS_ROOT=str(root))
     build = rig.builds()[0]
-    assert got.returncode == 0 and setting(build, "CURRENT_PROJECT_VERSION") == f"{apps.project_build_number()}.dev.{sha}"
+    assert got.returncode == 0 and setting(build, "CURRENT_PROJECT_VERSION") == f"{apps.project_build_number(root)}.dev.{sha}"
     assert setting(build, "MARKETING_VERSION") is None, "the version strings are compared by install.sh and the apps"
+
+
+def test_both_apps_built_from_a_release_tag_keep_the_projects_build_number(rig):
+    """A checkout at a release tag is the release: the project's own number stands, the one App Store Connect has."""
+    root, _ = checkout(rig.tmp, tag="v9.9.9")
+    assert rig.run("mac", "--no-open", FAKE_IDENTITIES="find_identity_none.txt", POINTE_APPS_ROOT=str(root)).returncode == 0
+    assert rig.run("ios", "--no-launch", "--team", TEAM, POINTE_APPS_ROOT=str(root)).returncode == 0
+    assert len(rig.builds()) >= 2 and all(setting(b, "CURRENT_PROJECT_VERSION") is None for b in rig.builds())
 
 
 @pytest.mark.parametrize("stamp, number", [("v0.12.6 abcdef1", None), ("v0.12.6-3-gabcdef1 abcdef1", "51.dev.abcdef1"),
