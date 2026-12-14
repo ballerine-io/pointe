@@ -1,6 +1,6 @@
 {
   "name": "pointe",
-  "version": "0.13.0",
+  "version": "0.13.1",
   "description": "One voice for all your coding agents. Run /pointe:voice in a session to join it to the call; Pointe reads you each permission request before a yes counts.",
   "author": {
     "name": "Ballerine Engineering"

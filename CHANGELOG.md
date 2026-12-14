@@ -10,6 +10,7 @@ breaks in [GitHub issues](https://github.com/ballerine-io/pointe/issues).
 
 ## 0.13 (beta)
 
+- **0.13.1** (2026-12-14, beta): Side chats between two sessions on one spoken yes, focus on a few sessions with their own history, a Sessions manager, session labels, and safer approvals.
 - **0.13.0** (2026-12-14, beta): Side chats between two sessions on one spoken yes, focus on a few sessions with their own history, a Sessions manager, session labels, and safer approvals.
 
   What is in it:
