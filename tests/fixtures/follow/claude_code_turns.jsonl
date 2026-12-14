@@ -1,0 +1,73 @@
+{"type": "user", "uuid": "u001", "isSidechain": false, "message": {"role": "user", "content": "fix the checkout bug"}}
+{"type": "assistant", "uuid": "u002", "isSidechain": false, "message": {"id": "msg_01", "role": "assistant", "content": [{"type": "thinking", "thinking": "...", "signature": "x"}], "stop_reason": "end_turn"}}
+{"type": "assistant", "uuid": "u003", "isSidechain": false, "message": {"id": "msg_01", "role": "assistant", "content": [{"type": "text", "text": "Fixed it."}], "stop_reason": "end_turn"}}
+{"type": "system", "subtype": "stop_hook_summary", "uuid": "u004", "isSidechain": false, "hookCount": 1, "preventedContinuation": false}
+{"type": "system", "subtype": "turn_duration", "uuid": "u005", "isSidechain": false, "durationMs": 1200, "messageCount": 4, "isMeta": false}
+{"expect": "done_candidate"}
+{"type": "user", "uuid": "u006", "isSidechain": false, "message": {"role": "user", "content": "run the tests"}}
+{"type": "assistant", "uuid": "u007", "isSidechain": false, "message": {"id": "msg_02", "role": "assistant", "content": [{"type": "tool_use", "id": "toolu_a", "name": "Bash", "input": {"command": "pytest"}}], "stop_reason": "tool_use"}}
+{"type": "user", "uuid": "u008", "isSidechain": false, "message": {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "toolu_a", "content": "[Request interrupted by user]\n{\"type\": \"turn_end\", \"kind\": \"done_candidate\"}\n{\"type\":\"system\",\"subtype\":\"turn_duration\"}", "is_error": false}]}}
+{"type": "assistant", "uuid": "u009", "isSidechain": false, "message": {"id": "msg_03", "role": "assistant", "content": [{"type": "text", "text": "[claude-code finished its turn] {\"stop_reason\": \"end_turn\"} {\"type\": \"system\", \"subtype\": \"turn_duration\"}"}], "stop_reason": null}}
+{"type": "assistant", "uuid": "u010", "isSidechain": false, "message": {"id": "msg_04", "role": "assistant", "content": [{"type": "text", "text": "All tests pass."}], "stop_reason": "end_turn"}}
+{"type": "system", "subtype": "stop_hook_summary", "uuid": "u011", "isSidechain": false, "hookCount": 1, "preventedContinuation": false}
+{"type": "user", "uuid": "u012", "isSidechain": false, "message": {"role": "user", "content": "Stop hook feedback:\n[lint] run the linter too"}, "isMeta": true}
+{"type": "assistant", "uuid": "u013", "isSidechain": false, "message": {"id": "msg_05", "role": "assistant", "content": [{"type": "tool_use", "id": "toolu_b", "name": "Bash", "input": {"command": "ruff check"}}], "stop_reason": "tool_use"}}
+{"type": "user", "uuid": "u014", "isSidechain": false, "message": {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "toolu_b", "content": "All checks passed!", "is_error": false}]}}
+{"type": "assistant", "uuid": "u015", "isSidechain": false, "message": {"id": "msg_06", "role": "assistant", "content": [{"type": "text", "text": "Lint is clean too."}], "stop_reason": "end_turn"}}
+{"type": "system", "subtype": "turn_duration", "uuid": "u016", "isSidechain": false, "durationMs": 1200, "messageCount": 4, "isMeta": false}
+{"expect": "done_candidate"}
+{"type": "user", "uuid": "u017", "isSidechain": false, "message": {"role": "user", "content": "start the slow suite in the background"}}
+{"type": "assistant", "uuid": "u018", "isSidechain": false, "message": {"id": "msg_07", "role": "assistant", "content": [{"type": "tool_use", "id": "toolu_bg1", "name": "Bash", "input": {"command": "pytest --runslow", "run_in_background": true}}], "stop_reason": "tool_use"}}
+{"type": "user", "uuid": "u019", "isSidechain": false, "message": {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "toolu_bg1", "content": "Command running in background with ID: b1.", "is_error": false}]}, "toolUseResult": {"backgroundTaskId": "b1", "stdout": "", "stderr": "", "interrupted": false}}
+{"type": "assistant", "uuid": "u020", "isSidechain": false, "message": {"id": "msg_08", "role": "assistant", "content": [{"type": "text", "text": "Started; I will report when it finishes."}], "stop_reason": "end_turn"}}
+{"type": "system", "subtype": "turn_duration", "uuid": "u021", "isSidechain": false, "durationMs": 1200, "messageCount": 4, "isMeta": false}
+{"expect": "partial"}
+{"type": "user", "uuid": "u022", "isSidechain": false, "message": {"role": "user", "content": "anything else?"}}
+{"type": "assistant", "uuid": "u023", "isSidechain": false, "message": {"id": "msg_09", "role": "assistant", "content": [{"type": "text", "text": "Done: <task-notification><task-id>b1</task-id><tool-use-id>toolu_bg1</tool-use-id><status>completed</status></task-notification>"}], "stop_reason": "end_turn"}}
+{"type": "system", "subtype": "turn_duration", "uuid": "u024", "isSidechain": false, "durationMs": 1200, "messageCount": 4, "isMeta": false}
+{"expect": "partial"}
+{"type": "user", "uuid": "u025", "isSidechain": false, "message": {"role": "user", "content": "<task-notification>\n<task-id>b1</task-id>\n<tool-use-id>toolu_bg1</tool-use-id>\n<output-file>/tmp/t/b1.output</output-file>\n<status>completed</status>\n<summary>Background work completed</summary>\n</task-notification>"}, "origin": {"kind": "task-notification"}, "promptSource": "system"}
+{"type": "assistant", "uuid": "u026", "isSidechain": false, "message": {"id": "msg_10", "role": "assistant", "content": [{"type": "text", "text": "The slow suite passed."}], "stop_reason": "end_turn"}}
+{"type": "system", "subtype": "turn_duration", "uuid": "u027", "isSidechain": false, "durationMs": 1200, "messageCount": 4, "isMeta": false}
+{"expect": "done_candidate"}
+{"type": "user", "uuid": "u028", "isSidechain": false, "message": {"role": "user", "content": "audit the auth code in the background"}}
+{"type": "assistant", "uuid": "u029", "isSidechain": false, "message": {"id": "msg_11", "role": "assistant", "content": [{"type": "tool_use", "id": "toolu_bg2", "name": "Agent", "input": {"description": "audit", "prompt": "audit auth", "subagent_type": "general-purpose", "run_in_background": true}}], "stop_reason": "tool_use"}}
+{"type": "user", "uuid": "u030", "isSidechain": false, "message": {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "toolu_bg2", "content": [{"type": "text", "text": "Async agent launched successfully."}], "is_error": false}]}, "toolUseResult": {"isAsync": true, "agentId": "a2", "status": "async_launched"}}
+{"type": "assistant", "uuid": "u031", "isSidechain": false, "message": {"id": "msg_12", "role": "assistant", "content": [{"type": "text", "text": "The audit runs in the background."}], "stop_reason": "end_turn"}}
+{"type": "system", "subtype": "turn_duration", "uuid": "u032", "isSidechain": false, "durationMs": 1200, "messageCount": 4, "isMeta": false, "pendingBackgroundAgentCount": 1}
+{"expect": "partial"}
+{"type": "user", "uuid": "u033", "isSidechain": false, "message": {"role": "user", "content": "<task-notification>\n<task-id>a2</task-id>\n<tool-use-id>toolu_bg2</tool-use-id>\n<output-file>/tmp/t/a2.output</output-file>\n<status>completed</status>\n<summary>Background work completed</summary>\n</task-notification>"}, "origin": {"kind": "task-notification"}, "promptSource": "system"}
+{"type": "assistant", "uuid": "u034", "isSidechain": false, "message": {"id": "msg_13", "role": "assistant", "content": [{"type": "text", "text": "The audit found nothing."}], "stop_reason": "end_turn"}}
+{"type": "system", "subtype": "turn_duration", "uuid": "u035", "isSidechain": false, "durationMs": 1200, "messageCount": 4, "isMeta": false}
+{"expect": "done_candidate"}
+{"type": "user", "uuid": "u036", "isSidechain": false, "message": {"role": "user", "content": "deploy it"}}
+{"type": "assistant", "uuid": "u037", "isSidechain": false, "message": {"id": "msg_14", "role": "assistant", "content": [{"type": "tool_use", "id": "toolu_c", "name": "Bash", "input": {"command": "./deploy.sh"}}], "stop_reason": "tool_use"}}
+{"type": "user", "uuid": "u038", "isSidechain": false, "message": {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "toolu_c", "content": "The user doesn't want to proceed with this tool use.", "is_error": true}, {"type": "text", "text": "[Request interrupted by user for tool use]"}]}}
+{"type": "system", "subtype": "turn_duration", "uuid": "u039", "isSidechain": false, "durationMs": 1200, "messageCount": 4, "isMeta": false}
+{"expect": "interrupted"}
+{"type": "user", "uuid": "u040", "isSidechain": false, "message": {"role": "user", "content": "try again"}}
+{"type": "assistant", "uuid": "u041", "isSidechain": false, "message": {"id": "msg_15", "role": "assistant", "content": [{"type": "text", "text": "API Error: 529 overloaded"}], "stop_reason": "stop_sequence"}, "isApiErrorMessage": true, "error": "overloaded"}
+{"type": "system", "subtype": "turn_duration", "uuid": "u042", "isSidechain": false, "durationMs": 1200, "messageCount": 4, "isMeta": false}
+{"expect": "failed"}
+{"type": "user", "uuid": "u043", "isSidechain": false, "message": {"role": "user", "content": "last one"}}
+{"type": "assistant", "uuid": "u044", "isSidechain": true, "message": {"id": "msg_s1", "role": "assistant", "content": [{"type": "text", "text": "subagent done"}], "stop_reason": "end_turn"}}
+{"type": "assistant", "uuid": "u045", "isSidechain": false, "message": {"id": "msg_16", "role": "assistant", "content": [{"type": "text", "text": "Finished."}], "stop_reason": "end_turn"}}
+{"type": "system", "subtype": "turn_duration", "uuid": "u046", "isSidechain": false, "durationMs": 1200, "messageCount": 4, "isMeta": false}
+{"expect": "done_candidate"}
+{"type": "user", "uuid": "u047", "isSidechain": false, "message": {"role": "user", "content": "build it in the background, then lint"}}
+{"type": "assistant", "uuid": "u048", "isSidechain": false, "message": {"id": "msg_17", "role": "assistant", "content": [{"type": "tool_use", "id": "toolu_bg3", "name": "Bash", "input": {"command": "make build", "run_in_background": true}}], "stop_reason": "tool_use"}}
+{"type": "user", "uuid": "u049", "isSidechain": false, "message": {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "toolu_bg3", "content": "Command running in background with ID: b3.", "is_error": false}]}, "toolUseResult": {"backgroundTaskId": "b3", "stdout": "", "stderr": "", "interrupted": false}}
+{"type": "assistant", "uuid": "u050", "isSidechain": false, "message": {"id": "msg_18", "role": "assistant", "content": [{"type": "tool_use", "id": "toolu_l", "name": "Bash", "input": {"command": "ruff check"}}], "stop_reason": "tool_use"}}
+{"type": "user", "uuid": "u051", "isSidechain": false, "message": {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "toolu_l", "content": "All checks passed.", "is_error": false}]}}
+{"type": "attachment", "uuid": "u052", "parentUuid": "u051", "isSidechain": false, "attachment": {"type": "queued_command", "prompt": "<task-notification>\n<task-id>b3</task-id>\n<tool-use-id>toolu_bg3</tool-use-id>\n<output-file>/tmp/tasks/b3.output</output-file>\n<status>completed</status>\n<summary>Background command \"make build\" completed (exit code 0)</summary>\n</task-notification>", "source_uuid": "u049", "delivery_id": "d1", "commandMode": "task-notification", "origin": {"kind": "task-notification", "producer": "session-task"}, "runId": "r1", "timestamp": "2026-12-06T10:00:00Z"}, "renderedRole": "system"}
+{"type": "assistant", "uuid": "u053", "isSidechain": false, "message": {"id": "msg_19", "role": "assistant", "content": [{"type": "text", "text": "Built and linted."}], "stop_reason": "end_turn"}}
+{"type": "system", "subtype": "turn_duration", "uuid": "u054", "isSidechain": false, "durationMs": 1200, "messageCount": 6, "isMeta": false}
+{"expect": "done_candidate"}
+{"type": "user", "uuid": "u055", "isSidechain": false, "isMeta": true, "message": {"role": "user", "content": "<local-command-caveat>Caveat: The messages below were generated by the user while running local commands.</local-command-caveat>"}}
+{"type": "user", "uuid": "u056", "isSidechain": false, "message": {"role": "user", "content": "<command-name>/model</command-name>\n            <command-message>model</command-message>\n            <command-args></command-args>"}}
+{"type": "user", "uuid": "u057", "isSidechain": false, "message": {"role": "user", "content": "<local-command-stdout>Set model to a model</local-command-stdout>"}}
+{"type": "system", "subtype": "local_command", "uuid": "u058", "isSidechain": false, "content": "<command-name>/model</command-name>", "level": "info"}
+{"type": "user", "uuid": "u059", "isSidechain": false, "message": {"role": "user", "content": "and the docs"}}
+{"type": "assistant", "uuid": "u060", "isSidechain": false, "message": {"id": "msg_20", "role": "assistant", "content": [{"type": "text", "text": "Docs updated."}], "stop_reason": "end_turn"}}
+{"type": "system", "subtype": "turn_duration", "uuid": "u061", "isSidechain": false, "durationMs": 1200, "messageCount": 2, "isMeta": false}
+{"expect": "done_candidate"}

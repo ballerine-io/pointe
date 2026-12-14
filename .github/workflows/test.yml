@@ -1,0 +1,382 @@
+name: test
+# On every push, whatever changed: the offline suite (`offline` is a required check), the page in Chrome, the Linux hub,
+# the keychain tests on a Mac and the supply-chain gate. The apps' builds and UI tests are path-filtered (apps.yml, ui.yml).
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  offline:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30  # about 8 minutes; a hung test fails by itself (tests/conftest.py), this is the backstop
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e  # v6.8.0
+        with:
+          version: "0.12.21"  # the version bin/install-uv installs and the e2e images carry
+      # Every test but the page's, the slow ones too, on every core of the runner. The slowest 50 are listed in the log: a
+      # new slow test gets @pytest.mark.slow so the inner loop (tools/test-changed) skips it. worksteal: an idle worker
+      # takes tests still queued on a busy one; with the default `load`, tests queued behind an 80 s one waited for it.
+      - run: uv run --locked --group test-tools pytest -q tests/ --ignore=tests/e2e --runslow -n auto --dist worksteal -m "not chrome and not serial" --durations=50 --junitxml=timing/offline.xml
+      # The tests that time real waits of a second or less, alone: beside other workers a busy runner stretches them.
+      - run: uv run --locked --group test-tools pytest -q tests/ --ignore=tests/e2e --runslow -m "serial and not chrome" --junitxml=timing/serial.xml
+        if: ${{ !cancelled() }}
+      # Every test's time and outcome, for finding the slow and the flaky (research on the suite reads these).
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: timing-offline
+          path: timing/
+  # This repository is public (tools/public_hygiene.py): no planning notes, decision records or local paths in a tracked
+  # file, or in the commit messages this push or pull request adds. Seconds, no dependencies.
+  hygiene:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: No planning notes, decision records or local paths in tracked files or new commit messages
+        env:
+          EVENT: ${{ github.event_name }}
+          BEFORE: ${{ github.event.before }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        # A push names the commits it added (BEFORE..HEAD); a new branch has no BEFORE, so its commits not on main.
+        run: |
+          if [ "$EVENT" = pull_request ]; then span="$BASE..$HEAD"
+          elif git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then span="$BEFORE..$HEAD"
+          else span="origin/main..$HEAD"; fi
+          python3 -I tools/public_hygiene.py --messages "$span"
+      # gitleaks-action needs a license for an organisation, so the release binary: one version, checked against the
+      # SHA-256 in its release's checksums file before it runs. The tests' synthetic tokens are allowlisted (.gitleaks.toml).
+      - name: No secret in the tree
+        env:
+          GITLEAKS_VERSION: 8.30.1
+          GITLEAKS_SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
+        run: |
+          tgz="gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          curl -fsSL --proto '=https' --tlsv1.2 -o "$RUNNER_TEMP/$tgz" "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/$tgz"
+          (cd "$RUNNER_TEMP" && echo "$GITLEAKS_SHA256  $tgz" | sha256sum -c -)
+          tar -xzf "$RUNNER_TEMP/$tgz" -C "$RUNNER_TEMP" gitleaks
+          "$RUNNER_TEMP/gitleaks" dir . --config .gitleaks.toml --redact --no-banner
+  # The page (pointe/ui.html) in the runner's headless Chrome (tests/page_rig.py), beside offline: each test starts a
+  # browser, and together they take longer than the rest of the suite (about 18 minutes on one runner). Three shards at
+  # once, by test file: tools/ci_shards.py balances them by the seconds in tools/ci_shards.json, and shard 1 runs every
+  # file the others do not name. `page`, below, is green when each shard is.
+  page-shard:
+    name: page (${{ matrix.shard }}/${{ strategy.job-total }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 30  # about 7 minutes a shard; a backstop for a hang, which fails by itself (tests/test_ci_triggers.py)
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
+    env:
+      SHARD: ${{ matrix.shard }}
+      SHARDS: ${{ strategy.job-total }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e  # v6.8.0
+        with:
+          version: "0.12.21"
+      - name: This shard's page tests
+        run: |
+          SELECT="$(python3 -I tools/ci_shards.py page "$SHARD" "$SHARDS")"
+          echo "shard $SHARD of $SHARDS:" $SELECT
+          uv run --locked --group test-tools pytest -q $SELECT --ignore=tests/e2e --runslow -n auto --dist worksteal -m "chrome and not serial" --durations=20 --junitxml=timing/page.xml
+      # The page tests that time the page itself (a long task is 50 ms of wall time), alone: beside three other Chromes on
+      # four cores the runner's scheduler made a 15 ms poll a 53 to 68 ms task, once in a 10 s window. In shard 1, from
+      # every file.
+      - run: uv run --locked --group test-tools pytest -q tests/ --ignore=tests/e2e --runslow -m "chrome and serial" --junitxml=timing/page-serial.xml
+        if: ${{ !cancelled() && matrix.shard == 1 }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: timing-page-${{ matrix.shard }}
+          path: timing/
+  # The page's tests under one name, as before the shards: green when each shard is.
+  page:
+    needs: page-shard
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Each page shard is green
+        env:
+          RESULT: ${{ needs.page-shard.result }}
+        run: |
+          echo "page shards: $RESULT"
+          [ "$RESULT" = success ]
+  # A standalone Linux hub (docs/linux.md): install.sh installs this checkout as a test release, checked against its
+  # SHA-256, the hub starts on a synthetic key it never sends (no vendor is called), and its health, status and page
+  # answer; then a key in a real login keyring reaches a hub started without one. tmux starts and pairing are in the
+  # offline tests above.
+  linux-hub:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
+        with:
+          persist-credentials: false
+      - name: This checkout as a release, installed as a hub
+        run: |
+          python3 -I -c 'import sys; sys.path.insert(0, "tools"); import release_tarball as r; from pathlib import Path; print(r.worktree(Path(sys.argv[1]), "9.9.9"))' "$RUNNER_TEMP/rel"
+          SHA="$(cut -d' ' -f1 "$RUNNER_TEMP/rel/pointe-9.9.9.tar.gz.sha256")"
+          bash install.sh --hub --yes --version 9.9.9 --url "file://$RUNNER_TEMP/rel/pointe-9.9.9.tar.gz" --sha256 "$SHA"
+      - name: The hub starts, and its health, status and page answer
+        env:
+          CLAUDE_VOICE_SKIP_KEY_CHECK: "1"
+          CLAUDE_VOICE_DAEMON_PORT: "7871"
+        run: |
+          GOOGLE_API_KEY=synthetic-ci-not-a-key ~/.pointe/9.9.9/bin/voice-daemon ensure
+          ~/.local/bin/pointe status | grep -q '^running'
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:7871/voice/health)" = 200
+          test "$(curl -s -o /dev/null -w '%{http_code}' --config <(printf 'header = "Authorization: Bearer %s"\n' "$(cat ~/.claude-voice/token)") http://127.0.0.1:7871/voice/status)" = 200
+          # the page redirects to its own name under localhost and keeps its key as a cookie: follow it, with cookies
+          test "$(curl -sL -b '' -o /dev/null -w '%{http_code}' "http://localhost:7871/voice?key=$(cat ~/.claude-voice/page_key)")" = 200
+      # The doctor of the installed hub, beside the running one: its verdict and its details, whatever it says of the
+      # synthetic key, and nothing in it crashed (tests/test_doctor*.py hold what it says; this, that the release runs it).
+      - name: pointe doctor answers on the hub
+        env:
+          CLAUDE_VOICE_SKIP_KEY_CHECK: "1"
+          CLAUDE_VOICE_DAEMON_PORT: "7871"
+          GOOGLE_API_KEY: synthetic-ci-not-a-key
+        run: |
+          set +e; timeout 120 ~/.local/bin/pointe doctor > "$RUNNER_TEMP/doctor.txt" 2>&1; status=$?; set -e
+          cat "$RUNNER_TEMP/doctor.txt"
+          [ "$status" -le 1 ] && grep -q "^Pointe is" "$RUNNER_TEMP/doctor.txt" && grep -q "^Installed:" "$RUNNER_TEMP/doctor.txt" \
+            && ! grep -q Traceback "$RUNNER_TEMP/doctor.txt"
+      # docs/getting-started.md, "No key yet": the same hub with no key anywhere (no keyring on this runner yet) starts
+      # without a voice, says Add a voice at the start, in its status and to `pointe open`, answers its inbox, and refuses
+      # only a call, with the same words as its close reason.
+      - name: With no key, the hub starts without a voice and refuses only a call
+        env:
+          CLAUDE_VOICE_DAEMON_PORT: "7872"
+        run: |
+          CLAUDE_VOICE_DAEMON_PORT=7871 ~/.pointe/9.9.9/bin/voice-daemon stop || true
+          ~/.pointe/9.9.9/bin/voice-daemon ensure 2> "$RUNNER_TEMP/nokey.txt"
+          cat "$RUNNER_TEMP/nokey.txt"
+          grep -q "Add a voice: pointe key gemini" "$RUNNER_TEMP/nokey.txt" && ! grep -qi error "$RUNNER_TEMP/nokey.txt"
+          get() { curl -s -w '\n%{http_code}' --config <(printf 'header = "Authorization: Bearer %s"\n' "$(cat ~/.claude-voice/token)") "http://127.0.0.1:7872$1"; }
+          get /voice/status | tee "$RUNNER_TEMP/status.txt" | tail -1 | grep -qx 200
+          head -1 "$RUNNER_TEMP/status.txt" | python3 -c 'import json, sys; s = json.load(sys.stdin); assert s["no_voice"]["vendor"] == "gemini", s["no_voice"]'
+          get /voice/inbox | tail -1 | grep -qx 200
+          grep -qx "Add a voice: pointe key gemini" ~/.claude-voice/no-voice
+          ~/.pointe/9.9.9/.venv/bin/python -I -c '
+          import asyncio, pathlib, sys
+          from websockets.asyncio.client import connect
+          async def main():
+              key = (pathlib.Path.home() / ".claude-voice" / "page_key").read_text().strip()
+              async with connect("ws://localhost:7872/voice/call", additional_headers={"Cookie": f"pointe_local={key}"}) as ws:
+                  try:
+                      await asyncio.wait_for(ws.recv(), 10)
+                  except Exception:
+                      pass
+              print(ws.close_code, ws.close_reason)
+              assert ws.close_code == 4500 and ws.close_reason.startswith("Add a voice: "), (ws.close_code, ws.close_reason)
+          asyncio.run(main())'
+          ~/.local/bin/pointe status | grep -q '^running'
+          set +e; timeout 120 ~/.local/bin/pointe doctor > "$RUNNER_TEMP/nokey-doctor.txt" 2>&1; set -e
+          echo "::group::pointe doctor with no key"; cat "$RUNNER_TEMP/nokey-doctor.txt"; echo "::endgroup::"
+          grep -q "^Pointe is not ready to talk. Add a voice: a Gemini key." "$RUNNER_TEMP/nokey-doctor.txt"
+          ! grep -q Traceback "$RUNNER_TEMP/nokey-doctor.txt"
+          BROWSER=true ~/.local/bin/pointe open > "$RUNNER_TEMP/nokey-open.txt" 2>&1 || true
+          echo "::group::pointe open with no key"; cat "$RUNNER_TEMP/nokey-open.txt"; echo "::endgroup::"
+          grep -q "Pointe has no voice yet. Add a voice: pointe key gemini" "$RUNNER_TEMP/nokey-open.txt"
+          ~/.pointe/9.9.9/bin/voice-daemon stop
+      # docs/linux.md, "Keys": a made-up key saved by keys.save in a real login keyring (gnome-keyring, unlocked with a
+      # throwaway password in this job's own D-Bus session), and the hub started with no key in its environment.
+      - name: A key in a real login keyring, read back by the hub with no key in its environment
+        env:
+          CLAUDE_VOICE_DAEMON_PORT: "7873"
+        run: |
+          CLAUDE_VOICE_DAEMON_PORT=7871 ~/.pointe/9.9.9/bin/voice-daemon stop || true
+          tools/ci_apt_install.sh gnome-keyring libsecret-tools dbus  # a second mirror when the runner's has none
+          dbus-run-session -- bash -c 'printf "%s" "throwaway-ci-keyring" | gnome-keyring-daemon --unlock >/dev/null && \
+            ~/.pointe/9.9.9/.venv/bin/python -I tests/e2e/linux_hub/keyring.py ~/.pointe/9.9.9'
+      - name: Stop it
+        if: always()
+        env:
+          CLAUDE_VOICE_DAEMON_PORT: "7871"
+        run: ~/.pointe/9.9.9/bin/voice-daemon stop || true
+      # docs/keep-running.md: `pointe service` under the runner's own user systemd, with lingering on, as on a hub nobody
+      # logs in to. Its key comes from the key file only (synthetic, never sent: the key check is skipped and no call
+      # starts). systemd starts it, starts it again after the daemon is killed, leaves it stopped after pointe stop,
+      # takes pointe restart, and brings it back after the user's systemd restarts (a log out and in); uninstall then
+      # leaves no unit and nothing running.
+      - name: Kept running by systemd (pointe service), its key from the key file
+        env:
+          CLAUDE_VOICE_SKIP_KEY_CHECK: "1"
+        run: |
+          sudo loginctl enable-linger "$USER"
+          export XDG_RUNTIME_DIR="/run/user/$(id -u)"
+          for _ in $(seq 1 60); do systemctl --user show --property=Version >/dev/null 2>&1 && break; sleep 0.5; done
+          systemctl --user show --property=Version
+          mkdir -p -m 700 ~/.config/pointe
+          ( umask 077; printf 'GOOGLE_API_KEY=%s\n' synthetic-ci-service-not-a-key > ~/.config/pointe/keys.env )
+          P=~/.local/bin/pointe
+          fail() { echo "FAIL: $*" >&2; exit 1; }
+          health() { curl -sf -m 2 -o /dev/null http://127.0.0.1:7860/voice/health; }
+          until_up() { for _ in $(seq 1 240); do health && return 0; sleep 0.5; done; fail "Pointe did not answer"; }
+          listener() { ~/.pointe/9.9.9/bin/voice-listeners pids 7860 | head -1; }
+          in_unit() { local pid; pid="$(listener)"; grep -q 'pointe\.service' "/proc/$pid/cgroup" || fail "pid $pid is not in pointe.service: $(cat "/proc/$pid/cgroup")"; }
+          "$P" service install | tee "$RUNNER_TEMP/svc-install.txt"
+          grep -q "^Installed: ~/.config/systemd/user/pointe.service" "$RUNNER_TEMP/svc-install.txt"
+          grep -q "lingering is on" "$RUNNER_TEMP/svc-install.txt"
+          until_up
+          in_unit
+          "$P" service status | tee "$RUNNER_TEMP/svc-status.txt"
+          grep -q "^Keep Pointe running: on. systemd (your user) runs pointe.service: active (running)" "$RUNNER_TEMP/svc-status.txt"
+          grep -q "holds GOOGLE_API_KEY" "$RUNNER_TEMP/svc-status.txt"
+          grep -rq synthetic-ci-service "$RUNNER_TEMP"/svc-*.txt ~/.config/systemd/user/pointe.service && fail "a key in the output or the unit"
+          # the key reached the daemon from the file, and is in no environment: not systemd's, not the daemon's
+          systemctl --user show-environment | grep -q GOOGLE_API_KEY && fail "a key in systemd's environment"
+          tr '\0' '\n' < "/proc/$(listener)/environ" | grep -q GOOGLE_API_KEY && fail "a key in the daemon's environment"
+          curl -s --config <(printf 'header = "Authorization: Bearer %s"\n' "$(cat ~/.claude-voice/token)") http://127.0.0.1:7860/voice/status \
+            | python3 -c 'import json, sys; s = json.load(sys.stdin); assert not s.get("no_voice"), s.get("no_voice")'
+          echo "::group::killed: systemd starts it again"
+          OLD="$(listener)"
+          kill -9 "$OLD"
+          for _ in $(seq 1 180); do NEW="$(listener)"; [ -n "$NEW" ] && [ "$NEW" != "$OLD" ] && health && break; sleep 0.5; done
+          health || fail "not back after it was killed"
+          [ "$(listener)" != "$OLD" ] || fail "the same process"
+          in_unit
+          [ "$(systemctl --user show pointe.service --property=NRestarts --value)" -ge 1 ] || fail "systemd did not restart it"
+          echo "::endgroup::"
+          echo "::group::pointe stop: it stays stopped past RestartSec"
+          "$P" stop
+          sleep 40
+          health && fail "it answers after pointe stop"
+          systemctl --user is-active --quiet pointe.service && fail "the unit is active after pointe stop"
+          echo "::endgroup::"
+          echo "::group::pointe restart: through systemd"
+          "$P" restart
+          until_up
+          in_unit
+          echo "::endgroup::"
+          echo "::group::the user's systemd restarts (a log out and in): Pointe is back"
+          sudo systemctl restart "user@$(id -u).service"
+          for _ in $(seq 1 60); do systemctl --user show --property=Version >/dev/null 2>&1 && break; sleep 0.5; done
+          until_up
+          in_unit
+          echo "::endgroup::"
+          ~/.pointe/9.9.9/.venv/bin/python -I -c 'import sys; sys.path.insert(0, sys.argv[1]); from pointe import footprint
+          own = [i.what for i in footprint.plan(keys=False)["own"]]; print("\n".join(own))
+          assert any("pointe.service" in w for w in own), own' ~/.pointe/9.9.9
+          "$P" service uninstall | tee "$RUNNER_TEMP/svc-uninstall.txt"
+          grep -q "^Removed pointe.service." "$RUNNER_TEMP/svc-uninstall.txt"
+          sleep 2
+          health && fail "it answers after uninstall"
+          [ -e ~/.config/systemd/user/pointe.service ] && fail "the unit is still there"
+          [ -L ~/.config/systemd/user/default.target.wants/pointe.service ] && fail "the WantedBy link is still there"
+          systemctl --user cat pointe.service >/dev/null 2>&1 && fail "systemd still knows the unit"
+          "$P" service status > "$RUNNER_TEMP/svc-after.txt" && fail "status says on after uninstall"
+          grep -q "^Keep Pointe running: off" "$RUNNER_TEMP/svc-after.txt"
+      - name: Its logs
+        if: ${{ !cancelled() }}
+        run: |
+          export XDG_RUNTIME_DIR="/run/user/$(id -u)"
+          journalctl --user -u pointe.service --no-pager -n 200 || true
+          cat ~/.claude-voice/keep-running.log 2>/dev/null || true
+  # The Linux hub end to end (tests/e2e/linux_hub/driver.py): the release install.sh installs runs as a hub with fake
+  # vendors (no key, nothing leaves the runner), and its page in headless Chrome calls it, invites a node that joins with
+  # `pointe node join`, sees two fake Claude Code sessions join, sends to both, answers prompts of the real permission
+  # hook by a tap, by "yes for this session" and in drive mode, sees "keep shop quiet" on the page, connects a stand-in
+  # OpenAI-compatible agent and talks to it, and changes a quick setting. Each step is checked on the page, in /voice/status and in the hub's log; the logs and a screenshot of
+  # each step are the artifact.
+  linux-hub-e2e:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20  # about 2 minutes
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e  # v6.8.0
+        with:
+          version: "0.12.21"
+      - name: This checkout as a release, installed as a hub
+        run: |
+          python3 -I -c 'import sys; sys.path.insert(0, "tools"); import release_tarball as r; from pathlib import Path; print(r.worktree(Path(sys.argv[1]), "9.9.9"))' "$RUNNER_TEMP/rel"
+          SHA="$(cut -d' ' -f1 "$RUNNER_TEMP/rel/pointe-9.9.9.tar.gz.sha256")"
+          bash install.sh --hub --yes --version 9.9.9 --url "file://$RUNNER_TEMP/rel/pointe-9.9.9.tar.gz" --sha256 "$SHA"
+      - name: The installed hub, through its page
+        run: |
+          uv run --locked --group test-tools python -I tests/e2e/linux_hub/driver.py --tree ~/.pointe/9.9.9 \
+            --python ~/.pointe/9.9.9/.venv/bin/python --out "$RUNNER_TEMP/hub-e2e" 2>&1 | tee "$RUNNER_TEMP/hub-e2e.log"
+          exit "${PIPESTATUS[0]}"
+      - name: Its checks, in the summary
+        if: ${{ !cancelled() }}
+        run: |
+          { echo '### Linux hub e2e'; echo '```'; grep -E "^(PASS|FAIL)|all checks passed" "$RUNNER_TEMP/hub-e2e.log" || true; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: linux-hub-e2e
+          path: ${{ runner.temp }}/hub-e2e/
+  # The tests marked keychain, on a Mac: those that need macOS's own `security` (tests/test_key_save.py, each on a
+  # throwaway keychain file under /tmp, never the search list) skip on Linux. The login keychain comes out as it went in
+  # (its search list, default and item count), and no throwaway keychain is left.
+  keychain-macos:
+    runs-on: macos-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e  # v6.8.0
+        with:
+          version: "0.12.21"
+      - name: The login keychain, before
+        run: |
+          { security list-keychains -d user; security default-keychain -d user
+            security dump-keychain login.keychain | awk '/^keychain:/ {n++} END {print n+0, "items"}'; } | tee "$RUNNER_TEMP/login-before"
+      - run: uv run --locked --group test-tools pytest -v tests/ --ignore=tests/e2e --runslow -m keychain -rs --junitxml=timing/keychain.xml
+        env:
+          POINTE_KEYCHAIN_TESTS: "1"
+      - name: The login keychain as it was, and no throwaway keychain left
+        if: ${{ !cancelled() }}
+        run: |
+          { security list-keychains -d user; security default-keychain -d user
+            security dump-keychain login.keychain | awk '/^keychain:/ {n++} END {print n+0, "items"}'; } | tee "$RUNNER_TEMP/login-after"
+          diff "$RUNNER_TEMP/login-before" "$RUNNER_TEMP/login-after"
+          if ls -d /tmp/pointe-keychain-* 2>/dev/null; then echo "a throwaway keychain was left behind"; exit 1; fi
+      # docs/security/footprint.md, "What the hooks cost": the same numbers on a Mac with nothing else running.
+      - name: What the Claude Code hooks cost
+        if: ${{ !cancelled() }}
+        run: python3 tools/hook_cost.py --runs 300 | tee -a "$GITHUB_STEP_SUMMARY"
+  # docs/security/supply-chain.md. Fails on an unpinned action, a lockfile that drifted from pyproject.toml, a package
+  # missing from docs/security/dependencies-allowlist.txt, a URL to a host missing from docs/security/egress-allowlist.txt,
+  # an install path that resolves unpinned, a download without a hash, or a known vulnerability in any locked version.
+  supply-chain:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e  # v6.8.0
+        with:
+          version: "0.12.21"
+      - name: The lockfile matches pyproject.toml
+        run: uv lock --check
+      - name: Pins, allowlists, egress, install paths
+        run: uv run --locked pytest -q tests/test_supply_chain.py
+      - name: Each action's pin is the commit its tag points to, as recorded
+        run: python3 tools/check_action_pins.py
+      - name: Known vulnerabilities, in every locked version (not only this platform's)
+        run: |
+          uv run --locked python tools/locked_requirements.py > "$RUNNER_TEMP/locked.txt"
+          uvx pip-audit@2.10.1 --no-deps --disable-pip --progress-spinner off -r "$RUNNER_TEMP/locked.txt"
+      - name: SBOM (CycloneDX) and the exported lock
+        run: |
+          mkdir -p sbom
+          uv export --locked --all-extras --all-groups --no-emit-project --format requirements-txt -o sbom/requirements.txt
+          uvx --from cyclonedx-bom@8.0.1 cyclonedx-py requirements sbom/requirements.txt --pyproject pyproject.toml --of JSON -o sbom/pointe.cdx.json
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: sbom
+          path: sbom/

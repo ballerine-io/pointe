@@ -1,0 +1,10 @@
+{"active": "billing", "connected": true, "mode": "orchestrator", "polish": false, "hearing": "",
+ "sessions": [{"name": "billing", "working": true, "waiting": false, "harness": "claude-code"},
+              {"name": "shop", "working": false, "waiting": false, "harness": "codex"}],
+ "side_chat": {"id": "a1b2", "state": "running", "sessions": ["billing", "shop"],
+               "topic": "the retry contract for failed charges", "n": 3, "of": 6, "secs_left": 250, "turn": "billing",
+               "why": "",
+               "last": [{"n": 2, "from": "billing", "text": "I can retry three times with backoff. I need shop to accept an idempotency key on POST /charge."},
+                        {"n": 3, "from": "shop", "text": "Accepted. The key goes in the Idempotency-Key header."}]},
+ "side_chat_pending": {"id": "p9", "line": "Side chat, 4 more messages, up to 10 in all. Start?", "expires_in": 41, "kind": "extend"},
+ "voice_lines": [{"id": 7, "kind": "side_chat", "line": "Side chat started: billing and shop, up to 6 messages and 10 minutes."}]}

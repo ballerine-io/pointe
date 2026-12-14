@@ -1,0 +1,354 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Start a new session · Pointe docs</title>
+<meta name="description" content="Pointe can start a coding agent for you, in a folder you already work in, instead of you opening a terminal first. The session joins the voice by itself.…">
+<meta name="referrer" content="no-referrer">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#FFFFFF" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0A0400" media="(prefers-color-scheme: dark)">
+<meta property="og:title" content="Start a new session">
+<meta property="og:description" content="Pointe can start a coding agent for you, in a folder you already work in, instead of you opening a terminal first. The session joins the voice by itself.…">
+<meta property="og:image" content="https://eng.ballerine.com/pointe/social.png">
+<meta property="og:url" content="https://eng.ballerine.com/pointe/docs/features/new-session/">
+<meta name="twitter:card" content="summary_large_image">
+<script>
+  // The old address: Cloudflare Pages cannot redirect by host, so the page does it.
+  if (location.hostname === 'pointe.ballerine.com') location.replace('https://eng.ballerine.com/pointe/docs/features/new-session/' + location.hash);
+</script>
+<link rel="icon" href="../../../brand/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="../../../brand/favicon-32.png" type="image/png" sizes="32x32">
+<link rel="apple-touch-icon" href="../../../brand/apple-touch-icon.png">
+<link rel="stylesheet" href="../../../style.css">
+<link rel="stylesheet" href="../../../pages.css">
+<link rel="stylesheet" href="../../../docs.css">
+</head>
+<body class="pg dx">
+<a class="pg-skip" href="#main">Skip to content</a>
+<header class="pg-wrap dx-wrap pg-header">
+  <a class="pg-wordmark" href="../../../"><picture><source srcset="../../../brand/lockup-small-on-dark.svg" media="(prefers-color-scheme: dark)"><img src="../../../brand/lockup-small.svg" width="112" height="32" alt="Pointe"></picture></a>
+  <nav aria-label="Pages">
+    <a href="../../../features/">Features</a>
+    <a href="../../" aria-current="true">Docs</a>
+    <a href="../../../benchmarks/">Benchmarks</a>
+    <a href="../../../roadmap/">Roadmap</a>
+    <a href="../../../contribute/">Contribute</a>
+    <a class="pg-gh" href="https://github.com/ballerine-io/pointe">GitHub</a>
+  </nav>
+</header>
+<div class="pg-wrap dx-wrap dx-grid">
+<nav class="dx-side" aria-label="Documentation">
+<details class="dx-fold" open data-fold="880">
+<summary>Documentation</summary>
+<p class="dx-nav-h">Overview</p>
+<ul>
+<li><a href="../../">Pointe documentation</a></li>
+<li><a href="../../comparison/">Compared to other tools</a></li>
+<li><a href="../../limits/">Limits</a></li>
+</ul>
+<p class="dx-nav-h">Getting started</p>
+<ul>
+<li><a href="../../getting-started/">Getting started</a></li>
+<li><a href="../../install/">Install Pointe</a></li>
+<li><a href="../../mac-app/">The Mac app</a></li>
+<li><a href="../../linux/">A Linux hub</a></li>
+<li><a href="../../keep-running/">Keep Pointe running</a></li>
+</ul>
+<p class="dx-nav-h">Connect your phone</p>
+<ul>
+<li><a href="../../phone/">Connect your phone</a></li>
+<li><a href="../../phone/wifi/">Connect over Wi-Fi</a></li>
+<li><a href="../../phone/tailscale/">Connect over Tailscale</a></li>
+<li><a href="../../phone/twingate/">Connect over Twingate</a></li>
+<li><a href="../../phone/cloudflare/">Connect over Cloudflare Tunnel with Access</a></li>
+<li><a href="../../iphone-app/">The iPhone app</a></li>
+<li><a href="../../lid-and-home/">Lid closed, and a Mac at home</a></li>
+<li><a href="../../relay/">Reach your computer from any network: the Pointe relay</a></li>
+</ul>
+<p class="dx-nav-h">Models and setups</p>
+<ul>
+<li><a href="../../models/">Models and setups</a></li>
+<li><a href="../../setups/">Setups: which keys Pointe needs, and for what</a></li>
+<li><a href="../../benchmarks/">Speech component benchmarks</a></li>
+</ul>
+<p class="dx-nav-h">Architecture</p>
+<ul>
+<li><a href="../../architecture/">Architecture</a></li>
+<li><a href="../../how-it-works/">How it works</a></li>
+<li><a href="../../harnesses/">Harnesses: Claude Code, OpenCode, Codex, and how to add another</a></li>
+<li><a href="../../multi-machine/">Machines and people</a></li>
+<li><a href="../../fleets/">Agents in a cluster: the Pointe connector</a></li>
+<li><a href="../../cloud-sessions/">Cloud sessions: what Pointe can and cannot control</a></li>
+</ul>
+<p class="dx-nav-h">Features</p>
+<ul>
+<li><a href="../">Features</a></li>
+<li><a href="../voice-lock/">Voice lock</a></li>
+<li><a href="../vocabulary/">Self-learning vocabulary</a></li>
+<li><a href="../drive-mode/">Drive &amp; walk mode</a></li>
+<li><a href="../push-to-talk/">Push to talk</a></li>
+<li><a href="../briefings/">Audio briefings</a></li>
+<li><a href="../brain-dump/">Brain dump</a></li>
+<li><a href="../alerts/">Watch and desktop alerts</a></li>
+<li><a href="../show-while-it-says/">Show while it says</a></li>
+<li><a href="../whisper-mode/">Whisper mode</a></li>
+<li><a href="../mute/">Mute</a></li>
+<li><a href="../skip/">Skip</a></li>
+<li><a href="../thinking/">Thinking and the waiting sound</a></li>
+<li><a href="../progress/">Progress updates</a></li>
+<li><a href="../addressed-speech/">Only when I say Pointe</a></li>
+<li><a href="../direct-conversation/">A direct conversation with an agent</a></li>
+<li><a href="../session-tones/">Session tones</a></li>
+<li><a href="../inbox/">Inbox</a></li>
+<li><a href="../memory/">Memory</a></li>
+<li><a href="../handoffs/">Watch a session</a></li>
+<li><a href="../approvals-record/">Approvals record</a></li>
+<li><a href="../accessibility/">Accessibility</a></li>
+<li><a href="../conflict-alarm/">Conflict alarm</a></li>
+<li><a href="./" aria-current="page">Start a new session</a></li>
+<li><a href="../add-sessions/">Add sessions</a></li>
+<li><a href="../night-shift/">Night shift</a></li>
+<li><a href="../side-chat/">Side chat</a></li>
+<li><a href="../clean-up-my-words/">Clean up my words</a></li>
+<li><a href="../quick-settings/">Quick settings</a></li>
+<li><a href="../voices/">Voices</a></li>
+<li><a href="../voice-stays-local/">Voice stays on your Mac</a></li>
+<li><a href="../local/">Fully local</a></li>
+<li><a href="../openai-url/">OpenAI models from another host</a></li>
+</ul>
+<p class="dx-nav-h">Labs</p>
+<ul>
+<li><a href="../meeting-mode/">Meeting mode</a></li>
+<li><a href="../challenge/">Challenge me (devil&#x27;s advocate)</a></li>
+</ul>
+<p class="dx-nav-h">Contributing</p>
+<ul>
+<li><a href="../../contributing/">Contributing</a></li>
+<li><a href="../../releases/">How releases are made</a></li>
+<li><a href="../../security/">Security</a></li>
+<li><a href="../../security/bypasses/">44 ways to trick a spoken yes</a></li>
+</ul>
+</details>
+</nav>
+<main id="main" class="dx-main">
+<article class="dx-doc">
+<h1 id="start-a-new-session">Start a new session</h1>
+<p>Pointe can start a coding agent for you, in a folder you already work in, instead of you opening a terminal first. The
+session joins the voice by itself. Design and reasons: <a href="https://github.com/ballerine-io/pointe/blob/main/docs/design/new-session.md">docs/design/new-session.md</a>.</p>
+<p>The rules live in <code>pointe/newsession.py</code> (where a session may start, names), <code>guards.start_request</code> (what your words ask for),
+<code>daemon.start_session</code> (the read-back and the yes) and each harness's <code>start</code> (<code>pointe/harnesses/</code>).</p>
+<h2 id="use-it">Use it</h2>
+<ul>
+<li>
+<p><strong>Voice:</strong> "start a new Claude Code session in shop", "open a codex session in billing called invoices", "start
+  another agent here". Pointe reads back exactly what it will start ("Start a Codex session in billing on studio, named
+  invoices?"; the machine is named only when another one is paired) and starts it on your yes, or a tap on Start. Say no, or anything else, and nothing starts. With no agent
+  named it is Claude Code.</p>
+</li>
+<li>
+<p><strong>Page:</strong> New session under the sessions on the left. Pick the agent and the folder, give it a name and a first
+  prompt if you like, press Start.</p>
+</li>
+<li>
+<p><strong>iPhone app:</strong> Sessions, then New session. Start asks for Face ID, as Approve does.</p>
+</li>
+<li><strong>Mac app:</strong> New session in the window's sessions list (in a narrow window, under Sessions), New Session in the File
+  menu (⌘N), or New Session in the menu bar item's menu. Start asks for Touch ID or your password. Settings → New
+  sessions lists the folders you added, with Add a folder… and Remove.</li>
+</ul>
+<p>The new session shows under your sessions as "starting" until it joins, then it is a session like any other. If it
+cannot start, the row says why for two minutes (the agent is not installed, its service is not running, the folder is
+gone).</p>
+<h2 id="permissions-for-new-sessions">Permissions for new sessions</h2>
+<p><strong>A new Claude Code session that Pointe starts skips permission prompts by default.</strong> It can edit files and run
+commands without asking you first, so there are no requests to approve, by voice or otherwise. This is the owner's
+choice for Pointe (<a href="../../security/#starting-a-session">SECURITY.md</a>). If you want to approve each action, choose Ask
+before actions.</p>
+<div class="dx-table"><table>
+<thead>
+<tr>
+<th>Setting</th>
+<th>What Claude Code starts with</th>
+<th>Requests to approve</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Skip permission prompts</strong> (default)</td>
+<td><code>--permission-mode bypassPermissions</code></td>
+<td>None. Claude Code still prompts for the few actions no mode approves by itself (an explicit <code>ask</code> rule, removing a critical path such as your home folder).</td>
+</tr>
+<tr>
+<td><strong>Ask before actions</strong></td>
+<td><code>--permission-mode default</code>, as before</td>
+<td>Each one, read out and answered by voice or a tap.</td>
+</tr>
+</tbody>
+</table></div>
+<ul>
+<li>
+<p><strong>Change it:</strong> Settings → Permissions for new sessions, on the page, the iPhone app and the Mac app. By voice: "new
+  sessions ask first" or "new sessions skip permission prompts". With the voice lock on, only your voice can turn
+  skipping on; any voice can turn it off.</p>
+</li>
+<li>
+<p><strong>One session that asks first:</strong> "start a session in shop that asks first", or "… in safe mode". The read-back says
+  "asking before actions". When Pointe reads back a session that would skip prompts, you can also answer "ask first".
+  ("Safe mode" here means Pointe's Ask before actions, not Claude Code's own <code>--safe-mode</code>.)</p>
+</li>
+<li>
+<p><strong>The risk is said once.</strong> The first time a session starts skipping prompts, Pointe says: "New sessions skip
+  permission prompts: they can edit files and run commands without asking. Say “ask first”, or change it in Settings."
+  The line shows in the read-back and under the starting session, then never again.</p>
+</li>
+</ul>
+<h3 id="the-first-time-on-a-mac">The first time on a Mac</h3>
+<p>Before a session can skip prompts the first time, Claude Code asks you once, in its own terminal, to accept the risk.
+A session started by voice may have nobody at that terminal. Pointe never leaves the session waiting there:</p>
+<ol>
+<li>
+<p>Pointe reads Claude Code's settings (<code>skipDangerousModePermissionPrompt</code> in <code>~/.claude/settings.json</code> or in managed
+   settings). If you already accepted it in Claude Code, nothing more is asked.</p>
+</li>
+<li>
+<p>If not, the read-back asks for it plainly: "Start a Claude Code session in shop, named shop-2, skipping permission
+   prompts? Claude Code needs your consent once for that: new sessions can then edit files and run commands without
+   asking. To keep its prompts, say “ask first”. Start it skipping them?" A yes (or Start on the card) starts it
+   skipping prompts and is kept, so Pointe does not ask again. "Ask first" starts that session asking. No, or no
+   answer in 60 seconds, starts nothing.</p>
+</li>
+<li>
+<p>Pointe passes your yes to Claude Code in that session's own settings file (<code>--settings</code>). It never writes your
+   Claude Code settings.</p>
+</li>
+<li>
+<p>From the New session sheet, which cannot show the question, a session that still needs your consent starts asking
+   before actions. Start one by voice, or tap Start on the read-back card, to give it.</p>
+</li>
+<li>
+<p>If Claude Code ends before its session starts (a policy Pointe cannot read turns the mode off), the same terminal
+   starts it again asking before actions, at once.</p>
+</li>
+</ol>
+<p>When Claude Code's settings turn the mode off (<code>permissions.disableBypassPermissionsMode</code>), the session asks before
+actions and Pointe says so.</p>
+<h3 id="what-this-does-not-change">What this does not change</h3>
+<ul>
+<li>
+<p><strong>Sessions you already run.</strong> Joining or reopening a session never changes its permission mode. A reopened Claude
+  Code session resumes with <code>--permission-mode default</code>.</p>
+</li>
+<li>
+<p><strong>OpenCode and Codex.</strong> They start in their own default; Pointe never skips their prompts.</p>
+</li>
+<li><strong>A night shift.</strong> Its new sessions always ask: a shift holds every request for the morning.</li>
+<li><strong>Voice approvals.</strong> In a session that asks, Pointe reads out each request and takes your yes, as before.</li>
+</ul>
+<h2 id="what-starts">What starts</h2>
+<div class="dx-table"><table>
+<thead>
+<tr>
+<th>Agent</th>
+<th>What Pointe does</th>
+<th>Where you can type into it</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Claude Code</td>
+<td>opens a new terminal window (Terminal, or iTerm when that is the one running) with <code>claude</code> in the folder, in the mode your setting says</td>
+<td>that window</td>
+</tr>
+<tr>
+<td>OpenCode</td>
+<td>creates the session on OpenCode's local service</td>
+<td><code>opencode --session &lt;id&gt;</code> in the folder</td>
+</tr>
+<tr>
+<td>Codex</td>
+<td>starts a thread on Codex's shared daemon</td>
+<td><code>codex resume &lt;id&gt; --remote unix://</code></td>
+</tr>
+</tbody>
+</table></div>
+<p>The first time Claude Code runs in a folder it asks whether you trust it, in its window, before it joins.</p>
+<h2 id="what-it-will-not-do">What it will not do</h2>
+<ul>
+<li>
+<p><strong>Start anywhere else.</strong> Only folders of your current sessions, of sessions that joined in the last 30 days, and
+  folders you added in Settings → New sessions. A path is never taken from speech, and the list is changed only on the
+  Mac, never from the phone.</p>
+</li>
+<li>
+<p><strong>Skip prompts outside the setting.</strong> Only a new Claude Code session skips them, and only with the setting on Skip
+  permission prompts. OpenCode and Codex start in their own default; a Codex configuration that runs with no approvals
+  and no sandbox is refused. In a session that asks, prompts are read out and answered as any session's.</p>
+</li>
+<li>
+<p><strong>Start on a guess.</strong> Two folders with the same name, or a name it did not catch: it asks which. The yes must be
+  yours, under the rules of a yes to a permission prompt: a yes and nothing else ("okay, except in billing" is not one),
+  begun after the read-back ended, with the read-back the last thing Pointe said. The read-back heard back, typed or
+  corrected words, and (with the voice lock on) another voice do not count, and that yes never also approves a waiting
+  request.</p>
+</li>
+<li>
+<p><strong>Start in a meeting or in Challenge me.</strong> Those modes cannot act.</p>
+</li>
+<li><strong>Start on a machine of your own that is a node.</strong> Start it there and join it. On a machine somebody invited you
+  to, you can start one if you may send there: <a href="../../multi-machine/#starting-a-session-on-a-shared-machine">a shared machine</a>.</li>
+</ul>
+<p>The first prompt is sent only after the session is on the voice. By voice there is no first prompt: say the request
+next ("tell invoices to list the open ones"). Right after it joins, "rename it to shop-tests" renames the new session,
+not the active one; after a switch, "it" is the session you switched to again.</p>
+</article>
+<p class="pg-small dx-source">This page is <a href="https://github.com/ballerine-io/pointe/blob/main/docs/features/new-session.md">docs/features/new-session.md</a> in the repository.</p>
+<nav class="dx-pager" aria-label="Previous and next"><a class="dx-prev" href="../conflict-alarm/"><span class="pg-small">Previous</span>Conflict alarm</a><a class="dx-next" href="../add-sessions/"><span class="pg-small">Next</span>Add sessions</a></nav>
+</main>
+<aside class="dx-toc" aria-label="On this page">
+<details class="dx-fold" open data-fold="1080"><summary>On this page</summary>
+<ul>
+<li class="dx-l2"><a href="#use-it">Use it</a></li>
+<li class="dx-l2"><a href="#permissions-for-new-sessions">Permissions for new sessions</a></li>
+<li class="dx-l3"><a href="#the-first-time-on-a-mac">The first time on a Mac</a></li>
+<li class="dx-l3"><a href="#what-this-does-not-change">What this does not change</a></li>
+<li class="dx-l2"><a href="#what-starts">What starts</a></li>
+<li class="dx-l2"><a href="#what-it-will-not-do">What it will not do</a></li>
+</ul>
+</details>
+</aside>
+</div>
+<footer class="pg-footer">
+  <div class="pg-wrap dx-wrap pg-footer-grid">
+    <p class="pg-small">Built and open-sourced by <a href="../../../../">Ballerine Engineering</a>. MIT licensed.
+      Community-supported, best effort, no SLA.</p>
+    <nav aria-label="Project links" class="pg-footer-links">
+      <a href="../../../">Pointe</a>
+      <a href="../../">Docs</a>
+      <a href="../../../roadmap/">Roadmap</a>
+      <a href="../../../contribute/">Contribute</a>
+      <a href="https://github.com/ballerine-io/pointe">Source</a>
+      <a href="https://github.com/ballerine-io/pointe/blob/main/CODE_OF_CONDUCT.md">Code of Conduct</a>
+    </nav>
+  </div>
+</footer>
+<script>
+  // Narrow screens: the nav and the outline start folded, each below the width its column needs. Copy buttons appear only where the clipboard can be written.
+  for (const d of document.querySelectorAll('[data-fold]')) {
+    const narrow = matchMedia(`(max-width: ${d.dataset.fold}px)`);
+    const fold = () => { d.open = !narrow.matches; };
+    fold();
+    narrow.addEventListener('change', fold);
+  }
+  if (navigator.clipboard) for (const b of document.querySelectorAll('.dx-copy')) {
+    b.hidden = false;
+    b.addEventListener('click', async () => {
+      try { await navigator.clipboard.writeText(b.previousElementSibling.innerText.replace(/\n$/, '')); b.textContent = 'Copied'; }
+      catch { b.textContent = 'Press ⌘C'; }
+      setTimeout(() => { b.textContent = 'Copy'; }, 1600);
+    });
+  }
+</script>
+</body>
+</html>

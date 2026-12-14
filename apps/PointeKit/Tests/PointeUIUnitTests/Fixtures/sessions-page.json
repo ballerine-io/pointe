@@ -1,0 +1,12 @@
+{
+ "sessions": [
+  {"id": "s-bill", "name": "billing", "harness": "claude-code", "working": false, "waiting": false, "request": null,
+   "request_id": null, "voice_can_approve": false, "needs": null, "joined_at": 1764980000.0}
+ ],
+ "departed": [
+  {"id": "s-lant", "name": "lantern", "harness": "claude-code", "machine": "", "left_at": 1764996000.0,
+   "can_reopen": true, "reopen": "k-lantern"},
+  {"id": "s-old", "name": "old-api", "harness": "codex", "machine": "devbox", "left_at": 1764900000.0,
+   "can_reopen": false}
+ ]
+}

@@ -1,0 +1,33 @@
+{
+ "mode": "session",
+ "sessions": [
+  {
+   "name": "lanternfish-shop/checkout",
+   "cwd": "/tmp/repo/lanternfish-shop",
+   "active": true,
+   "history": [
+    {
+     "role": "user",
+     "text": "Move the Lanternfish checkout to the new tax service and keep the old path behind a flag. Run the checkout suite when you're done."
+    },
+    {
+     "role": "assistant",
+     "text": "Plan: swap `tax/legacy.ts` for the `TaxClient` call in `checkout/total.ts`, flag `checkout.newTax` default off, then the checkout suite. Going."
+    }
+   ],
+   "permission": {
+    "tool": "Bash",
+    "input": {
+     "command": "pnpm db:migrate --env staging"
+    },
+    "description": "Apply migration 0088_tax_rates to staging"
+   }
+  }
+ ],
+ "memory": [
+  {
+   "text": "I decide quickly, so keep questions short",
+   "section": "standing"
+  }
+ ]
+}

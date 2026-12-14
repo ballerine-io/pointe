@@ -1,0 +1,88 @@
+#!/usr/bin/env bash
+# Open the voice page in the browser. The address carries a one-time code the daemon gives for the token, never the
+# page key: any user of the machine can read a command line, and the browser keeps the address in its history. The
+# code is spent by the page's first load, which leaves the page key in a cookie.
+# Usage: voice-open [anchor]
+# voice-open --browser opens nothing: it says where the page would open, "default" (the default browser is Chrome or
+# another Chromium browser), "chrome" (Chrome or Chromium, as the default is another), or "none" (exit 1). pointe setup
+# and /pointe:setup ask it, so they accept exactly the browsers this opens the page in.
+set -euo pipefail
+PORT="${CLAUDE_VOICE_DAEMON_PORT:-7860}"
+STATE="${CLAUDE_VOICE_STATE:-$HOME/.claude-voice}"
+SYSTEM="$(uname -s)"
+# The page is tested in Chrome. The default browser opens it when it is Chrome or another Chromium browser; else Chrome
+# (or Chromium) does, and this says why; with neither, the default browser does, said to be unchecked.
+pick_browser() {  # sets DEFAULT, CHROME (the Chrome to open it in, or empty), CHROMIUM (1: the default is one), NAME
+  if [ "$SYSTEM" = Darwin ]; then
+    DEFAULT="$("$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)/pointe-python" -I -c 'import os, plistlib
+try:
+    with open(os.path.expanduser("~/Library/Preferences/com.apple.LaunchServices/com.apple.launchservices.secure.plist"), "rb") as f:
+        handlers = plistlib.load(f).get("LSHandlers", [])
+except Exception:
+    handlers = []
+print(next((str(h.get("LSHandlerRoleAll", "")) for h in handlers if h.get("LSHandlerURLScheme") == "https"), "com.apple.safari"))' 2>/dev/null || true)"
+    CHROME="${POINTE_CHROME-/Applications/Google Chrome.app}"; [ -d "$CHROME" ] || CHROME=""
+  else
+    DEFAULT="$(xdg-settings get default-web-browser 2>/dev/null || true)"
+    CHROME="${POINTE_CHROME-$(command -v google-chrome || command -v google-chrome-stable || command -v chromium || command -v chromium-browser || true)}"
+    [ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ] || { CHROME=""; DEFAULT=""; }  # a hub with no desktop: its opener says so below
+  fi
+  shopt -s nocasematch
+  case "$DEFAULT" in
+    *chrome*|*chromium*|*brave*|*edge*|*thebrowser*|*vivaldi*|*opera*) CHROMIUM=1 ;;
+    *) CHROMIUM="" ;;
+  esac
+  case "$DEFAULT" in *safari*) NAME=Safari ;; *firefox*) NAME=Firefox ;; *) NAME="your default browser" ;; esac
+  shopt -u nocasematch
+}
+if [ "${1:-}" = --browser ]; then
+  pick_browser
+  if [ -n "$CHROMIUM" ]; then echo default; elif [ -n "$CHROME" ]; then echo chrome; else echo none; exit 1; fi
+  exit 0
+fi
+if grep -qs '"hub"' "$STATE/node.json"; then  # a node (pointe node join): the page and the call are on the hub
+  HUB="$(sed -n 's/.*"hub": *{[^}]*"name": *"\([^"]*\)".*/\1/p' "$STATE/node.json" | head -1)"
+  echo "This machine is a node: the call is on ${HUB:-the hub}. Open Pointe there, or use the phone app."
+  exit 0
+fi
+[ -r "$STATE/page_key" ] || { echo "voice-open: Pointe is not running: pointe open starts it (or /pointe:voice in Claude Code)" >&2; exit 1; }
+# The token goes only to the daemon itself: with it down, another program on the port would get it.
+"$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)/voice-ours" || { echo "voice-open: Pointe is not running on port $PORT" >&2; exit 1; }
+# Pointe runs without a voice (no key yet): the page says Add a voice; the terminal says the command (daemon.py, no-voice).
+# First: a hub with no browser to open stops below.
+if [ -s "$STATE/no-voice" ]; then
+  LINE="$(head -1 "$STATE/no-voice")"
+  case "$LINE" in "Add a voice"*) LINE="$LINE (or /pointe:setup in Claude Code)." ;; esac  # else the Keychain's own line
+  echo "Pointe has no voice yet. $LINE Approvals, holds and sessions waiting at a terminal work meanwhile."
+fi
+# A Pointe too old to give a code says to restart it (voice-ask): falling back to the key would put it on the command
+# line again.
+CODE="$("$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)/voice-ask" cli /voice/open-code -X POST \
+  -H 'Content-Type: application/json' -d '{}' | sed -n 's/.*"code": *"\([A-Za-z0-9_-]\{22,\}\)".*/\1/p')" || exit 1
+[ -n "$CODE" ] || { echo "voice-open: Pointe on port $PORT gave no code to open its page. pointe doctor says more" >&2; exit 1; }
+URL="http://localhost:$PORT/voice?code=$CODE"
+# `voice-open memory`: the page at a section a screen names (the Mac app's Memory paused). Only a plain anchor; a page
+# without it shows its top.
+[[ "${1:-}" =~ ^[a-z][a-z0-9-]{0,30}$ ]] && URL="$URL#$1"
+OPENER=xdg-open; [ "$SYSTEM" = Darwin ] && OPENER=open  # Debian's `open` is openvt (the kbd package)
+pick_browser
+if [ -z "$CHROMIUM" ] && [ -n "$CHROME" ]; then
+  case "$CHROME" in
+    */chromium|*/chromium-browser) echo "Opening Pointe in Chromium: its page is tested in Chrome, and $NAME is not checked." ;;
+    *) echo "Opening Pointe in Google Chrome: its page is tested there, and $NAME is not checked." ;;
+  esac
+  if [ "$SYSTEM" = Darwin ]; then open -a "$CHROME" "$URL"; else nohup "$CHROME" "$URL" >/dev/null 2>&1 & fi
+  exit 0
+fi
+if [ -z "$CHROMIUM" ] && { [ "$SYSTEM" = Darwin ] || [ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ]; }; then
+  echo "Pointe's page is tested in Google Chrome, which is not installed: $NAME is not checked."
+fi
+# No browser to open (a server, a container): Pointe runs, and that is said with where the page is: the address with
+# the code the opener would have had, so no second code is asked for. Never the key: it would stay in the scrollback,
+# a log and the browser's history, where a code is spent or dead within a minute.
+if ! { command -v "$OPENER" >/dev/null 2>&1 && "$OPENER" "$URL" 2>/dev/null; }; then
+  echo "Pointe runs. No browser here to open its page: in a browser on this machine, open within a minute"
+  echo "  $URL"
+  echo "It opens the page once; pointe open prints a new one."
+  echo "Or talk from your phone or another machine: pointe pair link."
+fi

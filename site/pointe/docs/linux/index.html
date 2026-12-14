@@ -1,0 +1,449 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A Linux hub · Pointe docs</title>
+<meta name="description" content="Pointe can run on a Linux machine as a hub: the machine that holds the voice. Its page, your phone and your other machines connect to it. Or a Linux machine…">
+<meta name="referrer" content="no-referrer">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#FFFFFF" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0A0400" media="(prefers-color-scheme: dark)">
+<meta property="og:title" content="A Linux hub">
+<meta property="og:description" content="Pointe can run on a Linux machine as a hub: the machine that holds the voice. Its page, your phone and your other machines connect to it. Or a Linux machine…">
+<meta property="og:image" content="https://eng.ballerine.com/pointe/social.png">
+<meta property="og:url" content="https://eng.ballerine.com/pointe/docs/linux/">
+<meta name="twitter:card" content="summary_large_image">
+<script>
+  // The old address: Cloudflare Pages cannot redirect by host, so the page does it.
+  if (location.hostname === 'pointe.ballerine.com') location.replace('https://eng.ballerine.com/pointe/docs/linux/' + location.hash);
+</script>
+<link rel="icon" href="../../brand/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="../../brand/favicon-32.png" type="image/png" sizes="32x32">
+<link rel="apple-touch-icon" href="../../brand/apple-touch-icon.png">
+<link rel="stylesheet" href="../../style.css">
+<link rel="stylesheet" href="../../pages.css">
+<link rel="stylesheet" href="../../docs.css">
+</head>
+<body class="pg dx">
+<a class="pg-skip" href="#main">Skip to content</a>
+<header class="pg-wrap dx-wrap pg-header">
+  <a class="pg-wordmark" href="../../"><picture><source srcset="../../brand/lockup-small-on-dark.svg" media="(prefers-color-scheme: dark)"><img src="../../brand/lockup-small.svg" width="112" height="32" alt="Pointe"></picture></a>
+  <nav aria-label="Pages">
+    <a href="../../features/">Features</a>
+    <a href="../" aria-current="true">Docs</a>
+    <a href="../../benchmarks/">Benchmarks</a>
+    <a href="../../roadmap/">Roadmap</a>
+    <a href="../../contribute/">Contribute</a>
+    <a class="pg-gh" href="https://github.com/ballerine-io/pointe">GitHub</a>
+  </nav>
+</header>
+<div class="pg-wrap dx-wrap dx-grid">
+<nav class="dx-side" aria-label="Documentation">
+<details class="dx-fold" open data-fold="880">
+<summary>Documentation</summary>
+<p class="dx-nav-h">Overview</p>
+<ul>
+<li><a href="../">Pointe documentation</a></li>
+<li><a href="../comparison/">Compared to other tools</a></li>
+<li><a href="../limits/">Limits</a></li>
+</ul>
+<p class="dx-nav-h">Getting started</p>
+<ul>
+<li><a href="../getting-started/">Getting started</a></li>
+<li><a href="../install/">Install Pointe</a></li>
+<li><a href="../mac-app/">The Mac app</a></li>
+<li><a href="./" aria-current="page">A Linux hub</a></li>
+<li><a href="../keep-running/">Keep Pointe running</a></li>
+</ul>
+<p class="dx-nav-h">Connect your phone</p>
+<ul>
+<li><a href="../phone/">Connect your phone</a></li>
+<li><a href="../phone/wifi/">Connect over Wi-Fi</a></li>
+<li><a href="../phone/tailscale/">Connect over Tailscale</a></li>
+<li><a href="../phone/twingate/">Connect over Twingate</a></li>
+<li><a href="../phone/cloudflare/">Connect over Cloudflare Tunnel with Access</a></li>
+<li><a href="../iphone-app/">The iPhone app</a></li>
+<li><a href="../lid-and-home/">Lid closed, and a Mac at home</a></li>
+<li><a href="../relay/">Reach your computer from any network: the Pointe relay</a></li>
+</ul>
+<p class="dx-nav-h">Models and setups</p>
+<ul>
+<li><a href="../models/">Models and setups</a></li>
+<li><a href="../setups/">Setups: which keys Pointe needs, and for what</a></li>
+<li><a href="../benchmarks/">Speech component benchmarks</a></li>
+</ul>
+<p class="dx-nav-h">Architecture</p>
+<ul>
+<li><a href="../architecture/">Architecture</a></li>
+<li><a href="../how-it-works/">How it works</a></li>
+<li><a href="../harnesses/">Harnesses: Claude Code, OpenCode, Codex, and how to add another</a></li>
+<li><a href="../multi-machine/">Machines and people</a></li>
+<li><a href="../fleets/">Agents in a cluster: the Pointe connector</a></li>
+<li><a href="../cloud-sessions/">Cloud sessions: what Pointe can and cannot control</a></li>
+</ul>
+<p class="dx-nav-h">Features</p>
+<ul>
+<li><a href="../features/">Features</a></li>
+<li><a href="../features/voice-lock/">Voice lock</a></li>
+<li><a href="../features/vocabulary/">Self-learning vocabulary</a></li>
+<li><a href="../features/drive-mode/">Drive &amp; walk mode</a></li>
+<li><a href="../features/push-to-talk/">Push to talk</a></li>
+<li><a href="../features/briefings/">Audio briefings</a></li>
+<li><a href="../features/brain-dump/">Brain dump</a></li>
+<li><a href="../features/alerts/">Watch and desktop alerts</a></li>
+<li><a href="../features/show-while-it-says/">Show while it says</a></li>
+<li><a href="../features/whisper-mode/">Whisper mode</a></li>
+<li><a href="../features/mute/">Mute</a></li>
+<li><a href="../features/skip/">Skip</a></li>
+<li><a href="../features/thinking/">Thinking and the waiting sound</a></li>
+<li><a href="../features/progress/">Progress updates</a></li>
+<li><a href="../features/addressed-speech/">Only when I say Pointe</a></li>
+<li><a href="../features/direct-conversation/">A direct conversation with an agent</a></li>
+<li><a href="../features/session-tones/">Session tones</a></li>
+<li><a href="../features/inbox/">Inbox</a></li>
+<li><a href="../features/memory/">Memory</a></li>
+<li><a href="../features/handoffs/">Watch a session</a></li>
+<li><a href="../features/approvals-record/">Approvals record</a></li>
+<li><a href="../features/accessibility/">Accessibility</a></li>
+<li><a href="../features/conflict-alarm/">Conflict alarm</a></li>
+<li><a href="../features/new-session/">Start a new session</a></li>
+<li><a href="../features/add-sessions/">Add sessions</a></li>
+<li><a href="../features/night-shift/">Night shift</a></li>
+<li><a href="../features/side-chat/">Side chat</a></li>
+<li><a href="../features/clean-up-my-words/">Clean up my words</a></li>
+<li><a href="../features/quick-settings/">Quick settings</a></li>
+<li><a href="../features/voices/">Voices</a></li>
+<li><a href="../features/voice-stays-local/">Voice stays on your Mac</a></li>
+<li><a href="../features/local/">Fully local</a></li>
+<li><a href="../features/openai-url/">OpenAI models from another host</a></li>
+</ul>
+<p class="dx-nav-h">Labs</p>
+<ul>
+<li><a href="../features/meeting-mode/">Meeting mode</a></li>
+<li><a href="../features/challenge/">Challenge me (devil&#x27;s advocate)</a></li>
+</ul>
+<p class="dx-nav-h">Contributing</p>
+<ul>
+<li><a href="../contributing/">Contributing</a></li>
+<li><a href="../releases/">How releases are made</a></li>
+<li><a href="../security/">Security</a></li>
+<li><a href="../security/bypasses/">44 ways to trick a spoken yes</a></li>
+</ul>
+</details>
+</nav>
+<main id="main" class="dx-main">
+<article class="dx-doc">
+<h1 id="a-linux-hub">A Linux hub</h1>
+<p>Pointe can run on a Linux machine as a <strong>hub</strong>: the machine that holds the voice. Its page, your phone and your other
+machines connect to it. Or a Linux machine can be a <strong>node</strong> of another hub, Mac or Linux, and only its sessions join
+that hub's voice (<a href="../multi-machine/">Machines</a>).</p>
+<p><strong>What is tested on Linux.</strong> On every push, CI installs the release as a hub on Ubuntu 24.04 (<code>.github/workflows/test.yml</code>).
+<code>linux-hub</code> checks that its health, status and page answer, and that a key saved in a real login keyring (gnome-keyring)
+is read back by a hub started with no key in its environment; with no key anywhere, the same hub starts without a voice,
+says Add a voice, answers its status and inbox, and refuses only a call.
+<code>linux-hub-e2e</code> (<code>tests/e2e/linux_hub/driver.py</code>) runs the hub with stand-ins for the speech, model and voice vendors
+and drives it through its page in headless Chrome: a call from the page, a Linux node paired with <code>pointe node join</code>
+and the invite the page shows, two Claude Code sessions that join (one through the node), typed sends to both, a
+finished turn said and shown, permission prompts answered by a tap and by "yes for this session", drive mode by voice
+(cards with no buttons, a spoken yes only for what is safe on the road), "keep shop quiet" shown on the page, a
+stand-in agent in a direct conversation, and a quick-settings change. Each step is checked on the page, in the status
+and in the hub's log. In the <code>page</code> job a stand-in phone pairs with the code the page makes and approves a request
+(<code>tests/test_integration_join.py</code>). The offline tests cover Claude Code starts in tmux with a fake <code>tmux</code>, and a Linux
+node runs alone in Docker (<code>tests/e2e/linux_node</code>). Nightly, and on a push that changes the install path,
+<code>clean-install</code> runs the standalone install as a first-time user on an Ubuntu runner and in a bare Debian 12 container
+(no procps, no Python, no browser), with no key: <code>pointe setup</code>, <code>pointe start</code> with no Claude Code, <code>pointe open</code> with
+no browser to open, the page in headless Chrome with no error, <code>pointe doctor</code>, <code>pointe stop</code> and <code>pointe uninstall</code>
+(<code>tests/e2e/clean_install.py</code>).
+<strong>Not tested on Linux:</strong> a real vendor (your speech heard, a
+model's answer, a voice), a Claude Code session that Pointe starts in a real tmux, pairing over the local network or
+Twingate, and a real phone. The vendors' code is the same as on a Mac.</p>
+<h2 id="install">Install</h2>
+<p>You need <code>curl</code>, and for the parts below <code>tmux</code> and <code>secret-tool</code>:</p>
+<div class="dx-code"><pre><code>sudo apt install curl tmux libsecret-tools
+curl -fsSLO https://eng.ballerine.com/pointe/install.sh &amp;&amp; bash install.sh</code></pre><button class="dx-copy" type="button" hidden>Copy</button></div>
+<p>The installer asks <strong>1. hub</strong> or <strong>2. node</strong>. Choose hub. (<code>bash install.sh --hub</code> or <code>--node</code> answers it.) Nothing
+needs <code>sudo</code> past the packages above, and nothing starts at login until you ask for it (<code>pointe service install</code>,
+below). Then:</p>
+<div class="dx-code"><pre><code>pointe setup</code></pre><button class="dx-copy" type="button" hidden>Copy</button></div>
+<p>It asks one question, asks for your key, and starts Pointe.</p>
+<h2 id="keys">Keys</h2>
+<p>The hub needs a model key, the same as on a Mac (<a href="../install/#which-keys">Which keys</a>). On Linux the key lives in your
+<strong>login keyring</strong>, through the freedesktop Secret Service (libsecret's <code>secret-tool</code>), the Linux equivalent of the
+Keychain:</p>
+<div class="dx-code"><pre><code>pointe key gemini</code></pre><button class="dx-copy" type="button" hidden>Copy</button></div>
+<p>It asks in the terminal with hidden typing, checks the key with one tiny call, and saves it in your login keyring. The
+key goes to <code>secret-tool</code> on its standard input, never on a command line, and never into a file. Pointe reads it from
+the keyring each time it starts. <code>pointe uninstall</code> removes it.</p>
+<p>The login keyring is open while you are logged in to the desktop (GNOME, KDE and others run a Secret Service). Over SSH
+it works while you are also logged in at the desktop. A locked keyring cannot be read, and Pointe does not wait for it.
+<code>secret-tool</code> answers a locked keyring and a missing key the same way (no key, exit 1), so on Linux a locked keyring
+usually shows as no key: Pointe says <strong>Add a voice</strong>, not "can't read its key" as on a Mac. Only an unlock prompt left
+unanswered past the read's time limit shows as "can't read its key". Unlock the keyring and start a call (or
+<code>pointe restart</code>) before you save the key again.</p>
+<p><strong>With no keyring</strong> (a server with no desktop, a hub that starts at boot with nobody logged in), keep the key in
+Pointe's key file, readable only by you:</p>
+<div class="dx-code"><pre><code>pointe key gemini --file</code></pre><button class="dx-copy" type="button" hidden>Copy</button></div>
+<p>It asks the same way and saves it in <code>~/.config/pointe/keys.env</code> (<code>0600</code>); Pointe refuses the file if anybody else can
+read or change it. Where a working keyring is there, <code>--file</code> refuses and points to <code>pointe key &lt;vendor&gt;</code>. <a href="../keep-running/#keys-on-a-box-nobody-logs-in-to">Keep Pointe running</a> has its rules. Or give the
+key in the environment of the one command that starts Pointe, from your own secret store:</p>
+<div class="dx-code"><pre><code>GOOGLE_API_KEY=&quot;$(&lt;command that prints it&gt;)&quot; pointe restart</code></pre><button class="dx-copy" type="button" hidden>Copy</button></div>
+<p>The environment wins over the key file, and the key file over the keyring. Do not put a key in <code>~/.bashrc</code>, in another
+file of your own, or in an <code>export</code> that every program inherits. The variables are <code>GOOGLE_API_KEY</code>,
+<code>ANTHROPIC_API_KEY</code>, <code>OPENAI_API_KEY</code>, <code>SONIOX_API_KEY</code> and <code>ELEVENLABS_API_KEY</code>. Pointe passes none of them to the
+programs it starts.</p>
+<h2 id="where-you-talk">Where you talk</h2>
+<p>The hub needs no microphone of its own. You talk from one of these:</p>
+<ul>
+<li>
+<p><strong>The hub's own desktop:</strong> <code>pointe open</code> opens the page in the browser. Use Chrome or Chromium. With no browser to
+  open (a server), it starts Pointe and says the page's address, with the key read from its file, not printed.</p>
+</li>
+<li>
+<p><strong>Your phone:</strong> the Pointe iPhone app, or the phone's browser. First make the hub reachable (below).</p>
+</li>
+<li><strong>Another computer's browser:</strong> after the hub is reachable, <code>pointe pair link</code> on the hub prints an address and a
+  QR. Open it once in that browser. It holds a secret: send it only to yourself.</li>
+</ul>
+<h2 id="reach-it-from-other-devices">Reach it from other devices</h2>
+<p>Pick one route (<a href="../phone/">Connect your phone</a> has the details, the same on Linux):</p>
+<div class="dx-table"><table>
+<thead>
+<tr>
+<th>Route</th>
+<th>On the hub</th>
+<th>Notes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Tailscale</td>
+<td><code>pointe pair tailscale</code></td>
+<td>Tailscale on the hub and the phone, same account</td>
+</tr>
+<tr>
+<td>Same network</td>
+<td><code>pointe pair wifi</code></td>
+<td>Listens on the hub's private address on its default route (wired or Wi-Fi). Pair again if it changes</td>
+</tr>
+<tr>
+<td>Twingate</td>
+<td><code>pointe pair host &lt;alias&gt;</code></td>
+<td>See below</td>
+</tr>
+</tbody>
+</table></div>
+<p>Or on the hub's page: <strong>Settings → Phone → Connect your phone</strong>. It lists the routes it finds and shows the QR.</p>
+<p><strong>Twingate.</strong> A Twingate connector must reach the hub's listener (port 7443). Two ways:</p>
+<ul>
+<li>
+<p><strong>Connector on the hub, sharing its network</strong> (simplest). Copy the connector's <code>docker run</code> command from the Twingate
+  console, then run Pointe's <code>bin/voice-connector</code>. It reads the command from the clipboard (<code>wl-paste</code>, <code>xclip</code> or
+  <code>xsel</code>), or lets you paste it when there is no clipboard, and starts the container with <code>--network host</code>. Give the
+  resource the address <code>127.0.0.1</code>, port TCP 7443, and an alias such as <code>pointe.example.internal</code>. Then
+  <code>pointe pair host pointe.example.internal</code>.</p>
+</li>
+<li>
+<p><strong>Connector in Docker's default bridge network</strong> (the console's own command). It reaches the hub at the bridge's
+  address, usually <code>172.17.0.1</code>, not <code>127.0.0.1</code>. Run <code>pointe pair host pointe.example.internal --listen docker</code>, and
+  give the resource the address <code>172.17.0.1</code>, port TCP 7443. <code>--listen</code> also takes the address itself, and more
+  than one (repeat it, or a comma list); it refuses an address that is not this machine's. <code>pointe pair host</code> and
+  <code>pointe doctor</code> say so when they find such a connector. The listener then also answers other containers on that bridge; pairing still guards it.</p>
+</li>
+</ul>
+<h2 id="your-sessions">Your sessions</h2>
+<p><strong>Claude Code.</strong> <code>install.sh</code> adds Pointe's plugin to Claude Code when Claude Code is on the machine
+(<code>--no-claude-plugin</code> skips it), from the installed folder: the plugin is the version installed, and <code>pointe update</code>
+updates both. Run <code>/pointe:voice</code> in each session. If Claude Code came after Pointe, or you skipped it, add it the
+same way:</p>
+<div class="dx-code"><pre><code>~/.pointe/.claude-marketplace/bin/pointe-claude-plugin add</code></pre><button class="dx-copy" type="button" hidden>Copy</button></div>
+<p>Do not add the GitHub marketplace on top: it has the same name, <code>pointe</code>, and a plugin from it updates through Claude
+Code, not with <code>pointe update</code>. The plugin also reads permission prompts out loud and takes a spoken yes. Without the plugin, use <strong>Add sessions</strong> on
+the page, or say "connect to all open Claude Code sessions": Pointe joins the Claude Code sessions that are open, and their permission prompts
+stay in their terminals.</p>
+<p><strong>An older plugin.</strong> A Pointe plugin from an older marketplace (for example <code>pointe@ballerine</code>, a 0.1 release) next to a
+newer Pointe breaks <code>/pointe:voice</code>. <code>pointe doctor</code> and <code>install.sh</code> name it and print the commands to remove it. In
+short:</p>
+<div class="dx-code"><pre><code>claude plugin uninstall pointe@ballerine
+~/.pointe/.claude-marketplace/bin/pointe-claude-plugin add</code></pre><button class="dx-copy" type="button" hidden>Copy</button></div>
+<p>Then restart your Claude Code sessions.</p>
+<p><strong>OpenCode and Codex:</strong> <code>pointe join opencode</code> or <code>pointe join codex</code> in the session's folder.</p>
+<p><strong>New sessions from the voice.</strong> "Start a session in shop" opens Claude Code in a <strong>tmux</strong> window on the hub, in the
+tmux session <code>pointe</code>. See it with <code>tmux attach -t pointe</code>; each started session has its own window. tmux, not a
+desktop terminal, because Pointe runs in the background, often with no screen (over SSH), and a tmux window stays when
+a terminal closes. Without tmux, Pointe says so: start <code>claude</code> yourself and run <code>/pointe:voice</code> in it. A new Claude
+Code session skips permission prompts by default (<a href="../features/new-session/">New session</a>).</p>
+<p><strong>Session names.</strong> A session that joins with <code>/pointe:voice</code> is named after its folder, with the git branch when it
+has one: a session in <code>~/my-project</code> with no branch is <code>my-project</code>. Rename it by voice ("rename it to shop").</p>
+<h2 id="other-machines-and-other-people">Other machines, and other people</h2>
+<p>Each Pointe is <strong>one person's voice</strong>. A Linux machine can also be the machine other people are invited to: each of
+them reaches its sessions from their own voice, on their own machine. These shapes are supported:</p>
+<div class="dx-table"><table>
+<thead>
+<tr>
+<th>Shape</th>
+<th>How</th>
+<th>Limits</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Your other machines' sessions in your call</td>
+<td><code>pointe hub invite</code> on the machine with your voice, <code>pointe node join '&lt;line&gt;'</code> on the other machine</td>
+<td>Such a machine serves one voice. Its prompts are approved from that voice</td>
+</tr>
+<tr>
+<td>Colleagues on one Linux machine</td>
+<td><code>pointe people invite &lt;name&gt;</code> on the machine, <code>pointe machine add '&lt;line&gt;'</code> on the colleague's own machine</td>
+<td>Below. A person who may send can answer a prompt after its owner had 20 seconds</td>
+</tr>
+<tr>
+<td>Several phones</td>
+<td>Each pairs with its own key: Settings → Phone, again for each</td>
+<td>One call at a time</td>
+</tr>
+<tr>
+<td>Several browsers</td>
+<td><code>pointe pair link</code>, opened once in each</td>
+<td>They share one pairing secret; <code>pointe pair rotate</code> signs all out</td>
+</tr>
+<tr>
+<td>Taking turns</td>
+<td>A second phone or browser that calls while a call is up is refused ("a call is already up")</td>
+<td>Not at the same time</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>A phone or a browser paired with a voice acts as its owner.</strong> It hears every session's reports, can send to any
+session and can approve its prompts. Pair only your own devices that way. For another person, use an invite: they get
+their own key and their name on what they send and on what they approve; the session's owner is asked first.</p>
+<h3 id="the-office-case-one-linux-machine-several-people">The office case: one Linux machine, several people</h3>
+<p>Avi runs his agents on a Linux machine, <code>avi-box</code>, under one account. It is his voice. Dana and Omer each have their
+own Pointe, on their own Mac or Linux machine, with their own model keys.</p>
+<p><strong>Before you invite anybody.</strong> A person you invite can make the agents on <code>avi-box</code> run commands as the account Pointe
+runs as, and a session Pointe starts skips permission prompts by default. Pointe does not separate people on one
+account. Invite only people you would give a shell on that account
+(<a href="../security/#people-on-a-machine">SECURITY.md</a>).</p>
+<ol>
+<li><strong>Avi installs Pointe on <code>avi-box</code> as a hub</strong> (<a href="#install">Install</a>), gives it his key and joins his sessions.</li>
+<li>
+<p><strong>Avi makes <code>avi-box</code> reachable on the private network</strong>, with one route from
+   <a href="#reach-it-from-other-devices">Reach it from other devices</a>: <code>pointe pair tailscale</code>, <code>pointe pair wifi</code> or
+   <code>pointe pair host &lt;alias&gt;</code>. A person's voice connects to the same listener a phone does.</p>
+</li>
+<li>
+<p><strong>What must be open:</strong> TCP port 7443 on <code>avi-box</code>, reachable from each colleague's machine over the private
+   network (Tailscale, Twingate or the LAN). It stays open while people are linked: each person's voice keeps one
+   connection to it. Do not put it on the public internet.</p>
+</li>
+<li>
+<p><strong>Avi invites Dana:</strong></p>
+<div class="dx-code"><pre><code>pointe people invite dana</code></pre><button class="dx-copy" type="button" hidden>Copy</button></div>
+<p>It prints one line that starts with <code>pointe://machine?</code>, valid once, for ten minutes, and waits. <code>--watch</code> invites
+ her to watch only. Avi sends Dana the line. Whoever uses the line first becomes "dana" on this machine, so send it
+ only to her.</p>
+</li>
+<li>
+<p><strong>Dana adds the machine, on her own machine:</strong></p>
+<div class="dx-code"><pre><code>pointe machine add &#x27;pointe://machine?v=1&amp;host=…&amp;port=7443&amp;fp=…&amp;code=K7PQ-2MXD&amp;name=avi-box&#x27;</code></pre><button class="dx-copy" type="button" hidden>Copy</button></div>
+<p>Her voice checks the certificate of <code>avi-box</code> against the line, trades the code for her own key, and connects. The
+ command says whose machine it is, what she can do there, and which services her voice sends its transcripts to.
+ On <code>avi-box</code>, Avi's terminal prints who paired, from which address, with which key fingerprint.</p>
+</li>
+<li>
+<p><strong>Dana talks from her own call.</strong> The sessions on <code>avi-box</code> are in her conversation with Avi's name on them. A
+   session there that works on somebody else's request refuses hers; "send it anyway" pushes it through.</p>
+</li>
+<li>
+<p><strong>Avi keeps control on <code>avi-box</code>:</strong></p>
+<div class="dx-code"><pre><code>pointe people                      # who is invited, what each may do, who is linked
+pointe people grant dana watch     # or: send
+pointe share billing --private     # keep a session to himself; --shared shares it again
+pointe people remove dana          # delete her key and close her link</code></pre><button class="dx-copy" type="button" hidden>Copy</button></div>
+</li>
+</ol>
+<p>Permission prompts on <code>avi-box</code> go to the session's owner first, and after 20 seconds to everyone who may send. Avi
+turns that off with <code>pointe people approvals off</code>. The whole guide, with the
+screens, what each person hears and the limits: <a href="../multi-machine/#a-shared-machine">Machines and people</a>.</p>
+<h2 id="limits-on-linux">Limits on Linux</h2>
+<ul>
+<li>
+<p><strong>Local models.</strong> <code>pointe local</code> and "Voice stays local" need an Apple-silicon Mac. On Linux, local roles can be set
+  by hand (<a href="../features/local/">Local</a>); not measured.</p>
+</li>
+<li>
+<p><strong>The page and the CLI say "Mac"</strong> in many places. On a Linux hub they mean this machine. The lines about the link
+  to the hub say "computer" there: in the iPhone app ("Can't find your computer", <strong>Computer asleep</strong>) and on the
+  page ("Computer not reachable", "Pointe on this computer is not running").</p>
+</li>
+<li>
+<p><strong>No Mac app, and the iPhone app is built on a Mac.</strong> The phone's browser needs nothing built.</p>
+</li>
+<li>
+<p><strong>Idle time</strong> (whether you are at the keyboard) is read on macOS only. Power works on Linux: during a call from
+  another device, on AC power, the hub holds off sleep with <code>systemd-inhibit</code> where it is installed
+  (<a href="../lid-and-home/#what-pointe-keeps-awake">Lid closed, and a Mac at home</a>).</p>
+</li>
+<li>
+<p><strong>Keeping it running is a step.</strong> <code>pointe service install</code> makes it a systemd user service: started at login (at
+  boot too, with lingering on) and again after a crash (<a href="../keep-running/">Keep Pointe running</a>). Without it, <code>pointe
+  open</code> or <code>/pointe:voice</code> starts the hub when needed, and nothing starts it after a reboot.</p>
+</li>
+<li>
+<p><strong>No reopening a recent session.</strong> Add sessions on a Linux hub joins sessions that are open; it does not offer to
+  reopen one from this week, as a Mac does. Run <code>claude --resume</code> in the session's folder yourself:
+  with Join every Claude Code session on (the default), it joins by itself.</p>
+</li>
+</ul>
+</article>
+<p class="pg-small dx-source">This page is <a href="https://github.com/ballerine-io/pointe/blob/main/docs/linux.md">docs/linux.md</a> in the repository.</p>
+<nav class="dx-pager" aria-label="Previous and next"><a class="dx-prev" href="../mac-app/"><span class="pg-small">Previous</span>The Mac app</a><a class="dx-next" href="../keep-running/"><span class="pg-small">Next</span>Keep Pointe running</a></nav>
+</main>
+<aside class="dx-toc" aria-label="On this page">
+<details class="dx-fold" open data-fold="1080"><summary>On this page</summary>
+<ul>
+<li class="dx-l2"><a href="#install">Install</a></li>
+<li class="dx-l2"><a href="#keys">Keys</a></li>
+<li class="dx-l2"><a href="#where-you-talk">Where you talk</a></li>
+<li class="dx-l2"><a href="#reach-it-from-other-devices">Reach it from other devices</a></li>
+<li class="dx-l2"><a href="#your-sessions">Your sessions</a></li>
+<li class="dx-l2"><a href="#other-machines-and-other-people">Other machines, and other people</a></li>
+<li class="dx-l3"><a href="#the-office-case-one-linux-machine-several-people">The office case: one Linux machine, several people</a></li>
+<li class="dx-l2"><a href="#limits-on-linux">Limits on Linux</a></li>
+</ul>
+</details>
+</aside>
+</div>
+<footer class="pg-footer">
+  <div class="pg-wrap dx-wrap pg-footer-grid">
+    <p class="pg-small">Built and open-sourced by <a href="../../../">Ballerine Engineering</a>. MIT licensed.
+      Community-supported, best effort, no SLA.</p>
+    <nav aria-label="Project links" class="pg-footer-links">
+      <a href="../../">Pointe</a>
+      <a href="../">Docs</a>
+      <a href="../../roadmap/">Roadmap</a>
+      <a href="../../contribute/">Contribute</a>
+      <a href="https://github.com/ballerine-io/pointe">Source</a>
+      <a href="https://github.com/ballerine-io/pointe/blob/main/CODE_OF_CONDUCT.md">Code of Conduct</a>
+    </nav>
+  </div>
+</footer>
+<script>
+  // Narrow screens: the nav and the outline start folded, each below the width its column needs. Copy buttons appear only where the clipboard can be written.
+  for (const d of document.querySelectorAll('[data-fold]')) {
+    const narrow = matchMedia(`(max-width: ${d.dataset.fold}px)`);
+    const fold = () => { d.open = !narrow.matches; };
+    fold();
+    narrow.addEventListener('change', fold);
+  }
+  if (navigator.clipboard) for (const b of document.querySelectorAll('.dx-copy')) {
+    b.hidden = false;
+    b.addEventListener('click', async () => {
+      try { await navigator.clipboard.writeText(b.previousElementSibling.innerText.replace(/\n$/, '')); b.textContent = 'Copied'; }
+      catch { b.textContent = 'Press ⌘C'; }
+      setTimeout(() => { b.textContent = 'Copy'; }, 1600);
+    });
+  }
+</script>
+</body>
+</html>

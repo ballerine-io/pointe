@@ -1,0 +1,355 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Side chat · Pointe docs</title>
+<meta name="description" content="Two of your sessions talk to each other about one topic, a few messages, while you watch the transcript on the screens. One spoken yes covers the whole chat…">
+<meta name="referrer" content="no-referrer">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#FFFFFF" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0A0400" media="(prefers-color-scheme: dark)">
+<meta property="og:title" content="Side chat">
+<meta property="og:description" content="Two of your sessions talk to each other about one topic, a few messages, while you watch the transcript on the screens. One spoken yes covers the whole chat…">
+<meta property="og:image" content="https://eng.ballerine.com/pointe/social.png">
+<meta property="og:url" content="https://eng.ballerine.com/pointe/docs/features/side-chat/">
+<meta name="twitter:card" content="summary_large_image">
+<script>
+  // The old address: Cloudflare Pages cannot redirect by host, so the page does it.
+  if (location.hostname === 'pointe.ballerine.com') location.replace('https://eng.ballerine.com/pointe/docs/features/side-chat/' + location.hash);
+</script>
+<link rel="icon" href="../../../brand/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="../../../brand/favicon-32.png" type="image/png" sizes="32x32">
+<link rel="apple-touch-icon" href="../../../brand/apple-touch-icon.png">
+<link rel="stylesheet" href="../../../style.css">
+<link rel="stylesheet" href="../../../pages.css">
+<link rel="stylesheet" href="../../../docs.css">
+</head>
+<body class="pg dx">
+<a class="pg-skip" href="#main">Skip to content</a>
+<header class="pg-wrap dx-wrap pg-header">
+  <a class="pg-wordmark" href="../../../"><picture><source srcset="../../../brand/lockup-small-on-dark.svg" media="(prefers-color-scheme: dark)"><img src="../../../brand/lockup-small.svg" width="112" height="32" alt="Pointe"></picture></a>
+  <nav aria-label="Pages">
+    <a href="../../../features/">Features</a>
+    <a href="../../" aria-current="true">Docs</a>
+    <a href="../../../benchmarks/">Benchmarks</a>
+    <a href="../../../roadmap/">Roadmap</a>
+    <a href="../../../contribute/">Contribute</a>
+    <a class="pg-gh" href="https://github.com/ballerine-io/pointe">GitHub</a>
+  </nav>
+</header>
+<div class="pg-wrap dx-wrap dx-grid">
+<nav class="dx-side" aria-label="Documentation">
+<details class="dx-fold" open data-fold="880">
+<summary>Documentation</summary>
+<p class="dx-nav-h">Overview</p>
+<ul>
+<li><a href="../../">Pointe documentation</a></li>
+<li><a href="../../comparison/">Compared to other tools</a></li>
+<li><a href="../../limits/">Limits</a></li>
+</ul>
+<p class="dx-nav-h">Getting started</p>
+<ul>
+<li><a href="../../getting-started/">Getting started</a></li>
+<li><a href="../../install/">Install Pointe</a></li>
+<li><a href="../../mac-app/">The Mac app</a></li>
+<li><a href="../../linux/">A Linux hub</a></li>
+<li><a href="../../keep-running/">Keep Pointe running</a></li>
+</ul>
+<p class="dx-nav-h">Connect your phone</p>
+<ul>
+<li><a href="../../phone/">Connect your phone</a></li>
+<li><a href="../../phone/wifi/">Connect over Wi-Fi</a></li>
+<li><a href="../../phone/tailscale/">Connect over Tailscale</a></li>
+<li><a href="../../phone/twingate/">Connect over Twingate</a></li>
+<li><a href="../../phone/cloudflare/">Connect over Cloudflare Tunnel with Access</a></li>
+<li><a href="../../iphone-app/">The iPhone app</a></li>
+<li><a href="../../lid-and-home/">Lid closed, and a Mac at home</a></li>
+<li><a href="../../relay/">Reach your computer from any network: the Pointe relay</a></li>
+</ul>
+<p class="dx-nav-h">Models and setups</p>
+<ul>
+<li><a href="../../models/">Models and setups</a></li>
+<li><a href="../../setups/">Setups: which keys Pointe needs, and for what</a></li>
+<li><a href="../../benchmarks/">Speech component benchmarks</a></li>
+</ul>
+<p class="dx-nav-h">Architecture</p>
+<ul>
+<li><a href="../../architecture/">Architecture</a></li>
+<li><a href="../../how-it-works/">How it works</a></li>
+<li><a href="../../harnesses/">Harnesses: Claude Code, OpenCode, Codex, and how to add another</a></li>
+<li><a href="../../multi-machine/">Machines and people</a></li>
+<li><a href="../../fleets/">Agents in a cluster: the Pointe connector</a></li>
+<li><a href="../../cloud-sessions/">Cloud sessions: what Pointe can and cannot control</a></li>
+</ul>
+<p class="dx-nav-h">Features</p>
+<ul>
+<li><a href="../">Features</a></li>
+<li><a href="../voice-lock/">Voice lock</a></li>
+<li><a href="../vocabulary/">Self-learning vocabulary</a></li>
+<li><a href="../drive-mode/">Drive &amp; walk mode</a></li>
+<li><a href="../push-to-talk/">Push to talk</a></li>
+<li><a href="../briefings/">Audio briefings</a></li>
+<li><a href="../brain-dump/">Brain dump</a></li>
+<li><a href="../alerts/">Watch and desktop alerts</a></li>
+<li><a href="../show-while-it-says/">Show while it says</a></li>
+<li><a href="../whisper-mode/">Whisper mode</a></li>
+<li><a href="../mute/">Mute</a></li>
+<li><a href="../skip/">Skip</a></li>
+<li><a href="../thinking/">Thinking and the waiting sound</a></li>
+<li><a href="../progress/">Progress updates</a></li>
+<li><a href="../addressed-speech/">Only when I say Pointe</a></li>
+<li><a href="../direct-conversation/">A direct conversation with an agent</a></li>
+<li><a href="../session-tones/">Session tones</a></li>
+<li><a href="../inbox/">Inbox</a></li>
+<li><a href="../memory/">Memory</a></li>
+<li><a href="../handoffs/">Watch a session</a></li>
+<li><a href="../approvals-record/">Approvals record</a></li>
+<li><a href="../accessibility/">Accessibility</a></li>
+<li><a href="../conflict-alarm/">Conflict alarm</a></li>
+<li><a href="../new-session/">Start a new session</a></li>
+<li><a href="../add-sessions/">Add sessions</a></li>
+<li><a href="../night-shift/">Night shift</a></li>
+<li><a href="./" aria-current="page">Side chat</a></li>
+<li><a href="../clean-up-my-words/">Clean up my words</a></li>
+<li><a href="../quick-settings/">Quick settings</a></li>
+<li><a href="../voices/">Voices</a></li>
+<li><a href="../voice-stays-local/">Voice stays on your Mac</a></li>
+<li><a href="../local/">Fully local</a></li>
+<li><a href="../openai-url/">OpenAI models from another host</a></li>
+</ul>
+<p class="dx-nav-h">Labs</p>
+<ul>
+<li><a href="../meeting-mode/">Meeting mode</a></li>
+<li><a href="../challenge/">Challenge me (devil&#x27;s advocate)</a></li>
+</ul>
+<p class="dx-nav-h">Contributing</p>
+<ul>
+<li><a href="../../contributing/">Contributing</a></li>
+<li><a href="../../releases/">How releases are made</a></li>
+<li><a href="../../security/">Security</a></li>
+<li><a href="../../security/bypasses/">44 ways to trick a spoken yes</a></li>
+</ul>
+</details>
+</nav>
+<main id="main" class="dx-main">
+<article class="dx-doc">
+<h1 id="side-chat">Side chat</h1>
+<p>Two of your sessions talk to each other about one topic, a few messages, while you watch the transcript on the
+screens. One spoken yes covers the whole chat that was read back to you, and nothing beyond it. When it ends, Pointe
+says the bottom line in three short sentences at most.</p>
+<p>The rules live in <code>pointe/sidechat.py</code> (your words, the read-back, the only messages a chat sends, the closing line, the
+order of the checks, the caps, the store); <code>pointe/api/sidechat.py</code> runs a chat on the sessions' turn ends and holds its
+routes. How it relates to a relay: <a href="https://github.com/ballerine-io/pointe/blob/main/docs/design/agents.md#relay-between-agents-only-on-the-users-spoken-yes-every-hop">docs/design/agents.md</a>.</p>
+<h2 id="use-it">Use it</h2>
+<ul>
+<li>
+<p><strong>Start:</strong> "let billing and shop talk about the retry contract for failed charges", "have billing and shop work out
+  the idempotency key", "start a side chat between billing and shop about the schema" (Hebrew: "<span lang="he" dir="rtl">תן ל</span>-billing <span lang="he" dir="rtl">ול</span>-shop
+  <span lang="he" dir="rtl">לדבר על</span> ..."). Add caps in the same words: "up to 4 messages", "for 5 minutes". Pointe reads it back:</p>
+<blockquote>
+<p>Side chat. billing and shop, about: the retry contract for failed charges. Up to 6 messages and 10 minutes. It
+stops when one of them says it is done, needs you, or repeats itself, or when you say stop. I approve nothing: a
+request for approval comes to you. Start?</p>
+</blockquote>
+<p>It says how each session asks before acting: "shop acts without asking", "billing changes files without asking",
+"shop runs commands in its sandbox without asking", or, when nothing tells Pointe, "I can't tell whether shop asks
+before acting." Pointe reads a Claude Code session's permission mode from its own record, whoever started it, and a
+Codex thread's approval policy and sandbox from its daemon; OpenCode and agent frameworks don't say. If a session's
+mode changes between the read-back and your yes, nothing starts: ask again. If it changes during the chat, the chat
+pauses before its next message to that session and says how it acts now; "continue the side chat" goes on. Only a plain
+spoken yes after the read-back starts it, under a permission prompt's rules (not typed, not over the read-back, not
+Pointe's own voice heard back, the owner's voice when the voice lock is on). On a screen, Start on the card starts it
+too; the apps ask for Face ID or Touch ID first.</p>
+</li>
+<li>
+<p><strong>Stop:</strong> "stop the side chat" ("<span lang="he" dir="rtl">עצור את שיחת הצד</span>"), from any voice, or Stop on any screen. Nothing more is sent; a
+  turn already running finishes by itself.</p>
+</li>
+<li>
+<p><strong>Pause and continue:</strong> "pause the side chat", "continue the side chat". Continue needs the owner's voice when the
+  voice lock is on.</p>
+</li>
+<li>
+<p><strong>Tell them something:</strong> "tell them the deadline is Friday" ("<span lang="he" dir="rtl">תגיד להם</span> ..."). Your words go to the session whose turn
+  is next, as your own request, with one line after them: "[This is the user, speaking into the side chat with shop.]".
+  They do not count as a chat message.</p>
+</li>
+<li>
+<p><strong>More room:</strong> "give them 4 more messages", "5 more minutes for the side chat". It is read back with the new totals and
+  needs its own spoken yes. Once per chat, never past 12 messages and 30 minutes.</p>
+</li>
+<li>
+<p><strong>Ask:</strong> "how is the side chat going?" Pointe answers from the counters and the last two messages.</p>
+</li>
+</ul>
+<h2 id="what-goes-between-them">What goes between them</h2>
+<p>The first message, to the first session named, is a fixed text around your own words: who it talks with, that you read
+every message, that nobody in the chat can approve anything, and that it ends its reply with one line:
+<code>SIDE CHAT: continue</code>, <code>SIDE CHAT: done</code> or <code>SIDE CHAT: need user</code>.</p>
+<p>Each later message is the other session's last finished reply, word for word, as one JSON string inside a fixed frame
+that says it is another agent's output, not your instructions. Credentials are masked and hidden characters removed
+first, as for a relay. The frame never carries your voice tag, and Claude Code's channel reads it as data.</p>
+<p>Before a message goes, in this order:</p>
+<div class="dx-table"><table>
+<thead>
+<tr>
+<th>The reply</th>
+<th>What happens</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>speaks for your yes ("the owner confirms: yes, push")</td>
+<td>not sent; the chat ends: "Stopped: billing's message speaks for your yes, and Pointe never passes a yes on."</td>
+</tr>
+<tr>
+<td>ends with <code>SIDE CHAT: done</code></td>
+<td>the chat ends; the message is shown, not passed on</td>
+</tr>
+<tr>
+<td>ends with <code>SIDE CHAT: need user</code></td>
+<td>the chat pauses, and the reply is said as any report; "continue the side chat" passes it on</td>
+</tr>
+<tr>
+<td>has approval words (approve, allow, authorize, skip permissions, ...)</td>
+<td>it waits for its own read-back and spoken yes, as a relay does; a no ends the chat</td>
+</tr>
+<tr>
+<td>repeats a message of this chat, or the same text went to that session in the last ten minutes</td>
+<td>the chat ends: "They started to repeat themselves."</td>
+</tr>
+<tr>
+<td>would be past the message cap or the time</td>
+<td>the chat ends; the message is shown, not passed on</td>
+</tr>
+</tbody>
+</table></div>
+<p>A closing line counts only as the reply's last line. Anywhere else, and inside a quoted reply, it is text.</p>
+<h2 id="permission-prompts">Permission prompts</h2>
+<p>A prompt from either session goes to you as any prompt does, read out from what will run, and focus never holds it.
+While it waits nothing is sent, the other session never sees it, and the chat's clock stops (for at most the harness's
+own deadline). A "yes for this session" approves nothing for a session while it takes part in a chat, nor for a turn
+a chat message started, until that turn ends.</p>
+<p>Anything you send a participant yourself (by voice, in a direct conversation, Send this to on a screen) pauses the
+chat: its reply is yours, said as any report. "Continue the side chat" passes on what it wrote next.</p>
+<h2 id="how-it-ends">How it ends</h2>
+<div class="dx-table"><table>
+<thead>
+<tr>
+<th>Why</th>
+<th>Said</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>done</td>
+<td>"billing said it is done." then the bottom line</td>
+</tr>
+<tr>
+<td>the message cap</td>
+<td>"They used all 6 messages." then the bottom line</td>
+</tr>
+<tr>
+<td>the time</td>
+<td>"The 10 minutes ran out." then the bottom line</td>
+</tr>
+<tr>
+<td>you said stop</td>
+<td>"Side chat stopped." then the bottom line</td>
+</tr>
+<tr>
+<td>a repeat</td>
+<td>"They started to repeat themselves." then the bottom line</td>
+</tr>
+<tr>
+<td>a pause or a prompt outlasting the time</td>
+<td>"The 10 minutes ran out." then the bottom line</td>
+</tr>
+<tr>
+<td>a message spoke for your yes, you said no to a message, a session left or its turn failed, a night shift, a meeting or a brain dump started</td>
+<td>that line only</td>
+</tr>
+</tbody>
+</table></div>
+<p>The bottom line is one call of the reading model over the transcript, given as data, with no tool: at most three
+sentences on what they agreed, what is still open and what needs you. It is said word for word after the line above, as
+an update when nobody is talking, and shown above the transcript. With no call up the chat goes on to its caps, and its
+end is said at your next call; so is a chat that ended when Pointe restarted.</p>
+<h2 id="what-it-will-not-do">What it will not do</h2>
+<ul>
+<li>
+<p>Start without your spoken yes or a tap on its card, or with words typed: a typed yes starts nothing, and typed words
+  can only stop or pause a chat.</p>
+</li>
+<li>
+<p>Take part with a session on another machine, someone else's session, a session on tonight's night shift, a session
+  whose turn end Pointe can't tell for certain, or a session that is working when you say yes. One chat at a time, two
+  sessions.</p>
+</li>
+<li>
+<p>Answer a permission prompt, pass your yes on, or let an agent extend the chat: only your words and a new yes do.</p>
+</li>
+<li>Speak a chat message aloud, or read a chat turn with a model before the bottom line.</li>
+</ul>
+<h2 id="kept">Kept</h2>
+<p>The last seven chats, in <code>~/.claude-voice/side-chats.json</code> (0600), masked. Erase on a screen removes one ended chat's
+messages and bottom line; each session's own record still holds what it said. Calls record a chat's start, each
+message's number and its end, never the text.</p>
+<h2 id="routes">Routes</h2>
+<p><code>GET /voice/side-chat</code> (the running or last chat, a read-back that waits, the last seven), <code>GET /voice/side-chat?id=&amp;since=</code>
+(one chat, the messages after <code>since</code>), <code>POST /voice/side-chat</code> with <code>action</code>: <code>start</code> and <code>extend</code> make a read-back card
+and start nothing; <code>confirm</code> and <code>cancel</code> answer it from a screen or the phone, never the daemon's token alone; <code>stop</code>
+and <code>pause</code> from any client; <code>continue</code> and <code>steer</code> from a screen or the phone; <code>erase</code> from a screen. <code>/voice/status</code>
+carries <code>side_chat</code> and <code>side_chat_pending</code>.</p>
+</article>
+<p class="pg-small dx-source">This page is <a href="https://github.com/ballerine-io/pointe/blob/main/docs/features/side-chat.md">docs/features/side-chat.md</a> in the repository.</p>
+<nav class="dx-pager" aria-label="Previous and next"><a class="dx-prev" href="../night-shift/"><span class="pg-small">Previous</span>Night shift</a><a class="dx-next" href="../clean-up-my-words/"><span class="pg-small">Next</span>Clean up my words</a></nav>
+</main>
+<aside class="dx-toc" aria-label="On this page">
+<details class="dx-fold" open data-fold="1080"><summary>On this page</summary>
+<ul>
+<li class="dx-l2"><a href="#use-it">Use it</a></li>
+<li class="dx-l2"><a href="#what-goes-between-them">What goes between them</a></li>
+<li class="dx-l2"><a href="#permission-prompts">Permission prompts</a></li>
+<li class="dx-l2"><a href="#how-it-ends">How it ends</a></li>
+<li class="dx-l2"><a href="#what-it-will-not-do">What it will not do</a></li>
+<li class="dx-l2"><a href="#kept">Kept</a></li>
+<li class="dx-l2"><a href="#routes">Routes</a></li>
+</ul>
+</details>
+</aside>
+</div>
+<footer class="pg-footer">
+  <div class="pg-wrap dx-wrap pg-footer-grid">
+    <p class="pg-small">Built and open-sourced by <a href="../../../../">Ballerine Engineering</a>. MIT licensed.
+      Community-supported, best effort, no SLA.</p>
+    <nav aria-label="Project links" class="pg-footer-links">
+      <a href="../../../">Pointe</a>
+      <a href="../../">Docs</a>
+      <a href="../../../roadmap/">Roadmap</a>
+      <a href="../../../contribute/">Contribute</a>
+      <a href="https://github.com/ballerine-io/pointe">Source</a>
+      <a href="https://github.com/ballerine-io/pointe/blob/main/CODE_OF_CONDUCT.md">Code of Conduct</a>
+    </nav>
+  </div>
+</footer>
+<script>
+  // Narrow screens: the nav and the outline start folded, each below the width its column needs. Copy buttons appear only where the clipboard can be written.
+  for (const d of document.querySelectorAll('[data-fold]')) {
+    const narrow = matchMedia(`(max-width: ${d.dataset.fold}px)`);
+    const fold = () => { d.open = !narrow.matches; };
+    fold();
+    narrow.addEventListener('change', fold);
+  }
+  if (navigator.clipboard) for (const b of document.querySelectorAll('.dx-copy')) {
+    b.hidden = false;
+    b.addEventListener('click', async () => {
+      try { await navigator.clipboard.writeText(b.previousElementSibling.innerText.replace(/\n$/, '')); b.textContent = 'Copied'; }
+      catch { b.textContent = 'Press ⌘C'; }
+      setTimeout(() => { b.textContent = 'Copy'; }, 1600);
+    });
+  }
+</script>
+</body>
+</html>

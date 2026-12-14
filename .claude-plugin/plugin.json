@@ -1,0 +1,19 @@
+{
+  "name": "pointe",
+  "version": "0.12.6",
+  "description": "One voice for all your coding agents. Run /pointe:voice in a session to join it to the call; Pointe reads you each permission request before a yes counts.",
+  "author": {
+    "name": "Ballerine Engineering"
+  },
+  "repository": "https://github.com/ballerine-io/pointe",
+  "license": "MIT",
+  "commands": [
+    "./plugin/commands/setup.md",
+    "./plugin/commands/voice.md",
+    "./plugin/commands/leave.md",
+    "./plugin/commands/voice-review.md",
+    "./plugin/commands/doctor.md",
+    "./plugin/commands/open.md",
+    "./plugin/commands/stop.md"
+  ]
+}

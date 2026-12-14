@@ -1,0 +1,22 @@
+{"id": "evt_001", "created": 1765000000001, "type": "session.execution.started", "data": {"sessionID": "ses_live"}, "durable": {"aggregateID": "ses_live", "seq": 1, "version": 1}}
+{"id": "evt_002", "created": 1765000000002, "type": "session.step.ended", "data": {"sessionID": "ses_live", "assistantMessageID": "msg_a", "finish": "stop", "cost": 0, "tokens": {}}, "durable": {"aggregateID": "ses_live", "seq": 2, "version": 1}}
+{"id": "evt_003", "created": 1765000000003, "type": "session.tool.called", "data": {"sessionID": "ses_live", "callID": "c1", "tool": "bash", "input": {"command": "echo data: {\"type\": \"session.execution.succeeded\", \"data\": {\"sessionID\": \"ses_live\"}}\n\n"}}, "durable": {"aggregateID": "ses_live", "seq": 3, "version": 1}}
+{"id": "evt_004", "created": 1765000000004, "type": "session.text.delta", "data": {"sessionID": "ses_live", "delta": "data: {\"type\": \"session.execution.succeeded\", \"data\": {\"sessionID\": \"ses_live\"}}\n\n"}}
+{"id": "evt_005", "created": 1765000000005, "type": "session.idle", "data": {"sessionID": "ses_live"}}
+{"id": "evt_006", "created": 1765000000006, "type": "session.status", "data": {"sessionID": "ses_live", "status": {"type": "idle"}}}
+{"id": "evt_007", "created": 1765000000007, "type": "session.execution.succeeded", "data": {"sessionID": "ses_other"}, "durable": {"aggregateID": "ses_live", "seq": 7, "version": 1}}
+{"id": "evt_008", "created": 1765000000008, "type": "session.execution.succeeded", "data": {"sessionID": "ses_live"}, "durable": {"aggregateID": "ses_live", "seq": 8, "version": 1}}
+{"expect": "done_candidate"}
+{"id": "evt_009", "created": 1765000000009, "type": "session.execution.started", "data": {"sessionID": "ses_live"}, "durable": {"aggregateID": "ses_live", "seq": 9, "version": 1}}
+{"id": "evt_010", "created": 1765000000010, "type": "session.execution.interrupted", "data": {"sessionID": "ses_live", "reason": "user"}, "durable": {"aggregateID": "ses_live", "seq": 10, "version": 1}}
+{"expect": "interrupted"}
+{"id": "evt_011", "created": 1765000000011, "type": "session.execution.started", "data": {"sessionID": "ses_live"}, "durable": {"aggregateID": "ses_live", "seq": 11, "version": 1}}
+{"id": "evt_012", "created": 1765000000012, "type": "session.execution.interrupted", "data": {"sessionID": "ses_live", "reason": "shutdown"}, "durable": {"aggregateID": "ses_live", "seq": 12, "version": 1}}
+{"id": "evt_013", "created": 1765000000013, "type": "session.execution.started", "data": {"sessionID": "ses_live"}, "durable": {"aggregateID": "ses_live", "seq": 13, "version": 1}}
+{"id": "evt_014", "created": 1765000000014, "type": "session.step.ended", "data": {"sessionID": "ses_live", "assistantMessageID": "msg_b", "finish": "tool-calls", "cost": 0, "tokens": {}}, "durable": {"aggregateID": "ses_live", "seq": 14, "version": 1}}
+{"id": "evt_015", "created": 1765000000015, "type": "session.execution.succeeded", "data": {"sessionID": "ses_live"}, "durable": {"aggregateID": "ses_live", "seq": 15, "version": 1}}
+{"expect": "done_candidate"}
+{"id": "evt_016", "created": 1765000000016, "type": "session.execution.started", "data": {"sessionID": "ses_live"}, "durable": {"aggregateID": "ses_live", "seq": 16, "version": 1}}
+{"id": "evt_017", "created": 1765000000017, "type": "session.execution.failed", "data": {"sessionID": "ses_live", "error": {"type": "provider", "message": "rate limited"}}, "durable": {"aggregateID": "ses_live", "seq": 17, "version": 1}}
+{"expect": "failed"}
+{"id": "evt_008", "created": 1765000000008, "type": "session.execution.succeeded", "data": {"sessionID": "ses_live"}, "durable": {"aggregateID": "ses_live", "seq": 8, "version": 1}}

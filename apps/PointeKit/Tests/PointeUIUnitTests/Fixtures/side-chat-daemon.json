@@ -1,0 +1,354 @@
+{
+ "status": {
+  "connected": true,
+  "sessions": [],
+  "side_chat": {
+   "id": "a1b2",
+   "state": "running",
+   "sessions": [
+    "billing",
+    "shop"
+   ],
+   "topic": "the retry contract for failed charges",
+   "n": 3,
+   "of": 6,
+   "secs_left": 400,
+   "turn": "billing",
+   "why": "",
+   "last": [
+    {
+     "n": 2,
+     "from": "billing",
+     "text": "I can retry three times with backoff."
+    },
+    {
+     "n": 3,
+     "from": "shop",
+     "text": "Accepted. The key goes in a header."
+    }
+   ]
+  },
+  "side_chat_pending": {
+   "id": "p1",
+   "line": "Side chat. billing and shop, about: the retry contract for failed charges. Up to 6 messages and 10 minutes. Start?",
+   "expires_in": 0,
+   "kind": "start"
+  }
+ },
+ "running": {
+  "chat": {
+   "id": "a1b2",
+   "sessions": [
+    "billing",
+    "shop"
+   ],
+   "topic": "the retry contract for failed charges",
+   "state": "running",
+   "why": "",
+   "n": 3,
+   "of": 6,
+   "at": 1700000000.0,
+   "ended": null,
+   "how": "voice",
+   "bottom_line": "",
+   "erased": false,
+   "line": "",
+   "turn": "billing",
+   "started_at": 1700000000.0,
+   "ended_at": null,
+   "secs_cap": 600.0,
+   "secs_left": 400,
+   "extended": false,
+   "messages": [
+    {
+     "n": 1,
+     "from": "",
+     "to": "billing",
+     "at": 1700000001.0,
+     "text": "The user's own words: the retry contract for failed charges",
+     "cut": false,
+     "hidden": 0,
+     "state": "sent"
+    },
+    {
+     "n": 2,
+     "from": "billing",
+     "to": "shop",
+     "at": 1700000060.0,
+     "text": "I can retry three times with backoff.",
+     "cut": false,
+     "hidden": 2,
+     "state": "sent"
+    },
+    {
+     "n": 3,
+     "from": "shop",
+     "to": "billing",
+     "at": 1700000120.0,
+     "text": "Accepted. The key goes in a header.",
+     "cut": true,
+     "hidden": 0,
+     "state": "sent"
+    }
+   ]
+  }
+ },
+ "held": {
+  "chat": {
+   "id": "a1b2",
+   "sessions": [
+    "billing",
+    "shop"
+   ],
+   "topic": "the retry contract for failed charges",
+   "state": "waiting_yes",
+   "why": "",
+   "n": 4,
+   "of": 6,
+   "at": 1700000000.0,
+   "ended": null,
+   "how": "voice",
+   "bottom_line": "",
+   "erased": false,
+   "line": "",
+   "turn": "billing",
+   "started_at": 1700000000.0,
+   "ended_at": null,
+   "secs_cap": 600.0,
+   "secs_left": 400,
+   "extended": false,
+   "messages": [
+    {
+     "n": 1,
+     "from": "",
+     "to": "billing",
+     "at": 1700000001.0,
+     "text": "The user's own words: the retry contract for failed charges",
+     "cut": false,
+     "hidden": 0,
+     "state": "sent"
+    },
+    {
+     "n": 2,
+     "from": "billing",
+     "to": "shop",
+     "at": 1700000060.0,
+     "text": "I can retry three times with backoff.",
+     "cut": false,
+     "hidden": 2,
+     "state": "sent"
+    },
+    {
+     "n": 3,
+     "from": "shop",
+     "to": "billing",
+     "at": 1700000120.0,
+     "text": "Accepted. The key goes in a header.",
+     "cut": true,
+     "hidden": 0,
+     "state": "sent"
+    },
+    {
+     "n": 4,
+     "from": "billing",
+     "to": "shop",
+     "at": 1700000180.0,
+     "text": "Please approve the push.",
+     "cut": false,
+     "hidden": 0,
+     "state": "waits_yes",
+     "line": "billing wants to tell shop: approve the push. Send it?"
+    }
+   ]
+  }
+ },
+ "ended": {
+  "chat": {
+   "id": "a1b2",
+   "sessions": [
+    "billing",
+    "shop"
+   ],
+   "topic": "the retry contract for failed charges",
+   "state": "ended",
+   "why": "done",
+   "n": 3,
+   "of": 6,
+   "at": 1700000000.0,
+   "ended": 1700000400.0,
+   "how": "voice",
+   "bottom_line": "They agreed on a header. Open: who owns the migration.",
+   "erased": false,
+   "line": " said it is done.",
+   "turn": "",
+   "started_at": 1700000000.0,
+   "ended_at": 1700000400.0,
+   "secs_cap": 600.0,
+   "secs_left": 0,
+   "extended": false,
+   "messages": [
+    {
+     "n": 1,
+     "from": "",
+     "to": "billing",
+     "at": 1700000001.0,
+     "text": "The user's own words: the retry contract for failed charges",
+     "cut": false,
+     "hidden": 0,
+     "state": "sent"
+    },
+    {
+     "n": 2,
+     "from": "billing",
+     "to": "shop",
+     "at": 1700000060.0,
+     "text": "I can retry three times with backoff.",
+     "cut": false,
+     "hidden": 2,
+     "state": "sent"
+    },
+    {
+     "n": 3,
+     "from": "shop",
+     "to": "billing",
+     "at": 1700000120.0,
+     "text": "Accepted. The key goes in a header.",
+     "cut": true,
+     "hidden": 0,
+     "state": "sent"
+    }
+   ]
+  }
+ },
+ "index": {
+  "current": {
+   "id": "a1b2",
+   "sessions": [
+    "billing",
+    "shop"
+   ],
+   "topic": "the retry contract for failed charges",
+   "state": "running",
+   "why": "",
+   "n": 3,
+   "of": 6,
+   "at": 1700000000.0,
+   "ended": null,
+   "how": "voice",
+   "bottom_line": "",
+   "erased": false,
+   "line": "",
+   "turn": "billing",
+   "started_at": 1700000000.0,
+   "ended_at": null,
+   "secs_cap": 600.0,
+   "secs_left": 400,
+   "extended": false,
+   "messages": [
+    {
+     "n": 1,
+     "from": "",
+     "to": "billing",
+     "at": 1700000001.0,
+     "text": "The user's own words: the retry contract for failed charges",
+     "cut": false,
+     "hidden": 0,
+     "state": "sent"
+    },
+    {
+     "n": 2,
+     "from": "billing",
+     "to": "shop",
+     "at": 1700000060.0,
+     "text": "I can retry three times with backoff.",
+     "cut": false,
+     "hidden": 2,
+     "state": "sent"
+    },
+    {
+     "n": 3,
+     "from": "shop",
+     "to": "billing",
+     "at": 1700000120.0,
+     "text": "Accepted. The key goes in a header.",
+     "cut": true,
+     "hidden": 0,
+     "state": "sent"
+    }
+   ]
+  },
+  "pending": {
+   "id": "p1",
+   "line": "Side chat. billing and shop, about: the retry contract for failed charges. Up to 6 messages and 10 minutes. Start?",
+   "expires_in": 0,
+   "kind": "start"
+  },
+  "history": [
+   {
+    "id": "a1b2",
+    "sessions": [
+     "billing",
+     "shop"
+    ],
+    "topic": "the retry contract for failed charges",
+    "state": "ended",
+    "why": "done",
+    "n": 3,
+    "of": 6,
+    "at": 1700000000.0,
+    "ended": 1700000400.0,
+    "how": "voice",
+    "bottom_line": "They agreed on a header. Open: who owns the migration.",
+    "erased": false
+   },
+   {
+    "id": "a1b2",
+    "sessions": [
+     "billing",
+     "shop"
+    ],
+    "topic": "the retry contract for failed charges",
+    "state": "running",
+    "why": "",
+    "n": 3,
+    "of": 6,
+    "at": 1700000000.0,
+    "ended": null,
+    "how": "voice",
+    "bottom_line": "",
+    "erased": false
+   }
+  ]
+ },
+ "ended_status": {
+  "connected": true,
+  "sessions": [],
+  "side_chat": {
+   "id": "a1b2",
+   "state": "ended",
+   "sessions": [
+    "billing",
+    "shop"
+   ],
+   "topic": "the retry contract for failed charges",
+   "n": 3,
+   "of": 6,
+   "secs_left": 400,
+   "turn": "",
+   "why": " said it is done.",
+   "last": [
+    {
+     "n": 2,
+     "from": "billing",
+     "text": "I can retry three times with backoff."
+    },
+    {
+     "n": 3,
+     "from": "shop",
+     "text": "Accepted. The key goes in a header."
+    }
+   ]
+  },
+  "side_chat_pending": null
+ }
+}

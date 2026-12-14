@@ -1,0 +1,16 @@
+{
+ "entries": [
+  {"key": "c:12", "at": 1764990000.0, "who": "you", "session": "billing", "session_id": "s-bill", "via": "voice",
+   "text": "add a retry to the charge call", "cut": false, "turn_id": 12},
+  {"key": "r:s-bill:3", "at": 1764990600.0, "who": "agent", "session": "billing", "session_id": "s-bill",
+   "via": "report", "text": "Added three retries with backoff. The tests pass.", "cut": false,
+   "folded": [{"who": "pointe", "text": "billing added the retries; the tests pass.", "turn_id": 13}]},
+  {"key": "t:s-bill:4", "at": 1764991200.0, "who": "terminal", "session": "billing", "session_id": "s-bill",
+   "via": "terminal", "text": "also log each retry", "cut": false},
+  {"key": "c:44", "at": 1764999900.0, "who": "you", "session": "billing", "session_id": "s-bill", "via": "typed",
+   "text": "run the release check in billing", "cut": false, "turn_id": 44},
+  {"key": "r:s-shop:9", "at": 1764999950.0, "who": "agent", "session": "shop", "session_id": "s-shop",
+   "via": "report", "text": "Long reply", "cut": true}
+ ],
+ "before": "1764990000.0:c:12"
+}

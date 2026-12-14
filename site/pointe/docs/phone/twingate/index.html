@@ -1,0 +1,360 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Connect over Twingate · Pointe docs</title>
+<meta name="description" content="Twingate gives your phone a private name for your computer, such as pointe.&lt;you&gt;.internal, wherever the phone has internet. A Twingate connector runs on the…">
+<meta name="referrer" content="no-referrer">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#FFFFFF" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0A0400" media="(prefers-color-scheme: dark)">
+<meta property="og:title" content="Connect over Twingate">
+<meta property="og:description" content="Twingate gives your phone a private name for your computer, such as pointe.&lt;you&gt;.internal, wherever the phone has internet. A Twingate connector runs on the…">
+<meta property="og:image" content="https://eng.ballerine.com/pointe/social.png">
+<meta property="og:url" content="https://eng.ballerine.com/pointe/docs/phone/twingate/">
+<meta name="twitter:card" content="summary_large_image">
+<script>
+  // The old address: Cloudflare Pages cannot redirect by host, so the page does it.
+  if (location.hostname === 'pointe.ballerine.com') location.replace('https://eng.ballerine.com/pointe/docs/phone/twingate/' + location.hash);
+</script>
+<link rel="icon" href="../../../brand/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="../../../brand/favicon-32.png" type="image/png" sizes="32x32">
+<link rel="apple-touch-icon" href="../../../brand/apple-touch-icon.png">
+<link rel="stylesheet" href="../../../style.css">
+<link rel="stylesheet" href="../../../pages.css">
+<link rel="stylesheet" href="../../../docs.css">
+</head>
+<body class="pg dx">
+<a class="pg-skip" href="#main">Skip to content</a>
+<header class="pg-wrap dx-wrap pg-header">
+  <a class="pg-wordmark" href="../../../"><picture><source srcset="../../../brand/lockup-small-on-dark.svg" media="(prefers-color-scheme: dark)"><img src="../../../brand/lockup-small.svg" width="112" height="32" alt="Pointe"></picture></a>
+  <nav aria-label="Pages">
+    <a href="../../../features/">Features</a>
+    <a href="../../" aria-current="true">Docs</a>
+    <a href="../../../benchmarks/">Benchmarks</a>
+    <a href="../../../roadmap/">Roadmap</a>
+    <a href="../../../contribute/">Contribute</a>
+    <a class="pg-gh" href="https://github.com/ballerine-io/pointe">GitHub</a>
+  </nav>
+</header>
+<div class="pg-wrap dx-wrap dx-grid">
+<nav class="dx-side" aria-label="Documentation">
+<details class="dx-fold" open data-fold="880">
+<summary>Documentation</summary>
+<p class="dx-nav-h">Overview</p>
+<ul>
+<li><a href="../../">Pointe documentation</a></li>
+<li><a href="../../comparison/">Compared to other tools</a></li>
+<li><a href="../../limits/">Limits</a></li>
+</ul>
+<p class="dx-nav-h">Getting started</p>
+<ul>
+<li><a href="../../getting-started/">Getting started</a></li>
+<li><a href="../../install/">Install Pointe</a></li>
+<li><a href="../../mac-app/">The Mac app</a></li>
+<li><a href="../../linux/">A Linux hub</a></li>
+<li><a href="../../keep-running/">Keep Pointe running</a></li>
+</ul>
+<p class="dx-nav-h">Connect your phone</p>
+<ul>
+<li><a href="../">Connect your phone</a></li>
+<li><a href="../wifi/">Connect over Wi-Fi</a></li>
+<li><a href="../tailscale/">Connect over Tailscale</a></li>
+<li><a href="./" aria-current="page">Connect over Twingate</a></li>
+<li><a href="../cloudflare/">Connect over Cloudflare Tunnel with Access</a></li>
+<li><a href="../../iphone-app/">The iPhone app</a></li>
+<li><a href="../../lid-and-home/">Lid closed, and a Mac at home</a></li>
+<li><a href="../../relay/">Reach your computer from any network: the Pointe relay</a></li>
+</ul>
+<p class="dx-nav-h">Models and setups</p>
+<ul>
+<li><a href="../../models/">Models and setups</a></li>
+<li><a href="../../setups/">Setups: which keys Pointe needs, and for what</a></li>
+<li><a href="../../benchmarks/">Speech component benchmarks</a></li>
+</ul>
+<p class="dx-nav-h">Architecture</p>
+<ul>
+<li><a href="../../architecture/">Architecture</a></li>
+<li><a href="../../how-it-works/">How it works</a></li>
+<li><a href="../../harnesses/">Harnesses: Claude Code, OpenCode, Codex, and how to add another</a></li>
+<li><a href="../../multi-machine/">Machines and people</a></li>
+<li><a href="../../fleets/">Agents in a cluster: the Pointe connector</a></li>
+<li><a href="../../cloud-sessions/">Cloud sessions: what Pointe can and cannot control</a></li>
+</ul>
+<p class="dx-nav-h">Features</p>
+<ul>
+<li><a href="../../features/">Features</a></li>
+<li><a href="../../features/voice-lock/">Voice lock</a></li>
+<li><a href="../../features/vocabulary/">Self-learning vocabulary</a></li>
+<li><a href="../../features/drive-mode/">Drive &amp; walk mode</a></li>
+<li><a href="../../features/push-to-talk/">Push to talk</a></li>
+<li><a href="../../features/briefings/">Audio briefings</a></li>
+<li><a href="../../features/brain-dump/">Brain dump</a></li>
+<li><a href="../../features/alerts/">Watch and desktop alerts</a></li>
+<li><a href="../../features/show-while-it-says/">Show while it says</a></li>
+<li><a href="../../features/whisper-mode/">Whisper mode</a></li>
+<li><a href="../../features/mute/">Mute</a></li>
+<li><a href="../../features/skip/">Skip</a></li>
+<li><a href="../../features/thinking/">Thinking and the waiting sound</a></li>
+<li><a href="../../features/progress/">Progress updates</a></li>
+<li><a href="../../features/addressed-speech/">Only when I say Pointe</a></li>
+<li><a href="../../features/direct-conversation/">A direct conversation with an agent</a></li>
+<li><a href="../../features/session-tones/">Session tones</a></li>
+<li><a href="../../features/inbox/">Inbox</a></li>
+<li><a href="../../features/memory/">Memory</a></li>
+<li><a href="../../features/handoffs/">Watch a session</a></li>
+<li><a href="../../features/approvals-record/">Approvals record</a></li>
+<li><a href="../../features/accessibility/">Accessibility</a></li>
+<li><a href="../../features/conflict-alarm/">Conflict alarm</a></li>
+<li><a href="../../features/new-session/">Start a new session</a></li>
+<li><a href="../../features/add-sessions/">Add sessions</a></li>
+<li><a href="../../features/night-shift/">Night shift</a></li>
+<li><a href="../../features/side-chat/">Side chat</a></li>
+<li><a href="../../features/clean-up-my-words/">Clean up my words</a></li>
+<li><a href="../../features/quick-settings/">Quick settings</a></li>
+<li><a href="../../features/voices/">Voices</a></li>
+<li><a href="../../features/voice-stays-local/">Voice stays on your Mac</a></li>
+<li><a href="../../features/local/">Fully local</a></li>
+<li><a href="../../features/openai-url/">OpenAI models from another host</a></li>
+</ul>
+<p class="dx-nav-h">Labs</p>
+<ul>
+<li><a href="../../features/meeting-mode/">Meeting mode</a></li>
+<li><a href="../../features/challenge/">Challenge me (devil&#x27;s advocate)</a></li>
+</ul>
+<p class="dx-nav-h">Contributing</p>
+<ul>
+<li><a href="../../contributing/">Contributing</a></li>
+<li><a href="../../releases/">How releases are made</a></li>
+<li><a href="../../security/">Security</a></li>
+<li><a href="../../security/bypasses/">44 ways to trick a spoken yes</a></li>
+</ul>
+</details>
+</nav>
+<main id="main" class="dx-main">
+<article class="dx-doc">
+<h1 id="connect-over-twingate">Connect over Twingate</h1>
+<p><a href="https://www.twingate.com">Twingate</a> gives your phone a private name for your computer, such as
+<code>pointe.&lt;you&gt;.internal</code>, wherever the phone has internet. A Twingate connector runs on the computer, in Docker, and
+forwards that name to Pointe's phone listener on port 7443. Nothing is open on the Wi-Fi or the internet. The steps
+are the same on a Mac and on Linux, except step 2.</p>
+<p>You need: Homebrew on a Mac, or Docker on Linux; Pointe installed (<code>pointe</code> works in a terminal); an iPhone with the
+Pointe app.</p>
+<h2 id="set-it-up">Set it up</h2>
+<h3 id="1-a-twingate-network">1. A Twingate network</h3>
+<ul>
+<li>
+<p><strong>Your company already uses Twingate:</strong> ask its admin to invite you and to let you add a remote network, or to do
+  steps 3 and 4 for you. Your network's name, such as <code>example.twingate.com</code>, is in Twingate's welcome email.</p>
+</li>
+<li>
+<p><strong>No network yet:</strong> sign up at <a href="https://www.twingate.com">twingate.com</a>. You choose the network's name during the
+  sign-up. The plans are on <a href="https://www.twingate.com/pricing">Twingate's pricing page</a>.</p>
+</li>
+</ul>
+<h3 id="2-docker">2. Docker</h3>
+<p><strong>On a Mac</strong>, with Homebrew:</p>
+<div class="dx-code"><pre><code>brew install colima docker
+limactl --version</code></pre><button class="dx-copy" type="button" hidden>Copy</button></div>
+<p>The second command must print <strong>2.3.0 or later</strong>. Colima runs Docker in a Lima virtual machine, and Lima before 2.3.0
+let only 10 TCP connections at a time start through that machine's network: the phone then failed to connect, or the
+call stalled. Lima 2.3.0 raised the limit to 128 (it ships
+<a href="https://github.com/containers/gvisor-tap-vsock/pull/698">gvisor-tap-vsock 0.9.0</a>). If the version is older:</p>
+<div class="dx-code"><pre><code>brew upgrade lima
+colima stop</code></pre><button class="dx-copy" type="button" hidden>Copy</button></div>
+<p>Then start Docker:</p>
+<div class="dx-code"><pre><code>colima start</code></pre><button class="dx-copy" type="button" hidden>Copy</button></div>
+<p>Colima does not start by itself after a restart of the Mac. To start it now and at every login, use
+<code>brew services start colima</code> instead. <code>pointe doctor</code> checks it once the connector runs, and gives this command if
+Colima would not start at login. Pointe itself starts at login with the Mac app's Keep Pointe running
+(<a href="../../mac-app/">The Mac app</a>).</p>
+<p><strong>On Linux</strong>, install Docker Engine and check that <code>docker ps</code> works without <code>sudo</code>. Or use Twingate's own Linux
+package instead of Docker: in step 3, choose <strong>Linux</strong> instead of <strong>Docker</strong> and run the command the console shows
+(<a href="https://www.twingate.com/docs/connectors-on-linux">Twingate's guide</a>). That command holds the tokens, so it goes into
+your shell history; Pointe's helper below keeps them out.</p>
+<h3 id="3-the-connector">3. The connector</h3>
+<ol>
+<li>
+<p>In the Twingate admin console, click <strong>Network</strong>. Next to <strong>Remote Networks</strong>, click <strong>Add</strong>, choose a location, and
+   name it after this computer.</p>
+</li>
+<li>
+<p>In that remote network, click <strong>Deploy Connector</strong> and choose <strong>Docker</strong>. Generate the tokens (Twingate asks you to
+   sign in again). Copy the <code>docker run</code> command the console shows. Do not paste it in a terminal: it holds the
+   tokens.</p>
+</li>
+<li>
+<p>Run Pointe's connector helper:</p>
+<div class="dx-code"><pre><code>&quot;$(dirname &quot;$(tail -n 1 ~/.local/bin/pointe | cut -d&#x27; &#x27; -f2)&quot;)/voice-connector&quot;</code></pre><button class="dx-copy" type="button" hidden>Copy</button></div>
+<p>It reads the command from the clipboard, keeps the tokens in <code>~/.claude-voice/twingate-connector.env</code> (only you can
+ read it), and starts the connector with <code>--restart=unless-stopped</code>. On Linux it shares the computer's network
+ (<code>--network host</code>). Over SSH, with no clipboard, it asks you to paste the command: paste it, press Enter, then
+ Ctrl-D. In a clone of the repository, the helper is <code>bin/voice-connector</code>.</p>
+</li>
+<li>
+<p><code>docker ps</code> lists the connector (<code>twingate-…</code>), and the console shows it as connected after a few seconds.</p>
+</li>
+</ol>
+<h3 id="4-the-resource">4. The resource</h3>
+<p>In the admin console, click <strong>Network</strong>, then <strong>Add Resource</strong>, in the remote network from step 3:</p>
+<div class="dx-table"><table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Value</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Label</td>
+<td><code>Pointe</code></td>
+</tr>
+<tr>
+<td>Address</td>
+<td>On a Mac: <code>host.docker.internal</code> (the Mac, as the connector's container sees it). On Linux: <code>127.0.0.1</code></td>
+</tr>
+<tr>
+<td>Alias</td>
+<td><code>pointe.&lt;you&gt;.internal</code>, a name of your own. Not <code>.local</code>, which <a href="https://www.twingate.com/docs/resource-aliases">Twingate advises against</a></td>
+</tr>
+<tr>
+<td>Ports</td>
+<td>TCP 7443 only. Block UDP</td>
+</tr>
+<tr>
+<td>Access</td>
+<td>A group with only you in it. The <strong>Everyone</strong> group gives it to every user of the network (<a href="https://www.twingate.com/docs/groups">groups</a>)</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="5-pair">5. Pair</h3>
+<ol>
+<li>
+<p>On the computer:</p>
+<div class="dx-code"><pre><code>pointe pair host pointe.&lt;you&gt;.internal</code></pre><button class="dx-copy" type="button" hidden>Copy</button></div>
+<p>It prints a QR code.</p>
+</li>
+<li>
+<p>On the iPhone, install <strong>Twingate</strong> from the App Store. Open it, type your network's name, tap <strong>Join Network</strong>,
+   then <strong>Sign in to Connect</strong> (<a href="https://www.twingate.com/docs/ios">Twingate's iOS guide</a>).</p>
+</li>
+<li>
+<p>Open the Pointe app, scan the QR code inside the app, and confirm the computer it names. The Camera app does not
+   pair.</p>
+</li>
+</ol>
+<p>The page does the same as step 1: <strong>Settings → Phone → Connect your phone</strong>, type the alias in "Or a name you set up
+(Twingate, a VPN)", press <strong>Check</strong>, then <strong>Show the code</strong>. It may say "This Mac can't look it up": expected, as the
+alias often resolves only on the phone.</p>
+<h2 id="check-it">Check it</h2>
+<p>On the iPhone, with Twingate on, open this in Safari, with your alias in place of <code>&lt;alias&gt;</code>:</p>
+<div class="dx-code"><pre><code>https://&lt;alias&gt;:7443/voice/status</code></pre><button class="dx-copy" type="button" hidden>Copy</button></div>
+<p>Safari warns about the certificate first (Pointe made it on your computer); go past the warning. You should see
+"This browser is no longer paired with the Mac. On the Mac, run: pointe pair link…". Pointe on your computer wrote
+that line, so the route works. The app does not need this browser pairing.</p>
+<h2 id="when-it-stops-working">When it stops working</h2>
+<p>On the computer, <code>pointe doctor</code> checks the paired route under "Phone".</p>
+<ul>
+<li>
+<p><strong>Safari says the server can't be found, or the app says "Can't find your Mac"</strong> → Twingate on the phone does not
+  handle the name. In the phone's Twingate app: it is connected, and the resource is listed. Turn off any other VPN.
+  Turn off iCloud Private Relay (Settings, your name, iCloud, Private Relay). A new alias sometimes resolves only after
+  you quit and reopen the Twingate app.</p>
+</li>
+<li>
+<p><strong>It works on the computer, not on the phone</strong> → the phone signed in with another account or network, or that
+  account is not in the resource's group. Check both in the admin console.</p>
+</li>
+<li>
+<p><strong>"Your Mac did not answer"</strong> → the connector is down. On a Mac: <code>colima status</code>, then <code>colima start</code> (the connector
+  comes back by itself). Then <code>docker ps</code> lists it, and the console shows it connected. If not, read
+  <code>docker logs &lt;the connector's name&gt;</code>, or run the helper again; for new tokens, copy a new command first.</p>
+</li>
+<li>
+<p><strong>The connection stalls, or works only on the second or third try, on a Mac</strong> → <code>limactl --version</code>. Below 2.3.0:
+  <code>brew upgrade lima</code>, <code>colima stop</code>, <code>colima start</code>.</p>
+</li>
+<li>
+<p><strong>"Pointe is not answering"</strong> → Pointe does not run on the computer. Run <code>/pointe:voice</code> in a Claude Code session,
+  or <code>pointe restart</code>.</p>
+</li>
+<li>
+<p><strong>The phone connects, then pairing fails, or the app says "Your Mac's certificate changed"</strong> → the computer has a
+  new certificate: after <code>pointe pair rotate</code>, a new route, or a reinstall that removed Pointe's settings. Run
+  <code>pointe pair host pointe.&lt;you&gt;.internal</code> again and scan the new code.</p>
+</li>
+<li>
+<p><strong>On Linux, you started the console's <code>docker run</code> command yourself</strong> → that connector sits on Docker's bridge and
+  cannot reach <code>127.0.0.1</code>. <code>pointe doctor</code> says so under "Phone", with the bridge's address. Run
+  <code>pointe pair host pointe.&lt;you&gt;.internal --listen docker</code> (or <code>--listen 172.17.0.1</code>, the address itself; Pointe
+  still listens on <code>127.0.0.1</code> too), and set the resource's address to the bridge address it prints (usually
+  <code>172.17.0.1</code>). Or remove that container and use the helper.</p>
+</li>
+<li>
+<p><strong>Safari reaches the address and the app does not</strong> → pair the app again.</p>
+</li>
+</ul>
+<h2 id="how-it-works">How it works</h2>
+<p><code>pointe pair host &lt;alias&gt;</code> makes a certificate for the alias and listens on <code>127.0.0.1</code>, port 7443
+(<code>pointe/pair.py</code>). The phone's Twingate client sends the alias's connections to the connector, which forwards them to
+that port. The app trusts the computer's certificate by its fingerprint, end to end: Twingate carries the connection
+and does not decrypt it.</p>
+<p>For the phone's browser instead of the app, run <code>pointe pair link</code> after step 5 and open the address once on the phone.
+To avoid the certificate warning, make the phone trust this one name:
+<a href="../#a-certificate-the-phone-trusts">A certificate the phone trusts</a>.</p>
+<p>To remove the connector: <code>pointe pair off</code> stops Pointe's listener only. Then <code>docker rm -f &lt;the connector's name&gt;</code>,
+delete <code>~/.claude-voice/twingate-connector.env</code>, and remove the connector in the console.</p>
+</article>
+<p class="pg-small dx-source">This page is <a href="https://github.com/ballerine-io/pointe/blob/main/docs/phone/twingate.md">docs/phone/twingate.md</a> in the repository.</p>
+<nav class="dx-pager" aria-label="Previous and next"><a class="dx-prev" href="../tailscale/"><span class="pg-small">Previous</span>Connect over Tailscale</a><a class="dx-next" href="../cloudflare/"><span class="pg-small">Next</span>Connect over Cloudflare Tunnel with Access</a></nav>
+</main>
+<aside class="dx-toc" aria-label="On this page">
+<details class="dx-fold" open data-fold="1080"><summary>On this page</summary>
+<ul>
+<li class="dx-l2"><a href="#set-it-up">Set it up</a></li>
+<li class="dx-l3"><a href="#1-a-twingate-network">1. A Twingate network</a></li>
+<li class="dx-l3"><a href="#2-docker">2. Docker</a></li>
+<li class="dx-l3"><a href="#3-the-connector">3. The connector</a></li>
+<li class="dx-l3"><a href="#4-the-resource">4. The resource</a></li>
+<li class="dx-l3"><a href="#5-pair">5. Pair</a></li>
+<li class="dx-l2"><a href="#check-it">Check it</a></li>
+<li class="dx-l2"><a href="#when-it-stops-working">When it stops working</a></li>
+<li class="dx-l2"><a href="#how-it-works">How it works</a></li>
+</ul>
+</details>
+</aside>
+</div>
+<footer class="pg-footer">
+  <div class="pg-wrap dx-wrap pg-footer-grid">
+    <p class="pg-small">Built and open-sourced by <a href="../../../../">Ballerine Engineering</a>. MIT licensed.
+      Community-supported, best effort, no SLA.</p>
+    <nav aria-label="Project links" class="pg-footer-links">
+      <a href="../../../">Pointe</a>
+      <a href="../../">Docs</a>
+      <a href="../../../roadmap/">Roadmap</a>
+      <a href="../../../contribute/">Contribute</a>
+      <a href="https://github.com/ballerine-io/pointe">Source</a>
+      <a href="https://github.com/ballerine-io/pointe/blob/main/CODE_OF_CONDUCT.md">Code of Conduct</a>
+    </nav>
+  </div>
+</footer>
+<script>
+  // Narrow screens: the nav and the outline start folded, each below the width its column needs. Copy buttons appear only where the clipboard can be written.
+  for (const d of document.querySelectorAll('[data-fold]')) {
+    const narrow = matchMedia(`(max-width: ${d.dataset.fold}px)`);
+    const fold = () => { d.open = !narrow.matches; };
+    fold();
+    narrow.addEventListener('change', fold);
+  }
+  if (navigator.clipboard) for (const b of document.querySelectorAll('.dx-copy')) {
+    b.hidden = false;
+    b.addEventListener('click', async () => {
+      try { await navigator.clipboard.writeText(b.previousElementSibling.innerText.replace(/\n$/, '')); b.textContent = 'Copied'; }
+      catch { b.textContent = 'Press ⌘C'; }
+      setTimeout(() => { b.textContent = 'Copy'; }, 1600);
+    });
+  }
+</script>
+</body>
+</html>

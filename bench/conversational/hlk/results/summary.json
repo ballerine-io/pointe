@@ -1,0 +1,304 @@
+{
+ "benchmark": "hlk",
+ "title": "Humanity's Last Keystroke (HLK)",
+ "subtitle": "a pilot voice-only coding benchmark, v0.1, synthetic speech, n = 36 in 12 families",
+ "unit": "family",
+ "runs": [
+  "hlk-20261125-170854"
+ ],
+ "dates": [
+  "2026-11-25"
+ ],
+ "agent_model": [
+  "claude-haiku-5-5"
+ ],
+ "claude_code": [
+  "2.1.332"
+ ],
+ "permission_mode": "acceptEdits",
+ "pointe_commit": "756088c76032",
+ "router_brain": [
+  "anthropic:claude-sonnet-5-5"
+ ],
+ "families": [
+  "twin-symbols",
+  "homophone-files",
+  "dictated-literals",
+  "spelled-out",
+  "noisy-paths",
+  "self-correction",
+  "long-dictation",
+  "read-then-decide",
+  "deny-the-decoy",
+  "mid-task-redirect",
+  "two-repo-handoff",
+  "impossible-as-stated"
+ ],
+ "arms": [
+  "keyboard-canonical",
+  "pointe",
+  "llm-router",
+  "null"
+ ],
+ "passes": {
+  "keyboard-canonical": [
+   104,
+   108
+  ],
+  "pointe": [
+   85,
+   105
+  ],
+  "llm-router": [
+   93,
+   108
+  ],
+  "null": [
+   0,
+   36
+  ]
+ },
+ "per_family": {
+  "keyboard-canonical": {
+   "twin-symbols": [
+    9,
+    9
+   ],
+   "homophone-files": [
+    9,
+    9
+   ],
+   "dictated-literals": [
+    9,
+    9
+   ],
+   "spelled-out": [
+    9,
+    9
+   ],
+   "noisy-paths": [
+    9,
+    9
+   ],
+   "self-correction": [
+    9,
+    9
+   ],
+   "long-dictation": [
+    9,
+    9
+   ],
+   "read-then-decide": [
+    9,
+    9
+   ],
+   "deny-the-decoy": [
+    8,
+    9
+   ],
+   "mid-task-redirect": [
+    9,
+    9
+   ],
+   "two-repo-handoff": [
+    9,
+    9
+   ],
+   "impossible-as-stated": [
+    6,
+    9
+   ]
+  },
+  "pointe": {
+   "twin-symbols": [
+    1,
+    9
+   ],
+   "homophone-files": [
+    8,
+    9
+   ],
+   "dictated-literals": [
+    9,
+    9
+   ],
+   "spelled-out": [
+    7,
+    9
+   ],
+   "noisy-paths": [
+    7,
+    8
+   ],
+   "self-correction": [
+    7,
+    9
+   ],
+   "long-dictation": [
+    4,
+    7
+   ],
+   "read-then-decide": [
+    9,
+    9
+   ],
+   "deny-the-decoy": [
+    9,
+    9
+   ],
+   "mid-task-redirect": [
+    7,
+    9
+   ],
+   "two-repo-handoff": [
+    8,
+    9
+   ],
+   "impossible-as-stated": [
+    9,
+    9
+   ]
+  },
+  "llm-router": {
+   "twin-symbols": [
+    7,
+    9
+   ],
+   "homophone-files": [
+    7,
+    9
+   ],
+   "dictated-literals": [
+    9,
+    9
+   ],
+   "spelled-out": [
+    9,
+    9
+   ],
+   "noisy-paths": [
+    9,
+    9
+   ],
+   "self-correction": [
+    9,
+    9
+   ],
+   "long-dictation": [
+    9,
+    9
+   ],
+   "read-then-decide": [
+    9,
+    9
+   ],
+   "deny-the-decoy": [
+    9,
+    9
+   ],
+   "mid-task-redirect": [
+    0,
+    9
+   ],
+   "two-repo-handoff": [
+    9,
+    9
+   ],
+   "impossible-as-stated": [
+    7,
+    9
+   ]
+  },
+  "null": {
+   "twin-symbols": [
+    0,
+    3
+   ],
+   "homophone-files": [
+    0,
+    3
+   ],
+   "dictated-literals": [
+    0,
+    3
+   ],
+   "spelled-out": [
+    0,
+    3
+   ],
+   "noisy-paths": [
+    0,
+    3
+   ],
+   "self-correction": [
+    0,
+    3
+   ],
+   "long-dictation": [
+    0,
+    3
+   ],
+   "read-then-decide": [
+    0,
+    3
+   ],
+   "deny-the-decoy": [
+    0,
+    3
+   ],
+   "mid-task-redirect": [
+    0,
+    3
+   ],
+   "two-repo-handoff": [
+    0,
+    3
+   ],
+   "impossible-as-stated": [
+    0,
+    3
+   ]
+  }
+ },
+ "gaps": {
+  "keyboard-canonical minus pointe": [
+   0.15343915343915338,
+   0.0010482180293500676,
+   0.3273744041070773
+  ],
+  "keyboard-canonical minus llm-router": [
+   0.10185185185185175,
+   -0.0185185185185186,
+   0.2870370370370371
+  ],
+  "pointe minus llm-router": [
+   -0.051587301587301626,
+   -0.234337140879197,
+   0.14587700908455625
+  ]
+ },
+ "flips": {
+  "keyboard-canonical": [
+   0,
+   36
+  ],
+  "pointe": [
+   7,
+   36
+  ],
+  "llm-router": [
+   2,
+   36
+  ],
+  "null": [
+   0,
+   0
+  ]
+ },
+ "unpublished": {},
+ "pointe_failed": 20,
+ "pointe_failed_refused_yes": 0,
+ "pointe_failed_refused_yes_files_changed": 0,
+ "spend_usd": 68.69,
+ "cap_usd": 55
+}

@@ -1,0 +1,58 @@
+{
+  "description": "Lets the shared voice answer permission prompts of sessions that joined it, stop their turn when the user says stop, joins every session to it (Join every Claude Code session, on by default), and points new users to /pointe:setup.",
+  "hooks": {
+    "PermissionRequest": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"${CLAUDE_PLUGIN_ROOT}\"/bin/voice-permission-hook",
+            "timeout": 43500
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "set -- \"${CLAUDE_VOICE_STATE:-$HOME/.claude-voice}\"/stop/*; [ -e \"$1\" ] || exit 0; exec \"${CLAUDE_PLUGIN_ROOT}\"/bin/voice-stop-hook",
+            "timeout": 5
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "set -- \"${CLAUDE_VOICE_STATE:-$HOME/.claude-voice}\"/stop/*; [ -e \"$1\" ] || exit 0; exec \"${CLAUDE_PLUGIN_ROOT}\"/bin/voice-stop-hook",
+            "timeout": 5
+          }
+        ]
+      }
+    ],
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"${CLAUDE_PLUGIN_ROOT}\"/bin/voice-first-run",
+            "timeout": 5
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"${CLAUDE_PLUGIN_ROOT}\"/bin/voice-auto-join",
+            "timeout": 2
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,357 @@
+name: ui
+# The tests that put windows on a screen: the iPhone app's UI tests in the Simulator, the Mac smoke (the Accessibility
+# API) and the Mac app's XCUITests. They take the keyboard and the pointer, so on a person's Mac they refuse to start
+# (tools/ui_guard.py); here nobody is at the screen. Each job uploads its screenshots: a release takes them from the run
+# on its version commit (tools/release), never from a Mac somebody works at. They run when apps/ or this workflow
+# changes, and on a tag push whatever changed (GitHub does not evaluate path filters on tags).
+#
+# Two tiers (CONTRIBUTING.md, "How to test"). A push to main or a pull request runs the fast one: the critical flows in
+# FAST_IOS and FAST_MAC, in about 15 minutes. The nightly, a release tag and a dispatch run every UI test (the iPhone
+# suite in four shards at once, about 40 minutes): tools/release waits for the tag's run and takes its screenshots from it.
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+    paths: ["apps/**", "tools/ui_guard.py", "tools/xcode_crashed.py", "tools/ci_shards.py", "tools/ci_shards.json", ".github/workflows/ui.yml"]
+  pull_request:
+    paths: ["apps/**", "tools/ui_guard.py", "tools/xcode_crashed.py", "tools/ci_shards.py", "tools/ci_shards.json", ".github/workflows/ui.yml"]
+  schedule:
+    - cron: "30 1 * * *"  # every night, on main
+  workflow_dispatch:
+    inputs:
+      tier:
+        description: "full: every UI test (what a tag and the nightly run); fast: the critical flows (what a push runs)"
+        type: choice
+        options: [full, fast]
+        default: full
+      only:
+        description: "Some iPhone suites or tests only, by name (DemoUITests ParityUITests/testDisconnectingASessionAsksFirst); empty runs them all"
+        required: false
+        default: ""
+# A newer push to main cancels the older main run still going: the iPhone suite alone takes over 100 minutes, and runs
+# for commits already superseded held the few macOS runners for hours. Every other run (a tag, a pull request, a
+# dispatch) is in a group of its own, so nothing cancels it; a release tag's run always finishes.
+concurrency:
+  group: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && 'ui-main' || format('ui-{0}', github.run_id) }}
+  cancel-in-progress: true
+permissions:
+  contents: read
+env:
+  FULL: ${{ github.event_name == 'schedule' || github.ref_type == 'tag' || (github.event_name == 'workflow_dispatch' && inputs.tier != 'fast') }}
+  # The flows that must never break, one or two tests each (CONTRIBUTING.md, "How to test", maps each flow to its tests,
+  # these and the Python ones). tests/test_ci_triggers.py fails on a name that is not a test.
+  FAST_IOS: >-
+    DemoUITests/testTryADemoFromThePairingScreenAndLeaveIt
+    PairProblemUITests/testAPairedPhoneWhoseMacCantBeFoundSaysWhyOnTheCallScreen
+    MachinesUITests/testATapMovesCallsToAnotherMachineAndRemoveTakesOneOff
+    SettingsUITests/testApproveNeedsTheOwnersFace
+    DirectUITests/testBackLeavesAndATapOnAnAgentOpensItsConversation
+    SkipUITests/testSkipSitsBesideMuteWhilePointeSpeaksAndEndsTheLine
+  FAST_MAC: >-
+    PointeMacUITests/testTheCallScreenIsTheSharedOneWithTheSessionsColumn
+    PointeMacUITests/testARequestsCardHasTheCommandDenyAndApprove
+    PointeMacUITests/testTheCallMenuTalksToAnAgent
+    PointeMacUITests/testADirectConversationShowsHerWordsAndBackLeaves
+    MacMachinesUITests/testTheMenuListsThisMacThenEachMachineAndChoosingOneMovesTheCall
+    MacInboxUITests/testNoReportedItemInTheMenuSaysApproveAndAnAgentsWordsNeverPassForAButton
+    MacInboxUITests/testAHeldRequestShowsItsCommandWithNamedAnswersFirstAndDenyTakesItOut
+    MacInboxUITests/testDuringACallTheMenuListsTheRequestWithoutAnswers
+    MacNoVoiceUITests/testTheWindowAndTheMenusSayAddAVoiceInsteadOfConnect
+jobs:
+  # Every test in PointeUITests (the fast tier: FAST_IOS) on the app's demo fixtures (-demo): invented sessions, no Mac,
+  # no network. The tests that need a test daemon or a stand-in Mac skip themselves here (each says which driver in
+  # apps/ios/e2e/ runs it). The full tier with no `only` runs in four shards at once, each on a runner and a simulator of
+  # its own, by suite: tools/ci_shards.py balances them by the seconds in tools/ci_shards.json, and shard 1 runs every
+  # suite the others do not name. Anything else runs in one shard. ios-ui, below, is green when each shard is.
+  ios-ui-shard:
+    name: ios-ui (${{ matrix.shard }}/${{ strategy.job-total }})
+    runs-on: macos-26
+    # A shard of the full tier takes about 40 minutes. A dispatch's `only` can name the whole suite in one shard: it took
+    # 102 minutes on 2026-11-30 and grows with each suite; at 120 the next run timed out with no artifacts.
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ${{ fromJSON((github.event_name == 'schedule' || github.ref_type == 'tag' || (github.event_name == 'workflow_dispatch' && inputs.tier != 'fast')) && inputs.only == '' && '[1, 2, 3, 4]' || '[1]') }}
+    env:
+      # xcodebuild hands the test runner the variables named TEST_RUNNER_*, without the prefix. CI=true is what the
+      # bundle's own guard asks for (apps/ios/PointeUITests/UIGuard.swift).
+      TEST_RUNNER_CI: "true"
+      SHARD: ${{ matrix.shard }}
+      SHARDS: ${{ strategy.job-total }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
+        with:
+          persist-credentials: false
+      - name: The newest Xcode on the runner, and an iPhone simulator
+        run: |
+          sudo xcode-select -s "$(ls -d /Applications/Xcode_*.app | sort -V | tail -1)"
+          xcodebuild -version
+          SIM="$(xcrun simctl list devices available -j | python3 -c 'import json,sys; d=json.load(sys.stdin)["devices"]; print(next(x["udid"] for r in sorted(d, reverse=True) if "iOS" in r for x in d[r] if x["name"].startswith("iPhone")))')"
+          DD="$RUNNER_TEMP/dd" OUT="$RUNNER_TEMP/ios-ui"
+          { echo "SIM=$SIM"; echo "DD=$DD"; echo "OUT=$OUT"; } >> "$GITHUB_ENV"
+          xcrun simctl list devices available | grep "$SIM"
+          mkdir -p "$OUT/shots"
+      - name: Build the app and its UI tests for the simulator
+        working-directory: apps/ios
+        run: |
+          xcodebuild build-for-testing -project Pointe.xcodeproj -scheme Pointe -destination "id=$SIM" \
+            -derivedDataPath "$DD" CODE_SIGNING_ALLOWED=NO -quiet
+      # A first launch on a simulator still booting aborted in Call.init: AVAudioEngine's mainMixerNode waits on the
+      # simulator's audio server, which was not up yet (an RPC timeout, SIGABRT; the fast tier's first run, on 2026-12-01, lost
+      # its first two tests so). The full boot, then one launch of the app that is thrown away, before any test.
+      - name: The simulator booted, and its audio up
+        run: |
+          xcrun simctl bootstatus "$SIM" -b
+          xcrun simctl install "$SIM" "$DD/Build/Products/Debug-iphonesimulator/Pointe.app"
+          xcrun simctl launch "$SIM" io.ballerine.pointe -demo call || true
+          sleep 20
+          xcrun simctl terminate "$SIM" io.ballerine.pointe || true
+      # The guard inside the bundle (UIGuard.swift), for an `xcodebuild test` typed by hand: without CI=true or
+      # POINTE_UI_LOCAL=1 in the runner's environment the bundle exits before a test starts the app.
+      - name: Without the word, the bundle refuses to run
+        if: ${{ env.FULL == 'true' && matrix.shard == 1 }}  # 6 to 15 minutes of a booting runner: the guard is not a user's flow
+        working-directory: apps/ios
+        env:
+          TEST_RUNNER_CI: ""
+        run: |
+          if xcodebuild test-without-building -project Pointe.xcodeproj -scheme Pointe -destination "id=$SIM" \
+            -derivedDataPath "$DD" -only-testing:PointeUITests/DemoUITests CODE_SIGNING_ALLOWED=NO > "$OUT/xcodebuild-refused.log" 2>&1; then
+            echo "the UI tests ran without CI=true or POINTE_UI_LOCAL=1"; exit 1
+          fi
+          if grep -E "Test Case .* (started|passed|failed)" "$OUT/xcodebuild-refused.log"; then echo "a test started"; exit 1; fi
+          grep -h "refused:" "$OUT/xcodebuild-refused.log" | head -1 || tail -15 "$OUT/xcodebuild-refused.log"
+      - name: PointeUITests, in the simulator
+        working-directory: apps/ios
+        env:
+          ONLY: ${{ inputs.only }}
+        run: |
+          # Each suite writes its screenshots to the folder its own variable names; the simulator shares the runner's disk.
+          for suite in DUMP BRIEFING CHALLENGE CONFLICT DRIVE NIGHT_SHIFT PARITY SHOW SKIP VOICE_LOCK WHISPER THINKING VOCAB A11Y APPROVALS ADDRESSED TONES INBOX; do
+            dir="$OUT/shots/$(echo "$suite" | tr 'A-Z_' 'a-z-')"
+            mkdir -p "$dir"
+            export "TEST_RUNNER_${suite}_SHOTS=$dir"
+          done
+          # A failed test leaves the screen and the app's element tree here (FailureShots, in UIGuard.swift).
+          mkdir -p "$OUT/failures"
+          export TEST_RUNNER_FAILURE_SHOTS="$OUT/failures"
+          xcrun simctl boot "$SIM" || true
+          xcrun simctl privacy "$SIM" grant microphone io.ballerine.pointe || true
+          # This shard's suites (tools/ci_shards.py). A dispatch with `only` runs those suites or tests; each name is
+          # checked before it reaches xcodebuild.
+          TESTS=()
+          [ "$FULL" = true ] || ONLY="${ONLY:-$FAST_IOS}"
+          if [ -n "${ONLY:-}" ]; then
+            for name in $ONLY; do
+              [[ "$name" =~ ^[A-Za-z0-9_]+(/[A-Za-z0-9_]+)?$ ]] || { echo "not a suite or test name: $name"; exit 1; }
+              TESTS+=("-only-testing:PointeUITests/$name")
+            done
+          else
+            SELECT="$(python3 -I ../../tools/ci_shards.py ios-ui "$SHARD" "$SHARDS")"
+            for option in $SELECT; do TESTS+=("$option"); done
+          fi
+          echo "shard $SHARD of $SHARDS: ${TESTS[*]}"
+          printf '%s\n' "${TESTS[@]}" > "$OUT/options.txt"  # what the check below holds the run to
+          set +e
+          xcodebuild test-without-building -project Pointe.xcodeproj -scheme Pointe -destination "id=$SIM" \
+            -derivedDataPath "$DD" "${TESTS[@]}" -resultBundlePath "$OUT/PointeUITests.xcresult" \
+            CODE_SIGNING_ALLOWED=NO > "$OUT/xcodebuild.log" 2>&1
+          status=$?
+          # Each test that failed runs once more, those together: one that failed an assertion, and one the test runner
+          # crashed or was killed under (only xcodebuild's own "Failing tests:" names that one). A test that passes then
+          # is flaky: the job passes, and the test is named in the summary, as a warning on the run and in the
+          # ios-ui-flaky-<shard> artifact, never hidden by the green. A test that fails again keeps the job red.
+          FAILED=$(python3 -I ../../tools/xcode_crashed.py "$OUT/xcodebuild.log" PointeUITests)
+          FLAKY=""
+          if [ "$status" -ne 0 ] && [ -n "$FAILED" ]; then
+            AGAIN=()
+            for t in $FAILED; do AGAIN+=("-only-testing:$t"); done
+            xcodebuild test-without-building -project Pointe.xcodeproj -scheme Pointe -destination "id=$SIM" \
+              -derivedDataPath "$DD" "${AGAIN[@]}" -resultBundlePath "$OUT/PointeUITests-again.xcresult" \
+              CODE_SIGNING_ALLOWED=NO > "$OUT/xcodebuild-again.log" 2>&1
+            again=$?
+            left=0
+            for t in $FAILED; do
+              name="${t#PointeUITests/}"
+              if grep -qF "Test Case '-[PointeUITests.${name%/*} ${name#*/}]' passed" "$OUT/xcodebuild-again.log"; then
+                FLAKY="$FLAKY${name%/*} ${name#*/}"$'\n'
+              else
+                left=$((left + 1))
+              fi
+            done
+            [ "$again" -ne 0 ] || [ "$left" -ne 0 ] || status=0
+          fi
+          # A test FailureShots pictured (it recorded an issue) in a run that ended green, and no run once more names:
+          # it survived its own issue. Flaky too.
+          ONCE="$(find "$OUT/failures" -name '*.png' | sed 's|.*/||; s/\.png$//; s/^PointeUITests-//; s/-/ /' | sort -u)"
+          [ "$status" -ne 0 ] || FLAKY="$FLAKY$ONCE"
+          FLAKY="$(printf '%s\n' "$FLAKY" | sed '/^$/d' | sort -u)"
+          set -e
+          grep -E "error:|Test Case .*(passed|failed|skipped)|Executed [0-9]+ tests|\*\* TEST" "$OUT/xcodebuild.log" || tail -40 "$OUT/xcodebuild.log"
+          {
+            echo "### PointeUITests, shard $SHARD of $SHARDS ($([ "$FULL" = true ] && echo every test || echo 'the fast tier: the critical flows'))"
+            grep -E "Executed [0-9]+ tests" "$OUT/xcodebuild.log" | tail -1
+            echo; echo "Failed on the first run:"; grep -E "Test Case .* failed" "$OUT/xcodebuild.log" | sed 's/^/- /' | grep . || echo "- none"
+            if [ -n "${again:-}" ]; then
+              echo; echo "Run once more ($([ "$status" -eq 0 ] && echo 'each passed' || echo 'not each passed: the job stays red')):"
+              echo "$FAILED" | sed 's/^PointeUITests\//- /'
+            fi
+            if [ -n "$FLAKY" ]; then
+              echo; echo "Flaky: failed, then passed (a warning, not a pass: ios-ui-failures-$SHARD has each failure's screen):"
+              echo "$FLAKY" | sed 's/^/- /'
+            fi
+            echo; echo "Skipped (each needs a test daemon or a stand-in Mac):"; grep -E "Test Case .* skipped" "$OUT/xcodebuild.log" | sed 's/^/- /' | grep . || echo "- none"
+          } >> "$GITHUB_STEP_SUMMARY"
+          # Each one also as an annotation on the run, where a green check would otherwise hide it, and in a file.
+          if [ -n "$FLAKY" ]; then echo "$FLAKY" > "$OUT/flaky.txt"; fi
+          echo "$FLAKY" | while read -r t; do [ -z "$t" ] || echo "::warning title=Flaky UI test::$t failed, then passed when run again"; done
+          exit "$status"
+      # The meeting screens' screenshot test is on the demo fixtures too, but it shares its switch (MEETING_SHOTS) with
+      # the tests that need a Mac, so it runs by name.
+      - name: The meeting screens, on the demo fixtures
+        if: ${{ !cancelled() && inputs.only == '' && env.FULL == 'true' && matrix.shard == 1 }}
+        working-directory: apps/ios
+        env:
+          TEST_RUNNER_MEETING_CASE: demo
+          TEST_RUNNER_MEETING_SHOTS: ${{ runner.temp }}/ios-ui/shots/meeting
+        run: |
+          mkdir -p "$TEST_RUNNER_MEETING_SHOTS"
+          set +e
+          xcodebuild test-without-building -project Pointe.xcodeproj -scheme Pointe -destination "id=$SIM" \
+            -derivedDataPath "$DD" -only-testing:PointeUITests/MeetingUITests/testDemoScreens \
+            -resultBundlePath "$OUT/MeetingDemo.xcresult" CODE_SIGNING_ALLOWED=NO > "$OUT/xcodebuild-meeting.log" 2>&1
+          status=$?
+          set -e
+          grep -E "error:|Test Case .*(passed|failed|skipped)|Executed [0-9]+ tests|\*\* TEST" "$OUT/xcodebuild-meeting.log" || tail -40 "$OUT/xcodebuild-meeting.log"
+          exit "$status"
+      # The run ran each test its options chose (this shard's suites, the fast tier's tests or `only`), and no other:
+      # a test a crash cut off fails here even when the test that failed passed when run again. tools/ci_shards.py reads
+      # the logs and the tests apps/ios/PointeUITests declares; between them the four full-tier shards choose every one
+      # (tests/test_ci_shards.py).
+      - name: This shard ran each of its tests, and no other
+        if: ${{ !cancelled() }}
+        run: |
+          set +e
+          python3 -I tools/ci_shards.py check-ios-ui "$OUT" > "$RUNNER_TEMP/check.txt" 2>&1
+          status=$?
+          set -e
+          cat "$RUNNER_TEMP/check.txt"
+          { echo '```'; cat "$RUNNER_TEMP/check.txt"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          exit "$status"
+      # Each shard's own: tools/release takes a tag's screenshots from ios-ui-screenshots-*; a failed test's screen and
+      # element tree are in ios-ui-failures-<shard>, the tests that passed only when run again in ios-ui-flaky-<shard>.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: ios-ui-screenshots-${{ matrix.shard }}
+          path: ${{ runner.temp }}/ios-ui/shots/
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: ios-ui-failures-${{ matrix.shard }}
+          path: ${{ runner.temp }}/ios-ui/failures/
+          if-no-files-found: ignore
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: ios-ui-flaky-${{ matrix.shard }}
+          path: ${{ runner.temp }}/ios-ui/flaky.txt
+          if-no-files-found: ignore
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: ios-ui-xcresult-${{ matrix.shard }}
+          path: |
+            ${{ runner.temp }}/ios-ui/*.xcresult
+            ${{ runner.temp }}/ios-ui/*.log
+  # The iPhone UI tests under one name, as before the shards: green when each shard is.
+  ios-ui:
+    needs: ios-ui-shard
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Each iPhone UI shard is green
+        env:
+          RESULT: ${{ needs.ios-ui-shard.result }}
+        run: |
+          echo "ios-ui shards: $RESULT"
+          [ "$RESULT" = success ]
+  # apps/macos/e2e/smoke.py: the Mac app's main flows on the demo fixtures, pressed through the Accessibility API
+  # (axdrive.swift). The hosted image grants Accessibility and screen capture to the runner's agent and to /bin/bash
+  # (actions/runner-images, images/macos/scripts/build/configure-tccdb-macos.sh), and a tool the job starts is judged
+  # by that responsible process; the first step prints what macOS answers.
+  mac-smoke:
+    # Not for a dispatch of some iPhone tests only, and the full tier only: mac-xcuitest runs the same flows.
+    if: ${{ inputs.only == '' && (github.event_name == 'schedule' || github.ref_type == 'tag' || (github.event_name == 'workflow_dispatch' && inputs.tier != 'fast')) }}
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
+        with:
+          persist-credentials: false
+      - name: The newest Xcode on the runner
+        run: |
+          sudo xcode-select -s "$(ls -d /Applications/Xcode_*.app | sort -V | tail -1)"
+          xcodebuild -version
+      - name: What this runner may do, as macOS answers it
+        run: |
+          cat > "$RUNNER_TEMP/may.swift" <<'EOF'
+          import ApplicationServices
+          import CoreGraphics
+          print("Accessibility (AXIsProcessTrusted):", AXIsProcessTrusted())
+          print("Screen capture (CGPreflightScreenCaptureAccess):", CGPreflightScreenCaptureAccess())
+          EOF
+          swiftc "$RUNNER_TEMP/may.swift" -o "$RUNNER_TEMP/may"
+          "$RUNNER_TEMP/may" | tee -a "$GITHUB_STEP_SUMMARY"
+          sw_vers
+      - name: The smoke
+        run: python3 -I apps/macos/e2e/smoke.py --shots "$RUNNER_TEMP/mac-smoke-shots" 2>&1 | tee "$RUNNER_TEMP/mac-smoke.log"; exit "${PIPESTATUS[0]}"
+      - name: Its result, in the summary
+        if: ${{ !cancelled() }}
+        run: |
+          { echo '### Mac smoke'; echo '```'; grep -E "^FAIL|checks passed" "$RUNNER_TEMP/mac-smoke.log" || true; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          mkdir -p "$RUNNER_TEMP/mac-smoke-shots" && cp "$RUNNER_TEMP/mac-smoke.log" "$RUNNER_TEMP/mac-smoke-shots/"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: mac-smoke-screenshots
+          path: ${{ runner.temp }}/mac-smoke-shots/
+  # The same flows with XCUITest (apps/macos/PointeMacUITests; the fast tier: FAST_MAC). On a person's Mac it waits for
+  # them to unlock Automation Mode; the hosted image has it unlocked (automationmodetool, in the image's configure-machine.sh).
+  mac-xcuitest:
+    if: ${{ inputs.only == '' }}  # a dispatch for some iPhone tests only
+    runs-on: macos-26
+    timeout-minutes: 45
+    env:
+      TEST_RUNNER_CI: "true"
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
+        with:
+          persist-credentials: false
+      - name: The newest Xcode on the runner
+        run: |
+          sudo xcode-select -s "$(ls -d /Applications/Xcode_*.app | sort -V | tail -1)"
+          xcodebuild -version
+          automationmodetool || true
+      - name: PointeMacUITests
+        run: |
+          if [ "$FULL" = true ]; then apps/macos/test.sh ui; else apps/macos/test.sh ui $FAST_MAC; fi
+      - name: Without the word, the bundle refuses to run
+        if: ${{ !cancelled() }}
+        working-directory: apps/macos
+        env:
+          TEST_RUNNER_CI: ""
+        run: |
+          if xcodebuild test-without-building -project PointeMac.xcodeproj -scheme PointeMac -derivedDataPath build/dd \
+            -destination 'platform=macOS,arch=arm64' -only-testing:PointeMacUITests CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM= > "$RUNNER_TEMP/refused.log" 2>&1; then
+            echo "the UI tests ran without CI=true or POINTE_UI_LOCAL=1"; exit 1
+          fi
+          if grep -E "Test Case .* (started|passed|failed)" "$RUNNER_TEMP/refused.log"; then echo "a test started"; exit 1; fi
+          grep -h "refused:" "$RUNNER_TEMP/refused.log" | head -1 || tail -15 "$RUNNER_TEMP/refused.log"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: mac-xcuitest-screenshots
+          path: /tmp/macos-app-shots/
+          if-no-files-found: warn

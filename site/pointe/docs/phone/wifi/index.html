@@ -1,0 +1,284 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Connect over Wi-Fi · Pointe docs</title>
+<meta name="description" content="The phone reaches the computer&#x27;s address on the network they share. You install nothing. It works only while both devices stay on that network, and until…">
+<meta name="referrer" content="no-referrer">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#FFFFFF" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0A0400" media="(prefers-color-scheme: dark)">
+<meta property="og:title" content="Connect over Wi-Fi">
+<meta property="og:description" content="The phone reaches the computer&#x27;s address on the network they share. You install nothing. It works only while both devices stay on that network, and until…">
+<meta property="og:image" content="https://eng.ballerine.com/pointe/social.png">
+<meta property="og:url" content="https://eng.ballerine.com/pointe/docs/phone/wifi/">
+<meta name="twitter:card" content="summary_large_image">
+<script>
+  // The old address: Cloudflare Pages cannot redirect by host, so the page does it.
+  if (location.hostname === 'pointe.ballerine.com') location.replace('https://eng.ballerine.com/pointe/docs/phone/wifi/' + location.hash);
+</script>
+<link rel="icon" href="../../../brand/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="../../../brand/favicon-32.png" type="image/png" sizes="32x32">
+<link rel="apple-touch-icon" href="../../../brand/apple-touch-icon.png">
+<link rel="stylesheet" href="../../../style.css">
+<link rel="stylesheet" href="../../../pages.css">
+<link rel="stylesheet" href="../../../docs.css">
+</head>
+<body class="pg dx">
+<a class="pg-skip" href="#main">Skip to content</a>
+<header class="pg-wrap dx-wrap pg-header">
+  <a class="pg-wordmark" href="../../../"><picture><source srcset="../../../brand/lockup-small-on-dark.svg" media="(prefers-color-scheme: dark)"><img src="../../../brand/lockup-small.svg" width="112" height="32" alt="Pointe"></picture></a>
+  <nav aria-label="Pages">
+    <a href="../../../features/">Features</a>
+    <a href="../../" aria-current="true">Docs</a>
+    <a href="../../../benchmarks/">Benchmarks</a>
+    <a href="../../../roadmap/">Roadmap</a>
+    <a href="../../../contribute/">Contribute</a>
+    <a class="pg-gh" href="https://github.com/ballerine-io/pointe">GitHub</a>
+  </nav>
+</header>
+<div class="pg-wrap dx-wrap dx-grid">
+<nav class="dx-side" aria-label="Documentation">
+<details class="dx-fold" open data-fold="880">
+<summary>Documentation</summary>
+<p class="dx-nav-h">Overview</p>
+<ul>
+<li><a href="../../">Pointe documentation</a></li>
+<li><a href="../../comparison/">Compared to other tools</a></li>
+<li><a href="../../limits/">Limits</a></li>
+</ul>
+<p class="dx-nav-h">Getting started</p>
+<ul>
+<li><a href="../../getting-started/">Getting started</a></li>
+<li><a href="../../install/">Install Pointe</a></li>
+<li><a href="../../mac-app/">The Mac app</a></li>
+<li><a href="../../linux/">A Linux hub</a></li>
+<li><a href="../../keep-running/">Keep Pointe running</a></li>
+</ul>
+<p class="dx-nav-h">Connect your phone</p>
+<ul>
+<li><a href="../">Connect your phone</a></li>
+<li><a href="./" aria-current="page">Connect over Wi-Fi</a></li>
+<li><a href="../tailscale/">Connect over Tailscale</a></li>
+<li><a href="../twingate/">Connect over Twingate</a></li>
+<li><a href="../cloudflare/">Connect over Cloudflare Tunnel with Access</a></li>
+<li><a href="../../iphone-app/">The iPhone app</a></li>
+<li><a href="../../lid-and-home/">Lid closed, and a Mac at home</a></li>
+<li><a href="../../relay/">Reach your computer from any network: the Pointe relay</a></li>
+</ul>
+<p class="dx-nav-h">Models and setups</p>
+<ul>
+<li><a href="../../models/">Models and setups</a></li>
+<li><a href="../../setups/">Setups: which keys Pointe needs, and for what</a></li>
+<li><a href="../../benchmarks/">Speech component benchmarks</a></li>
+</ul>
+<p class="dx-nav-h">Architecture</p>
+<ul>
+<li><a href="../../architecture/">Architecture</a></li>
+<li><a href="../../how-it-works/">How it works</a></li>
+<li><a href="../../harnesses/">Harnesses: Claude Code, OpenCode, Codex, and how to add another</a></li>
+<li><a href="../../multi-machine/">Machines and people</a></li>
+<li><a href="../../fleets/">Agents in a cluster: the Pointe connector</a></li>
+<li><a href="../../cloud-sessions/">Cloud sessions: what Pointe can and cannot control</a></li>
+</ul>
+<p class="dx-nav-h">Features</p>
+<ul>
+<li><a href="../../features/">Features</a></li>
+<li><a href="../../features/voice-lock/">Voice lock</a></li>
+<li><a href="../../features/vocabulary/">Self-learning vocabulary</a></li>
+<li><a href="../../features/drive-mode/">Drive &amp; walk mode</a></li>
+<li><a href="../../features/push-to-talk/">Push to talk</a></li>
+<li><a href="../../features/briefings/">Audio briefings</a></li>
+<li><a href="../../features/brain-dump/">Brain dump</a></li>
+<li><a href="../../features/alerts/">Watch and desktop alerts</a></li>
+<li><a href="../../features/show-while-it-says/">Show while it says</a></li>
+<li><a href="../../features/whisper-mode/">Whisper mode</a></li>
+<li><a href="../../features/mute/">Mute</a></li>
+<li><a href="../../features/skip/">Skip</a></li>
+<li><a href="../../features/thinking/">Thinking and the waiting sound</a></li>
+<li><a href="../../features/progress/">Progress updates</a></li>
+<li><a href="../../features/addressed-speech/">Only when I say Pointe</a></li>
+<li><a href="../../features/direct-conversation/">A direct conversation with an agent</a></li>
+<li><a href="../../features/session-tones/">Session tones</a></li>
+<li><a href="../../features/inbox/">Inbox</a></li>
+<li><a href="../../features/memory/">Memory</a></li>
+<li><a href="../../features/handoffs/">Watch a session</a></li>
+<li><a href="../../features/approvals-record/">Approvals record</a></li>
+<li><a href="../../features/accessibility/">Accessibility</a></li>
+<li><a href="../../features/conflict-alarm/">Conflict alarm</a></li>
+<li><a href="../../features/new-session/">Start a new session</a></li>
+<li><a href="../../features/add-sessions/">Add sessions</a></li>
+<li><a href="../../features/night-shift/">Night shift</a></li>
+<li><a href="../../features/side-chat/">Side chat</a></li>
+<li><a href="../../features/clean-up-my-words/">Clean up my words</a></li>
+<li><a href="../../features/quick-settings/">Quick settings</a></li>
+<li><a href="../../features/voices/">Voices</a></li>
+<li><a href="../../features/voice-stays-local/">Voice stays on your Mac</a></li>
+<li><a href="../../features/local/">Fully local</a></li>
+<li><a href="../../features/openai-url/">OpenAI models from another host</a></li>
+</ul>
+<p class="dx-nav-h">Labs</p>
+<ul>
+<li><a href="../../features/meeting-mode/">Meeting mode</a></li>
+<li><a href="../../features/challenge/">Challenge me (devil&#x27;s advocate)</a></li>
+</ul>
+<p class="dx-nav-h">Contributing</p>
+<ul>
+<li><a href="../../contributing/">Contributing</a></li>
+<li><a href="../../releases/">How releases are made</a></li>
+<li><a href="../../security/">Security</a></li>
+<li><a href="../../security/bypasses/">44 ways to trick a spoken yes</a></li>
+</ul>
+</details>
+</nav>
+<main id="main" class="dx-main">
+<article class="dx-doc">
+<h1 id="connect-over-wi-fi">Connect over Wi-Fi</h1>
+<p>The phone reaches the computer's address on the network they share. You install nothing. It works only while both devices
+stay on that network, and until the Mac's address changes. For a route that works away from home, use
+<a href="../tailscale/">Tailscale</a>, or a <a href="../../relay/">relay you run yourself</a> (experimental).</p>
+<p><code>pointe pair wifi</code> (and <strong>At home, on this Wi-Fi</strong> on the page) adds a Wi-Fi listener only: a listener on a network you
+did not choose is never added. For the same pairing to work away from home too, choose <strong>Anywhere</strong> on the page, or run
+<code>pointe pair tailscale --add</code> on a computer signed in to Tailscale. That adds the computer's Tailscale route beside the Wi-Fi,
+with the same certificate, and the phone tries the Wi-Fi, then Tailscale (with Tailscale on in the phone; app 0.11 or
+newer). The app trusts the pinned certificate on every route. App builds 0.12.6 and earlier also check that the
+certificate names the address they dial: a Wi-Fi or Tailscale certificate Pointe makes names the computer's Wi-Fi and
+Tailscale addresses, so they use the Tailscale route too; with an older certificate they may need a new pairing to use
+it away from home, and Pointe says so. A certificate for a name you route yourself, or a public one, never names the
+computer's own addresses. During a call from another device, the route is
+added after the call, since adding it restarts the phone listener.</p>
+<p>Two networks work:</p>
+<ul>
+<li>
+<p><strong>The same Wi-Fi.</strong> The Mac and the phone are on one Wi-Fi network, at home or in an office that lets devices reach
+  each other.</p>
+</li>
+<li>
+<p><strong>The iPhone's hotspot.</strong> Turn on Personal Hotspot on the iPhone and join it from the Mac. The phone then reaches the
+  Mac on the hotspot's network, with no other Wi-Fi around.</p>
+</li>
+</ul>
+<h2 id="set-it-up">Set it up</h2>
+<ol>
+<li>Put the computer and the phone on the same network (one of the two above).</li>
+<li>
+<p>On the computer:</p>
+<div class="dx-code"><pre><code>pointe pair wifi</code></pre><button class="dx-copy" type="button" hidden>Copy</button></div>
+<p>It prints a QR code. On a Mac it uses the Wi-Fi address (<code>en0</code>, else <code>en1</code>); on Linux, the private address of the
+ default route, wired or Wi-Fi. The page does the same: <strong>Settings → Phone → Connect your phone</strong>, <strong>Same Wi-Fi</strong>,
+ <strong>Show the code</strong>.</p>
+</li>
+<li>
+<p>Open the Pointe app, scan the QR code inside the app, and confirm the computer it names. The Camera app does not
+   pair.</p>
+</li>
+<li>
+<p>The first time, iOS asks whether Pointe may find and connect to devices on your local network. Allow it: the
+   Wi-Fi route needs it.</p>
+</li>
+</ol>
+<h2 id="check-it">Check it</h2>
+<p>On the iPhone, on the same network, open this in Safari, with the address <code>pointe pair wifi</code> printed ("It connects to
+…"):</p>
+<div class="dx-code"><pre><code>https://&lt;address&gt;:7443/voice/status</code></pre><button class="dx-copy" type="button" hidden>Copy</button></div>
+<p>Safari warns about the certificate first (Pointe made it on your computer); go past the warning. You should see
+"This browser is no longer paired with the Mac. On the Mac, run: pointe pair link…". Pointe on your computer wrote
+that line, so the route works.</p>
+<p>For the phone's browser instead of the app, run <code>pointe pair link</code> after step 2 and open the address once on the phone
+(<a href="../#in-the-phones-browser">In the phone's browser</a>).</p>
+<h2 id="how-it-works">How it works</h2>
+<p><code>pointe pair wifi</code> reads the computer's address (above), makes a certificate for that address, and listens on it,
+port 7443 (<code>pointe/pair.py</code>). The app trusts that one certificate, by its fingerprint. The listener is on the Wi-Fi
+address only, not on every interface.</p>
+<h2 id="when-it-stops-working">When it stops working</h2>
+<div class="dx-table"><table>
+<thead>
+<tr>
+<th>What you see</th>
+<th>Why</th>
+<th>Fix</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>"Wrong network" and "Not on your Mac's Wi-Fi", after the phone or the Mac moved</td>
+<td>One of them left the network</td>
+<td>Join the same network again, or use Tailscale away from it</td>
+</tr>
+<tr>
+<td>"Mac asleep" and "Your Mac did not answer"</td>
+<td>The Mac sleeps: a closed lid, or idle sleep between calls</td>
+<td>Wake the Mac (<a href="../../lid-and-home/">Lid closed, and a Mac at home</a>)</td>
+</tr>
+<tr>
+<td>"Your Mac did not answer" on the same network</td>
+<td>The Mac's address changed (the router gave it another one, or you joined another network)</td>
+<td>Pair again: <strong>Connect your phone</strong>, <strong>Same Wi-Fi</strong></td>
+</tr>
+<tr>
+<td>The app cannot reach the Mac, while the phone's browser can</td>
+<td>The app's Local Network access is off (you said no when iOS asked)</td>
+<td>iPhone: Settings, Privacy &amp; Security, Local Network, turn Pointe on</td>
+</tr>
+<tr>
+<td>It works at home and not at the office</td>
+<td>Some networks keep devices from reaching each other (client isolation)</td>
+<td>Use the iPhone's hotspot, or <a href="../tailscale/">Tailscale</a></td>
+</tr>
+<tr>
+<td>The page says "No Wi-Fi address found."</td>
+<td>The Mac is not on Wi-Fi</td>
+<td>Join a Wi-Fi network, or the iPhone's hotspot</td>
+</tr>
+</tbody>
+</table></div>
+<p>Pairing again on a new address makes a new certificate, so every phone and machine paired before must pair again.</p>
+</article>
+<p class="pg-small dx-source">This page is <a href="https://github.com/ballerine-io/pointe/blob/main/docs/phone/wifi.md">docs/phone/wifi.md</a> in the repository.</p>
+<nav class="dx-pager" aria-label="Previous and next"><a class="dx-prev" href="../"><span class="pg-small">Previous</span>Connect your phone</a><a class="dx-next" href="../tailscale/"><span class="pg-small">Next</span>Connect over Tailscale</a></nav>
+</main>
+<aside class="dx-toc" aria-label="On this page">
+<details class="dx-fold" open data-fold="1080"><summary>On this page</summary>
+<ul>
+<li class="dx-l2"><a href="#set-it-up">Set it up</a></li>
+<li class="dx-l2"><a href="#check-it">Check it</a></li>
+<li class="dx-l2"><a href="#how-it-works">How it works</a></li>
+<li class="dx-l2"><a href="#when-it-stops-working">When it stops working</a></li>
+</ul>
+</details>
+</aside>
+</div>
+<footer class="pg-footer">
+  <div class="pg-wrap dx-wrap pg-footer-grid">
+    <p class="pg-small">Built and open-sourced by <a href="../../../../">Ballerine Engineering</a>. MIT licensed.
+      Community-supported, best effort, no SLA.</p>
+    <nav aria-label="Project links" class="pg-footer-links">
+      <a href="../../../">Pointe</a>
+      <a href="../../">Docs</a>
+      <a href="../../../roadmap/">Roadmap</a>
+      <a href="../../../contribute/">Contribute</a>
+      <a href="https://github.com/ballerine-io/pointe">Source</a>
+      <a href="https://github.com/ballerine-io/pointe/blob/main/CODE_OF_CONDUCT.md">Code of Conduct</a>
+    </nav>
+  </div>
+</footer>
+<script>
+  // Narrow screens: the nav and the outline start folded, each below the width its column needs. Copy buttons appear only where the clipboard can be written.
+  for (const d of document.querySelectorAll('[data-fold]')) {
+    const narrow = matchMedia(`(max-width: ${d.dataset.fold}px)`);
+    const fold = () => { d.open = !narrow.matches; };
+    fold();
+    narrow.addEventListener('change', fold);
+  }
+  if (navigator.clipboard) for (const b of document.querySelectorAll('.dx-copy')) {
+    b.hidden = false;
+    b.addEventListener('click', async () => {
+      try { await navigator.clipboard.writeText(b.previousElementSibling.innerText.replace(/\n$/, '')); b.textContent = 'Copied'; }
+      catch { b.textContent = 'Press ⌘C'; }
+      setTimeout(() => { b.textContent = 'Copy'; }, 1600);
+    });
+  }
+</script>
+</body>
+</html>

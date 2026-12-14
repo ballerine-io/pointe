@@ -1,0 +1,182 @@
+{
+ "version": "0.13.0",
+ "connected": true,
+ "active": "billing",
+ "mode": "orchestrator",
+ "mode_shown": "Some sessions",
+ "focus": [
+  {
+   "id": "s-bill",
+   "name": "billing"
+  },
+  {
+   "id": "s-shop",
+   "name": "shop"
+  }
+ ],
+ "watching": 1,
+ "hearing": "",
+ "polish": false,
+ "machines": [
+  {
+   "id": "hub",
+   "name": "studio",
+   "here": true,
+   "os": "macos",
+   "online": true,
+   "sessions": 3,
+   "need": 1
+  },
+  {
+   "id": "n1",
+   "name": "devbox",
+   "os": "linux",
+   "online": true,
+   "sessions": 1,
+   "need": 1,
+   "rtt_ms": 38
+  }
+ ],
+ "sessions": [
+  {
+   "id": "s-bill",
+   "name": "billing",
+   "harness": "claude-code",
+   "working": false,
+   "waiting": true,
+   "request": "Bash: git push origin main",
+   "request_id": "p-1",
+   "voice_can_approve": true,
+   "needs": null,
+   "machine": "",
+   "online": true,
+   "in_focus": true,
+   "last_active_at": 1765000000.0,
+   "quiet": false,
+   "on_hold": false,
+   "watching": true,
+   "label": "retry on failed charges"
+  },
+  {
+   "id": "s-shop",
+   "name": "shop",
+   "harness": "codex",
+   "working": true,
+   "waiting": false,
+   "request": null,
+   "request_id": null,
+   "voice_can_approve": false,
+   "needs": null,
+   "machine": "",
+   "online": true,
+   "in_focus": true,
+   "last_active_at": 1764999880.0,
+   "quiet": false,
+   "on_hold": false,
+   "watching": false,
+   "label": "idempotency key header"
+  },
+  {
+   "id": "s-docs",
+   "name": "docs",
+   "harness": "claude-code",
+   "working": false,
+   "waiting": false,
+   "request": null,
+   "request_id": null,
+   "voice_can_approve": false,
+   "needs": null,
+   "machine": "",
+   "online": true,
+   "in_focus": false,
+   "last_active_at": 1764997540.0,
+   "quiet": true,
+   "on_hold": false,
+   "watching": false,
+   "label": "changelog for 0.13"
+  },
+  {
+   "id": "s-quarry",
+   "name": "quarry",
+   "harness": "opencode",
+   "working": false,
+   "waiting": false,
+   "request": null,
+   "request_id": null,
+   "voice_can_approve": false,
+   "needs": "Asked which branch to use.",
+   "machine": "devbox",
+   "online": true,
+   "in_focus": false,
+   "last_active_at": 1764999640.0,
+   "quiet": false,
+   "on_hold": true,
+   "label": "unified api hardening"
+  }
+ ],
+ "talk": [
+  {
+   "id": 40,
+   "who": "user",
+   "text": "how is shop doing",
+   "at": 1764999700.0,
+   "about": [
+    "s-shop"
+   ],
+   "session_id": "s-shop",
+   "session_label": "idempotency key header"
+  },
+  {
+   "id": 41,
+   "who": "bot",
+   "text": "shop is running the tests.",
+   "at": 1764999702.0,
+   "about": [
+    "s-shop"
+   ],
+   "session_id": "s-shop",
+   "session_label": "idempotency key header"
+  },
+  {
+   "id": 42,
+   "who": "bot",
+   "text": "quarry asks which branch to use.",
+   "at": 1764999800.0,
+   "about": [
+    "s-quarry"
+   ],
+   "session_id": "s-quarry",
+   "session_label": "unified api hardening"
+  },
+  {
+   "id": 43,
+   "who": "bot",
+   "text": "Some sessions: billing and shop.",
+   "at": 1764999810.0,
+   "about": []
+  },
+  {
+   "id": 44,
+   "who": "user",
+   "text": "run the release check in billing",
+   "at": 1764999900.0,
+   "about": [
+    "s-bill"
+   ],
+   "typed": true,
+   "session_id": "s-bill",
+   "session_label": "retry on failed charges"
+  },
+  {
+   "id": 45,
+   "who": "bot",
+   "text": "Sent to billing.",
+   "at": 1764999901.0,
+   "about": [
+    "s-bill"
+   ],
+   "session_id": "s-bill",
+   "session_label": "retry on failed charges"
+  }
+ ]
+}

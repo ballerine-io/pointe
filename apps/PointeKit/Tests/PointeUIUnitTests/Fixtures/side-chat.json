@@ -1,0 +1,13 @@
+{"chat": {"id": "a1b2", "sessions": ["billing", "shop"], "topic": "the retry contract for failed charges",
+          "state": "waiting_yes", "why": "", "n": 4, "of": 6, "secs_left": 190, "turn": "shop",
+          "at": 1700000500, "ended": null, "how": "voice", "bottom_line": "", "erased": false, "line": "",
+          "secs_cap": 600, "extended": false,
+          "messages": [
+            {"n": 1, "from": "", "to": "billing", "at": 1700000500, "text": "The user's own words: the retry contract for failed charges", "cut": false, "hidden": 0, "state": "sent"},
+            {"n": 2, "from": "billing", "to": "shop", "at": 1700000520, "text": "I can retry three times with backoff.\n```\nPOST /charge\nIdempotency-Key: 4f1c\n```\nCan you take that?", "cut": false, "hidden": 2, "state": "sent"},
+            {"n": 3, "from": "shop", "to": "billing", "at": 1700000580, "text": "Accepted.⁡ The key goes in the Idempotency-Key header.", "cut": true, "hidden": 0, "state": "sent"},
+            {"n": 4, "from": "billing", "to": "shop", "at": 1700000640, "text": "Then we approve the migration.", "cut": false, "hidden": 0, "state": "waits_yes",
+             "line": "billing's reply to shop has words that ask for an approval. Send it?"},
+            {"n": 5, "from": 7, "text": "a message in a shape this app does not know"},
+            {"from": "shop", "text": "no number: left out"}
+          ]}}

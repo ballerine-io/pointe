@@ -1,0 +1,7 @@
+{
+  "name": "pointe",
+  "owner": { "name": "Ballerine Engineering" },
+  "plugins": [
+    { "name": "pointe", "source": "./", "description": "One voice for all your coding agents." }
+  ]
+}

@@ -1,0 +1,1099 @@
+<!-- The Sessions manager, the sessions in focus, and a session's history. The manager is the
+     sessions column grown into a panel over the stage (Manage, or Some sessions in the mode control): each session by
+     machine with its agent, state, last activity, watch, focus and quiet marks and the row's actions, the sessions that
+     left the voice, and a select mode that focuses on several or starts a side chat between two. In One session and Some
+     sessions the conversation shows only the history of the sessions in focus (talkView): the turns about them, the
+     newest exchange, their own words and older pages from /voice/history. Nothing is deleted: All sessions shows every
+     turn again. Served inside ui.html at {{SESSIONS}}. The apps have the same list and words (SessionsCopy). -->
+<style>
+  #mgrsheet .sheetbox.mgr { width: min(1000px, 100%); max-height: 88vh; gap: 12px; padding: 20px 0 0; border-radius: 16px; }
+  #mgrsheet.open .sheetbox.mgr { animation: mgr-in .3s ease-out; }
+  @keyframes mgr-in { from { opacity: 0; transform: scale(.98); } }
+  @media (prefers-reduced-motion: reduce) { #mgrsheet.open .sheetbox.mgr { animation: none; } }
+  #mgrsheet h2 { padding: 0 20px; }
+  #mgrsheet h2 .mgr-acts { margin-left: auto; display: flex; align-items: center; gap: 8px; }
+  #mgrsheet h2 .x { margin-left: 0; }
+  #mgr-select, .mgr-foot button, #mgr-selbar button, .mrow .mact { border: 0; border-radius: 12px; min-height: 36px; padding: 0 14px; background: transparent;
+    color: var(--text); font: 600 13px var(--font); cursor: pointer; box-shadow: inset 0 0 0 1px var(--line-strong); white-space: nowrap; }
+  #mgr-select[aria-pressed=true] { background: var(--raised); }
+  #mgr-select:hover, .mgr-foot button:hover, #mgr-selbar button:not(:disabled):hover, .mrow .mact:hover { background: var(--raised); }
+  #mgr-selbar button:disabled { opacity: .45; cursor: default; }
+  #mgr-selbar .go { background: var(--primary); color: var(--on-primary); box-shadow: none; }
+  #mgr-selbar .go:not(:disabled):hover { background: var(--primary); }
+  .mgr .danger, .mmenu .danger { color: var(--danger-text); }
+  .mgr-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding: 0 20px; }
+  .mgr-head .seg { flex: none; }
+  .mgr-head .seg button { flex: none; }
+  #mgr-summary { margin-left: auto; color: var(--muted); font-size: 13px; white-space: nowrap; } #mgr-summary:empty { display: none; }
+  #mgr-summary .hot { color: var(--accent); font-weight: 600; }
+  #mgr-list { overflow-y: auto; min-height: 0; flex: 1 1 auto; padding: 0 20px; border-top: 1px solid var(--line); }
+  .mgh { display: flex; align-items: center; gap: 8px; margin: 14px 0 0; padding: 6px 4px; border-bottom: 1px solid var(--line);
+         font: 600 11px var(--font); letter-spacing: .12em; text-transform: uppercase; color: var(--dim); }
+  .mgh .mn { text-transform: none; letter-spacing: 0; font-size: 12.5px; color: var(--text); }
+  .mgh .ml { width: 6px; height: 6px; border-radius: 50%; box-shadow: inset 0 0 0 1px var(--line-strong); }
+  .mgh .ml.on { background: var(--success); box-shadow: none; }
+  /* one grid for every row: the box (select mode), focus, name, agent, state, last activity, watch, notes, ⋯ */
+  .mrow { display: grid; grid-template-columns: var(--pick, 0px) 10px minmax(0, 1.7fr) minmax(64px, .7fr) minmax(76px, .8fr) minmax(96px, .9fr) minmax(72px, .7fr) minmax(0, 1fr) 36px;
+          grid-template-areas: "pick dot name agent state when watch note more" ". . why why why why why why why" ". . menu menu menu menu menu menu menu"
+                               ". . ask ask ask ask ask ask ask";
+          align-items: center; column-gap: 12px; min-height: 46px; padding: 6px 4px; border-bottom: 1px solid var(--line); font-size: 14px; color: var(--text); }
+  #mgr-list.selecting { --pick: 22px; }
+  .mrow .fdot { grid-area: dot; } .mrow .mname, .mrow .mrename { grid-area: name; }
+  .mrow .hmark, .mrow .marks { grid-area: agent; } .mrow .mstate { grid-area: state; } .mrow .mwhen { grid-area: when; }
+  .mrow .mwatch { grid-area: watch; } .mrow .mnote { grid-area: note; } .mrow .mmore, .mrow .lacts { grid-area: more; }
+  .mrow .mwhy { grid-area: why; } .mmenu { grid-area: menu; } .mask { grid-area: ask; }
+  .mrow:hover { background: var(--raised); }
+  .mrow.hot { box-shadow: inset 0 0 0 1px var(--orange-line); }
+  .mrow .mpick { grid-area: pick; display: grid; place-items: center; align-self: stretch; cursor: pointer; }
+  .mrow .mpick[hidden] { display: none; }
+  .mrow .mpick input { width: 18px; height: 18px; margin: 0; accent-color: var(--orange); cursor: pointer; }
+  .mrow .fdot { width: 6px; height: 6px; border-radius: 50%; justify-self: center; }
+  .mrow .fdot.on { background: var(--text); }
+  .mrow .mname { border: 0; background: none; padding: 4px 0; margin: 0; font: 500 14px var(--font); color: var(--text); text-align: left; cursor: pointer;
+                 display: flex; flex-direction: column; align-items: flex-start; min-width: 0; line-height: 1.3; }
+  .mrow .mname bdi { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+  .mrow .mname .mlabel { max-width: 100%; font-size: 12.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .mrow.out .mname .mlabel, .mrow.away .mname .mlabel { color: var(--dim); }
+  .mrow.out .mname, .mrow.away .mname { color: var(--dim); }
+  .mrow .mname:focus-visible { outline: none; }
+  .mrow:has(> .mname:focus-visible), .mrow:has(> .mrename:focus-within) { outline: 2px solid var(--accent); outline-offset: -2px; }
+  .mrow .mrename { min-width: 0; }
+  .mrow .mrename input { width: 100%; background: var(--card); color: var(--text); border: 1px solid var(--orange-line); border-radius: 10px;
+                         min-height: 34px; padding: 0 10px; font: 500 14px var(--font); }
+  .mrow .hmark, .mrow .marks, .mrow .mwhen, .mrow .mwatch, .mrow .mnote { color: var(--muted); font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .mrow .mstate { font-size: 12.5px; color: var(--muted); white-space: nowrap; }
+  .mrow .mstate.hot { color: var(--accent); font-weight: 600; }
+  .mrow .mwhy { color: var(--accent); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: -4px; }
+  .mrow .mmore { width: 32px; height: 32px; border: 0; border-radius: 10px; background: transparent; color: var(--muted); font: 600 16px/1 var(--font);
+                 cursor: pointer; justify-self: end; position: relative; }
+  .mrow .mmore:hover, .mrow .mmore[aria-expanded=true] { background: var(--raised2); color: var(--text); }
+  .mrow.left .lacts { grid-column: watch / more; }
+  .mrow.left .mname { cursor: default; color: var(--muted); }
+  .mrow.left .lacts { display: flex; gap: 8px; justify-content: flex-end; }
+  .mmenu { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px 0 4px; }
+  .mmenu button { border: 0; border-radius: 10px; min-height: 32px; padding: 0 12px; background: transparent; color: var(--text); font: 600 12.5px var(--font);
+                  cursor: pointer; box-shadow: inset 0 0 0 1px var(--line-strong); white-space: nowrap; }
+  .mmenu button:hover, .mmenu button:focus-visible { background: var(--raised2); }
+  .mask { font-size: 13px; color: var(--text); padding: 2px 0 6px; } .mask:empty { display: none; }
+  .mgr-empty { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 36px 20px; text-align: center; color: var(--muted); }
+  .mgr-empty .ic { width: 48px; height: 48px; border-radius: 50%; box-shadow: inset 0 0 0 1px var(--line); display: grid; place-items: center; }
+  .mgr-empty b { font: 400 20px/1.2 var(--display); color: var(--text); }
+  #mgr-err { padding: 0 20px; color: var(--accent); font-size: 13px; } #mgr-err:empty { display: none; }
+  .mgr-foot, #mgr-selbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 12px 20px 16px; border-top: 1px solid var(--line); }
+  #mgr-selbar[hidden], .mgr-foot[hidden] { display: none; }
+  #mgr-count { font-size: 13.5px; font-weight: 600; margin-right: 4px; white-space: nowrap; }
+  #mgr-why { flex: 1 1 100%; font-size: 12.5px; color: var(--muted); } #mgr-why:empty { display: none; }
+  #mgr-selbar .cancel { margin-left: auto; }
+  /* the conversation in focus: whose line it is, the sessions' own words, older pages, and a session's history */
+  /* which session a line is about: a compact chip, one line, cut with an ellipsis (the whole label is heard and in its title) */
+  #talk li .abouts { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 4px; max-width: 100%; }
+  #voicelines .about { max-width: 60%; }
+  #talk li .about, #voicelines .about { width: fit-content; max-width: 100%; box-sizing: border-box; padding: 1px 8px; border-radius: 999px;
+                    box-shadow: inset 0 0 0 1px var(--line-strong); font: 500 11.5px/1.5 var(--font); color: var(--muted);
+                    white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #talk li.agentwords { align-self: flex-start; background: var(--surface); border-bottom-left-radius: 3px; }
+  #talk li .ahead { display: flex; flex-wrap: wrap; gap: 2px 8px; font-size: 12px; color: var(--muted); margin-bottom: 3px; white-space: normal; }
+  #talk li .ahead b { color: var(--text); font-weight: 600; }
+  #talk li pre { margin: 6px 0; padding: 8px 10px; border-radius: 8px; background: var(--raised); font: 13px/1.5 var(--mono); white-space: pre; overflow-x: auto; }
+  #talk li .showall { border: 0; background: none; padding: 4px 0; margin-top: 4px; color: var(--accent); font: 600 12.5px var(--font); cursor: pointer;
+                      text-decoration: underline; text-underline-offset: 2px; display: block; }
+  #talk li details.folded { margin-top: 8px; font-size: 13.5px; color: var(--muted); white-space: pre-wrap; }
+  #talk li details.folded summary { cursor: pointer; font-weight: 600; }
+  #talk li.hmore, #talk li.hnone { align-self: center; background: none; border: 0; padding: 4px; color: var(--muted); font-size: 13.5px; }
+  #talk li.hmore button { border: 0; border-radius: 12px; min-height: 32px; padding: 0 14px; background: transparent; color: var(--text);
+                          box-shadow: inset 0 0 0 1px var(--line-strong); font: 600 12.5px var(--font); cursor: pointer; }
+  #talk:focus { outline: none; }  /* the conversation takes the keyboard after Back (a list, not a control) */
+  #viewing { display: flex; align-items: center; gap: 12px; padding: 8px var(--gutter); border-bottom: 1px solid var(--line); background: var(--surface);
+             font-size: 13.5px; color: var(--text); } #viewing[hidden] { display: none; }
+  #viewing button { border: 0; border-radius: 10px; min-height: 32px; padding: 0 12px; background: transparent; color: var(--text); font: 600 13px var(--font);
+                    cursor: pointer; box-shadow: inset 0 0 0 1px var(--line-strong); }
+  @media (max-width: 760px) {
+    #mgrsheet .sheetbox.mgr { height: 100%; max-height: 100%; border-radius: 0; padding-top: 16px; }
+    .mrow { grid-template-columns: var(--pick, 0px) 10px minmax(0, 1fr) max-content 44px;
+            grid-template-areas: "pick dot name state more" "pick dot sub sub more" ". . why why why" ". . menu menu menu" ". . ask ask ask";
+            row-gap: 2px; padding: 8px 4px; }
+    #mgr-list.selecting { --pick: 34px; }
+    .mrow .mpick { width: 44px; min-height: 44px; margin-left: -8px; }
+    .mrow .mpick input { width: 22px; height: 22px; }
+    .mrow .mmore { width: 44px; height: 44px; }
+    .mrow .msub { grid-area: sub; display: flex; flex-wrap: wrap; column-gap: 12px; min-width: 0; color: var(--muted); font-size: 12.5px; }
+    .mrow .msub > * { overflow: visible; white-space: nowrap; }
+    .mrow .msub > :empty { display: none; }
+    #mgr-count { flex-basis: 100%; }
+    #mgr-selbar .cancel { margin-left: 0; }
+    .mrow.left .lacts { grid-column: state / more; grid-row: 1 / 3; }
+    .mgr-head { padding: 0 16px; } #mgr-list { padding: 0 16px; } .mgr-foot, #mgr-selbar { padding: 12px 16px calc(16px + env(safe-area-inset-bottom)); }
+    #mgr-summary { margin-left: 0; flex-basis: 100%; }
+    #mgr-select, .mgr-foot button, #mgr-selbar button, .mrow .mact, .mmenu button, #m-manage, #viewing button, #talk li.hmore button { min-height: 44px; }
+  }
+  @media (min-width: 761px) { .mrow .msub { display: contents; } }
+</style>
+<div class="sheetbg" id="mgrsheet" onclick="if (event.target === this) closeSheet('mgrsheet')">
+  <div class="sheetbox mgr" role="dialog" aria-modal="true" aria-labelledby="mgr-h">
+    <h2 id="mgr-h">Sessions<span class="mgr-acts"><button type="button" id="mgr-select" aria-pressed="false" onclick="mgrSelecting(!mgr.selecting)">Select</button><button
+      type="button" class="x" onclick="closeSheet('mgrsheet')" aria-label="Close">×</button></span></h2>
+    <div class="mgr-head">
+      <div class="seg" role="group" aria-label="Focus" id="mgr-mode">
+        <button type="button" id="mgr-all" onclick="mgrMode('orchestrator')">All sessions</button>
+        <button type="button" id="mgr-one" onclick="mgrMode('session')">One session</button>
+        <button type="button" id="mgr-some" onclick="mgrMode('some')">Some sessions</button>
+      </div>
+      <span id="mgr-summary" role="status"></span>
+    </div>
+    <div id="mgr-list"></div>
+    <div id="mgr-err" role="alert"></div>
+    <div class="mgr-foot" id="mgr-foot"><button type="button" id="mgr-new" onclick="mgrThen(openNewSession)">New session</button><button
+      type="button" id="mgr-add" onclick="mgrThen(openAddSessions)">Add sessions</button></div>
+    <div id="mgr-selbar" role="group" aria-label="Selected sessions" hidden>
+      <span id="mgr-count" role="status"></span>
+      <button type="button" class="go" id="mgr-focus" onclick="mgrFocusPicked()"></button>
+      <button type="button" id="mgr-chat" onclick="mgrSideChat()" hidden></button>
+      <button type="button" class="danger" id="mgr-cut" onclick="mgrDisconnectPicked()"></button>
+      <button type="button" class="cancel" id="mgr-cancel" onclick="mgrSelecting(false)"></button>
+      <span id="mgr-why"></span>
+    </div>
+  </div>
+</div>
+<script>
+  // The words of the manager and of a session's history. Shared with the apps' SessionsCopy, where "tap" is "click" on the Mac.
+  const SESSIONS_COPY = {
+    title: 'Sessions', manage: 'Manage', select: 'Select', cancel: 'Cancel', close: 'Close',
+    all: 'All sessions', one: 'One session', some: 'Some sessions',
+    approve: 'approve', needsYou: 'needs you', working: 'working', idle: 'idle', offline: 'offline',
+    watching: 'Watching', quiet: 'kept quiet', onHold: 'on hold', inFocus: 'in focus', thisMac: 'this Mac', leftVoice: 'Left the voice',
+    now: 'now', reopen: 'Reopen', forget: 'Forget', yesForget: 'Yes, forget', disconnect: 'Disconnect', yesDisconnect: 'Yes, disconnect',
+    addFocus: 'Add to focus', dropFocus: 'Drop from focus', history: 'History', rename: 'Rename',
+    keepQuiet: 'Keep quiet', stopQuiet: 'Stop keeping quiet', tell: 'Tell me when done', stopWatching: 'Stop watching',
+    sideChat: 'Side chat…', emptyTitle: 'No sessions on the voice yet', emptyLine: 'Start one here, or add a session you already run.',
+    pickSome: 'Tick the sessions to focus on.', oneAtATime: 'This Mac focuses on one session at a time.', back: 'Back', earlier: 'Earlier messages', loading: 'Loading…', showAll: 'Show all',
+    inTerminal: 'In its terminal', pointeSaid: 'Pointe said', notReached: 'The Mac did not answer, so nothing changed. Try again.',
+  };
+  const SESSIONS_WORDS = {
+    needYou: n => `${n} need${n === 1 ? 's' : ''} you`, watchingN: n => `Watching ${n}`, someN: n => `Some sessions · ${n}`,
+    minAgo: n => `${n} min ago`, yesterday: t => `yesterday ${t}`, left: t => `left ${t}`, actions: name => `Actions for ${name}`,
+    selected: n => `${n} selected`, focusOn: n => `Focus on ${n}`, disconnectN: n => `Disconnect ${n}`, yesDisconnectN: n => `Yes, disconnect ${n}`,
+    tooMany: n => `A focus holds ${MAX_FOCUS}: untick ${n - MAX_FOCUS}.`, pick: name => `Select ${name}`,
+    askCut: name => `Disconnect ${name} from the voice? It keeps running in its terminal.`,
+    askCutN: n => `Disconnect these ${n} from the voice? They keep running in their terminals.`,
+    askForget: name => `Forget ${name}? Pointe drops the name it kept and its notes. The session's own record stays.`,
+    viewing: name => `Viewing ${name}'s history.`, nothing: names => `Nothing about ${names} yet.`,
+    relayed: name => `Relayed from ${name}`, sideChatWith: (name, n) => `Side chat with ${name}, message ${n}`,
+  };
+  const MAX_FOCUS = 6;  // focus.MAX: more than that is All sessions with less noise, which Keep quiet gives
+  const mgr = {open: false, selecting: false, picked: new Set(), menu: '', sure: null, renaming: '', departed: null, shown: new Map(), err: ''};
+  const mgrKey = x => x.id || x.name;
+  const mgrSessions = () => (status && status.sessions) || [];
+  const mgrSets = () => !!status && Array.isArray(status.focus);  // a Mac with focus sets (POST /voice/focus)
+
+  async function mgrPost(path, body) {
+    mgrSay('');  // the last refusal is about the last action
+    try {
+      const r = await fetch(path, {method: 'POST', headers: {'content-type': 'application/json'}, body: JSON.stringify(body)});
+      const data = await r.json().catch(() => ({}));
+      return {ok: r.ok, status: r.status, data, detail: r.ok ? '' : String(data.detail || '')};
+    } catch (e) { return {ok: false, status: 0, data: {}, detail: ''}; }
+  }
+  const mgrWhy = r => r.status ? (r.detail || `Not done: the Mac said ${r.status}.`) : SESSIONS_COPY.notReached;
+  function mgrSay(words) { mgr.err = words || ''; text('mgr-err', mgr.err); }
+
+  async function openSessionsManager(how) {
+    mgr.open = true; mgr.menu = ''; mgr.sure = null; mgrSay('');
+    if (how === 'select') mgrSelecting(true, true); else mgrSelecting(false);
+    mgrDraw(status);
+    openSheet('mgrsheet', how === 'select' ? null : 'mgr-select');
+    mgrDeparted();
+    if (window.hoFetch) hoFetch();  // which sessions are watched: the page's own list (ui_handoffs.html)
+  }
+  // New session and Add sessions open their own sheets: the manager closes first, so one sheet is up at a time.
+  function mgrThen(open) { closeSheet('mgrsheet'); open(); }
+  async function mgrDeparted() {
+    let r = null;
+    try { r = await fetch('/voice/sessions'); } catch (e) {}
+    const got = r && r.ok ? await r.json().catch(() => null) : null;
+    mgr.departed = got && Array.isArray(got.departed) ? got.departed : null;  // an older Mac: no Left the voice
+    mgrDraw(status);
+  }
+  function mgrSelecting(on, fromFocus) {
+    mgr.selecting = on; mgr.sure = null; mgr.menu = '';
+    mgr.picked = new Set(on && fromFocus ? focusSet(status).map(f => f.id || f.name).filter(Boolean) : []);
+    $('mgr-select').setAttribute('aria-pressed', on);
+    mgrDraw(status);
+  }
+  function mgrPick(key, on) {
+    if (on) mgr.picked.add(key); else mgr.picked.delete(key);
+    mgr.sure = null; mgrDraw(status);
+  }
+  // The mode control: All sessions and One session as the column's; Some sessions with fewer than two in focus picks them.
+  function mgrMode(mode) {
+    if (mode === 'some') { if (focusSet(status).length < 2) mgrSelecting(true, true); return; }
+    setMode(mode);
+  }
+
+  // Focus: set, add, remove or clear, by session id. The status follows at once (want); the Mac's answer is the truth.
+  function mgrFocus(action, rows) {
+    const ids = rows.map(x => x.id || x.name), names = rows.map(x => x.name);
+    const done = mgrPost('/voice/focus', {action, sessions: ids}).then(r => { if (!r.ok) mgrSay(mgrWhy(r)); refresh(); return r.ok; });
+    want('mode', s => {
+      const now = focusSet(s).map(f => f.name);
+      const next = action === 'set' ? names : action === 'add' ? [...now, ...names.filter(n => !now.includes(n))]
+                 : action === 'remove' ? now.filter(n => !names.includes(n)) : [];
+      focusTo(s, next); s.mode = next.length === 1 ? 'session' : 'orchestrator';
+      if (next.length === 1) s.active = next[0];
+    }, done);
+    return done;
+  }
+  async function mgrFocusPicked() {
+    const rows = mgrSessions().filter(x => mgr.picked.has(mgrKey(x)));
+    if (!rows.length || rows.length > MAX_FOCUS) return;
+    const ok = await (mgrSets() ? mgrFocus('set', rows) : switchTo(rows[0].name));
+    if (ok) { mgrSelecting(false); closeSheet('mgrsheet'); }
+  }
+  function mgrSideChat() {
+    const rows = mgrSessions().filter(x => mgr.picked.has(mgrKey(x)));
+    if (rows.length === 2 && window.sideChatAsk) { closeSheet('mgrsheet'); sideChatAsk(rows.map(x => x.name), rows.map(x => x.id || x.name)); }
+  }
+  // Two clicks for every red action, in the words of what it does; Esc closes and never confirms.
+  const mgrSure = what => !!mgr.sure && mgr.sure.what === what;
+  // The yes takes a click (or a key) only ARM_MS after it came up, as an approval's buttons do: it comes up under the
+  // pointer, and a double click is not two answers. Unanswered, it goes back after a while.
+  const mgrArmed = what => mgrSure(what) && monoMs() - mgr.sure.at >= ARM_MS;
+  function mgrAsk(what) {
+    const sure = mgr.sure = {what, at: monoMs()};
+    // Drawn outside render(), so holdTaps looks here, before and after. Before: it forgets a yes taken away since its
+    // last look (Escape, ⋯), which would otherwise come back on with the old time and ignore a click (mgrArmed counts
+    // from this ask). After: it holds this yes.
+    holdTaps(); mgrDraw(status); holdTaps();
+    setTimeout(() => { if (mgr.sure === sure) { mgr.sure = null; mgrDraw(status); } }, SURE_MS);
+  }
+  const SURE_MS = 8000;
+  // A confirm button: armed by holdTaps (ui.html) through data-tap while it asks.
+  const mgrYes = (b, what) => { if (mgrSure(what)) b.dataset.tap = 'mgr:' + what; else delete b.dataset.tap; return b; };
+  async function mgrDisconnectPicked() {
+    const rows = mgrSessions().filter(x => mgr.picked.has(mgrKey(x)));
+    if (!rows.length) return;
+    if (!mgrSure('cut:*')) return mgrAsk('cut:*');
+    if (!mgrArmed('cut:*')) return;
+    mgr.sure = null;
+    for (const x of rows) {
+      const r = await mgrPost('/voice/disconnect', {name: x.name});
+      if (!r.ok) { mgrSay(mgrWhy(r)); break; }
+    }
+    mgrSelecting(false); refresh(); mgrDeparted();
+  }
+  // The row after it (or before it, at the end) takes the keyboard when a row goes, so focus is not left on nothing.
+  function mgrNeighbour(key) {
+    const rows = [...$('mgr-list').querySelectorAll('.mrow')], i = rows.findIndex(r => r.dataset.key === key);
+    const next = rows[i + 1] || rows[i - 1];
+    return next ? next.dataset.key : '';
+  }
+  async function mgrDisconnect(x) {
+    if (!mgrSure('cut:' + mgrKey(x))) return mgrAsk('cut:' + mgrKey(x));
+    if (!mgrArmed('cut:' + mgrKey(x))) return;
+    if ($('mgr-list').contains(document.activeElement)) mgr.focusAfter = mgrNeighbour(mgrKey(x));
+    mgr.sure = null; mgr.menu = '';
+    const r = await mgrPost('/voice/disconnect', {name: x.name});
+    if (!r.ok) mgrSay(mgrWhy(r));
+    refresh(); mgrDeparted();
+  }
+  async function mgrUnwatch(x) {  // by the session, as the route takes it: its watch list may not be on this page yet
+    const r = await mgrPost('/voice/handoffs/cancel', {session: x.name});
+    if (!r.ok) mgrSay(mgrWhy(r));
+    if (window.hoFetch) hoFetch();
+    refresh();
+  }
+  async function mgrQuiet(x, on) {
+    mgr.menu = '';
+    want('quiet ' + x.name, s => { const y = s.sessions.find(z => z.name === x.name); if (y) y.quiet = on; },
+         mgrPost('/voice/quiet', {session: x.id || x.name, on}).then(r => { if (!r.ok) mgrSay(mgrWhy(r)); refresh(); return r.ok; }));
+  }
+  async function mgrForget(d) {
+    if (!mgrSure('forget:' + d.id)) return mgrAsk('forget:' + d.id);
+    if (!mgrArmed('forget:' + d.id)) return;
+    if ($('mgr-list').contains(document.activeElement)) mgr.focusAfter = mgrNeighbour('left:' + d.id);
+    mgr.sure = null;
+    const r = await mgrPost('/voice/forget', {id: d.id});
+    if (!r.ok) mgrSay(mgrWhy(r));
+    mgrDeparted();
+  }
+  async function mgrReopen(d) {
+    const r = await mgrPost('/voice/add-sessions', {reopen: d.reopen});
+    if (!r.ok) mgrSay(mgrWhy(r)); else if (r.data.problems && r.data.problems.length) mgrSay(r.data.problems.join(' '));
+    refresh(); mgrDeparted();
+  }
+  function mgrRename(x) { mgr.menu = ''; mgr.renaming = mgrKey(x); mgrDraw(status, true); }
+  async function mgrRenamed(x, value, save) {
+    mgr.renaming = '';
+    const name = value.trim();
+    if (save && name && name !== x.name) {
+      const r = await mgrPost('/voice/rename', {name: x.name, new_name: name});
+      if (!r.ok) mgrSay(r.detail || 'Rename failed');
+    }
+    mgrDraw(status, true); refresh();
+    requestAnimationFrame(() => { const b = mgrRowEl(mgrKey(x)); if (b) (b.querySelector('.mname') || b).focus(); });
+  }
+  // A label that is the name itself (a session named by its folder keeps the folder's name) is not said twice.
+  const ownLabel = x => !!x.label && x.label.trim().toLowerCase() !== String(x.name).trim().toLowerCase();
+  const mgrRowEl = key => [...$('mgr-list').children].find(e => e.dataset.key === key);
+  const mgrWatching = x => x.watching !== undefined ? !!x.watching : typeof hoWatchesOn === 'function' && x.id ? hoWatchesOn(x.id).length > 0 : false;
+  function mgrViewHistory(x) { mgr.menu = ''; closeSheet('mgrsheet'); viewHistory(x); }
+
+  // "now", "4 min ago", "14:02", "yesterday 18:20", "Mon 18:20": when a session last moved, as the apps say it.
+  function relTime(t) {
+    if (!t) return '';
+    const secs = Date.now() / 1000 - t, d = new Date(t * 1000), today = new Date();
+    if (secs < 60) return SESSIONS_COPY.now;
+    if (secs < 3600) return SESSIONS_WORDS.minAgo(Math.floor(secs / 60));
+    if (d.toDateString() === today.toDateString()) return hhmm(t);
+    const y = new Date(today); y.setDate(today.getDate() - 1);
+    if (d.toDateString() === y.toDateString()) return SESSIONS_WORDS.yesterday(hhmm(t));
+    return d.toLocaleString([], {weekday: 'short', hour: '2-digit', minute: '2-digit', hour12: false});
+  }
+  const stateWord = x => x.online === false ? SESSIONS_COPY.offline : x.waiting ? SESSIONS_COPY.approve : x.needs ? SESSIONS_COPY.needsYou
+                         : x.working ? SESSIONS_COPY.working : SESSIONS_COPY.idle;
+
+  function mgrMenu(x, s, mv) {
+    const box = el('div', 'mmenu'), items = [];
+    box.setAttribute('role', 'menu'); box.setAttribute('aria-label', SESSIONS_WORDS.actions(x.name));
+    const watchOnly = grantOf(s, x) === 'watch', item = (label, act, cls, fid) => {
+      const b = el('button', cls || '', label); b.type = 'button'; b.setAttribute('role', 'menuitem'); b.tabIndex = -1; b.dataset.fid = fid;
+      b.onclick = ev => { ev.stopPropagation(); act(); };
+      items.push(b);
+    };
+    if (mgrSets() && !watchOnly) {
+      const on = inFocus(s, x), n = focusSet(s).length;
+      if (on) item(SESSIONS_COPY.dropFocus, () => { mgr.menu = ''; mgrFocus('remove', [x]); }, '', 'focus');
+      else if (n < MAX_FOCUS) item(SESSIONS_COPY.addFocus, () => { mgr.menu = ''; mgrFocus('add', [x]); }, '', 'focus');
+    }
+    if (historyOffered(s)) item(SESSIONS_COPY.history, () => mgrViewHistory(x), '', 'history');
+    if (!watchOnly) item(SESSIONS_COPY.rename, () => mgrRename(x), '', 'rename');
+    if (!watchOnly && x.quiet !== undefined && !x.owner) item(x.quiet ? SESSIONS_COPY.stopQuiet : SESSIONS_COPY.keepQuiet, () => mgrQuiet(x, !x.quiet), '', 'quiet');
+    if (!watchOnly && !x.machine && x.id && window.hoArm) {  // a watch reads this Mac's own record (ui_handoffs.html)
+      const on = typeof hoWatchesOn === 'function' ? hoWatchesOn(x.id) : [];  // a const of ui_handoffs.html, not on window
+      if (on.length) item(SESSIONS_COPY.stopWatching, () => { mgr.menu = ''; hoStop(on[0]); }, '', 'watch');
+      else if (mgrWatching(x)) item(SESSIONS_COPY.stopWatching, () => { mgr.menu = ''; mgrUnwatch(x); }, '', 'watch');  // the status says so first
+      else item(SESSIONS_COPY.tell, () => { mgr.menu = ''; hoArm(x.id); }, '', 'watch');
+    }
+    if (mayShare(s, mv, x)) item(x.private ? PEOPLE_COPY.makeShared : PEOPLE_COPY.makePrivate, () => { mgr.menu = ''; setPrivate(x.name, !x.private); }, '', 'share');
+    if (!watchOnly) {
+      const sure = mgrSure('cut:' + mgrKey(x));
+      item(sure ? SESSIONS_COPY.yesDisconnect : SESSIONS_COPY.disconnect, () => mgrDisconnect(x), 'danger', 'cut');
+      mgrYes(items[items.length - 1], 'cut:' + mgrKey(x));
+    }
+    box.append(...items);
+    box.onkeydown = ev => {  // a menu: the arrows move, Home and End jump, Escape and Tab leave it
+      const i = items.indexOf(document.activeElement);
+      const go = j => { ev.preventDefault(); items[(j + items.length) % items.length].focus(); };
+      if (ev.key === 'ArrowDown' || ev.key === 'ArrowRight') go(i + 1); else if (ev.key === 'ArrowUp' || ev.key === 'ArrowLeft') go(i - 1);
+      else if (ev.key === 'Home') go(0); else if (ev.key === 'End') go(items.length - 1);
+      else if (ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); mgrMenuClose(x); }
+      else if (ev.key === 'Tab') { mgr.menu = ''; mgr.sure = null; setTimeout(() => mgrDraw(status), 0); }
+    };
+    return box;
+  }
+  document.addEventListener('keydown', ev => {
+    if (ev.key !== 'Escape' || mgr.renaming || !(mgr.menu || mgr.sure) || !$('mgrsheet').classList.contains('open')) return;
+    ev.preventDefault(); ev.stopPropagation();
+    const menu = mgr.menu, what = mgr.sure ? mgr.sure.what : '';
+    mgr.menu = ''; mgr.sure = null; mgrDraw(status);
+    const back = menu ? mgrRowEl(menu)?.querySelector('.mmore') : what === 'cut:*' ? $('mgr-cut')
+      : what.startsWith('forget:') ? mgrRowEl('left:' + what.slice(7))?.querySelector('[data-fid="forget"]') : null;
+    back?.focus();
+  }, true);
+  function mgrMenuClose(x) {
+    mgr.menu = ''; mgr.sure = null; mgrDraw(status);
+    const b = mgrRowEl(mgrKey(x)); if (b) b.querySelector('.mmore')?.focus();
+  }
+
+  function mgrRow(x, s, mv) {
+    const key = mgrKey(x), away = x.online === false, watchOnly = grantOf(s, x) === 'watch';
+    const focus = inFocus(s, x), anyFocus = focusSet(s).length > 0, hot = needsYou(x) && !away && !watchOnly;
+    const row = el('div', 'mrow' + (focus ? ' infocus' : '') + (anyFocus && !focus ? ' out' : '') + (hot ? ' hot' : '') + (away ? ' away' : ''));
+    row.dataset.key = key;
+    // the box in a label as wide as a finger: a tap beside the box ticks it too
+    const pickBox = el('label', 'mpick'), pick = el('input'); pickBox.hidden = !mgr.selecting; pickBox.append(pick);
+    pick.type = 'checkbox'; pick.checked = mgr.picked.has(key); pick.dataset.fid = 'pick';
+    pick.setAttribute('aria-label', SESSIONS_WORDS.pick(x.name));
+    pick.onchange = () => mgrPick(key, pick.checked);
+    pickBox.onclick = ev => ev.stopPropagation();
+    const dot = el('span', 'fdot' + (focus ? ' on' : '')); dot.setAttribute('aria-hidden', 'true');
+    const agent = harnessMark(x), when = el('span', 'mwhen', relTime(x.last_active_at)), watch = el('span', 'mwatch', mgrWatching(x) ? SESSIONS_COPY.watching : '');
+    const note = el('span', 'mnote', [x.quiet ? SESSIONS_COPY.quiet : '', x.on_hold ? SESSIONS_COPY.onHold : ''].filter(Boolean).join(' · '));
+    const state = el('span', 'mstate' + (hot ? ' hot' : ''), stateWord(x));
+    const reason = hot ? (x.waiting ? (window.inboxOneLine ? inboxOneLine(x.request) : (x.request || '').split('\n')[0]) || 'an approval' : x.needs) : '';
+    let name;
+    if (mgr.renaming === key) {
+      name = el('span', 'mrename'); const input = el('input'); input.value = x.name; input.dir = 'auto'; input.dataset.fid = 'rename';
+      input.setAttribute('aria-label', `${SESSIONS_COPY.rename} ${x.name}`);
+      input.onkeydown = ev => { if (ev.key === 'Enter') { ev.preventDefault(); mgrRenamed(x, input.value, true); }
+                                else if (ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); mgrRenamed(x, input.value, false); } };
+      input.onblur = () => { if (mgr.renaming === key) mgrRenamed(x, input.value, true); };
+      input.onclick = ev => ev.stopPropagation();
+      name.append(input);
+      requestAnimationFrame(() => { input.focus(); input.select(); });
+    } else {
+      name = el('button', 'mname'); name.type = 'button'; name.dataset.fid = 'name'; name.append(el('bdi', '', short(x.name)));
+      if (ownLabel(x)) { const lab = el('span', 'mlabel', x.label); lab.dir = 'auto'; name.append(lab); }  // what it works on, in its own words
+      const facts = [agentOf(x), stateWord(x), focus && anyFocus ? SESSIONS_COPY.inFocus : '', mgrWatching(x) ? SESSIONS_COPY.watching : '',
+                     x.quiet ? SESSIONS_COPY.quiet : '', x.on_hold ? SESSIONS_COPY.onHold : ''].filter(Boolean).join(', ');
+      name.setAttribute('aria-label', `${x.name}, ${ownLabel(x) ? x.label + ', ' : ''}${facts}${reason ? ': ' + reason : ''}`);
+      if (focus && anyFocus) name.setAttribute('aria-current', 'true');
+      if (mgr.selecting) name.tabIndex = -1;  // in select mode the box is the control; the name still ticks it under a pointer
+      name.onclick = ev => { ev.stopPropagation(); mgrRowClick(x, ev); };
+      if (!watchOnly) {  // the column's keys: F2 renames, Delete disconnects (pressed twice, as two clicks)
+        name.setAttribute('aria-keyshortcuts', 'F2 Delete');
+        name.onkeydown = ev => {
+          if (ev.key === 'F2') { ev.preventDefault(); mgrRename(x); }
+          else if (ev.key === 'Delete' || ev.key === 'Backspace') { ev.preventDefault(); mgr.menu = key; mgrDisconnect(x); }
+        };
+      }
+    }
+    const more = el('button', 'mmore', '⋯'); more.type = 'button'; more.dataset.fid = 'more';
+    more.setAttribute('aria-label', SESSIONS_WORDS.actions(x.name)); more.setAttribute('aria-haspopup', 'menu');
+    more.setAttribute('aria-expanded', mgr.menu === key);
+    more.onclick = ev => {
+      ev.stopPropagation(); mgr.sure = null; mgr.menu = mgr.menu === key ? '' : key; mgrDraw(status);
+      if (mgr.menu === key) requestAnimationFrame(() => mgrRowEl(key)?.querySelector('.mmenu button')?.focus());
+    };
+    const sub = el('span', 'msub'); sub.append(agent, when, watch, note);
+    row.append(pickBox, dot, name, sub, state, more);
+    ownerMarks(row, x, mv.of(x) === mv.here);
+    if (reason) row.append(el('div', 'mwhy', reason));
+    if (mgr.menu === key) {  // the menu and its question are not the row: a click there switches to nothing
+      const box = mgrMenu(x, s, mv), ask = el('div', 'mask', mgrSure('cut:' + key) ? SESSIONS_WORDS.askCut(x.name) : '');
+      ask.setAttribute('role', 'alert');
+      for (const e of [box, ask]) e.addEventListener('click', ev => ev.stopPropagation());
+      row.append(box, ask);
+    }
+    row.title = away ? `${x.name}: offline since ${sinceText(mv.info(mv.of(x)).since)}` : '';
+    row.onclick = ev => mgrRowClick(x, ev);
+    return row;
+  }
+  // A click on a row focuses on it (One session), as the column's does; in select mode, or with ⌘ (Ctrl), it ticks it.
+  function mgrRowClick(x, ev) {
+    if (mgr.renaming) return;
+    const key = mgrKey(x);
+    if (!mgr.selecting && (ev.metaKey || ev.ctrlKey)) { mgr.selecting = true; $('mgr-select').setAttribute('aria-pressed', true); }
+    if (mgr.selecting) { mgrPick(key, !mgr.picked.has(key)); return; }
+    closeSheet('mgrsheet');
+    switchTo(x.name);
+  }
+  function mgrLeftRow(d) {
+    const row = el('div', 'mrow left'); row.dataset.key = 'left:' + d.id;
+    const name = el('span', 'mname'); name.append(el('bdi', '', short(d.name)));
+    const acts = el('span', 'lacts');
+    if (d.can_reopen && d.reopen) {
+      const b = el('button', 'mact', SESSIONS_COPY.reopen); b.type = 'button'; b.dataset.fid = 'reopen';
+      b.setAttribute('aria-label', `${SESSIONS_COPY.reopen} ${d.name}`); b.onclick = () => mgrReopen(d); acts.append(b);
+    }
+    if (d.can_forget !== false) {
+      const sure = mgrSure('forget:' + d.id), b = el('button', 'mact danger', sure ? SESSIONS_COPY.yesForget : SESSIONS_COPY.forget);
+      b.type = 'button'; b.dataset.fid = 'forget'; b.setAttribute('aria-label', `${sure ? SESSIONS_COPY.yesForget : SESSIONS_COPY.forget} ${d.name}`);
+      b.onclick = () => mgrForget(d); acts.append(mgrYes(b, 'forget:' + d.id));
+    }
+    const sub = el('span', 'msub');
+    sub.append(harnessMark(d), el('span', 'mwhen', d.left_at ? SESSIONS_WORDS.left(relTime(d.left_at)) : ''));
+    row.append(el('span', 'fdot'), name, sub, acts);
+    if (mgrSure('forget:' + d.id)) { const ask = el('div', 'mask', SESSIONS_WORDS.askForget(d.name)); ask.setAttribute('role', 'alert'); row.append(ask); }
+    return row;
+  }
+  function mgrHeader(m) {
+    const h = el('div', 'mgh'); h.setAttribute('role', 'heading'); h.setAttribute('aria-level', '3');
+    const live = el('span', 'ml' + (m.online === false ? '' : ' on')); live.setAttribute('role', 'img');
+    live.setAttribute('aria-label', m.online === false ? 'offline' : 'online');
+    h.append(live, el('span', 'mn', m.name), el('span', '', m.here ? SESSIONS_COPY.thisMac : OS[m.os] || m.os || ''));
+    if (m.online === false) h.append(el('span', '', `offline since ${sinceText(m.since)}`));
+    else if (!m.here && m.rtt_ms != null) h.append(el('span', '', `${m.rtt_ms} ms`));
+    return h;
+  }
+
+  // The manager, drawn from the status each poll; rows keyed by session, redrawn only when what they show changed.
+  function mgrDraw(s, force) {
+    if (!mgr.open || !s || (mgr.renaming && !force)) return;
+    const shownAs = modeShown(s), n = focusSet(s).length;
+    for (const [id, m] of [['mgr-all', 'orchestrator'], ['mgr-one', 'session'], ['mgr-some', 'some']]) {
+      $(id).classList.toggle('on', shownAs === m); $(id).setAttribute('aria-pressed', shownAs === m);
+    }
+    $('mgr-some').hidden = !mgrSets();
+    text('mgr-some', n > 1 ? SESSIONS_WORDS.someN(n) : SESSIONS_COPY.some);
+    const need = s.sessions.filter(x => needsYou(x) && x.online !== false && grantOf(s, x) !== 'watch').length;
+    const watching = typeof s.watching === 'number' ? s.watching : 0;
+    const summary = $('mgr-summary'), sumKey = `${need}|${watching}`;
+    if (summary.dataset.k !== sumKey) {
+      summary.dataset.k = sumKey;
+      summary.replaceChildren(...[need ? el('span', 'hot', SESSIONS_WORDS.needYou(need)) : null, need && watching ? ' · ' : null,
+                                  watching ? SESSIONS_WORDS.watchingN(watching) : null].filter(x => x !== null));
+    }
+    const mv = machineView(s), list = $('mgr-list');
+    list.classList.toggle('selecting', mgr.selecting);
+    const byUrgency = rows => rows.slice().sort((a, b) => urgency(a) - urgency(b) || a.name.localeCompare(b.name));
+    // a row is redrawn when what it shows changed, not when a time it shows only as "4 min ago" moved
+    const sig = x => JSON.stringify([{...x, last_active_at: 0}, inFocus(s, x), focusSet(s).length > 0, mgr.selecting, mgr.picked.has(mgrKey(x)), mgr.menu === mgrKey(x),
+                                     mgr.menu === mgrKey(x) && mgr.sure, mgr.renaming === mgrKey(x), relTime(x.last_active_at), mgrWatching(x),
+                                     grantOf(s, x), mayShare(s, mv, x), mgrSets(), historyOffered(s)]);
+    const groups = mv.names.map(nm => ({m: mv.info(nm), rows: s.sessions.filter(x => mv.of(x) === nm)})).filter(g => g.rows.length || !g.m.here);
+    const wanted = [];
+    for (const g of groups) {
+      if (mv.multi) wanted.push(['@' + g.m.name, JSON.stringify(g.m), () => mgrHeader(g.m)]);
+      for (const x of byUrgency(g.rows)) wanted.push([mgrKey(x), sig(x), () => mgrRow(x, s, mv)]);
+    }
+    const left = mgr.departed || [];
+    if (left.length) {
+      wanted.push(['@left', 'left', () => { const h = el('div', 'mgh', SESSIONS_COPY.leftVoice); h.setAttribute('role', 'heading'); h.setAttribute('aria-level', '3'); return h; }]);
+      for (const d of left) wanted.push(['left:' + d.id, JSON.stringify([d, mgrSure('forget:' + d.id)]), () => mgrLeftRow(d)]);
+    }
+    if (!s.sessions.length && !left.length) wanted.push(['@empty', 'empty', () => {
+      const e = el('div', 'mgr-empty'), ic = el('span', 'ic', '◌'); ic.setAttribute('aria-hidden', 'true');
+      e.append(ic, el('b', '', SESSIONS_COPY.emptyTitle), el('span', '', SESSIONS_COPY.emptyLine)); return e; }]);
+    // The keyboard stays on the control it was on when its row is redrawn (a menu opened, a tick, a status change).
+    const a = document.activeElement, fid = a && a.dataset ? a.dataset.fid : '', fkey = a && a.closest ? (a.closest('.mrow') || {}).dataset?.key : '';
+    reconcile(list, mgr.shown, wanted);
+    if (fid && fkey && !list.contains(document.activeElement)) mgrRowEl(fkey)?.querySelector(`[data-fid="${fid}"]`)?.focus();
+    const after = mgr.focusAfter && mgrRowEl(mgr.focusAfter);
+    if (after && !list.contains(document.activeElement)) { (after.querySelector('.mname, button') || after).focus(); mgr.focusAfter = ''; }
+    // the foot: New session and Add sessions, or in select mode what to do with the ticked sessions
+    $('mgr-foot').hidden = mgr.selecting; $('mgr-selbar').hidden = !mgr.selecting;
+    if (!mgr.selecting) return;
+    const picked = s.sessions.filter(x => mgr.picked.has(mgrKey(x))).length, over = picked > MAX_FOCUS;
+    text('mgr-count', SESSIONS_WORDS.selected(picked));
+    text('mgr-focus', SESSIONS_WORDS.focusOn(picked));
+    $('mgr-focus').disabled = !picked || over || (picked > 1 && !mgrSets());
+    const chat = picked === 2 && !!window.sideChatAsk && typeof sideChatOffered === 'function' && sideChatOffered(s);  // the side chat, below
+    $('mgr-chat').hidden = !chat; text('mgr-chat', SESSIONS_COPY.sideChat);
+    const sure = mgrSure('cut:*');
+    text('mgr-cut', sure ? SESSIONS_WORDS.yesDisconnectN(picked) : SESSIONS_WORDS.disconnectN(picked)); mgrYes($('mgr-cut'), 'cut:*');
+    if (!$('mgr-cut').dataset.held) $('mgr-cut').disabled = !picked;
+    text('mgr-cancel', SESSIONS_COPY.cancel);
+    text('mgr-why', sure ? SESSIONS_WORDS.askCutN(picked) : over ? SESSIONS_WORDS.tooMany(picked) : !picked ? SESSIONS_COPY.pickSome
+                    : picked > 1 && !mgrSets() ? SESSIONS_COPY.oneAtATime : '');
+  }
+
+  // ---- the conversation in focus ----
+  // A session's history opened from the manager, without changing the focus: {id, name}, until Back.
+  let viewing = null;
+  const hist = {key: '', entries: [], before: undefined, loading: false, missing: false, full: {}, live: '', timer: 0};
+  // History is offered by a Mac that tags its turns (`about` on each, and /voice/history); an older one shows every turn.
+  const tagsTurns = s => { const t = (s && s.talk) || []; return t.length ? t.every(x => Array.isArray(x.about)) : Array.isArray(s && s.focus); };
+  const historyOffered = s => !hist.missing && tagsTurns(s);
+  const newestYou = s => { const t = ((s && s.talk) || []).filter(x => x.who === 'user').pop(); return t ? t.id : null; };
+  // It lasts until Back, a new exchange (what was just said is never out of view) or a change of focus.
+  function viewHistory(x) { viewing = {id: x.id, name: x.name, you: newestYou(status), focus: JSON.stringify(focusSet(status))}; talkShown = ''; render(); }
+  function viewBack() { viewing = null; talkShown = ''; render(); $('talk').focus({preventScroll: true}); }
+  $('talk').tabIndex = -1;  // Back gives the conversation the keyboard: it is not a stop for Tab
+  const viewBar = el('div'); viewBar.id = 'viewing'; viewBar.hidden = true; viewBar.setAttribute('role', 'status');
+  const viewLine = el('span'), viewBackButton = el('button', '', SESSIONS_COPY.back);
+  viewBackButton.type = 'button'; viewBackButton.id = 'viewing-back'; viewBackButton.onclick = viewBack;
+  viewBar.append(viewLine, viewBackButton);
+  document.querySelector('.stage').prepend(viewBar);
+
+  function histReset(key) {
+    if (hist.key === key) return;
+    clearTimeout(hist.timer);
+    Object.assign(hist, {key, entries: [], before: undefined, loading: false, again: false, full: {}, live: ''});
+  }
+  async function histFetch(before) {
+    const key = hist.key;
+    if (!key || hist.missing) return;
+    if (hist.loading && !before) { if (!hist.older) hist.again = true; return; }
+    hist.loading = true; hist.older = !!before;
+    const q = new URLSearchParams({sessions: key, limit: '30'});
+    if (before) q.set('before', before);
+    let r = null;
+    try { r = await fetch('/voice/history?' + q); } catch (e) {}
+    hist.loading = false;
+    if (hist.again && !before) { hist.again = false; setTimeout(() => histFetch(), 0); }
+    if (key !== hist.key) return;  // the focus changed meanwhile: that answer is for another list
+    if (r && r.status === 404) {  // no such route: an older Mac, with no history
+      if ((await r.json().catch(() => ({}))).detail === 'Not Found') { hist.missing = true; talkShown = ''; render(); }
+      return;
+    }
+    const got = r && r.ok ? await r.json().catch(() => null) : null;
+    if (!got || !Array.isArray(got.entries)) return;
+    const byKey = new Map(hist.entries.map(e => [e.key, e]));
+    for (const e of got.entries) byKey.set(e.key, e);
+    hist.entries = [...byKey.values()];
+    if (before || hist.before === undefined) hist.before = got.before || null;  // the oldest page read so far
+    talkShown = ''; render();
+  }
+  // Older pages: the button at the top, or a scroll that reaches it. The reading place stays where it was.
+  async function histEarlier() {
+    if (!hist.before || hist.loading) return;
+    const t = $('talk'), height = t.scrollHeight, top = t.scrollTop;
+    const page = histFetch(hist.before); talkShown = ''; render();  // Loading… at once
+    await page;
+    t.scrollTop = top + (t.scrollHeight - height);
+  }
+  $('talk').addEventListener('scroll', () => { if ($('talk').scrollTop < 40 && hist.key && hist.before && !hist.loading) histEarlier(); });
+  async function histWhole(e) {
+    let r = null;
+    try { r = await fetch('/voice/history?' + new URLSearchParams({entry: e.key})); } catch (err) {}
+    const got = r && r.ok ? await r.json().catch(() => null) : null;
+    const whole = got && (got.entry || got);
+    if (whole && typeof whole.text === 'string') { hist.full[e.key] = whole.text; talkShown = ''; render(); }
+    else sayProblem(SESSIONS_COPY.notReached);
+  }
+
+  // The conversation for showTalk: null shows every turn (All sessions, or a Mac that does not tag its turns).
+  function talkView(s, turns) {
+    if (viewing && (newestYou(s) !== viewing.you || JSON.stringify(focusSet(s)) !== viewing.focus)) {
+      viewing = null;
+      if (viewBar.contains(document.activeElement)) $('talk').focus({preventScroll: true});
+    }
+    const target = viewing ? [viewing] : focusSet(s);
+    viewBar.hidden = !viewing;
+    if (viewing) { const line = SESSIONS_WORDS.viewing(viewing.name); if (viewLine.textContent !== line) viewLine.replaceChildren(...phrase('span', '', line, viewing.name).childNodes); }
+    if (!target.length || !tagsTurns(s)) { histReset(''); return null; }
+    const ids = new Set(target.map(f => f.id).filter(Boolean));
+    histReset([...ids].sort().join(','));
+    const nameOf = new Map([...((s.sessions || []).map(x => [x.id, x.name])), ...target.map(f => [f.id, f.name])]);
+    const label = !viewing && target.length > 1;
+    // the history's newest page again when the conversation or a session in focus moved: its reply lands there
+    const live = JSON.stringify([turns.map(t => t.id), (s.sessions || []).filter(x => ids.has(x.id)).map(x => [x.id, !!x.working, !!x.waiting])]);
+    if (live !== hist.live && !hist.missing) { hist.live = live; clearTimeout(hist.timer); hist.timer = setTimeout(() => histFetch(), hist.entries.length ? 400 : 0); }
+    const lastUser = turns.map(t => t.who).lastIndexOf('user');
+    // A number names a live turn only near its time: turn numbers start again when Pointe restarts. A folded report
+    // follows its reply; with no time of its own (`at`) it is matched within 10 minutes after the reply.
+    const liveAt = new Map(turns.map(t => [t.id, t.at])), near = (a, b, secs) => typeof a === 'number' && typeof b === 'number' && Math.abs(a - b) <= secs;
+    const isLive = (id, at) => liveAt.has(id) && near(at, liveAt.get(id), 5);
+    const folded = new Set(hist.entries.flatMap(e => (e.folded || []).filter(f => f.turn_id != null && liveAt.has(f.turn_id)
+      && (typeof f.at === 'number' ? isLive(f.turn_id, f.at) : liveAt.get(f.turn_id) >= e.at - 30 && liveAt.get(f.turn_id) <= e.at + 600)).map(f => f.turn_id)));
+    const names = about => about.filter(a => ids.has(a)).map(a => nameOf.get(a) || a).join(', ');
+    // Some sessions: each line's chip is its session's label (from its work), else its name
+    // an untagged turn shows while it is the newest exchange, so what was just said is in view; a session's own history has none
+    // a line about several sessions written as one (`several`) cannot be cut: it shows when all of them are in focus
+    const meets = x => x.several ? (x.about || []).every(a => ids.has(a)) : (x.about || []).some(a => ids.has(a));
+    const shown = turns.filter((t, i) => !folded.has(t.id) && (t.about.length ? meets(t) : !viewing && lastUser >= 0 && i >= lastUser))
+      .map(t => { if (!label || !t.about.length) return t; const chips = chipsOf(t, s, ids); return {...t, chips: chips.length ? chips : [{label: names(t.about)}]}; });
+    const older = hist.entries.filter(e => !(e.turn_id != null && isLive(e.turn_id, e.at)) && (!e.several || meets(e)))
+      .map(e => ({...e, text: hist.full[e.key] ?? e.text, cut: hist.full[e.key] !== undefined ? false : !!e.cut,
+                  ...(label && e.session_label ? {chips: [{label: e.session_label, name: e.session}]}
+                      : label && e.session && (e.who === 'you' || e.who === 'pointe') ? {chips: [{label: e.session}]} : {})}));
+    const items = [...older, ...shown].sort((a, b) => (a.at ?? Infinity) - (b.at ?? Infinity));
+    if (hist.before) items.unshift({key: 'h:more', kind: 'more', loading: hist.loading});
+    const all = target.map(f => f.name), listed = all.length > 1 ? `${all.slice(0, -1).join(', ')} and ${all[all.length - 1]}` : all[0];
+    if (!items.length) items.push({key: 'h:none', kind: 'none', text: SESSIONS_WORDS.nothing(listed)});
+    return {items, key: JSON.stringify(items)};
+  }
+  // Which sessions a line is about, as chips [{label, name}]: its `session_label`, else the row `label` of each session in
+  // its `about` (`only`: of those in focus). An older Mac's line has neither: no chip.
+  function chipsOf(t, s, only) {
+    const rows = (s && s.sessions) || [];
+    if (t.session_label) { const x = rows.find(y => y.id === t.session_id); return [{label: t.session_label, name: x ? x.name : t.session || ''}]; }
+    return (t.about || []).filter(a => !only || only.has(a)).map(a => rows.find(y => y.id === a)).filter(x => x && x.label)
+      .map(x => ({label: x.label, name: x.name}));
+  }
+  // All sessions: each line about a session carries its chip.
+  function labelled(t, s) { const chips = chipsOf(t, s); return chips.length ? {...t, chips} : t; }
+  // Code fences drawn as code; the rest as the conversation draws text (links made links).
+  function fenced(text) {
+    const out = [], re = /```[^\n`]*\n([\s\S]*?)```/g;
+    let at = 0, m;
+    while ((m = re.exec(text))) {
+      if (m.index > at) out.push(...linked(text.slice(at, m.index)));
+      const pre = el('pre'); pre.append(el('code', '', m[1].replace(/\n$/, ''))); out.push(pre);
+      at = m.index + m[0].length;
+      if (text[at] === '\n') at++;  // the line break after a fence: the block already ends the line
+    }
+    if (at < text.length) out.push(...linked(text.slice(at)));
+    return out;
+  }
+  // One line of history: yours, Pointe's, or a session's own (its reply, or a prompt typed in its terminal).
+  function talkEntry(e) {
+    if (e.kind === 'more') {
+      const li = el('li', 'hmore'), b = el('button', '', e.loading ? SESSIONS_COPY.loading : SESSIONS_COPY.earlier);
+      b.type = 'button'; b.id = 'history-earlier'; b.disabled = !!e.loading; b.onclick = histEarlier;
+      li.append(b); return li;
+    }
+    if (e.kind === 'none') return el('li', 'hnone', e.text);
+    const agent = e.who === 'agent' || e.who === 'terminal';
+    const li = el('li', agent ? 'agentwords' : e.who === 'you' ? 'you' : 'bot'); li.dir = 'auto'; li.dataset.key = e.key;
+    li.append(el('span', 'sr', e.who === 'you' ? 'You: ' : e.who === 'pointe' ? 'Pointe: ' : `${e.session || ''}: `));
+    if (agent) {
+      const head = el('div', 'ahead'); head.dir = 'ltr'; head.setAttribute('aria-hidden', 'true');
+      head.append(el('b', '', e.session || ''));
+      const how = e.who === 'terminal' ? SESSIONS_COPY.inTerminal : e.via === 'relay' && e.peer ? SESSIONS_WORDS.relayed(e.peer)
+                : e.via === 'side_chat' && e.peer ? SESSIONS_WORDS.sideChatWith(e.peer, e.n || '') : '';
+      if (how) head.append(el('span', '', how));
+      li.append(head);
+      const body = el('div', 'atext'); body.append(...fenced(e.text || '')); li.append(body);
+    } else li.append(...linked(e.text || ''));
+    if (e.cut) { const b = el('button', 'showall', SESSIONS_COPY.showAll); b.type = 'button'; b.onclick = () => histWhole(e); li.append(b); }
+    for (const f of e.folded || []) {
+      const d = el('details', 'folded'); d.append(el('summary', '', SESSIONS_COPY.pointeSaid), el('div', '', f.text || '')); li.append(d);
+    }
+    return li;
+  }
+
+  // From render(): the manager follows the status while it is open.
+  function sessionsFollow(s) { if (mgr.open && $('mgrsheet').classList.contains('open')) mgrDraw(s); else mgr.open = false; }
+</script>
+<!-- A side chat on the page: two sessions talk inside fixed bounds on one yes, and the user
+     sees every message. The panel sits above the conversation while a chat runs: who, about what, the count and the
+     time left, each message word for word (1,500 characters, then Show all; code as code), whose turn it is, and Stop,
+     Pause or Continue, and Tell them. Hidden, it is a strip with Open and Stop. Ended, it shows Pointe's summary above the
+     transcript, with Erase. The read-back of a chat asked for (by voice, or from the Sessions manager) is a card with Start
+     and No, under the conversation as every read-back is. Nothing here approves anything a session asks: a permission
+     prompt in a chat is read out and answered as always. A Mac with no side chats answers 404 and the panel stays away.
+     It follows the Sessions manager in this file, served inside ui.html at {{SESSIONS}}. The apps have the same panel and
+     words (SideChatCopy). -->
+<style>
+  #sidechat { flex: none; padding: 12px var(--gutter) 0; } #sidechat:empty, #sidechat[hidden] { display: none; }
+  .sc-panel { display: flex; flex-direction: column; gap: 8px; max-height: min(50vh, 460px); min-height: 0; border: 1px solid var(--line); border-radius: 16px;
+              background: var(--surface); padding: 12px 16px; }
+  main:has(#attention > *) .sc-panel { max-height: 30vh; }  /* an approval card up: the conversation keeps some room */
+  .sc-top { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
+  .sc-top h2 { margin: 0; font: 600 11px var(--font); letter-spacing: .12em; text-transform: uppercase; color: var(--dim); }
+  .sc-top .sc-count { color: var(--muted); font-size: 12.5px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .sc-top .sc-hide { margin-left: auto; }
+  .sc-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--raised2); box-shadow: inset 0 0 0 1px var(--line-strong); flex: none; }
+  .sc-dot.running { background: var(--success); box-shadow: none; animation: breathe 1.6s ease-in-out infinite; }
+  .sc-dot.you { background: var(--orange); box-shadow: none; }
+  @media (prefers-reduced-motion: reduce) { .sc-dot.running { animation: none; } }
+  .sc-who { font-size: 14px; color: var(--text); overflow-wrap: anywhere; }
+  .sc-msgs { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; overflow-y: auto; min-height: 0; }
+  .sc-msgs > li { border-top: 1px solid var(--line); padding-top: 8px; }
+  .sc-msgs .sc-head { display: flex; align-items: baseline; gap: 8px; font-size: 13px; }
+  .sc-msgs .sc-head b { font-weight: 600; }
+  .sc-msgs .sc-head time { margin-left: auto; color: var(--dim); font-size: 12px; font-variant-numeric: tabular-nums; }
+  .sc-msgs .sc-text { font-size: 14px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; margin-top: 2px; -webkit-user-select: text; user-select: text; }
+  .sc-msgs .sc-text pre { margin: 6px 0; padding: 8px 10px; border-radius: 8px; background: var(--raised); font: 13px/1.5 var(--mono); white-space: pre; overflow-x: auto; }
+  .sc-msgs .sc-note { color: var(--muted); font-size: 12px; margin-top: 2px; }
+  .sc-msgs .sc-card { border: 1px solid var(--orange-line); border-radius: 12px; padding: 10px 12px; margin-top: 6px; background: var(--card); font-size: 13.5px; }
+  .sc-panel .sc-more { border: 0; background: none; padding: 4px 0; color: var(--accent); font: 600 12.5px var(--font); cursor: pointer;
+                       text-decoration: underline; text-underline-offset: 2px; }
+  .sc-turn { color: var(--muted); font-size: 13px; } .sc-turn:empty { display: none; }
+  .sc-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .sc-panel button.sc-b, .sc-strip button, .sc-steer button { border: 0; border-radius: 12px; min-height: 36px; padding: 0 14px; background: transparent; color: var(--text);
+    font: 600 13px var(--font); cursor: pointer; box-shadow: inset 0 0 0 1px var(--line-strong); white-space: nowrap; }
+  .sc-panel button.sc-b:hover, .sc-strip button:hover, .sc-steer button:hover { background: var(--raised); }
+  .sc-panel button.sc-b:disabled { opacity: .45; cursor: default; }
+  .sc-steer { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .sc-steer input { flex: 1 1 240px; min-width: 0; min-height: 36px; border: 1px solid var(--line); border-radius: 12px; background: var(--card); color: var(--text);
+                    font: 14px var(--font); padding: 0 12px; }
+  .sc-steer input:focus { border-color: var(--orange-line); outline: none; }
+  .sc-steer .go { background: var(--primary); color: var(--on-primary); box-shadow: none; }
+  .sc-summary h3, .sc-trans h3 { margin: 4px 0 2px; font: 600 11px var(--font); letter-spacing: .12em; text-transform: uppercase; color: var(--dim); }
+  .sc-summary p { margin: 0; font-size: 14.5px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .sc-trans { display: flex; align-items: center; gap: 8px; } .sc-trans .sc-b { margin-left: auto; }
+  .sc-err { color: var(--accent); font-size: 13px; } .sc-err:empty { display: none; }
+  .sc-strip { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; border: 1px solid var(--line); border-radius: 12px; padding: 8px 14px;
+              background: var(--card); font-size: 13.5px; }
+  .sc-strip .sc-line { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+  #sidechatask { padding: 0 var(--gutter); } #sidechatask:empty { display: none; }
+  #scsheet textarea { width: 100%; min-height: 72px; resize: vertical; background: var(--card); color: var(--text); border: 1px solid var(--line); border-radius: 12px;
+                      padding: 10px 12px; font: 14px/1.45 var(--font); }
+  #scsheet textarea:focus { border-color: var(--orange-line); outline: none; }
+  #scsheet .row { display: flex; gap: 8px; justify-content: flex-end; }
+  #scsheet .row button { border: 0; border-radius: 12px; min-height: 40px; padding: 0 16px; font: 600 14px var(--font); cursor: pointer; background: transparent;
+                         color: var(--text); box-shadow: inset 0 0 0 1px var(--line-strong); }
+  #scsheet .row .go { background: var(--primary); color: var(--on-primary); box-shadow: none; }
+  #scsheet .row .go:disabled { opacity: .45; cursor: default; }
+  #sc-err { color: var(--accent); font-size: 13px; } #sc-err:empty { display: none; }
+  #sc-count { color: var(--dim); font-size: 12px; text-align: right; }
+  @media (max-width: 760px) {
+    .sc-panel button.sc-b, .sc-strip button, .sc-steer button, .sc-steer input, #scsheet .row button, .sc-panel .sc-more { min-height: 44px; }
+  }
+</style>
+<div class="sheetbg" id="scsheet" onclick="if (event.target === this) closeSheet('scsheet')">
+  <div class="sheetbox" role="dialog" aria-modal="true" aria-labelledby="sc-h2">
+    <h2 id="sc-h2">Side chat<button type="button" class="x" onclick="closeSheet('scsheet')" aria-label="Close">×</button></h2>
+    <div class="lede" id="sc-lede"></div>
+    <label for="sc-topic" id="sc-topic-l"></label>
+    <textarea id="sc-topic" dir="auto" maxlength="300" oninput="scTopicSync()"></textarea>
+    <div id="sc-count" aria-hidden="true"></div>
+    <div id="sc-err" role="alert"></div>
+    <div class="row"><button type="button" id="sc-cancel" onclick="closeSheet('scsheet')"></button><button type="button" class="go" id="sc-next" onclick="scStart()" disabled></button></div>
+  </div>
+</div>
+<script>
+  // The words of a side chat on the page; the apps' SideChatCopy has the same.
+  const SIDECHAT_COPY = {
+    title: 'Side chat', summary: 'Pointe\'s summary', stop: 'Stop', pause: 'Pause', continue: 'Continue', tell: 'Tell them…', send: 'Send',
+    cancel: 'Cancel', open: 'Open', hide: 'Hide', close: 'Close', erase: 'Erase', yesErase: 'Yes, erase', start: 'Start', no: 'No', next: 'Next',
+    showAll: 'Show all', showLess: 'Show less', working: 'working', paused: 'paused', needsYou: 'needs you', waitingYes: 'waiting for your yes',
+    ended: 'ended', topicLabel: 'About what? In your words', waitsYes: 'Say yes to send it, or no to end the side chat.',
+    notSent: 'Not sent.', partLeftOut: 'Part of it was left out when it was sent.', erased: 'Erased here. Each session\'s own record still has these messages.',
+    eraseAsk: 'Erase this transcript? Each session\'s own record keeps its messages.', steerHint: 'Your words go to the one whose turn is next.',
+    notReached: 'The Mac did not answer, so nothing changed. Try again.',
+  };
+  const SIDECHAT_WORDS = {
+    who: (a, b, topic) => `${a} and ${b}, about: ${topic}`, between: (a, b) => `${a} and ${b}, about:`,
+    count: (n, of) => `message ${n} of ${of}`, left: secs => `${Math.floor(secs / 60)}:${String(Math.floor(secs % 60)).padStart(2, '0')} left`,
+    writing: name => `${name} is writing…`, strip: (a, b, n, of, state) => `Side chat: ${a} and ${b} · ${n} of ${of} · ${state}`,
+    ended: (at, why) => `ended${at ? ' ' + at : ''}${why ? ': ' + why : ''}`, transcript: n => `Transcript (${n} message${n === 1 ? '' : 's'})`,
+    hidden: n => `Pointe removed ${n} hidden character${n === 1 ? '' : 's'} from it.`, steerLabel: (a, b) => `Tell ${a} and ${b}`,
+    hide: open => open ? 'Hide the side chat' : 'Open the side chat', chars: n => `${n} of 300`,
+  };
+  const SC_SHOWN_CHARS = 1500;  // a message longer than this shows its start and Show all
+  const sc = {chat: null, id: '', messages: new Map(), loading: false, missing: false, open: true, steering: false,
+              whole: new Set(), sure: '', err: '', closed: sessionStorage.getItem('pointe.sideChatClosed') || '', shown: '', erased: '', ask: null};
+  const scBox = el('section'); scBox.id = 'sidechat'; scBox.hidden = true; scBox.setAttribute('aria-labelledby', 'sc-h');
+  document.querySelector('main .stage').before(scBox);
+  const scSaid = el('div', 'sr'); scSaid.id = 'sc-said'; scSaid.setAttribute('role', 'status');  // a new message, said once
+  scBox.after(scSaid);
+  const scAsk = el('div'); scAsk.id = 'sidechatask';
+  $('shiftask').after(scAsk);
+  // A Mac that runs side chats sends `side_chat` (null when there is none); an older one sends no key.
+  const sideChatOffered = s => !!s && 'side_chat' in s && !sc.missing;
+
+  async function scPost(body) {
+    try {
+      const r = await fetch('/voice/side-chat', {method: 'POST', headers: {'content-type': 'application/json'}, body: JSON.stringify(body)});
+      const data = await r.json().catch(() => ({}));
+      return {ok: r.ok, status: r.status, data, detail: r.ok ? '' : String(data.detail || '')};
+    } catch (e) { return {ok: false, status: 0, data: {}, detail: ''}; }
+  }
+  const scWhy = r => r.status ? (r.detail || `Not done: the Mac said ${r.status}.`) : SIDECHAT_COPY.notReached;
+  async function scAct(action, extra = {}) {
+    const r = await scPost({action, id: sc.id, ...extra});
+    sc.err = r.ok ? '' : scWhy(r); sc.shown = '';
+    refresh();
+    return r;
+  }
+  // The whole transcript (12 messages at most) when a message lands or the chat changes state: the status carries only
+  // the last two, cut, and a message's state can change after it landed (waits for its yes, then sent).
+  async function scFetch() {
+    if (!sc.id || sc.missing) return;
+    if (sc.loading) { sc.again = true; return; }  // asked again while a page was on its way: once more after it
+    sc.loading = true;
+    const id = sc.id;
+    let r = null;
+    try { r = await fetch('/voice/side-chat?' + new URLSearchParams({id, since: '0'})); } catch (e) {}
+    sc.loading = false;
+    if (sc.again) { sc.again = false; setTimeout(scFetch, 0); }
+    if (!r || (!r.ok && r.status !== 404)) { sc.asked = ''; sc.retryAt = monoMs() + 2000; return; }  // not answered: asked again soon
+    if (r && r.status === 404) {  // no such route (an older Mac): no panel; no such chat: it was erased or is gone
+      if ((await r.json().catch(() => ({}))).detail === 'Not Found') { sc.missing = true; sc.shown = ''; render(); }
+      return;
+    }
+    const got = r && r.ok ? await r.json().catch(() => null) : null;
+    if (!got || !got.chat || id !== sc.id) return;
+    sc.chat = {...sc.chat, ...got.chat};
+    sc.messages = new Map((got.chat.messages || []).map(m => [m.n, m]));
+    sc.shown = ''; render();
+  }
+
+  // Show a format character that is left as \uXXXX: what an agent wrote is shown, never acted on by the page.
+  const scVisible = text => String(text || '').replace(/\p{Cf}/gu, ch => '\\u' + ch.codePointAt(0).toString(16).toUpperCase().padStart(4, '0'));
+  function scText(m) {
+    const all = scVisible(m.text), long = all.length > SC_SHOWN_CHARS, whole = sc.whole.has(m.n);
+    const box = el('div', 'sc-text'); box.dir = 'auto';
+    const shown = long && !whole ? all.slice(0, SC_SHOWN_CHARS) + '…' : all;
+    box.append(...(window.fenced ? fenced(shown) : linked(shown)));
+    const out = [box];
+    if (long) {
+      const b = el('button', 'sc-more', whole ? SIDECHAT_COPY.showLess : SIDECHAT_COPY.showAll); b.type = 'button'; b.dataset.fid = 'more-' + m.n;
+      b.setAttribute('aria-expanded', whole);
+      b.onclick = () => { if (whole) sc.whole.delete(m.n); else sc.whole.add(m.n); sc.shown = ''; render(); };
+      out.push(b);
+    }
+    return out;
+  }
+  function scMessage(m, names) {
+    const li = el('li'); li.dataset.n = m.n;
+    const head = el('div', 'sc-head'), who = names[m.from] || m.from;
+    head.append(el('b', '', who)); head.lastChild.dir = 'auto';
+    if (m.at) { const t = el('time', '', hhmm(m.at)); head.append(t); }
+    li.append(el('span', 'sr', `${who}: `), head, ...scText(m));
+    if (m.cut) li.append(el('div', 'sc-note', SIDECHAT_COPY.partLeftOut));
+    if (m.hidden) li.append(el('div', 'sc-note', SIDECHAT_WORDS.hidden(m.hidden)));
+    if (m.state === 'refused') li.append(el('div', 'sc-note', SIDECHAT_COPY.notSent));
+    if (m.state === 'waits_yes') {  // a message with approval words: its own read-back and its own spoken yes (the relay's)
+      const card = el('div', 'sc-card'); card.setAttribute('role', 'status');
+      card.append(el('div', '', m.line || ''), el('div', 'sc-note', SIDECHAT_COPY.waitsYes));
+      li.append(card);
+    }
+    return li;
+  }
+  const scState = c => c.state === 'running' ? SIDECHAT_COPY.working : c.state === 'paused' ? SIDECHAT_COPY.paused
+    : c.state === 'waiting_user' ? SIDECHAT_COPY.needsYou : c.state === 'waiting_yes' ? SIDECHAT_COPY.waitingYes : SIDECHAT_COPY.ended;
+  function scCount(e, c) {
+    if (!e) return;
+    // ended: the Mac's own sentence for how it ended (`line` on the chat, `why` in the status)
+    const words = c.state === 'ended' ? SIDECHAT_WORDS.ended(c.ended_at ? hhmm(c.ended_at) : '', c.line || c.why)
+      : [SIDECHAT_WORDS.count(c.n || 0, c.of || 0), typeof c.secs_left === 'number' ? SIDECHAT_WORDS.left(Math.max(0, c.secs_left)) : ''].filter(Boolean).join(' · ');
+    if (e.textContent !== words) e.textContent = words;
+  }
+  function scButton(label, act, cls = '') { const b = el('button', 'sc-b ' + cls, label); b.type = 'button'; b.onclick = act; b.dataset.fid = cls; return b; }
+
+  function scPanel(c, names) {
+    const [a, b] = (c.sessions || []).map(x => names[x] || x), ended = c.state === 'ended';
+    const panel = el('div', 'sc-panel'), top = el('div', 'sc-top');
+    const h = el('h2', '', SIDECHAT_COPY.title); h.id = 'sc-h';
+    const dot = el('span', 'sc-dot' + (c.state === 'running' ? ' running' : c.state === 'waiting_user' || c.state === 'waiting_yes' ? ' you' : ''));
+    dot.setAttribute('role', 'img'); dot.setAttribute('aria-label', scState(c));
+    const count = el('span', 'sc-count'); scCount(count, c);
+    const hide = scButton(ended ? SIDECHAT_COPY.close : SIDECHAT_COPY.hide, () => {
+      if (ended) { sc.closed = c.id; sessionStorage.setItem('pointe.sideChatClosed', c.id); } else sc.open = false;
+      sc.shown = ''; render();  // synchronous: what comes next is drawn by now
+      (scBox.querySelector('.sc-open') || $('talk')).focus({preventScroll: true});
+    }, 'sc-hide');
+    if (!ended) { hide.setAttribute('aria-expanded', 'true'); hide.setAttribute('aria-label', SIDECHAT_WORDS.hide(true)); }
+    top.append(dot, h, count, hide);
+    const who = phrase('div', 'sc-who', SIDECHAT_WORDS.who(a, b, c.topic || ''), a, b, c.topic);
+    panel.append(top, who);
+    if (ended && c.bottom_line) {
+      const sum = el('div', 'sc-summary'); sum.append(el('h3', '', SIDECHAT_COPY.summary), el('p', '', c.bottom_line)); sum.lastChild.dir = 'auto';
+      panel.append(sum);
+    }
+    const msgs = [...sc.messages.values()].sort((x, y) => x.n - y.n);
+    if (ended) {
+      const trans = el('div', 'sc-trans'); trans.append(el('h3', '', SIDECHAT_WORDS.transcript(msgs.length)));
+      if (msgs.length) {
+        const sure = sc.sure === 'erase:' + c.id, b = scButton(sure ? SIDECHAT_COPY.yesErase : SIDECHAT_COPY.erase, () => scErase(c), 'sc-erase');
+        if (sure) b.dataset.tap = 'sidechat:erase:' + c.id;  // armed by holdTaps, as an approval's buttons
+        trans.append(b);
+      }
+      panel.append(trans);
+      if (sc.sure === 'erase:' + c.id) { const ask = el('div', 'sc-turn', SIDECHAT_COPY.eraseAsk); ask.setAttribute('role', 'alert'); panel.append(ask); }
+    }
+    const list = el('ol', 'sc-msgs'); list.setAttribute('aria-label', ended ? SIDECHAT_WORDS.transcript(msgs.length) : SIDECHAT_COPY.title);
+    list.append(...msgs.map(m => scMessage(m, names)));
+    if (msgs.length) panel.append(list);
+    if (!ended) {
+      const turn = el('div', 'sc-turn', c.state === 'running' && c.turn ? SIDECHAT_WORDS.writing(names[c.turn] || c.turn) : '');
+      panel.append(turn);
+      const acts = el('div', 'sc-acts');
+      acts.append(scButton(SIDECHAT_COPY.stop, () => scAct('stop'), 'sc-stop'));
+      if (c.state === 'paused' || c.state === 'waiting_user') acts.append(scButton(SIDECHAT_COPY.continue, () => scAct('continue'), 'sc-continue'));
+      else acts.append(scButton(SIDECHAT_COPY.pause, () => scAct('pause'), 'sc-pause'));
+      const tell = scButton(SIDECHAT_COPY.tell, () => { sc.steering = true; sc.shown = ''; render(); scBox.querySelector('.sc-steer input')?.focus(); }, 'sc-tell');
+      tell.setAttribute('aria-expanded', sc.steering);
+      acts.append(tell);
+      panel.append(acts);
+      if (sc.steering) panel.append(scSteer(a, b));
+    }
+    const err = el('div', 'sc-err', sc.err); err.setAttribute('role', 'alert'); panel.append(err);
+    if (sc.note) { const note = el('div', 'sc-turn sc-erased', sc.note); note.setAttribute('role', 'status'); panel.append(note); }
+    return panel;
+  }
+  // Tell them: the typed line is the user's own words, to the session whose turn is next (as /voice/say is).
+  function scSteer(a, b) {
+    const form = el('form', 'sc-steer'), input = el('input', 'sc-input'), send = el('button', 'go', SIDECHAT_COPY.send), cancel = el('button', '', SIDECHAT_COPY.cancel);
+    input.dir = 'auto'; input.dataset.fid = 'steer'; input.placeholder = SIDECHAT_COPY.steerHint; input.setAttribute('aria-label', SIDECHAT_WORDS.steerLabel(a, b)); input.value = sc.draft || '';
+    input.oninput = () => { sc.draft = input.value; };
+    input.onkeydown = ev => { if (ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); scSteerDone(); } };
+    send.type = 'submit'; cancel.type = 'button'; cancel.onclick = scSteerDone;
+    form.onsubmit = async ev => {
+      ev.preventDefault();
+      const text = input.value.trim();
+      if (!text) return;
+      send.disabled = true;
+      const r = await scAct('steer', {text});
+      if (r.ok) { sc.draft = ''; scSteerDone(); } else send.disabled = false;
+    };
+    form.append(input, send, cancel);
+    return form;
+  }
+  function scSteerDone() { sc.steering = false; sc.shown = ''; render(); scBox.querySelector('.sc-tell')?.focus(); }
+  async function scErase(c) {
+    if (sc.sure !== 'erase:' + c.id) {
+      const sure = sc.sure = 'erase:' + c.id; sc.sureAt = monoMs(); sc.shown = ''; render();
+      setTimeout(() => { if (sc.sure === sure) { sc.sure = ''; sc.shown = ''; render(); } }, 8000);  // unanswered, it goes back
+      return;
+    }
+    if (monoMs() - sc.sureAt < ARM_MS) return;
+    sc.sure = '';
+    const r = await scAct('erase');
+    if (r.ok) { sc.messages.clear(); sc.erased = c.id; sc.chat = {...sc.chat, bottom_line: ''}; sc.note = SIDECHAT_COPY.erased; sc.shown = ''; render(); }
+  }
+  // Escape puts an armed Erase back and never confirms; wherever the keyboard is (its held yes cannot hold the focus).
+  document.addEventListener('keydown', ev => {
+    if (ev.key !== 'Escape' || !sc.sure || openSheetId()) return;
+    ev.preventDefault(); ev.stopPropagation(); sc.sure = ''; sc.shown = ''; render();
+    scBox.querySelector('.sc-erase')?.focus({preventScroll: true});
+  }, true);
+  function scStrip(c, names) {
+    const [a, b] = (c.sessions || []).map(x => names[x] || x);
+    const strip = el('div', 'sc-strip'), dot = el('span', 'sc-dot' + (c.state === 'running' ? ' running' : c.state === 'waiting_user' || c.state === 'waiting_yes' ? ' you' : ''));
+    dot.setAttribute('aria-hidden', 'true');
+    const line = phrase('span', 'sc-line', SIDECHAT_WORDS.strip(a, b, c.n || 0, c.of || 0, scState(c)), a, b);
+    line.setAttribute('role', 'status');
+    const open = el('button', 'sc-open', SIDECHAT_COPY.open); open.type = 'button'; open.dataset.fid = 'open'; open.setAttribute('aria-expanded', 'false');
+    open.setAttribute('aria-label', SIDECHAT_WORDS.hide(false));
+    open.onclick = () => { sc.open = true; sc.shown = ''; render(); scBox.querySelector('.sc-hide')?.focus(); };
+    const stop = el('button', 'sc-stop', SIDECHAT_COPY.stop); stop.type = 'button'; stop.dataset.fid = 'strip-stop'; stop.onclick = () => scAct('stop');
+    strip.append(dot, line, open, stop);
+    return strip;
+  }
+  // The read-back of a chat asked for: Start and No, each taking a tap only 0.7 s after it is drawn (holdTaps, data-tap).
+  let scAskShown = '';
+  function scPending(s) {
+    const p = s.side_chat_pending, key = p ? p.id + '|' + p.line : '';
+    if (key === scAskShown) return;
+    scAskShown = key;
+    if (!p) { scAsk.replaceChildren(); return; }
+    const card = el('div', 'ask'), row = el('div', 'answer');
+    card.setAttribute('role', 'region'); card.setAttribute('aria-label', SIDECHAT_COPY.title);
+    card.append(el('div', 'what', SIDECHAT_COPY.title), el('div', 'need readback', p.line));
+    for (const [label, cls, action] of [[SIDECHAT_COPY.no, 'deny', 'cancel'], [SIDECHAT_COPY.start, 'allow', 'confirm']]) {
+      const b = el('button', cls, label); b.type = 'button'; b.dataset.tap = `sidechat:${p.id}:${action}`;
+      b.onclick = async () => {
+        for (const x of row.children) x.disabled = true;  // one answer at a time
+        const r = await scPost({action, id: p.id});
+        if (!r.ok) { for (const x of row.children) x.disabled = false; sayProblem(scWhy(r)); }
+        refresh();
+      };
+      row.append(b);
+    }
+    card.append(row);
+    scAsk.replaceChildren(card);
+  }
+
+  // From render(): the panel, the strip or nothing, and the read-back card.
+  function sideChatFollow(s) {
+    if (!s || sc.missing) { scBox.hidden = true; return; }
+    scPending(s);
+    const c = s.side_chat;
+    if (!c || !c.id || (c.state === 'ended' && sc.closed === c.id)) {
+      if (!scBox.hidden) { scBox.hidden = true; scBox.replaceChildren(); sc.shown = ''; }
+      return;
+    }
+    if (c.id !== sc.id) {  // a new chat: its own transcript, open, nothing typed
+      Object.assign(sc, {id: c.id, chat: null, messages: new Map(), open: true, steering: false, draft: '', whole: new Set(), sure: '', err: '',
+                         erased: '', asked: '', note: '', said: c.n || 0, retryAt: 0, again: false, loading: false});
+    }
+    sc.chat = {...(sc.chat || {}), ...c};
+    const asked = `${c.n || 0}|${c.state}`;  // the transcript again when a message landed or the chat changed state
+    if (asked !== sc.asked && sc.erased !== c.id && monoMs() >= (sc.retryAt || 0)) { sc.asked = asked; scFetch(); }
+    if ((c.n || 0) > (sc.said || 0)) {  // a message landed: said once to a screen reader, not each redraw
+      if (c.last && c.last.length) { const m = c.last[c.last.length - 1]; text('sc-said', `${(s.sessions || []).find(x => x.id === m.from)?.name || m.from}, ${SIDECHAT_WORDS.count(m.n, c.of || 0)}`); }
+      sc.said = c.n || 0;
+    }
+    const names = Object.fromEntries(((s.sessions || []).map(x => [x.id, x.name])));
+    // Redrawn when what it shows changed; the time left ticks in place, so a line being typed or selected stays put.
+    const {secs_left: _left, ...still} = sc.chat;
+    const key = JSON.stringify([still, [...sc.messages.values()], sc.open, sc.steering, [...sc.whole], sc.sure, sc.err, sc.note]);
+    if (key === sc.shown && !scBox.hidden) { scCount(scBox.querySelector('.sc-count'), sc.chat); return; }
+    const a = document.activeElement, keep = scBox.contains(a) ? a.dataset.fid || '' : '';
+    const list = scBox.querySelector('.sc-msgs'), atEnd = !list || list.scrollHeight - list.scrollTop - list.clientHeight < 30, top = list ? list.scrollTop : 0;
+    sc.shown = key; scBox.hidden = false;
+    const panel = sc.open || c.state === 'ended';
+    scBox.replaceChildren(panel ? scPanel(sc.chat, names) : scStrip(sc.chat, names));
+    if (panel) { scBox.setAttribute('aria-labelledby', 'sc-h'); scBox.removeAttribute('aria-label'); }
+    else { scBox.removeAttribute('aria-labelledby'); scBox.setAttribute('aria-label', SIDECHAT_COPY.title); }
+    const fresh = scBox.querySelector('.sc-msgs');
+    if (fresh) fresh.scrollTop = atEnd ? fresh.scrollHeight : top;  // at the end it follows; scrolled up it stays
+    if (keep && !scBox.contains(document.activeElement)) {
+      const back = scBox.querySelector(`[data-fid="${keep}"]`);
+      if (back) { back.focus({preventScroll: true}); if (back.tagName === 'INPUT') back.setSelectionRange(back.value.length, back.value.length); }
+    }
+  }
+
+  // From the Sessions manager: two sessions ticked, the topic in the user's words, then the read-back card.
+  function sideChatAsk(names, ids) {
+    sc.ask = ids || names;
+    text('sc-lede', SIDECHAT_WORDS.between(...names)); text('sc-topic-l', SIDECHAT_COPY.topicLabel);
+    text('sc-cancel', SIDECHAT_COPY.cancel); text('sc-next', SIDECHAT_COPY.next);
+    $('sc-topic').value = ''; $('sc-err').textContent = ''; scTopicSync();
+    openSheet('scsheet', 'sc-topic');
+  }
+  function scTopicSync() { const n = $('sc-topic').value.trim().length; $('sc-next').disabled = !n; text('sc-count', SIDECHAT_WORDS.chars($('sc-topic').value.length)); }
+  async function scStart() {
+    const topic = $('sc-topic').value.trim();
+    if (!topic || !sc.ask) return;
+    $('sc-next').disabled = true;
+    const r = await scPost({action: 'start', sessions: sc.ask, topic});
+    if (r.ok) { closeSheet('scsheet'); refresh(); }
+    else { $('sc-err').textContent = scWhy(r); $('sc-next').disabled = false; }
+  }
+</script>

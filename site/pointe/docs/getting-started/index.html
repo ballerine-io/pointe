@@ -1,0 +1,445 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Getting started · Pointe docs</title>
+<meta name="description" content="Pointe is a voice layer for your coding agents. You talk; it listens, reports what each session did, sends your requests to the right one, and reads…">
+<meta name="referrer" content="no-referrer">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#FFFFFF" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0A0400" media="(prefers-color-scheme: dark)">
+<meta property="og:title" content="Getting started">
+<meta property="og:description" content="Pointe is a voice layer for your coding agents. You talk; it listens, reports what each session did, sends your requests to the right one, and reads…">
+<meta property="og:image" content="https://eng.ballerine.com/pointe/social.png">
+<meta property="og:url" content="https://eng.ballerine.com/pointe/docs/getting-started/">
+<meta name="twitter:card" content="summary_large_image">
+<script>
+  // The old address: Cloudflare Pages cannot redirect by host, so the page does it.
+  if (location.hostname === 'pointe.ballerine.com') location.replace('https://eng.ballerine.com/pointe/docs/getting-started/' + location.hash);
+</script>
+<link rel="icon" href="../../brand/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="../../brand/favicon-32.png" type="image/png" sizes="32x32">
+<link rel="apple-touch-icon" href="../../brand/apple-touch-icon.png">
+<link rel="stylesheet" href="../../style.css">
+<link rel="stylesheet" href="../../pages.css">
+<link rel="stylesheet" href="../../docs.css">
+</head>
+<body class="pg dx">
+<a class="pg-skip" href="#main">Skip to content</a>
+<header class="pg-wrap dx-wrap pg-header">
+  <a class="pg-wordmark" href="../../"><picture><source srcset="../../brand/lockup-small-on-dark.svg" media="(prefers-color-scheme: dark)"><img src="../../brand/lockup-small.svg" width="112" height="32" alt="Pointe"></picture></a>
+  <nav aria-label="Pages">
+    <a href="../../features/">Features</a>
+    <a href="../" aria-current="true">Docs</a>
+    <a href="../../benchmarks/">Benchmarks</a>
+    <a href="../../roadmap/">Roadmap</a>
+    <a href="../../contribute/">Contribute</a>
+    <a class="pg-gh" href="https://github.com/ballerine-io/pointe">GitHub</a>
+  </nav>
+</header>
+<div class="pg-wrap dx-wrap dx-grid">
+<nav class="dx-side" aria-label="Documentation">
+<details class="dx-fold" open data-fold="880">
+<summary>Documentation</summary>
+<p class="dx-nav-h">Overview</p>
+<ul>
+<li><a href="../">Pointe documentation</a></li>
+<li><a href="../comparison/">Compared to other tools</a></li>
+<li><a href="../limits/">Limits</a></li>
+</ul>
+<p class="dx-nav-h">Getting started</p>
+<ul>
+<li><a href="./" aria-current="page">Getting started</a></li>
+<li><a href="../install/">Install Pointe</a></li>
+<li><a href="../mac-app/">The Mac app</a></li>
+<li><a href="../linux/">A Linux hub</a></li>
+<li><a href="../keep-running/">Keep Pointe running</a></li>
+</ul>
+<p class="dx-nav-h">Connect your phone</p>
+<ul>
+<li><a href="../phone/">Connect your phone</a></li>
+<li><a href="../phone/wifi/">Connect over Wi-Fi</a></li>
+<li><a href="../phone/tailscale/">Connect over Tailscale</a></li>
+<li><a href="../phone/twingate/">Connect over Twingate</a></li>
+<li><a href="../phone/cloudflare/">Connect over Cloudflare Tunnel with Access</a></li>
+<li><a href="../iphone-app/">The iPhone app</a></li>
+<li><a href="../lid-and-home/">Lid closed, and a Mac at home</a></li>
+<li><a href="../relay/">Reach your computer from any network: the Pointe relay</a></li>
+</ul>
+<p class="dx-nav-h">Models and setups</p>
+<ul>
+<li><a href="../models/">Models and setups</a></li>
+<li><a href="../setups/">Setups: which keys Pointe needs, and for what</a></li>
+<li><a href="../benchmarks/">Speech component benchmarks</a></li>
+</ul>
+<p class="dx-nav-h">Architecture</p>
+<ul>
+<li><a href="../architecture/">Architecture</a></li>
+<li><a href="../how-it-works/">How it works</a></li>
+<li><a href="../harnesses/">Harnesses: Claude Code, OpenCode, Codex, and how to add another</a></li>
+<li><a href="../multi-machine/">Machines and people</a></li>
+<li><a href="../fleets/">Agents in a cluster: the Pointe connector</a></li>
+<li><a href="../cloud-sessions/">Cloud sessions: what Pointe can and cannot control</a></li>
+</ul>
+<p class="dx-nav-h">Features</p>
+<ul>
+<li><a href="../features/">Features</a></li>
+<li><a href="../features/voice-lock/">Voice lock</a></li>
+<li><a href="../features/vocabulary/">Self-learning vocabulary</a></li>
+<li><a href="../features/drive-mode/">Drive &amp; walk mode</a></li>
+<li><a href="../features/push-to-talk/">Push to talk</a></li>
+<li><a href="../features/briefings/">Audio briefings</a></li>
+<li><a href="../features/brain-dump/">Brain dump</a></li>
+<li><a href="../features/alerts/">Watch and desktop alerts</a></li>
+<li><a href="../features/show-while-it-says/">Show while it says</a></li>
+<li><a href="../features/whisper-mode/">Whisper mode</a></li>
+<li><a href="../features/mute/">Mute</a></li>
+<li><a href="../features/skip/">Skip</a></li>
+<li><a href="../features/thinking/">Thinking and the waiting sound</a></li>
+<li><a href="../features/progress/">Progress updates</a></li>
+<li><a href="../features/addressed-speech/">Only when I say Pointe</a></li>
+<li><a href="../features/direct-conversation/">A direct conversation with an agent</a></li>
+<li><a href="../features/session-tones/">Session tones</a></li>
+<li><a href="../features/inbox/">Inbox</a></li>
+<li><a href="../features/memory/">Memory</a></li>
+<li><a href="../features/handoffs/">Watch a session</a></li>
+<li><a href="../features/approvals-record/">Approvals record</a></li>
+<li><a href="../features/accessibility/">Accessibility</a></li>
+<li><a href="../features/conflict-alarm/">Conflict alarm</a></li>
+<li><a href="../features/new-session/">Start a new session</a></li>
+<li><a href="../features/add-sessions/">Add sessions</a></li>
+<li><a href="../features/night-shift/">Night shift</a></li>
+<li><a href="../features/side-chat/">Side chat</a></li>
+<li><a href="../features/clean-up-my-words/">Clean up my words</a></li>
+<li><a href="../features/quick-settings/">Quick settings</a></li>
+<li><a href="../features/voices/">Voices</a></li>
+<li><a href="../features/voice-stays-local/">Voice stays on your Mac</a></li>
+<li><a href="../features/local/">Fully local</a></li>
+<li><a href="../features/openai-url/">OpenAI models from another host</a></li>
+</ul>
+<p class="dx-nav-h">Labs</p>
+<ul>
+<li><a href="../features/meeting-mode/">Meeting mode</a></li>
+<li><a href="../features/challenge/">Challenge me (devil&#x27;s advocate)</a></li>
+</ul>
+<p class="dx-nav-h">Contributing</p>
+<ul>
+<li><a href="../contributing/">Contributing</a></li>
+<li><a href="../releases/">How releases are made</a></li>
+<li><a href="../security/">Security</a></li>
+<li><a href="../security/bypasses/">44 ways to trick a spoken yes</a></li>
+</ul>
+</details>
+</nav>
+<main id="main" class="dx-main">
+<article class="dx-doc">
+<h1 id="getting-started">Getting started</h1>
+<p>Pointe is a voice layer for your coding agents. You talk; it listens, reports what each session did, sends
+your requests to the right one, and reads permission prompts out so you can answer them by voice. The sessions do the
+work and keep their context.</p>
+<p>This page takes you from nothing to your first call, in about 5 minutes. You need macOS, a coding agent (Claude Code
+2.1.224 or newer, Codex 0.160 or newer, or OpenCode v2), Google Chrome, headphones, and one model key (a free Google key
+is enough to start). Chrome is the browser Pointe is tested in, so setup asks for it; Safari is not checked.
+Everything Pointe installs, and how to remove it: <a href="../install/">Install</a>.</p>
+<h2 id="1-install">1. Install</h2>
+<p><strong>With Claude Code</strong>, in Terminal:</p>
+<div class="dx-code"><pre><code>claude plugin marketplace add https://github.com/ballerine-io/pointe.git &amp;&amp; claude plugin install pointe@pointe</code></pre><button class="dx-copy" type="button" hidden>Copy</button></div>
+<p>In the Claude desktop app's Code tab, type the two commands instead:
+<code>/plugin marketplace add https://github.com/ballerine-io/pointe.git</code>, then <code>/plugin install pointe@pointe</code>.</p>
+<p><strong>With Codex or OpenCode</strong> (no Claude Code needed), in Terminal:</p>
+<div class="dx-code"><pre><code>curl -fsSLO https://eng.ballerine.com/pointe/install.sh
+bash install.sh</code></pre><button class="dx-copy" type="button" hidden>Copy</button></div>
+<p>It says what it will do and asks first, checks the release against a SHA-256, and needs no <code>sudo</code>
+(<a href="../install/#the-standalone-install">The standalone install</a>). Then run <code>pointe setup</code> in a new terminal: the same steps
+as below, in the terminal, and then it sets up Codex and OpenCode for the voice (<a href="../install/#codex">Codex</a>,
+<a href="../install/#opencode">OpenCode</a>).</p>
+<h2 id="2-the-first-setup">2. The first setup</h2>
+<p>Open a new Claude Code session, so the plugin loads, and run:</p>
+<div class="dx-code"><pre><code>/pointe:setup</code></pre><button class="dx-copy" type="button" hidden>Copy</button></div>
+<p>The session first says "Pointe is installed. Run /pointe:setup to finish." Setup then:</p>
+<ol>
+<li>Checks your Mac and installs what is missing: uv, and about 180 MB of Python packages on the first run.</li>
+<li>
+<p>Asks one question: "Start with Free start?". Free start runs every role on one Gemini key. Say no to see the other
+   setups (<a href="../models/">Models and setups</a>).</p>
+</li>
+<li>
+<p>Opens the vendor's key page, and a Mac window for the key. The key goes from that window to your macOS Keychain; it
+   never passes through the chat. Setup checks the key with one small call.</p>
+</li>
+<li>
+<p>Starts your first call. Allow the microphone in the tab that opens, press <strong>Connect</strong>, and say "hello". Pointe
+   answers that it hears you, and setup says "Pointe heard you. You're set up."</p>
+</li>
+</ol>
+<p>Your phone, the Mac app and faster setups come after, as optional extras: <code>/pointe:setup phone</code>, <code>/pointe:setup apps</code>.</p>
+<p><strong>No key yet.</strong> Pointe starts without one. The page, approvals, holds and sessions waiting at a terminal work; a
+call, and what Pointe reads with a model (question alerts, reports), need a key. The page and the apps say <strong>Add a
+voice</strong> where they would say Connect: on the Mac it opens the vendor's key page and the key window, checks the key and
+restarts Pointe on it. The start and <code>pointe open</code> say the same as a command: <code>pointe key gemini</code>. A key saved any other
+way is found when a call starts, or when the page or the Mac app comes back to the front. A Keychain that is locked, or
+that waits for Always Allow, is said as that: <strong>Pointe can't read its key</strong>, with <strong>Try again</strong> in place of Add a voice.
+Pointe does not ask the Keychain again by itself; a call start or Try again does.</p>
+<h2 id="3-the-first-call">3. The first call</h2>
+<p>The call is a page in Chrome, the tested browser (it opens in your default one), on <code>127.0.0.1</code>. In any Claude Code session you want to reach, run:</p>
+<div class="dx-code"><pre><code>/pointe:voice</code></pre><button class="dx-copy" type="button" hidden>Copy</button></div>
+<p>If Pointe is not running, this starts it and opens the page. Without Claude Code, <code>pointe open</code> does the same, and a
+Codex or OpenCode session joins with <code>pointe join codex</code> or <code>pointe join opencode</code>, run in its folder. Press <strong>Connect</strong>, and talk:</p>
+<ul>
+<li>"What is this session doing?"</li>
+<li>"Tell it to run the tests and fix what fails."</li>
+<li>"What did it decide about the retry logic?"</li>
+</ul>
+<p>The page shows the conversation as it happens, what Pointe heard as you speak, and every pending permission request
+with its exact text and <strong>Approve</strong> and <strong>Deny</strong>. You can type instead of talking, and correct a line that was misheard.</p>
+<p>When a session asks for permission, Pointe reads the request out and waits. A plain "yes", said right after the
+read-out, approves it. "No" denies it. A request Pointe has no short form for (unknown programs, <code>sudo</code>, several lines)
+is read word for word, and a yes counts only after all of it. One that holds a credential-like value is never read out:
+it waits for a tap on the page, the iPhone app or the terminal. The exact rules: <a href="../how-it-works/#rules-enforced-in-code">How it works</a>.</p>
+<p>To end the call, hang up on the page. To stop Pointe entirely, run <code>/pointe:stop</code> (or <code>pointe stop</code>).</p>
+<h2 id="4-joining-a-session">4. Joining a session</h2>
+<p>A session you <strong>join</strong> to the voice is a coding-agent session that Pointe can hear about and talk to. It keeps running
+where it is, in its own terminal, with its own context. Joining it means three things:</p>
+<ul>
+<li>
+<p><strong>Pointe reads it.</strong> It follows the session's transcript and keeps short notes on its goal, its state and what it
+  decided. When the session finishes a turn, Pointe tells you what you need to know.</p>
+</li>
+<li>
+<p><strong>Pointe can send to it.</strong> A request you speak goes to that session as a message, after a check that it matches what
+  you said.</p>
+</li>
+<li>
+<p><strong>Pointe holds its permission prompts.</strong> While a call is up, a joined session's prompts come to the call to be read
+  out. When you hang up, they go back to the session's terminal.</p>
+</li>
+</ul>
+<p>One call can hold many joined sessions. One is <strong>active</strong>: what you say goes to it unless you name another. Say a
+session's name to switch ("switch to billing"), or to address it once ("billing, run the tests"). The others stay
+quiet, except for "finished" and "needs approval".</p>
+<p>A Claude Code session is named after its folder, plus its git branch when the two differ (<code>shop/main</code>). Name it
+yourself with <code>/pointe:voice --name billing</code>, or rename it on the page.</p>
+<h3 id="every-claude-code-session-joins-by-itself">Every Claude Code session joins by itself</h3>
+<p>With <strong>Join every Claude Code session</strong> on (the default), you do not run <code>/pointe:voice</code> at all: each Claude Code
+session joins Pointe as it starts, while Pointe runs. A session you resume (<code>claude --resume</code>, <code>claude --continue</code>,
+<code>/resume</code>), clear (<code>/clear</code>) or that compacts stays the same session on the voice, with the name you gave it and
+Pointe's notes on it, never a second copy. A session you take off the voice (<code>/pointe:leave</code>, "close billing", × on the
+page) stays off until you join it again yourself.</p>
+<p>The plugin's <code>SessionStart</code> hook does it (<code>bin/voice-auto-join</code>). It never starts Pointe and never slows Claude Code's
+start: with Pointe stopped it exits at once, and it gives up after 1 second. A session that was already open when Pointe
+started joins at its next resume, <code>/clear</code> or compaction, or with <code>/pointe:voice</code>; <strong>Add sessions</strong> joins them all at
+once. Headless runs (<code>claude -p</code>) never join.</p>
+<p>To turn it off: Settings → New sessions → <strong>Join every Claude Code session</strong> on the page, the iPhone or the Mac; say
+"stop joining new sessions automatically"; or run <code>pointe auto-join off</code>. Then a session joins only with
+<code>/pointe:voice</code>. <code>pointe auto-join on</code> (or "join every new session") turns it back on; <code>pointe auto-join</code> says which.
+A machine paired as a node keeps its own setting: run <code>pointe auto-join off</code> on that machine.</p>
+<h3 id="a-shortcut-cc">A shortcut: <code>cc</code></h3>
+<div class="dx-code"><pre><code>pointe alias install</code></pre><button class="dx-copy" type="button" hidden>Copy</button></div>
+<p>adds a <code>cc</code> shell function to your shell's startup file (zsh: <code>~/.zshrc</code>, bash: <code>~/.bashrc</code>), prints what it added, and
+<code>pointe setup</code> offers it at the end. <code>cc</code> runs <code>claude</code> with whatever you type after it, so <code>cc --resume</code> works too; with
+auto-join on, that session is on Pointe from its start. Pointe never redefines <code>claude</code> itself. On a Mac with the Xcode
+tools, <code>cc</code> is also the C compiler (<code>/usr/bin/cc</code>): the shortcut hides it only where you type <code>cc</code> in a terminal (builds
+do not read your startup file), and install warns and offers <code>cl</code> instead (<code>pointe alias install --name cl</code>). Open a new
+terminal for it to take effect. <code>pointe alias remove</code> takes it out; both are safe to run twice.</p>
+<div class="dx-table"><table>
+<thead>
+<tr>
+<th>To</th>
+<th>Do</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Join a Claude Code session</td>
+<td>Nothing: it joins as it starts (<a href="#every-claude-code-session-joins-by-itself">above</a>); otherwise <code>/pointe:voice</code> in that session</td>
+</tr>
+<tr>
+<td>Join an OpenCode or Codex session</td>
+<td><code>pointe join opencode</code> or <code>pointe join codex</code> (<a href="../harnesses/">Harnesses</a>)</td>
+</tr>
+<tr>
+<td>Join sessions you already run, without typing in them</td>
+<td>Say "connect to the session about the pentest", or use <strong>Add sessions</strong> on the page or in the apps (<a href="../features/add-sessions/">Add sessions</a>)</td>
+</tr>
+<tr>
+<td>Start a new session</td>
+<td>Say "start a new Codex session in shop", or use <strong>New session</strong> (<a href="../features/new-session/">Start a new session</a>)</td>
+</tr>
+<tr>
+<td>Join a session on another machine</td>
+<td>Make that machine a node (<a href="../multi-machine/">Machines</a>)</td>
+</tr>
+<tr>
+<td>Take a session off the voice</td>
+<td><code>/pointe:leave</code> in it, say "close billing", or use × on the page</td>
+</tr>
+<tr>
+<td>Stop all voice</td>
+<td><code>/pointe:stop</code>, or <code>pointe stop</code></td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="commands">Commands</h2>
+<div class="dx-table"><table>
+<thead>
+<tr>
+<th>Command</th>
+<th>Does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>/pointe:setup</code></td>
+<td>guided setup: keys, first call, phone</td>
+</tr>
+<tr>
+<td><code>/pointe:voice</code></td>
+<td>join this session to the voice (starts the daemon if needed)</td>
+</tr>
+<tr>
+<td><code>/pointe:open</code></td>
+<td>open the page again</td>
+</tr>
+<tr>
+<td><code>/pointe:leave</code></td>
+<td>take this session off the voice (or say "close billing" or "close all except billing", or use × on the page)</td>
+</tr>
+<tr>
+<td><code>/pointe:stop</code></td>
+<td>stop all voice</td>
+</tr>
+<tr>
+<td><code>/pointe:doctor</code></td>
+<td>what runs here, what is missing, and the one key that would help most</td>
+</tr>
+<tr>
+<td><code>pointe auto-join on\|off</code></td>
+<td>Claude Code sessions join by themselves, or only with <code>/pointe:voice</code> (<a href="#every-claude-code-session-joins-by-itself">above</a>)</td>
+</tr>
+<tr>
+<td><code>pointe alias install</code></td>
+<td>a <code>cc</code> shortcut that starts Claude Code; <code>pointe alias remove</code> takes it out (<a href="#a-shortcut-cc">above</a>)</td>
+</tr>
+<tr>
+<td><code>pointe local</code></td>
+<td>fully local: download and start the local models, no keys (<a href="../features/local/">details</a>)</td>
+</tr>
+<tr>
+<td><code>pointe local voice</code></td>
+<td>voice stays on your Mac: local ears and mouth, the brain in the cloud gets text only (<a href="../features/voice-stays-local/">details</a>)</td>
+</tr>
+<tr>
+<td><code>/pointe:voice-review</code></td>
+<td>ask a session what happened in the last call</td>
+</tr>
+<tr>
+<td><code>pointe update</code></td>
+<td>the standalone install: the newest release, checked against its SHA-256 (<a href="../install/#the-standalone-install">details</a>)</td>
+</tr>
+<tr>
+<td><code>pointe status</code></td>
+<td>whether Pointe runs, which build answers, and the sessions on the voice by machine</td>
+</tr>
+<tr>
+<td><code>pointe inbox</code></td>
+<td>what needs you, which sessions are working, and which finished; <code>pointe approve &lt;n&gt;</code> or <code>pointe deny &lt;n&gt;</code> answers request n of its list (<a href="../features/inbox/#on-the-command-line">Inbox</a>)</td>
+</tr>
+<tr>
+<td><code>pointe since</code></td>
+<td>since you were last here: what you sent and approved, and what your sessions did (<a href="../features/inbox/#since-you-were-last-here">details</a>)</td>
+</tr>
+<tr>
+<td><code>pointe watch &lt;session&gt;</code></td>
+<td>Pointe tells you when that session finishes, stops with an error, or gets stuck; you confirm the watch on a Pointe screen (<a href="../features/handoffs/">Watch a session</a>)</td>
+</tr>
+<tr>
+<td><code>pointe memory</code></td>
+<td>the lines Pointe keeps in your own words; <code>pointe memory add "&lt;text&gt;"</code> proposes one, confirmed on a Pointe screen (<a href="../features/memory/">Memory</a>)</td>
+</tr>
+<tr>
+<td><code>pointe mcp</code></td>
+<td>an MCP server for any agent: it asks you a question through Pointe and waits for your answer (<a href="https://github.com/ballerine-io/pointe/blob/main/docs/agents.md#let-any-agent-ask-you-pointe-mcp">details</a>)</td>
+</tr>
+<tr>
+<td><code>pointe service install</code></td>
+<td>on Linux, keeps Pointe running across log outs, crashes and reboots; on a Mac the Mac app's Keep Pointe running does that, and <code>pointe service status</code> says whether it is on (<a href="../keep-running/">Keep it running</a>)</td>
+</tr>
+<tr>
+<td><code>pointe add phone</code>, <code>pointe add computer</code></td>
+<td>one QR with every route for the Pointe app, or one line that installs Pointe on another computer and joins it. Experimental (<a href="../multi-machine/#set-it-up">Machines</a>)</td>
+</tr>
+<tr>
+<td><code>pointe link on --relay '&lt;line&gt;'</code></td>
+<td>reach this computer from any network through a relay you run. Experimental (<a href="../relay/#use-it-from-your-hub">Relay</a>)</td>
+</tr>
+<tr>
+<td><code>pointe footprint</code></td>
+<td>every file and hook Pointe placed outside its folder, and every host it reached since it started (<a href="https://github.com/ballerine-io/pointe/blob/main/docs/security/footprint.md">details</a>)</td>
+</tr>
+<tr>
+<td><code>pointe uninstall</code></td>
+<td>removes Pointe: it lists what Pointe added and asks about your keys and settings first (<a href="../install/#what-this-does-to-your-computer">details</a>)</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="next">Next</h2>
+<ul>
+<li><a href="../phone/">Connect your phone</a>: the same call on your iPhone, in the app or the browser.</li>
+<li><a href="../mac-app/">The Mac app</a>: the call in the menu bar, with a system-wide talk shortcut.</li>
+<li><a href="../models/">Models and setups</a>: which vendor does what, what it costs, and how to run everything on your Mac.</li>
+<li><a href="../features/">Features</a>: night shift, briefings, meeting mode, push to talk and more.</li>
+<li><code>pointe doctor</code> says what is ready and the one thing to fix.</li>
+</ul>
+</article>
+<p class="pg-small dx-source">This page is <a href="https://github.com/ballerine-io/pointe/blob/main/docs/getting-started.md">docs/getting-started.md</a> in the repository.</p>
+<nav class="dx-pager" aria-label="Previous and next"><a class="dx-prev" href="../limits/"><span class="pg-small">Previous</span>Limits</a><a class="dx-next" href="../install/"><span class="pg-small">Next</span>Install Pointe</a></nav>
+</main>
+<aside class="dx-toc" aria-label="On this page">
+<details class="dx-fold" open data-fold="1080"><summary>On this page</summary>
+<ul>
+<li class="dx-l2"><a href="#1-install">1. Install</a></li>
+<li class="dx-l2"><a href="#2-the-first-setup">2. The first setup</a></li>
+<li class="dx-l2"><a href="#3-the-first-call">3. The first call</a></li>
+<li class="dx-l2"><a href="#4-joining-a-session">4. Joining a session</a></li>
+<li class="dx-l3"><a href="#every-claude-code-session-joins-by-itself">Every Claude Code session joins by itself</a></li>
+<li class="dx-l3"><a href="#a-shortcut-cc">A shortcut: cc</a></li>
+<li class="dx-l2"><a href="#commands">Commands</a></li>
+<li class="dx-l2"><a href="#next">Next</a></li>
+</ul>
+</details>
+</aside>
+</div>
+<footer class="pg-footer">
+  <div class="pg-wrap dx-wrap pg-footer-grid">
+    <p class="pg-small">Built and open-sourced by <a href="../../../">Ballerine Engineering</a>. MIT licensed.
+      Community-supported, best effort, no SLA.</p>
+    <nav aria-label="Project links" class="pg-footer-links">
+      <a href="../../">Pointe</a>
+      <a href="../">Docs</a>
+      <a href="../../roadmap/">Roadmap</a>
+      <a href="../../contribute/">Contribute</a>
+      <a href="https://github.com/ballerine-io/pointe">Source</a>
+      <a href="https://github.com/ballerine-io/pointe/blob/main/CODE_OF_CONDUCT.md">Code of Conduct</a>
+    </nav>
+  </div>
+</footer>
+<script>
+  // Narrow screens: the nav and the outline start folded, each below the width its column needs. Copy buttons appear only where the clipboard can be written.
+  for (const d of document.querySelectorAll('[data-fold]')) {
+    const narrow = matchMedia(`(max-width: ${d.dataset.fold}px)`);
+    const fold = () => { d.open = !narrow.matches; };
+    fold();
+    narrow.addEventListener('change', fold);
+  }
+  if (navigator.clipboard) for (const b of document.querySelectorAll('.dx-copy')) {
+    b.hidden = false;
+    b.addEventListener('click', async () => {
+      try { await navigator.clipboard.writeText(b.previousElementSibling.innerText.replace(/\n$/, '')); b.textContent = 'Copied'; }
+      catch { b.textContent = 'Press ⌘C'; }
+      setTimeout(() => { b.textContent = 'Copy'; }, 1600);
+    });
+  }
+</script>
+</body>
+</html>

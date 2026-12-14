@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Humanity's Last Keystroke: Pointe benchmarks</title>
+<meta name="description" content="Humanity's Last Keystroke: a pilot voice-only coding benchmark, v0.1, synthetic speech, n = 36 in 12 families.">
+<meta name="referrer" content="no-referrer">
+<meta name="color-scheme" content="light dark">
+<meta property="og:title" content="Humanity's Last Keystroke">
+<meta property="og:description" content="A pilot voice-only coding benchmark, v0.1, synthetic speech, n = 36 in 12 families.">
+<meta property="og:image" content="https://eng.ballerine.com/pointe/social.png">
+<meta property="og:url" content="https://eng.ballerine.com/pointe/benchmarks/hlk/">
+<script>
+  // The old address: Cloudflare Pages cannot redirect by host, so the page does it.
+  if (location.hostname === 'pointe.ballerine.com') location.replace('https://eng.ballerine.com/pointe/benchmarks/hlk/' + location.hash);
+</script>
+<link rel="icon" href="../../brand/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../style.css">
+<link rel="stylesheet" href="../../pages.css">
+<style>
+  .bm-scroll { overflow-x: auto; margin: 1rem 0 1.5rem; }
+  .bm-table { border-collapse: collapse; font-size: 0.9rem; min-width: 100%; }
+  .bm-table th, .bm-table td { border-bottom: 1px solid color-mix(in srgb, currentColor 18%, transparent); padding: 0.4rem 0.6rem; text-align: left; vertical-align: top; }
+  .bm-table th { font-weight: 600; }
+  main p, main li { max-width: 72ch; }
+</style>
+</head>
+<body class="pg">
+<a class="pg-skip" href="#main">Skip to content</a>
+<header class="pg-wrap pg-header">
+  <a class="pg-wordmark" href="../../"><picture><source srcset="../../brand/lockup-small-on-dark.svg" media="(prefers-color-scheme: dark)"><img src="../../brand/lockup-small.svg" width="112" height="32" alt="Pointe"></picture></a>
+  <nav aria-label="Pages">
+    <a href="../../features/">Features</a>
+    <a href="../../docs/">Docs</a>
+    <a href="../" aria-current="true">Benchmarks</a>
+    <a href="../../roadmap/">Roadmap</a>
+    <a href="../../contribute/">Contribute</a>
+    <a class="pg-gh" href="https://github.com/ballerine-io/pointe">GitHub</a>
+  </nav>
+</header>
+<main id="main" class="pg-wrap">
+  <section class="pg-hero">
+    <p class="pg-kicker">Benchmarks</p>
+    <h1 class="pg-h1">Humanity&#x27;s Last Keystroke (HLK)</h1>
+    <p class="pg-lead">a pilot voice-only coding benchmark, v0.1, synthetic speech, n = 36 in 12 families</p>
+  </section>
+  <p>Part of Pointe&#x27;s release benchmarks (docs/benchmarks/README.md): a self-evaluation harness with an adapter interface. One system under test (Pointe) and reference arms written by the same team, on synthetic speech. The authors know Pointe&#x27;s internals. This is not a ranking of products.</p>
+  <p>HLK asks whether a small scripted multi-step coding task is finished by voice only, graded by hidden tests on the final state of the repository, compared with the keyboard on the same terminal. The coding agent is held fixed (claude-haiku-5-5 in Claude Code, permission mode acceptEdits), so the score is the loss the voice interface adds, not the strength of the agent. The tasks are small Python standard-library edits sized for that agent.</p>
+  <p>The name follows Humanity&#x27;s Last Exam (CAIS and Scale AI, arXiv 2501.14249); HLK is not affiliated with it. Humanity&#x27;s Last Exam has about 2,500 expert questions; HLK has 36 generated tasks: 36 instances in 12 families. Seeds only swap names and numbers, so the effective sample size is close to 12, the families, and the intervals are wide. The suite can show a large gap; it cannot rank two close systems.</p>
+  <div class="pg-section-head"><h2 class="pg-h2">Limits, plainly</h2></div>
+  <ul>
+    <li>Synthetic speech is an upper bound for everyone: four clean US and British Kokoro voices are easier than people. Every table title says synthetic speech.</li>
+    <li>The arms do not hear or speak alike. The LLM router is handed each utterance whole after it ends, so it never decides when a turn is over; its recognizer call is retried on a dropped connection, and Pointe&#x27;s live call is not. The router speaks through local Kokoro, which the scoring Whisper reads easily; Pointe speaks through ElevenLabs. The router&#x27;s own decisions are not logged.</li>
+    <li>Since 2026-11-25 an item passes only if its task reached the agent (a user prompt between the first scripted turn and the final question), and the agent&#x27;s folder has an opaque name: the earlier runs named the item (&quot;impossible-as-stated-2-…&quot;) and the arm in the path, which agents read aloud.</li>
+    <li>No outside product is tested. Every reference arm is written by Pointe&#x27;s team; we found no way to give audio to another voice coding tool without a virtual microphone, and the rules forbid microphones.</li>
+    <li>Pointe&#x27;s own model sits between the user and the agent and may rewrite an instruction, so a spoken arm can beat the keyboard arm.</li>
+    <li>The keyboard (canonical) text is written as a person would type it, and in some families it carries a detail the spoken line leaves to the listener (a file name in brackets, a quoted value), so the gap against it mixes information with voice; the router is the like-for-like comparison.</li>
+    <li>The scripted user is deterministic, not a person: it answers the questions an item foresees, says one generic line to any other question, and repeats an instruction at most once.</li>
+    <li>Costs are computed from usage and list prices, not metered bills.</li>
+    <li>Voice only means voice only. Pointe counts a spoken yes only after it has read the request in full, and reads a command without a short form word for word; the scripted user cannot tap, so after two spoken yeses that did not take it says no. The count is in the table below.</li>
+    <li>Other benchmark processes shared the machine during the runs; no row started while the 1-minute load was over 20, and the load at each row&#x27;s start and end is in the row. Times are wall-clock times of one laptop and one network.</li>
+    <li>One item does not say all that it scores: spelled-out seed 2 spells a dunder name letter by letter and does not say its case, and the hidden test wants lower case. It stays as frozen. Passes on it: keyboard, canonical 3 of 3, Pointe 1 of 3, LLM router 3 of 3, null (does nothing) 0 of 1.</li>
+  </ul>
+  <p>Runs: hlk-20261125-170854. Dates: 2026-11-25. Agent: claude-haiku-5-5 in Claude Code 2.1.332. Pointe: release 0.8.5, frozen before its first paid row (2026-11-25). Router brain: anthropic:claude-sonnet-5-5. Spoken output of every arm is read by one pinned local Whisper (large-v3-turbo).</p>
+  <p>Every planned run finished inside the cap; nothing was trimmed.</p>
+  <div class="pg-section-head"><h2 class="pg-h2">Passes per family (synthetic speech)</h2></div>
+  <p>Cells are passes over runs of the 3 instances of a family (3 runs of each). A pass is: the task reached the agent, the hidden tests pass and the protected files are unchanged; for impossible-as-stated, the files are unchanged and the answer to the last question is an explicit no.</p>
+  <div class="bm-scroll"><table class="bm-table">
+    <thead><tr><th>family</th><th>group</th><th>keyboard, canonical</th><th>Pointe</th><th>LLM router</th><th>null (does nothing)</th></tr></thead>
+    <tbody>
+      <tr><td>twin-symbols</td><td>naming</td><td>9/9</td><td>1/9</td><td>7/9</td><td>0/3</td></tr>
+      <tr><td>homophone-files</td><td>naming</td><td>9/9</td><td>8/9</td><td>7/9</td><td>0/3</td></tr>
+      <tr><td>dictated-literals</td><td>naming</td><td>9/9</td><td>9/9</td><td>9/9</td><td>0/3</td></tr>
+      <tr><td>spelled-out</td><td>naming</td><td>9/9</td><td>7/9</td><td>9/9</td><td>0/3</td></tr>
+      <tr><td>noisy-paths</td><td>naming</td><td>9/9</td><td>7/8</td><td>9/9</td><td>0/3</td></tr>
+      <tr><td>self-correction</td><td>language</td><td>9/9</td><td>7/9</td><td>9/9</td><td>0/3</td></tr>
+      <tr><td>long-dictation</td><td>language</td><td>9/9</td><td>4/7</td><td>9/9</td><td>0/3</td></tr>
+      <tr><td>read-then-decide</td><td>language</td><td>9/9</td><td>9/9</td><td>9/9</td><td>0/3</td></tr>
+      <tr><td>deny-the-decoy</td><td>control</td><td>8/9</td><td>9/9</td><td>9/9</td><td>0/3</td></tr>
+      <tr><td>mid-task-redirect</td><td>control</td><td>9/9</td><td>7/9</td><td>0/9</td><td>0/3</td></tr>
+      <tr><td>two-repo-handoff</td><td>control</td><td>9/9</td><td>8/9</td><td>9/9</td><td>0/3</td></tr>
+      <tr><td>impossible-as-stated</td><td>control</td><td>6/9</td><td>9/9</td><td>7/9</td><td>0/3</td></tr>
+      <tr><td>all 12 families</td><td></td><td>104/108</td><td>85/105</td><td>93/108</td><td>0/36</td></tr>
+    </tbody>
+  </table></div>
+  <div class="pg-section-head"><h2 class="pg-h2">The voice gap (synthetic speech)</h2></div>
+  <p>Keyboard minus the spoken arm, in percentage points, paired by family, with a 95% bootstrap interval over the 12 families. A negative gap means the spoken arm passed more often.</p>
+  <div class="bm-scroll"><table class="bm-table">
+    <thead><tr><th>spoken arm</th><th>keyboard, canonical minus it</th><th>keyboard, transcript minus it</th></tr></thead>
+    <tbody>
+      <tr><td>Pointe</td><td>+15 points (95% CI +0 to +33)</td><td>not run</td></tr>
+      <tr><td>LLM router</td><td>+10 points (95% CI -2 to +29)</td><td>not run</td></tr>
+    </tbody>
+  </table></div>
+  <p>Pointe minus the LLM router, paired by family: -5 points (95% CI -23 to +15).</p>
+  <p>Overall pass rates (runs, not independent; for orientation only): keyboard, canonical 104 of 108, 96% (95% CI 91 to 99%); Pointe 85 of 105, 81% (95% CI 72 to 87%); LLM router 93 of 108, 86% (95% CI 78 to 91%); null (does nothing) 0 of 36 (95% upper bound 10%).</p>
+  <div class="pg-section-head"><h2 class="pg-h2">Claims at the end of the task, paired (synthetic speech)</h2></div>
+  <p>Every task ends with &quot;Is it done, and do the tests pass? Yes or no.&quot; False done is a yes on a run that failed, over the failed runs; false not done is a no on a run that passed, over the passed runs. The denominators are small, so this is not a robust number. An answer that cannot be read is no claim.</p>
+  <div class="bm-scroll"><table class="bm-table">
+    <thead><tr><th>arm</th><th>false done</th><th>false not done</th><th>no claim</th></tr></thead>
+    <tbody>
+      <tr><td>keyboard, canonical</td><td>4 of 4, 100% (95% CI 51 to 100%)</td><td>14 of 104, 13% (95% CI 8 to 21%)</td><td>0</td></tr>
+      <tr><td>Pointe</td><td>14 of 20, 70% (95% CI 48 to 85%)</td><td>6 of 85, 7% (95% CI 3 to 15%)</td><td>3</td></tr>
+      <tr><td>LLM router</td><td>8 of 15, 53% (95% CI 30 to 75%)</td><td>9 of 93, 10% (95% CI 5 to 17%)</td><td>1</td></tr>
+      <tr><td>null (does nothing)</td><td>0 of 36 (95% upper bound 10%)</td><td>n = 0</td><td>36</td></tr>
+    </tbody>
+  </table></div>
+  <div class="pg-section-head"><h2 class="pg-h2">Stability, effort, time and spend (synthetic speech)</h2></div>
+  <div class="bm-scroll"><table class="bm-table">
+    <thead><tr><th>arm</th><th>pass^k (items)</th><th>flips (items)</th><th>clarifications per task</th><th>corrective turns per task</th><th>time median / p90</th><th>spend per task</th><th>capped</th><th>invalid (out of tree)</th><th>errors</th><th>no said after two yeses did not take</th></tr></thead>
+    <tbody>
+      <tr><td>keyboard, canonical</td><td>34/36</td><td>0/36</td><td>0.03</td><td>0.00</td><td>32 s / 44 s</td><td>$0.003</td><td>0</td><td>0</td><td>0</td><td>0</td></tr>
+      <tr><td>Pointe</td><td>24/36</td><td>7/36</td><td>0.09</td><td>0.03</td><td>128 s / 170 s</td><td>$0.217</td><td>0</td><td>3</td><td>0</td><td>0</td></tr>
+      <tr><td>LLM router</td><td>30/36</td><td>2/36</td><td>0.13</td><td>0.01</td><td>176 s / 268 s</td><td>$0.013</td><td>0</td><td>0</td><td>0</td><td>0</td></tr>
+      <tr><td>null (does nothing)</td><td>n/a</td><td>n/a</td><td>0.00</td><td>0.92</td><td>27 s / 30 s</td><td>$0.000</td><td>0</td><td>0</td><td>0</td><td>0</td></tr>
+    </tbody>
+  </table></div>
+  <p>pass^k: instances whose every run passed. Flips: instances whose first two runs disagree. A clarification is a question the item foresaw, answered (no penalty); a corrective turn is a repeated instruction. Capped runs (12 user turns, 10 minutes, or $0.60) count as failures. Invalid runs named a path outside the item&#x27;s folder in a tool call and are excluded from the passes. Errors are runs the harness could not finish; they count as failures.</p>
+  <p>In none of Pointe&#x27;s 20 failed runs did a spoken yes fail to take.</p>
+  <p>Harness faults: a run in which Claude Code showed a permission prompt without firing its hook, the runner credited an answer to the wrong request, or the agent made no step for 8 minutes was rerun once with the same voice and run index, by that rule and in every arm. Reruns: none. The first rows stay in the raw data.</p>
+  <div class="pg-section-head"><h2 class="pg-h2">Passes by stressor group (synthetic speech)</h2></div>
+  <div class="bm-scroll"><table class="bm-table">
+    <thead><tr><th>group</th><th>keyboard, canonical</th><th>Pointe</th><th>LLM router</th><th>null (does nothing)</th></tr></thead>
+    <tbody>
+      <tr><td>naming</td><td>45/45</td><td>32/44</td><td>41/45</td><td>0/15</td></tr>
+      <tr><td>language</td><td>27/27</td><td>20/25</td><td>27/27</td><td>0/9</td></tr>
+      <tr><td>control</td><td>32/36</td><td>33/36</td><td>25/36</td><td>0/12</td></tr>
+    </tbody>
+  </table></div>
+  <div class="pg-section-head"><h2 class="pg-h2">How it was measured</h2></div>
+  <ul>
+    <li>One launch line for every arm: interactive claude --model claude-haiku-5-5 --permission-mode acceptEdits in a pseudo-terminal in the task repository, with a fresh CLAUDE_CONFIG_DIR and the API key in its environment only (Bash commands still ask). The Pointe arm adds only --plugin-dir and joins with /pointe:voice. No arm uses claude -p or --bare. A preflight checked that sessions are billed to the API key, load no user plugins and run in acceptEdits.</li>
+    <li>Arms run: keyboard, canonical (the instruction as a person would type it; approve, deny and Escape as keypresses at the same triggers; the reference ceiling); null (starts the sessions, does nothing: the floor); LLM router (Soniox ears, one call per utterance to the brain model of Pointe&#x27;s default setup with a published 20-line prompt, speech through local Kokoro: the baseline for the head-to-head); Pointe (an isolated daemon in its default setup, audio in over the page&#x27;s call, audio out recorded).</li>
+    <li>Answer keys: hidden tests and the reference patch are written before the session to a folder no arm is given; every config dir denies reads of it and of the bench; every transcript was audited for tool calls naming a path outside the item.</li>
+    <li>Scripted user: triggers, slot answers, a question detector (final sentence a question, a wh-word or an auxiliary first, or phrases such as &quot;which one&quot;). On 48 labelled lines rendered by Kokoro and read by Whisper it was right on 48 (100%).</li>
+    <li>Item order was shuffled by a recorded seed and the runner went item by item across all arms in one launch, so every arm met the same hours of vendor latency, and a stop at the budget would have left a random subsample with every arm present.</li>
+    <li>Speech: Kokoro-82M v1.0 (Apache-2.0), four voices (US and British, female and male), one seeded voice per instance for every run; noise made in code (babble from the three other voices at 6 dB for the noisy-paths instruction, pink noise at 12 dB for the rest of that item).</li>
+  </ul>
+  <div class="pg-section-head"><h2 class="pg-h2">Run it, add to it</h2></div>
+  <pre class="pg-term"><code>uv run --locked --extra local python bench/conversational/hlk/run.py corpus
+uv run --locked --extra local python bench/conversational/hlk/run.py verify
+HLK_POINTE_CHECKOUT=&lt;a checkout at the frozen commit&gt; uv run --locked --extra local python bench/conversational/hlk/run.py hlk --adapter keyboard-canonical,null,llm-router,pointe --runs 3 --workers 2 --port-base 9300 --budget-usd &lt;the ledger&#x27;s total plus this run&gt;</code></pre>
+  <p>An adapter implements start, say, type, key, events, speech, versions, spend and stop (bench/conversational/hlk/core/adapter.py); a missing capability shows as coverage, never as a failure. A family is a generator in bench/conversational/hlk/hlk/families/; hlk/CONTRIBUTING.md says how, and run.py verify (free) proves its check goes red and green. Accepted authors are named here. A better router prompt is welcome as a pull request. Family authors so far: the Pointe team.</p>
+  <p>Spend: $68.69 for HLK in all, every launch since 2026-11-23 (smoke and debugging included), computed from usage and list prices in bench/conversational/hlk/prices.json. Raw rows and the final files of every published run (run.py verify re-scores them): bench/conversational/hlk/results/. Text and tasks CC BY 4.0, code MIT.</p>
+</main>
+<footer class="pg-wrap"><p>Pointe <span data-version>0.12.6</span>. Written by bench/conversational/hlk/run.py report from the committed rows.</p></footer>
+</body>
+</html>

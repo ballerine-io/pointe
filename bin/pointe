@@ -1,0 +1,287 @@
+#!/usr/bin/env bash
+# One command for everything. Usage: pointe start|attach|open|talk|doctor|footprint|status|inbox|approve|deny|since|watch|memory|log|context|pair|add|fleet|link|relay|hub|people|share|labs|node|machine|agent|notify|mcp|key|setup|join|leave|auto-join|alias|local|apps|page-key|restart|stop|serve|service|update|uninstall [args]
+unset VIRTUAL_ENV  # a virtual environment the user has active is not Pointe's: uv would warn on each run
+set -euo pipefail
+export ORT_DISABLE_TELEMETRY="${ORT_DISABLE_TELEMETRY:-1}"  # onnxruntime phones Microsoft on import: no_telemetry.py
+BIN="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")" && pwd -P)"
+PATH="$PATH:$HOME/.local/bin"  # where uv's installer puts uv: a session started before it ran does not have it on PATH
+PY="$BIN/pointe-python"  # standard library only: Pointe's own Python when it has one, never Apple's placeholder
+cmd="${1:-help}"; [ $# -gt 0 ] && shift
+# `pointe <command> --help` says what the command does and does nothing else: before this, `local --help` started the
+# 19 GB fully local install and `stop --help` ended the call. pair and node read their own --help.
+usage() {
+  case "$1" in
+    start)     echo "pointe start: start a new Claude Code session that joins the voice." ;;
+    attach)    echo "pointe attach: join this Claude Code session to the voice (/pointe:voice runs it)." ;;
+    open)      echo "pointe open: open the Pointe page in the browser, starting Pointe if it is not running." ;;
+    talk)      echo "pointe talk: push to talk from any app; bind it to a system-wide shortcut." ;;
+    doctor)    echo "pointe doctor [--live]: what is ready, and the one thing to fix. It asks github.com for the newest release (not in the fully local setup, nor with POINTE_SKIP_RELEASE_CHECK=1); --live also makes one tiny call per key." ;;
+    footprint) echo "pointe footprint: every file and hook Pointe placed outside its folder, and every host it reached since it started." ;;
+    status)    echo "pointe status: whether Pointe is running and its address, which build answers, and the sessions on the voice by machine." ;;
+    inbox)     echo "pointe inbox [--since HH:MM]: what needs you, which sessions are working, and which finished since a time (the last 8 hours)." ;;
+    watch)     echo "pointe watch <session> | watch list | watch stop <session>: Pointe tells you when a session finishes, stops with an error, or gets stuck. From a terminal only, and you confirm a watch on a Pointe screen. list (or no word) shows what Pointe watches, what waits for a screen, and what it told you." ;;
+    approve)   echo "pointe approve <n>: approve request n of the list pointe inbox showed last, if it has not changed since." ;;
+    since)     echo "pointe since: Since you were last here. What you sent and approved, and what your sessions did; with your open loops and what Pointe watches, from its records. It starts at your last call or your last look at a Pointe screen; for another time: pointe inbox --since HH:MM." ;;
+    deny)      echo "pointe deny <n>: deny request n of the list pointe inbox showed last, if it has not changed since." ;;
+    memory)    echo "pointe memory [--json] | why <id> | add \"<text>\" [--focus today|week | --goal] | forget <id> | pause | export <file>: the lines Pointe keeps in your own words. add only proposes: confirm it on a Pointe screen. Writes need a terminal." ;;
+    log)       echo "pointe log: the last lines of what Pointe heard, said and did." ;;
+    context)   echo "pointe context: what Pointe knows about a session." ;;
+    stop)      echo "pointe stop: end the call and stop Pointe." ;;
+    serve)     echo "pointe serve: run Pointe in the foreground until it stops. launchd runs it for the Mac app's Keep Pointe running, systemd for pointe service." ;;
+    service)   echo "pointe service install | uninstall | status: keep Pointe running across log outs, crashes and reboots. Linux: a systemd user unit; a Mac: the Mac app's Keep Pointe running, which status shows." ;;
+    page-key)  echo "pointe page-key rotate: a new key for the page, so every browser that has the old one is signed out (pointe open opens it again; the Mac app follows by itself). A running Pointe restarts on it, never over a live call." ;;
+    restart)   echo "pointe restart [--during-call]: start Pointe again, on new keys or a new setup. A running Pointe is stopped only once the new setup can start, and never over a live call unasked: at a terminal it asks, elsewhere it refuses unless --during-call." ;;
+    uninstall) echo "pointe uninstall: remove Pointe, asking about your keys and settings first." ;;
+    update)    echo "pointe update [--yes] [--during-call]: the standalone install: the newest release, checked against its SHA-256, and its Claude Code plugin with it. A plugin added from GitHub updates through Claude Code." ;;
+    hub)       echo "pointe hub invite [--name NAME] | nodes | revoke NAME: the machines that join this one." ;;
+    add)       echo "pointe add phone | computer [--name NAME] | fleet NAME --target NAME=HOST:PORT ...: one QR with every route for the Pointe app, one line to paste on another computer that installs Pointe, joins and keeps running, or one Kubernetes manifest for a cluster of agents. Experimental: not yet tested on real networks; feedback welcome." ;;
+    fleet)     echo "pointe fleet list | rotate NAME | remove NAME: agent fleets in a cluster, reached through their connector (pointe add fleet). Experimental: not yet tested on real networks; feedback welcome." ;;
+    link)      echo "pointe link on --relay '<line>' [--host ADDRESS] | off | status | allow [N] | deny [N]: reach this computer from any network through a relay you run; a device that pairs through it waits for Allow here. Experimental: not yet tested on real networks; feedback welcome." ;;
+    relay)     echo "pointe relay serve [--port 443] [--state DIR] | line [--host ADDRESS] | health: run a Pointe relay on a server with a public address (docs/relay.md); line prints what pointe link on --relay takes. Experimental: not yet tested on real networks; feedback welcome." ;;
+    machine)   echo "pointe machine add '<line>' [--name NAME] | list | remove NAME: the machines in your voice; add takes the line a machine's owner gave you." ;;
+    machines)  echo "pointe machines: the machines in your voice, and whose each one is. pointe machines link <name>: a one-time line that links another machine of your own to this one (pointe machine add '<line>' there)." ;;
+    agent)     echo "pointe agent add <openclaw|hermes|a2a|openai> <url> [--name NAME] [--agent ID] | agent remove NAME: talk to agents built on agent frameworks (Settings, Agents)." ;;
+    agents)    echo "pointe agents: the agents in your voice, and whether each answers." ;;
+    mcp)       echo "pointe mcp: an MCP server on stdin and stdout for any agent: ask_human asks you a question through Pointe and waits for your answer; notify_human tells you something. Claude Code: claude mcp add pointe -- pointe mcp" ;;
+    people)    echo "pointe people | people invite NAME [--watch] | people grant NAME send|watch|mine | people remove NAME | people approvals on|off | people starts on|off | people sessions default|ask | people window SECONDS | people hold SECONDS: the people invited to this machine's sessions, and what they may do there." ;;
+    labs)      echo "pointe labs | labs on|off meeting|people|challenge: Settings, Labs from a terminal; for a computer with no screen of its own, or a page opened from elsewhere." ;;
+    share)     echo "pointe share SESSION [--private | --shared]: keep a session to yourself, or share it with the people on this machine again." ;;
+    notify)    echo "pointe notify test: send a test message through each sink that is on (ntfy, Telegram, webhook; Settings, Alerts)." ;;
+    key)       echo "pointe key <vendor> [--no-restart] [--during-call] [--file] | key check <vendor>: save a key in the Keychain (Linux: the login keyring, or with --file the key file a service reads), checked first; a live call is not ended to use it unless --during-call." ;;
+    setup)     echo "pointe setup [<id> | codex | opencode] [--yes]: in a terminal, the guided first setup (one question, your key, your first call; --yes takes each question's default answer and adds nothing to your shell's startup file); <id> chooses a setup; codex and opencode set those up for the voice. Without a terminal, or once set up, it lists the setups. pointe setup <id> --restart [--during-call]: choose it and start Pointe again on it, never over a live call unless --during-call." ;;
+    join)      echo "pointe join codex|opencode [options]: add a Codex or OpenCode session to the voice. pointe join codex --help lists its options." ;;
+    leave)     echo "pointe leave <agent>: take it off the voice." ;;
+    auto-join) echo "pointe auto-join [on | off | status]: Join every Claude Code session. On (the default), each Claude Code session joins Pointe as it starts, and stays the same session after a resume, /clear or compaction." ;;
+    alias)     echo "pointe alias install [--name cc|cl] | remove | status: a shortcut in your shell's startup file (zsh: ~/.zshrc, bash: ~/.bashrc) that starts Claude Code; with auto-join on, it is on Pointe from the start." ;;
+    local)     echo "pointe local [voice | status | off]: download the local models (about 19 GB, or 2 GB for voice) and switch to the Fully local setup (voice: Voice stays on your Mac); status shows them; off goes back to your vendors." ;;
+    apps)      echo "pointe apps doctor | mac | ios: build the iPhone and Mac apps from source." ;;
+    *)         return 1 ;;
+  esac
+}
+# keys.py guard, before a restart or an update: exit 0, no live call to end; 3, a call is live, its line on stdout. Any
+# other exit is the check itself failing (uv, an import error): never read as a call, and nothing goes ahead on it.
+live_call() {  # live_call "<what was not done>" [args]: returns 0, the call's line in CALL, while a call is live
+  local undone="$1" rc=0; shift
+  CALL="$(uv run --no-sync --project "$BIN/.." python "$BIN/../pointe/keys.py" guard "$@" 2>/dev/null)" || rc=$?
+  case "$rc" in
+    0) return 1 ;;
+    3) return 0 ;;
+    *) echo "Pointe could not tell whether a call is live (its check ended with exit $rc), so $undone. pointe doctor says more." >&2
+       exit 1 ;;
+  esac
+}
+OWN_HELP="pair node help -h --help"  # these read their own --help; join and leave too once a harness is named
+case "$cmd" in join|leave) case "${1:-}" in ""|-*) ;; *) OWN_HELP="$OWN_HELP $cmd" ;; esac ;; esac
+for arg in "$@"; do
+  case "$arg" in -h|--help) case " $OWN_HELP " in *" $cmd "*) ;; *) usage "$cmd" && exit 0 ;; esac ;; esac
+done
+case "$cmd" in
+  start)   exec "$BIN/claude-voice" "$@" ;;        # a new session, with Claude Code's channel
+  attach)  exec "$BIN/claude-voice-attach" "$@" ;; # from inside a session; /pointe:voice runs this
+  open)    "$BIN/voice-daemon" ensure >/dev/null && exec "$BIN/voice-open" "$@" ;;
+  talk)    exec "$BIN/voice-talk" "$@" ;;        # push to talk from any app: bind it to a system-wide shortcut
+  doctor)  exec "$BIN/voice-doctor" "$@" ;;
+  footprint) exec "$PY" -I "$BIN/../pointe/footprint.py" "$@" ;;  # standard library only, like uninstall
+  status)  "$BIN/voice-daemon" status
+           # Which build answers, and from which copy: the version alone is the same for a release, main and a branch.
+           # Then the sessions on the voice by machine (status_cli.py).
+           STATE="${CLAUDE_VOICE_STATE:-$HOME/.claude-voice}"
+           FROM="$(head -1 "$STATE/daemon.root" 2>/dev/null || true)"
+           { "$BIN/voice-ask" cli /voice/status -m 3 2>/dev/null || true; } | "$PY" -I "$BIN/../pointe/status_cli.py" "$FROM" 2>/dev/null || true
+           exit 0 ;;
+  log)     exec "$BIN/voice-log" "$@" ;;
+  context) exec "$BIN/voice-context" "$@" ;;
+  stop)    exec "$BIN/voice-daemon" stop ;;
+  serve)   exec "$BIN/voice-daemon" serve ;;  # the Mac app's launch agent (apps/macos/LaunchAgents), pointe service's unit
+  service) exec "$PY" -I "$BIN/../pointe/service.py" "$@" ;;  # standard library only: a systemd user unit, or the Mac app's agent
+  restart) # after a key or setup change. A running Pointe with a voice is stopped only once the new setup can talk: a
+           # missing or refused key keeps the call up, and the words say what to fix. One without a voice (no-voice, its
+           # Add a voice line) has nothing to keep: it restarts, and a start without a key is a step.
+           # A restart ends the call in progress: never unasked (keys.py guard names the call). At a terminal it asks;
+           # elsewhere it refuses with exit 3, which install.sh reads, unless --during-call.
+           STATE="${CLAUDE_VOICE_STATE:-$HOME/.claude-voice}"
+           if "$BIN/voice-daemon" status | grep -q '^running'; then
+             "$BIN/uv-sync" --inexact --quiet --project "$BIN/.." || exit 1
+             if live_call "nothing was restarted" "$@"; then
+               echo "$CALL" >&2
+               answer=""
+               [ -t 0 ] && [ -t 2 ] && { read -r -p "Restart now, ending the call? [y/N] " answer || answer=""; }
+               case "$answer" in y|Y|yes|Yes|YES) ;; *) exit 3 ;; esac
+             fi
+           fi
+           if "$BIN/voice-daemon" status | grep -q '^running' && [ ! -e "$STATE/no-voice" ]; then
+             uv run --no-sync --project "$BIN/.." python "$BIN/../pointe/doctor.py" --preflight --restart >&2 || {
+               echo "Not restarted: Pointe keeps running as it was. Fix the above, then pointe restart again." >&2; exit 1; }
+           fi
+           "$BIN/voice-daemon" stop >/dev/null; exec "$BIN/voice-daemon" ensure ;;
+  page-key) # The daemon reads page_key once, at its start, and hands it to every check: a running Pointe restarts on the new
+           # one, after the same checks as pointe restart, so a Pointe that could not start again keeps its key and runs.
+           # Written before the stop, so a Pointe that a service starts again in between reads the new key too.
+           [ "$*" = rotate ] || { usage page-key; exit 2; }
+           STATE="${CLAUDE_VOICE_STATE:-$HOME/.claude-voice}"
+           PORT="${CLAUDE_VOICE_DAEMON_PORT:-7860}"
+           RUNNING=""
+           if "$BIN/voice-daemon" status | grep -q '^running'; then
+             RUNNING=1
+             "$BIN/uv-sync" --inexact --quiet --project "$BIN/.." || exit 1
+             if live_call "the page key was not changed"; then
+               echo "${CALL%%: *}: a new page key restarts Pointe, which would end it, so the key was not changed. Run pointe page-key rotate after the call." >&2
+               exit 3
+             fi
+             if [ ! -e "$STATE/no-voice" ]; then
+               uv run --no-sync --project "$BIN/.." python "$BIN/../pointe/doctor.py" --preflight --restart >&2 || {
+                 echo "The page key was not changed: Pointe could not start again, so it keeps running and the old one stays. Fix the above, then pointe page-key rotate again." >&2; exit 1; }
+             fi
+           fi
+           [ -d "$STATE" ] || { echo "Pointe has not started here yet: it makes its page key at its first start."; exit 0; }
+           rm -f "$STATE/page_key.new"  # one an interrupted rotate left would keep its mode: made anew under the umask
+           ( umask 077; "$PY" -I -c 'import secrets; print(secrets.token_urlsafe(32))' >"$STATE/page_key.new" ) || true
+           if ! grep -qxE '[A-Za-z0-9_-]{43}' "$STATE/page_key.new" 2>/dev/null; then
+             rm -f "$STATE/page_key.new"; echo "pointe page-key: could not make a new key; the old one stays. pointe doctor says more" >&2; exit 1
+           fi
+           mv -f "$STATE/page_key.new" "$STATE/page_key"
+           if [ -z "$RUNNING" ]; then
+             if "$BIN/voice-listeners" taken "$PORT" 2>/dev/null; then
+               echo "A new page key for the Pointe of $STATE, which is not running. Another program listens on port $PORT: if it is a Pointe of another state folder, it keeps its own key."
+             else
+               echo "A new page key. Pointe is not running: it starts on the new key, so every browser that had the old one is signed out."
+             fi
+             exit 0
+           fi
+           "$BIN/voice-daemon" stop >/dev/null
+           if "$BIN/voice-daemon" status | grep -q '^running'; then
+             echo "The new page key is written, but Pointe did not stop, so it still takes the old one until it restarts: pointe restart." >&2; exit 1
+           fi
+           "$BIN/voice-daemon" ensure || {
+             echo "Pointe did not start again (pointe doctor says why). It takes the new page key when it starts." >&2; exit 1; }
+           echo "A new page key: every browser that had the old one is signed out. pointe open opens the page again; the Mac app follows by itself."
+           exit 0 ;;
+  uninstall) exec "$PY" -I "$BIN/../pointe/uninstall.py" "$@" ;;  # standard library only: runs whatever state uv is in
+  pair)    cd "$BIN/.." && "$BIN/uv-sync" --inexact --quiet --project "$BIN/.." && exec uv run --no-sync --project "$BIN/.." python -I pointe/pair.py "$@" ;;
+  node)    [ "${1:-}" = run ] && exec "$BIN/voice-node" run  # the node in the foreground: what the node service runs
+           ROOT="$BIN/.."; STATE="${CLAUDE_VOICE_STATE:-$HOME/.claude-voice}"  # this machine as a node: no Pipecat, no keys
+           export UV_PROJECT_ENVIRONMENT="$STATE/node-env"
+           "$BIN/uv-sync" --quiet --only-group node --project "$ROOT" && exec uv run -q --no-sync --project "$ROOT" python "$ROOT/pointe/node_cli.py" "$@" ;;
+  hub)     cd "$BIN/.." && "$BIN/uv-sync" --inexact --quiet --project "$BIN/.." && exec uv run --no-sync --project "$BIN/.." python -I pointe/hub_nodes.py "$@" ;;  # machines: invite, nodes, revoke
+  add|fleet) # a phone, a computer or a fleet; a manifest is written where the command was run, not in Pointe's folder
+           CALLER="$PWD"; [ "$cmd" = fleet ] && set -- fleets "$@"
+           cd "$BIN/.." && "$BIN/uv-sync" --inexact --quiet --project "$BIN/.." \
+             && exec env POINTE_CALLER_DIR="$CALLER" uv run --no-sync --project "$BIN/.." python -I pointe/add_cli.py "$@" ;;
+  link)    cd "$BIN/.." && "$BIN/uv-sync" --inexact --quiet --project "$BIN/.." && exec uv run --no-sync --project "$BIN/.." python -I pointe/link_cli.py "$@" ;;  # a relay: on, off, status, allow, deny
+  relay)   ROOT="$BIN/.."; STATE="${CLAUDE_VOICE_STATE:-$HOME/.claude-voice}"  # the relay itself: Python and cryptography only
+           export UV_PROJECT_ENVIRONMENT="$STATE/relay-env"
+           "$BIN/uv-sync" --quiet --only-group relay --project "$ROOT" && exec uv run -q --no-sync --project "$ROOT" python -I "$ROOT/pointe/relay_server.py" "$@" ;;
+  machine) cd "$BIN/.." && "$BIN/uv-sync" --inexact --quiet --project "$BIN/.." && exec uv run --no-sync --project "$BIN/.." python -I pointe/machines.py "$@" ;;  # a machine somebody invited you to: add, list, remove
+  machines) if [ "${1:-}" = "link" ]; then shift; exec "$0" people invite "$@" --mine; fi; exec "$0" machine list ;;
+  agent)   cd "$BIN/.." && "$BIN/uv-sync" --inexact --quiet --project "$BIN/.." && exec uv run --no-sync --project "$BIN/.." python -I pointe/agents.py "$@" ;;  # agent frameworks: add, list, remove
+  agents)  exec "$0" agent list ;;
+  mcp)     # standard library only: an agent starts it, fast. Apple's /usr/bin/python3 without the Command Line Tools is a
+           # placeholder that opens an install dialog instead of running: say so on stderr, where the agent logs it
+           if [ ! -x "$BIN/../.venv/bin/python" ] && [ "$(uname)" = Darwin ] && [ "$(command -v python3)" = /usr/bin/python3 ] && ! xcode-select -p >/dev/null 2>&1; then
+             echo "pointe mcp: python3 here is Apple's placeholder until the Command Line Tools are installed. Run: xcode-select --install" >&2
+             exit 1
+           fi
+           exec "$PY" -I "$BIN/../pointe/mcp_server.py" "$@" ;;
+  people|share) cd "$BIN/.." && "$BIN/uv-sync" --inexact --quiet --project "$BIN/.." && exec uv run --no-sync --project "$BIN/.." python -I pointe/guests.py "$cmd" "$@" ;;  # people on this machine: invite, grant, remove; share a session or keep it private
+  notify)  cd "$BIN/.." && "$BIN/uv-sync" --inexact --quiet --project "$BIN/.." && exec uv run --no-sync --project "$BIN/.." python -I pointe/sinks.py "$@" ;;  # a test message through each sink that is on
+  labs)    cd "$BIN/.." && "$BIN/uv-sync" --inexact --quiet --project "$BIN/.." && exec uv run --no-sync --project "$BIN/.." python -I pointe/labs.py "$@" ;;  # Settings, Labs: meeting mode, people, challenge
+  memory)  cd "$BIN/.." && "$BIN/uv-sync" --inexact --quiet --project "$BIN/.." && exec uv run --no-sync --project "$BIN/.." python -I pointe/memory.py "$@" ;;  # your own lines: list, why, propose, forget, pause, export
+  key)     cd "$BIN/.." && "$BIN/uv-sync" --inexact --quiet --project "$BIN/.." && exec uv run --no-sync --project "$BIN/.." python -I pointe/keys.py "$@" ;;
+  setup)   YES=(); ARGS=()  # --yes in any place: each question's default (terminal_setup.py); setups.py asks nothing
+           for a in "$@"; do if [ "$a" = --yes ]; then YES=(--yes); else ARGS+=("$a"); fi; done
+           set -- ${ARGS[@]+"${ARGS[@]}"} ${YES[@]+"${YES[@]}"}
+           case "${ARGS[0]:-}" in  # which vendors Pointe uses (setups.py); the two local setups download their models first
+             voice-local) exec "$0" local voice ;;
+             local)       exec "$0" local ;;
+             codex|opencode|--no-open) TERMINAL=1 ;;
+             "") # a person at a terminal who has not set up yet gets the guided flow, and with --yes a person at a
+                 # terminal gets it anyway; Claude's Bash tool and a script get the list
+                 [ -t 0 ] && { [ ${#YES[@]} -gt 0 ] || { [ -t 1 ] && [ "$("$BIN/voice-first-run" --needed)" = needed ]; }; } \
+                   && TERMINAL=1 ;;
+           esac
+           if [ -n "${TERMINAL:-}" ]; then
+             "$BIN/uv-sync" --inexact --quiet --project "$BIN/.." && exec uv run --no-sync --project "$BIN/.." python -I "$BIN/../pointe/terminal_setup.py" "$@"
+           fi
+           "$BIN/uv-sync" --inexact --quiet --project "$BIN/.." && exec uv run --no-sync --project "$BIN/.." python -I "$BIN/../pointe/setups.py" "$@" ;;
+  local)   case "${1:-}" in
+             off|stop|status) ;;  # nothing to install
+             *) # The Mac and the key first: the libraries below are 1.1 GB on disk, for nothing on a Mac that cannot use them.
+                "$BIN/uv-sync" --inexact --quiet --project "$BIN/.." && uv run --no-sync --project "$BIN/.." python -I "$BIN/../pointe/local.py" check "$@" || exit 1
+                compgen -G "$BIN/../.venv/lib/python*/site-packages/kokoro_onnx" >/dev/null \
+                  || echo "Installing the local libraries once: about 290 MB to download, 1.1 GB on disk..." >&2
+                "$BIN/uv-sync" --quiet --extra local --project "$BIN/.." ;;  # Whisper and Kokoro run inside the daemon
+           esac
+           "$BIN/uv-sync" --inexact --quiet --project "$BIN/.." && exec uv run --no-sync --project "$BIN/.." python -I "$BIN/../pointe/local.py" "$@" ;;  # fully local: no keys
+  apps)    exec "$BIN/pointe-apps" "$@" ;;       # the iPhone and Mac apps, built from source: doctor, mac, ios
+  auto-join) exec "$PY" -I "$BIN/../pointe/auto_join.py" "$@" ;;  # standard library only: a pref, set through a running Pointe
+  inbox|approve|deny|since) exec "$PY" -I "$BIN/../pointe/inbox_cli.py" "$cmd" "$@" ;;  # standard library only: through a running Pointe
+  watch)   exec "$PY" -I "$BIN/../pointe/handoffs_cli.py" "$cmd" "$@" ;;  # the same; a watch is a proposal until a screen confirms it
+  alias)   exec "$PY" -I "$BIN/../pointe/shell_alias.py" "$@" ;;  # standard library only: one block in the shell's startup file
+  join|leave) # another harness: pointe join opencode. A node runs it in its own small environment (no Pipecat).
+           STATE="${CLAUDE_VOICE_STATE:-$HOME/.claude-voice}"
+           if grep -qs '"hub"' "$STATE/node.json" || grep -qsx node "$STATE/role"; then
+             export UV_PROJECT_ENVIRONMENT="$STATE/node-env"
+             "$BIN/uv-sync" --quiet --only-group node --project "$BIN/.."; RUN=(uv run -q --no-sync --project "$BIN/..")
+           else
+             "$BIN/uv-sync" --inexact --quiet --project "$BIN/.."; RUN=(uv run --no-sync --project "$BIN/..")
+           fi
+           [ "$cmd" = join ] && exec "${RUN[@]}" python -I "$BIN/../pointe/harnesses/join.py" "$@"
+           exec "${RUN[@]}" python -I -c 'import sys; sys.path.insert(0, sys.argv.pop(1)); import join; join.main(sys.argv[1:], leave=True)' "$BIN/../pointe/harnesses" "$@" ;;
+  update)  # the standalone install updates itself and its plugin (install.sh --update); a GitHub plugin through Claude Code
+           INSTALLED="$("$BIN/pointe-installs" list)"
+           STANDALONE="$(awk -F '\t' '$1 == "standalone" { print $3; exit }' <<<"$INSTALLED")"
+           # this copy, left unfinished by an install.sh that was stopped: its own install.sh sets it up again or moves
+           # past it (an older install.sh would call it up to date)
+           grep -qs '^staged ' "$BIN/../.pointe-install" && STANDALONE="$(cd "$BIN/.." && pwd -P)"
+           if grep -q '^plugin' <<<"$INSTALLED" && [ -z "$STANDALONE" ]; then  # a standalone install's plugin follows it
+             echo "The Claude Code plugin updates through Claude Code: claude plugin marketplace update pointe, then claude plugin update pointe@pointe, then pointe restart."
+           fi
+           if [ -n "$STANDALONE" ]; then  # the update restarts Pointe: never over a live call unasked (--during-call)
+             if "$BIN/voice-daemon" status | grep -q '^running'; then
+               "$BIN/uv-sync" --inexact --quiet --project "$BIN/.." || exit 1
+               if live_call "nothing was updated" "$@"; then  # the guard's own line names pointe restart, which updates nothing
+                 echo "${CALL%%: *}: an update restarts Pointe, which would end it, so nothing was updated. Update after the call, or now, ending the call: pointe update --during-call." >&2
+                 exit 1
+               fi
+             fi
+             DURING=""; ARGS=(); for a in "$@"; do case "$a" in --during-call|--force) DURING=1 ;; *) ARGS+=("$a") ;; esac; done
+             # install.sh's own restart is told through the environment: an older install.sh has no such option
+             POINTE_DURING_CALL="$DURING" exec "$STANDALONE/install.sh" --update ${ARGS[@]+"${ARGS[@]}"}
+           fi
+           if [ -z "$INSTALLED" ]; then
+             FOLDER="$(cd "$BIN/.." && pwd -P)"
+             # A clone made before the repository's history was rewritten shares no commit with origin's main: git pull
+             # stops on divergent branches there. Said, never done: the clone and its changes are the person's.
+             if GIT_TERMINAL_PROMPT=0 git -C "$FOLDER" fetch -q origin main 2>/dev/null \
+                && ! git -C "$FOLDER" merge-base HEAD FETCH_HEAD >/dev/null 2>&1; then
+               echo "This Pointe runs from a git clone ($FOLDER) whose history shares no commit with its origin's main, so git pull cannot update it. Run: git -C \"$FOLDER\" fetch origin && git -C \"$FOLDER\" reset --keep origin/main (it refuses rather than overwrite a file you changed: commit or stash those first), or clone it again."
+             else
+               echo "This Pointe is not installed but run from a folder ($FOLDER): update it with git pull."
+             fi
+           fi
+           exit 0 ;;
+  version|--version|-V) exec "$PY" -I "$BIN/../pointe/skew.py" version ;;  # the build beside it: a release, main and a branch share a version
+  help|-h|--help) cat <<'HELP'
+Pointe: a voice layer for your coding agents.
+
+Start here   pointe doctor          what is ready, and the one thing to fix
+             pointe setup           the guided first setup; later, choose which models Pointe uses
+             pointe key <vendor>    save a key in the Keychain, checked first
+Inbox        pointe inbox           what needs you, what is working, what finished
+             pointe since           since you were last here: what you sent and approved, and what your sessions did
+             pointe watch <session> tell you when a session finishes, stops with an error, or gets stuck
+             pointe approve <n>     approve request n from pointe inbox (pointe deny <n> denies it)
+Memory       pointe memory          the lines Pointe keeps in your own words, and what waits for a screen
+Sessions     pointe join <agent>    add an OpenCode or Codex session (Claude Code: /pointe:voice)
+             pointe leave <agent>   take it off
+             pointe auto-join off   stop Claude Code sessions joining by themselves (on by default)
+             pointe alias install   a cc shortcut that starts Claude Code
+             pointe open            open the page
+             pointe restart         start Pointe again, on new keys or a new setup
+             pointe stop            end the call and stop Pointe
+More         pair · page-key · apps · local · hub · people · share · labs · node · machine · agent · notify · mcp · talk · log · context · status · service · version · update · footprint · uninstall
+In Claude Code: /pointe:setup, /pointe:voice, /pointe:stop
+HELP
+           exit 0 ;;
+  *) echo "pointe: no command $cmd. pointe help lists them." >&2; exit 2 ;;
+esac
