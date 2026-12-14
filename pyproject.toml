@@ -1,6 +1,6 @@
 [project]
 name = "pointe"
-version = "0.12.6"
+version = "0.13.0"
 description = "One voice for all your coding agents: Claude Code, Codex and OpenCode sessions ask you in one place, and a yes counts only after Pointe reads you the exact command"
 authors = [
     { name = "Ballerine Engineering" }

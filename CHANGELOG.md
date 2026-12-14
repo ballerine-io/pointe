@@ -8,86 +8,92 @@ the previous version, hold the detail. Versions are tagged (`git log v0.8.0..v0.
 Pointe is in beta while its major version is 0: it works, it is used every day, and it is still changing. Report what
 breaks in [GitHub issues](https://github.com/ballerine-io/pointe/issues).
 
+## 0.13 (beta)
+
+- **0.13.0** (2026-12-14, beta): Side chats between two sessions on one spoken yes, focus on a few sessions with their own history, a Sessions manager, session labels, and safer approvals.
+
+  What is in it:
+  - New for several sessions: Side chat, Some sessions with their own history, the Sessions manager, and session labels
+
+    - **Side chat.** "Let billing and shop talk about the retry contract": on one spoken yes, two of your sessions pass
+      their replies to each other inside fixed bounds (6 messages and 10 minutes by default), and Pointe says the bottom
+      line. The read-back says whether each session asks before acting. Pointe approves nothing in a side chat, and "stop
+      the side chat" ends it. The page, the iPhone app and the Mac app show every message, with Stop, Pause and "Tell
+      them…"; Start asks for Face ID or Touch ID in the apps ([docs/features/side-chat.md](docs/features/side-chat.md)).
+    - **Some sessions.** "Focus on billing and shop": Pointe speaks only about the two to six sessions in focus and sends
+      among them. "Add docs to the focus", "drop shop from the focus"; on the page and in the iPhone and Mac apps, Some
+      sessions.
+    - **A focus shows its own history**: the lines about its sessions, with the sessions' own replies, and older ones as
+      you scroll back. History, in a session's menu on the page and in the apps, shows one session's lines. The iPhone
+      shows a session's own replies only with Show on phone on.
+    - **The Sessions manager**, Manage beside Sessions on the page, Sessions on the iPhone, and Manage or ⇧⌘S in the Mac
+      app: each session with its label, state and when it last moved, and the ones that left, to reopen or forget. Focus
+      on several, keep one quiet or start a side chat from it. The iPhone says how many sessions are watched, never which.
+    - **Session labels.** Each session has a short label made from its name: "unified api hardening" beside its lines on
+      the page and in the iPhone and Mac apps, "hardening" aloud. Pointe says it only when the talk moves to another
+      session.
+    - **Security.** A session that skips its permission prompts acts on a side chat's messages with no prompt; the
+      read-back says so ([SECURITY.md](SECURITY.md#side-chat)). Six more tricks against a spoken yes, each with its
+      test: [docs/security/bypasses.md](docs/security/bypasses.md#side-chat).
+  - New: Memory in your own words, Watch a session, Since you last spoke, the inbox as the iPhone's home, and every screen names the build it runs
+
+    - **Memory.** Up to 19 lines about how you work, in your own words, kept only when you said them. Pointe reads them
+      as preferences, never as permission. Settings, Memory, and `pointe memory`.
+    - **Watch a session.** "Tell me when billing is done": Pointe tells you in its own words when that session's turn
+      ends, with or without a call up. `pointe watch`.
+    - **Since you last spoke.** What finished, what failed and what is stuck since your last call, with the open loops a
+      screen can close. The home shows it as "Since you were last here".
+    - **The inbox is the iPhone's home** while no call is up.
+    - **A setup with Soniox's ears and an OpenAI brain**, offered first when no Anthropic key works. The setup offered
+      first is now the best one your saved keys can run.
+    - **Teach Pointe your voice**: a first-run invite on the page and in both apps, with Don't ask again.
+    - **The build that runs is named** by `pointe version`, `pointe doctor`, the page and both apps. A copy built from a
+      git checkout names its commit, and another build of the same version counts as an update.
+  - Better: a refused key is remembered and named, push to talk says what became of each press, and nothing ends a live call unasked
+
+    - **A refused key** is remembered until you save a new one, and the next start uses another vendor's key where one
+      is saved. The call screen says which key was passed over and what is used instead, and the page, both apps and
+      `pointe doctor` say Refused with Fix the key.
+    - **Push to talk** says "Sending…" until Pointe answers, then Sent, or why nothing went.
+    - **A microphone that gives only silence** is said on the page and in both apps, with the device's name. One that an
+      interruption left silent is started again.
+    - **The first word comes sooner**: connections to the vendors open while you are still talking.
+    - **A restart, a key save, a setup change or an update never ends a live call unasked.** The page and the Mac app ask
+      first.
+    - **Times** follow your device's 12- or 24-hour clock. The Mac menu bar inbox answers with ⌘Y and ⌘D.
+    - **Settings on the page** opens on Microphone and Model keys.
+    - **One voice path.** The realtime voice fronts for Gemini and OpenAI, never a setting on any screen, are removed:
+      Pointe always answers through its own brain. A start that still asks for one stops and says the fix in one line.
+    - **Whatever the focus**, a watch you armed still tells you, and a held request about to go back to its terminal is
+      named once.
+  - Fixed: calls that never answer, a frozen page, vendor errors read as the wrong vendor's, and commands that ended in a traceback
+
+    - A dial with no answer ends (after 15 s on the page, 10 s on the iPhone), and a Pointe that stopped is no longer
+      redialled for ever.
+    - A status request that hangs no longer freezes the page, and a wake from sleep no longer ends or stretches a hold or
+      a countdown.
+    - Try again after a hang-up says when the Mac cannot be reached.
+    - A rate limit, an outage or a quota is read as a vendor's only in that vendor's own error shape, so one vendor's
+      refused key no longer hides another vendor's outage.
+    - An Approve is refused when Pointe could not record what it approves; Deny still answers.
+    - `pointe join` and `pointe leave` end in one sentence, never a traceback. `pointe join opencode` checks OpenCode's
+      version before it joins.
+    - When uv cannot put `~/.local/bin` on your PATH, the installer gives the exact line for your shell.
+  - Experimental: reach your computer from any network through a relay you run, add a phone or a computer with one code, and agent fleets
+
+    Not yet tested on real networks; [feedback welcome](https://github.com/ballerine-io/pointe/issues).
+
+    - **The Pointe relay** ([docs/relay.md](docs/relay.md)): one small process you run on a server with a public address
+      (one `docker run`). Your computer dials out to it, so it needs no open port. The relay passes the encrypted bytes
+      and cannot read them. `pointe link on --relay` turns it on. No relay or server of ours is involved.
+    - **`pointe add phone` and `pointe add computer`**: one code each, carrying every route to your computer, and Allow on
+      your computer for what pairs through the relay.
+    - **Agent fleets**: one connector per cluster dials out to your computer and reaches only the agents you list.
+  - Security: signing a device, a machine or a person out now ends everything it had at once: its calls, its links, the prompts waiting on it, and any pairing code not used yet. With People off in Labs, people still invited from an earlier version are signed out when Pointe starts. A request from another machine or for an invited person that has a part hidden as a secret can now only be denied there: approve it in its own terminal. Its card says a part is hidden, and no part of the secret crosses. Update every machine that runs Pointe. If you signed something out on an earlier version, look through your paired phones, machines and people once more, and run `pointe pair rotate` if you see one you do not know.
+  - If you run Pointe from a git clone made before this release, run `git fetch origin && git reset --keep origin/main` once (or clone again).
+
 ## 0.12 (beta)
 
-- **Unreleased** (beta): New for several sessions: Side chat, Some sessions with their own history, the Sessions manager, and session labels
-
-  - **Side chat.** "Let billing and shop talk about the retry contract": on one spoken yes, two of your sessions pass
-    their replies to each other inside fixed bounds (6 messages and 10 minutes by default), and Pointe says the bottom
-    line. The read-back says whether each session asks before acting. Pointe approves nothing in a side chat, and "stop
-    the side chat" ends it. The page, the iPhone app and the Mac app show every message, with Stop, Pause and "Tell
-    them…"; Start asks for Face ID or Touch ID in the apps ([docs/features/side-chat.md](docs/features/side-chat.md)).
-  - **Some sessions.** "Focus on billing and shop": Pointe speaks only about the two to six sessions in focus and sends
-    among them. "Add docs to the focus", "drop shop from the focus"; on the page and in the iPhone and Mac apps, Some
-    sessions.
-  - **A focus shows its own history**: the lines about its sessions, with the sessions' own replies, and older ones as
-    you scroll back. History, in a session's menu on the page and in the apps, shows one session's lines. The iPhone
-    shows a session's own replies only with Show on phone on.
-  - **The Sessions manager**, Manage beside Sessions on the page, Sessions on the iPhone, and Manage or ⇧⌘S in the Mac
-    app: each session with its label, state and when it last moved, and the ones that left, to reopen or forget. Focus
-    on several, keep one quiet or start a side chat from it. The iPhone says how many sessions are watched, never which.
-  - **Session labels.** Each session has a short label made from its name: "unified api hardening" beside its lines on
-    the page and in the iPhone and Mac apps, "hardening" aloud. Pointe says it only when the talk moves to another
-    session.
-  - **Security.** A session that skips its permission prompts acts on a side chat's messages with no prompt; the
-    read-back says so ([SECURITY.md](SECURITY.md#side-chat)). Six more tricks against a spoken yes, each with its
-    test: [docs/security/bypasses.md](docs/security/bypasses.md#side-chat).
-- **Unreleased** (beta): New: Memory in your own words, Watch a session, Since you last spoke, the inbox as the iPhone's home, and every screen names the build it runs
-
-  - **Memory.** Up to 19 lines about how you work, in your own words, kept only when you said them. Pointe reads them
-    as preferences, never as permission. Settings, Memory, and `pointe memory`.
-  - **Watch a session.** "Tell me when billing is done": Pointe tells you in its own words when that session's turn
-    ends, with or without a call up. `pointe watch`.
-  - **Since you last spoke.** What finished, what failed and what is stuck since your last call, with the open loops a
-    screen can close. The home shows it as "Since you were last here".
-  - **The inbox is the iPhone's home** while no call is up.
-  - **A setup with Soniox's ears and an OpenAI brain**, offered first when no Anthropic key works. The setup offered
-    first is now the best one your saved keys can run.
-  - **Teach Pointe your voice**: a first-run invite on the page and in both apps, with Don't ask again.
-  - **The build that runs is named** by `pointe version`, `pointe doctor`, the page and both apps. A copy built from a
-    git checkout names its commit, and another build of the same version counts as an update.
-- **Unreleased** (beta): Better: a refused key is remembered and named, push to talk says what became of each press, and nothing ends a live call unasked
-
-  - **A refused key** is remembered until you save a new one, and the next start uses another vendor's key where one
-    is saved. The call screen says which key was passed over and what is used instead, and the page, both apps and
-    `pointe doctor` say Refused with Fix the key.
-  - **Push to talk** says "Sending…" until Pointe answers, then Sent, or why nothing went.
-  - **A microphone that gives only silence** is said on the page and in both apps, with the device's name. One that an
-    interruption left silent is started again.
-  - **The first word comes sooner**: connections to the vendors open while you are still talking.
-  - **A restart, a key save, a setup change or an update never ends a live call unasked.** The page and the Mac app ask
-    first.
-  - **Times** follow your device's 12- or 24-hour clock. The Mac menu bar inbox answers with ⌘Y and ⌘D.
-  - **Settings on the page** opens on Microphone and Model keys.
-  - **One voice path.** The realtime voice fronts for Gemini and OpenAI, never a setting on any screen, are removed:
-    Pointe always answers through its own brain. A start that still asks for one stops and says the fix in one line.
-  - **Whatever the focus**, a watch you armed still tells you, and a held request about to go back to its terminal is
-    named once.
-- **Unreleased** (beta): Fixed: calls that never answer, a frozen page, vendor errors read as the wrong vendor's, and commands that ended in a traceback
-
-  - A dial with no answer ends (after 15 s on the page, 10 s on the iPhone), and a Pointe that stopped is no longer
-    redialled for ever.
-  - A status request that hangs no longer freezes the page, and a wake from sleep no longer ends or stretches a hold or
-    a countdown.
-  - Try again after a hang-up says when the Mac cannot be reached.
-  - A rate limit, an outage or a quota is read as a vendor's only in that vendor's own error shape, so one vendor's
-    refused key no longer hides another vendor's outage.
-  - An Approve is refused when Pointe could not record what it approves; Deny still answers.
-  - `pointe join` and `pointe leave` end in one sentence, never a traceback. `pointe join opencode` checks OpenCode's
-    version before it joins.
-  - When uv cannot put `~/.local/bin` on your PATH, the installer gives the exact line for your shell.
-- **Unreleased** (beta): Experimental: reach your computer from any network through a relay you run, add a phone or a computer with one code, and agent fleets
-
-  Not yet tested on real networks; [feedback welcome](https://github.com/ballerine-io/pointe/issues).
-
-  - **The Pointe relay** ([docs/relay.md](docs/relay.md)): one small process you run on a server with a public address
-    (one `docker run`). Your computer dials out to it, so it needs no open port. The relay passes the encrypted bytes
-    and cannot read them. `pointe link on --relay` turns it on. No relay or server of ours is involved.
-  - **`pointe add phone` and `pointe add computer`**: one code each, carrying every route to your computer, and Allow on
-    your computer for what pairs through the relay.
-  - **Agent fleets**: one connector per cluster dials out to your computer and reaches only the agents you list.
-- **Unreleased** (beta): Security: signing a device, a machine or a person out now ends everything it had at once: its calls, its links, the prompts waiting on it, and any pairing code not used yet. With People off in Labs, people still invited from an earlier version are signed out when Pointe starts. A request from another machine or for an invited person that has a part hidden as a secret can now only be denied there: approve it in its own terminal. Its card says a part is hidden, and no part of the secret crosses. Update every machine that runs Pointe. If you signed something out on an earlier version, look through your paired phones, machines and people once more, and run `pointe pair rotate` if you see one you do not know.
-- **Unreleased** (beta): If you run Pointe from a git clone made before this release, run `git fetch origin && git reset --keep origin/main` once (or clone again).
 - **0.12.6** (2026-12-03, beta): An ordinary word no longer picks a session, a held request says why, the Mac app keeps Pointe running with a switch that works, and OpenCode works end to end
 - **0.12.5** (2026-12-02, beta): An ordinary word no longer picks a session, a held request says why, the Mac app keeps Pointe running, and OpenCode works end to end
 - **0.12.4** (2026-12-01, beta): A session you name always gets the message, even in session mode; corrections and a yes to Pointe's own offer move it; tapping Session says which session you are in
