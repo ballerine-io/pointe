@@ -717,8 +717,8 @@ TOPICS = (
            "asks first", "safe mode", "bypass permissions", "dangerously skip permissions", "why didn't it ask me",
            "stop asking for permission", "הרשאות לסשנים חדשים", "בלי לבקש רשות", "לשאול קודם"),
           "A new Claude Code session Pointe starts skips permission prompts by default: it can edit files and run "
-          "commands without asking, so there are no requests to approve. Pick Ask before actions to have it ask first, "
-          "or say \"start a session that asks first\" for one session. The first time, Claude Code needs your consent "
+          "commands without asking. Pointe still asks before a few that are hard to undo. Pick Ask before actions to have "
+          "it ask first, or say \"start a session that asks first\" for one session. The first time, Claude Code needs your consent "
           "once, and Pointe asks for it out loud. Sessions you join and reopen are not changed.",
           iphone=(("menu", "Permissions for new sessions", "Skip permission prompts|Ask before actions"),),
           page=(("settings", "New sessions", "Permissions for new sessions", "Skip permission prompts|Ask before actions"),),

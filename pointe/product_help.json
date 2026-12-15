@@ -1425,7 +1425,7 @@
     "בלי לבקש רשות",
     "לשאול קודם"
    ],
-   "how": "A new Claude Code session Pointe starts skips permission prompts by default: it can edit files and run commands without asking, so there are no requests to approve. Pick Ask before actions to have it ask first, or say \"start a session that asks first\" for one session. The first time, Claude Code needs your consent once, and Pointe asks for it out loud. Sessions you join and reopen are not changed.",
+   "how": "A new Claude Code session Pointe starts skips permission prompts by default: it can edit files and run commands without asking. Pointe still asks before a few that are hard to undo. Pick Ask before actions to have it ask first, or say \"start a session that asks first\" for one session. The first time, Claude Code needs your consent once, and Pointe asks for it out loud. Sessions you join and reopen are not changed.",
    "about": "\"Start a Codex session in shop\": read back, started on your yes, only in folders you already work in",
    "iphone": [
     "Settings (••• at the top) → Permissions for new sessions → Skip permission prompts / Ask before actions"
