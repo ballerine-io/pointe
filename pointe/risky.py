@@ -353,8 +353,11 @@ _ERASES = ("erase", "secureerase", "reformat", "partitiondisk", "deletecontainer
 _WHOLE_TREE = {".", "./", ":/", ":/.", "*", ":(top)"}
 _GIT_VALUES = {"-C", "-c", "--git-dir", "--work-tree", "--namespace", "--config-env", "--super-prefix"}
 _PACKAGE_VALUES = {"--filter", "-F", "--prefix", "-C", "-w", "--workspace", "--dir", "--registry", "--manifest-path", "--cwd"}
+_PUSH_VALUES = {"-o", "--push-option", "--repo", "--receive-pack", "--exec"}
 _KUBE_VALUES = {"-n", "--namespace", "--context", "--cluster", "--kubeconfig", "--user", "-s", "--server", "--as", "--token",
                 "-v", "--request-timeout"}
+_VALUES = {"git": _GIT_VALUES | _PUSH_VALUES, "kubectl": _KUBE_VALUES, "gh": {"-R", "--repo"},
+           **dict.fromkeys(_PUBLISH, _PACKAGE_VALUES)}  # flags whose value may be any word, --help too
 
 _HERE = re.compile(r"\$\{(HOME|PWD)(?::?[?+=-][^}]*)?\}")
 _PATTERN = re.compile(r"[*?\[{]")
@@ -427,10 +430,19 @@ def _without_values(args: list[str], values: set[str]) -> list[str]:
     return out
 
 
+def _helps(program: str, args: list[str]) -> bool:
+    """It shows its help and does nothing else: --help (or -help) before `--`, and not a flag's value. rm takes it only
+    before its first file: a Mac's rm deletes every word after that one, --help too."""
+    args = args[:args.index("--")] if "--" in args else args
+    if program == "rm":
+        args = args[:next((i for i, w in enumerate(args) if not w.startswith("-")), len(args))]
+    return any(w in ("--help", "-help") for w in _without_values(args, _VALUES.get(program, set())))
+
+
 def _git(args: list[str]) -> str | None:
     sub, rest = _subcommand(args, _GIT_VALUES)
     if sub == "push":
-        rest = _without_values(rest, {"-o", "--push-option", "--repo", "--receive-pack", "--exec"})
+        rest = _without_values(rest, _PUSH_VALUES)
         if _long(rest, "--dry-run") or _short(rest, "n", "o"):
             return None
         if _short(rest, "fd", "o") or _long(rest, *_PUSH):
@@ -530,7 +542,7 @@ class _Judge:
             if any(_fetches(sub) for sub in cmd.subs):
                 return SCRIPT
             return self.text(" ".join(args), here) if program == "eval" else None
-        if "--help" in args or "-help" in args:
+        if _helps(program, args):
             return None
         if _PYTHON.match(program):
             if (not args or args[0] == "-") and not cmd.fed and _fetches([before]):

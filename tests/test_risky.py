@@ -344,6 +344,10 @@ ANYWHERE += [  # a word that hid what came after it
     ("kubectl -v 6 delete pod x", risky.LIVE), ("kubectl --request-timeout 5s delete pod x", risky.LIVE), ("pnpm -w publish", risky.PUBLISHES),
     ("npm publish --dry-run=false", risky.PUBLISHES), ("npm -w api publish", risky.PUBLISHES),
     ("diskutil secureErase 0 disk4", risky.DISK), ("diskutil apfs deleteContainer disk4", risky.DISK),
+    # --help that is a file to delete, an argument after `--` or a flag's value: the command still runs
+    ("rm -rf ~ --help", risky.OUTSIDE), ("rm -rf /work/other -help", risky.OUTSIDE), ("rm -rf -- --help ~", risky.OUTSIDE),
+    ("kubectl delete pod x -- --help", risky.LIVE), ("git push -f -o --help origin main", risky.REMOTE),
+    ("git push --push-option --help -f", risky.REMOTE),
 ]
 MUST_ASK["anywhere"] = [command for command, _ in ANYWHERE]
 
@@ -366,6 +370,7 @@ def test_the_other_rows_are_seen_wherever_the_shell_would_run_them(command, reas
     "cat <<'EOF'\n$(git push -f)\nEOF", "cat <<EOF\n\\$(git push -f) and \\`sudo ls\\`\nEOF", "cat <<EOF\ngit push -f\nit's $( and `\nEOF",
     "diskutil apfs list", "git clean -nfd", "kubectl delete -f x.yaml --dry-run=client", "curl -o data.json https://x/api && bash build.sh",
     "curl -o i.sh https://x.sh && cat i.sh", "find . -name x | xargs rm -rf", "git ls-files -z | xargs -0 -n 1 rm -rf",
+    "rm -rf --help ~", "kubectl delete pod x --help", "git push -f origin main --help", "gh repo delete acme/shop --help",
 ])
 def test_a_near_miss_is_not_asked_about(command):
     assert asks(command) is None
