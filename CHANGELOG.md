@@ -11,6 +11,11 @@ breaks in [GitHub issues](https://github.com/ballerine-io/pointe/issues).
 
 ## 0.13 (beta)
 
+- **Unreleased** (beta): Tell me when done and Send this to are back on the page
+
+  The page hid them for every session, as if each ran on another machine. A session on this machine has Tell me when done
+  on its Working row and in its menu in Sessions, and its finished card sends its reply to another session here. A session
+  on another machine still has neither on the page ([docs/features/handoffs.md](docs/features/handoffs.md)).
 - **Unreleased** (beta): Cancelling Face ID or Touch ID keeps the request, and says no answer was sent
 
   - **A cancelled check is no answer.** Cancelling Face ID or the passcode on a request in the iPhone's inbox took it out

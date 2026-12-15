@@ -52,6 +52,15 @@ def test_a_row_says_when_it_last_moved_and_whether_it_is_quiet_or_on_hold(three)
     assert all("in_focus" in x for x in r.values())
 
 
+def test_every_row_names_its_machine_this_macs_own_as_the_machines_list_names_it(three):
+    """The page tells a session here from one elsewhere by this (ui_handoffs.html runsHere), never by a row with no machine."""
+    d, a, b, c = three
+    b.machine = "devbox"
+    status = client_for(d).get("/voice/status").json()
+    here = [m["name"] for m in status["machines"] if m["here"]]
+    assert {r["id"]: r["machine"] for r in status["sessions"]} == {"a": here[0], "b": "devbox", "c": here[0]} and here[0]
+
+
 def test_watching_is_on_the_macs_rows_and_never_on_the_phones(three, monkeypatch):
     d, a, b, c = three
     monkeypatch.setattr(d.HANDOFFS, "watched", lambda: {"b"})

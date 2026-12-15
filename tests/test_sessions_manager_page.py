@@ -291,6 +291,13 @@ def test_a_watched_session_offers_stop_watching_and_an_unwatched_one_tell_me_whe
     assert posted == {"session": "billing"} and "Tell me when done" in other, (posted, other)
 
 
+def test_a_session_on_another_machine_offers_no_watch():
+    async def act(page, stub):
+        return await menu(page, "id-docs"), await menu(page, "id-shop")
+    here, there = run(focus_fixture(("billing",), machines=2), act, {"departed": []})
+    assert "Tell me when done" in here and "Tell me when done" not in there and "Rename" in there, (here, there)
+
+
 def test_f2_renames_and_delete_twice_disconnects_from_the_keyboard():
     async def act(page, stub):
         key = lambda k, code: page.cdp("Input.dispatchKeyEvent", {"type": "keyDown", "key": k, "code": code})

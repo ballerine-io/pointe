@@ -487,7 +487,7 @@
       li.append(who('span', 'nm', x, mv));
       if (badges) li.append(el('span', 'hmark', inboxAgent(x)));
       li.append(el('span', 'what', INBOX_COPY.working));
-      li.append(...hoTellButton(x));  // ui_handoffs.html: watched, or Tell me when done
+      li.append(...hoTellButton(x, s));  // ui_handoffs.html: watched, or Tell me when done
       return li;
     }));
     const quiet = idle.map(x => whoLabel(x, mv)).join(', ');
@@ -495,7 +495,7 @@
     if (quiet) work.push(phrase('div', 'ib-idle', `${INBOX_COPY.idle}: ${quiet}`, ...idle.flatMap(x => whoNames(x, mv))));
     if (away.length) work.push(phrase('div', 'ib-idle', `${INBOX_COPY.offline}: ${away.map(x => whoLabel(x, mv)).join(', ')}`, ...away.flatMap(x => whoNames(x, mv))));
     if (!empty) parts.push(inboxSection(INBOX_COPY.working, working.length, work));
-    const watchSec = hoWatchingSection(new Set(working.filter(x => !x.machine).map(x => x.id)));
+    const watchSec = hoWatchingSection(new Set(working.filter(x => runsHere(s, x)).map(x => x.id)));
     if (watchSec) parts.push(watchSec);
 
     const done = (inboxDone && inboxDone.done) || [];

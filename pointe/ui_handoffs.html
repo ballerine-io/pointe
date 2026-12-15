@@ -74,6 +74,9 @@
     inboxShown = ''; render();
   }
   const hoRedraw = () => { inboxShown = ''; render(); };
+  // Whether a session runs on this machine. The status names a machine on every row, this one's own too, so a row with
+  // a machine is not a session on another.
+  const runsHere = (s, x) => !x.machine || ((s && s.machines) || []).some(m => m.here && m.name === x.machine);
   const hoWatchesOn = id => ((hoData && hoData.watching) || []).filter(h => h.source === id);
 
   // A command line's proposals, as Needs you items: nothing is armed until Watch it.
@@ -116,9 +119,9 @@
     // the page's line names the session as the sidebar does; body and title are what a notification posts
     card.append(head, hoNamed('ho-said', (a.tell && a.tell.line) || a.body || a.title || '', [a.tell && a.tell.name, x.name]));
     const row = el('div', 'ib-actions'), busy = hoBusy.has(a.id) || inboxBusy.has(a.id);
-    const others = (s.sessions || []).filter(o => o.id && o.id !== x.id && !o.machine && o.online !== false);
+    const others = (s.sessions || []).filter(o => o.id && o.id !== x.id && runsHere(s, o) && o.online !== false);
     // Send this to: only after an end the session's harness reported itself (follow's gate "send")
-    if (end === 'done' && a.tell.gate === 'send' && x.online !== false && others.length) {
+    if (end === 'done' && a.tell.gate === 'send' && x.online !== false && runsHere(s, x) && others.length) {
       const b = el('button'); b.type = 'button'; b.id = inboxId(item, 'send'); b.dir = 'ltr';  // says whose reply: "this" was the card's
       b.append(...HANDOFFS_COPY.sendThis(x.name).map((part, i) => i === 1 ? el('bdi', '', part) : part));
       b.setAttribute('aria-expanded', String(!!hoOpen && hoOpen.item === a.id));
@@ -251,9 +254,10 @@
     if (!r.ok && !(hoData.proposals || []).some(x => x.id === p.id)) sayProblem(hoWhy(r), 8, true);  // its card went: said above
   }
 
-  // A working session's row: watched, "· Watching" and Stop watching; otherwise Tell me when done, which watches it.
-  function hoTellButton(x) {
-    if (x.machine || !x.id) return [];
+  // A working session's row, on this machine only: watched, "· Watching" and Stop watching; otherwise Tell me when
+  // done, which watches it.
+  function hoTellButton(x, s) {
+    if (!runsHere(s, x) || !x.id) return [];
     const hs = hoWatchesOn(x.id);
     if (hs.length) {  // each watch on it has its own Stop watching
       const on = el('span', 'ho-watching', ` · ${HANDOFFS_COPY.watching}`);

@@ -74,7 +74,7 @@ def fixture(sessions: int = 1, machines: int = 1, talk: int = 0, approval: bool 
     names = [f"s{i}-{['shop', 'api', 'mobile', 'infra', 'docs'][i % 5]}" for i in range(sessions)]
     rows = []
     for i, name in enumerate(names):
-        machine = MACHINES[i % machines][0] if machines > 1 and i % machines else ""
+        machine = MACHINES[i % machines][0]  # always named, this Mac's own too, as the daemon's rows are
         waiting = approval and i == 1
         rows.append({"id": f"id-{name}", "name": name, "harness": "opencode" if i == 3 else "claude-code", "capabilities": {"approvals": True},
                      "working": not waiting and i % 3 != 2, "waiting": waiting, "machine": machine, "online": True,
@@ -83,7 +83,7 @@ def fixture(sessions: int = 1, machines: int = 1, talk: int = 0, approval: bool 
                      "mode": "channel"})
     now = time.time()
     machine_rows = [{"id": name, "name": name, "here": here, "os": os_, "online": True, "since": now - 3600,
-                     "sessions": sum(1 for r in rows if (r["machine"] or MACHINES[0][0]) == name),
+                     "sessions": sum(1 for r in rows if r["machine"] == name),
                      "need": 0, "rtt_ms": None if here else 23 + 10 * k, "key_fp": None if here else f"ab{k}1cd"}
                     for k, (name, os_, here) in enumerate(MACHINES[:machines])]
     turns = [{"id": i + 1, "who": "user" if i % 2 == 0 else "bot",

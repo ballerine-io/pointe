@@ -367,7 +367,7 @@
     if (historyOffered(s)) item(SESSIONS_COPY.history, () => mgrViewHistory(x), '', 'history');
     if (!watchOnly) item(SESSIONS_COPY.rename, () => mgrRename(x), '', 'rename');
     if (!watchOnly && x.quiet !== undefined && !x.owner) item(x.quiet ? SESSIONS_COPY.stopQuiet : SESSIONS_COPY.keepQuiet, () => mgrQuiet(x, !x.quiet), '', 'quiet');
-    if (!watchOnly && !x.machine && x.id && window.hoArm) {  // a watch reads this Mac's own record (ui_handoffs.html)
+    if (!watchOnly && x.id && window.hoArm && runsHere(s, x)) {  // a watch reads this Mac's own record (ui_handoffs.html)
       const on = typeof hoWatchesOn === 'function' ? hoWatchesOn(x.id) : [];  // a const of ui_handoffs.html, not on window
       if (on.length) item(SESSIONS_COPY.stopWatching, () => { mgr.menu = ''; hoStop(on[0]); }, '', 'watch');
       else if (mgrWatching(x)) item(SESSIONS_COPY.stopWatching, () => { mgr.menu = ''; mgrUnwatch(x); }, '', 'watch');  // the status says so first

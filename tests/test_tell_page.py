@@ -33,18 +33,19 @@ REPLY = ("The retry fix is in and the suite passes on staging.\n\nRun this befor
 
 
 def status() -> dict:
+    """Every session on this Mac, whose rows name it ("studio") as the daemon's do: a machine on a row is not another one."""
     s = fixture(sessions=0)
     s["sessions"] = [
         {"id": "s-billing", "name": "billing", "harness": "claude-code", "capabilities": {"approvals": True}, "working": False, "waiting": False,
-         "machine": "", "online": True, "request": None, "request_id": None, "voice_can_approve": False, "needs": None},
+         "machine": "studio", "online": True, "request": None, "request_id": None, "voice_can_approve": False, "needs": None},
         {"id": "s-docs", "name": "docs", "harness": "claude-code", "capabilities": {"approvals": True}, "working": True, "waiting": False,
-         "machine": "", "online": True, "request": None, "request_id": None, "voice_can_approve": False, "needs": None},
+         "machine": "studio", "online": True, "request": None, "request_id": None, "voice_can_approve": False, "needs": None},
         {"id": "s-api", "name": "api", "harness": "claude-code", "capabilities": {"approvals": True}, "working": True, "waiting": False,
-         "machine": "", "online": True, "request": None, "request_id": None, "voice_can_approve": False, "needs": None},
+         "machine": "studio", "online": True, "request": None, "request_id": None, "voice_can_approve": False, "needs": None},
         {"id": "s-web", "name": "web", "harness": "claude-code", "capabilities": {"approvals": True}, "working": True, "waiting": False,
-         "machine": "", "online": True, "request": None, "request_id": None, "voice_can_approve": False, "needs": None},
+         "machine": "studio", "online": True, "request": None, "request_id": None, "voice_can_approve": False, "needs": None},
         {"id": "s-shop", "name": "shop", "harness": "codex", "capabilities": {"approvals": True}, "working": True, "waiting": False,
-         "machine": "", "online": True, "request": None, "request_id": None, "voice_can_approve": False, "needs": None},
+         "machine": "studio", "online": True, "request": None, "request_id": None, "voice_can_approve": False, "needs": None},
     ]
     s["attention"] = [
         {"id": "tell:o1", "kind": "agent_reply", "session": "billing", "title": '"billing" finished', "body": '"billing" finished.',
@@ -349,6 +350,37 @@ def test_a_watch_is_on_its_working_row_and_only_the_rest_are_under_watching():
     assert [r["text"].split(" ")[0] for r in watching] == ["shop", "billing"], watching  # on no Working row: stuck, idle
     assert watching[1]["text"].startswith("billing Watching since ") and watching[1]["buttons"] == [["ho-stop-h-5", "Stop watching"]]
     assert got["cancel"] == [{"id": "h-3"}] and got["arm"] == [{"id": "s-api"}]
+
+
+def test_a_session_on_another_machine_has_no_watch_control_and_is_no_target():
+    def setup(stub):
+        stub.status["machines"] = fixture(machines=2)["machines"]
+        for x in stub.status["sessions"]:
+            if x["id"] in ("s-api", "s-web"):
+                x["machine"] = "devbox"
+
+    async def act(page, stub):
+        rows = await page.eval(ROWS)
+        await page.eval("document.getElementById('ib-t_tell_o1-send').click(); true")
+        await until(page, "!!document.querySelector('.ho-targets button')")
+        return {"rows": rows, "targets": await page.eval("[...document.querySelectorAll('.ho-targets button')].map(b => b.textContent)")}
+
+    got = asyncio.run(_home(stub_setup=setup, act=act))
+    working = [r for r in got["rows"] if "working" in r["cls"].split()]
+    assert len(working) == 2 and not any(r["buttons"] for r in working), working
+    watching = [r for r in got["rows"] if "ho-armed" in r["cls"].split()]
+    assert ["ho-stop-h-4", "Stop watching"] in [b for r in watching for b in r["buttons"]], watching  # its watch can still be stopped
+    assert got["targets"] == ["docs", "shop"], got["targets"]
+
+
+def test_a_reply_from_another_machine_has_no_send_this_to():
+    """The Mac refuses a relay from another machine (relay_other_machine): the card does not offer one."""
+    def setup(stub):
+        stub.status["machines"] = fixture(machines=2)["machines"]
+        stub.status["sessions"][0]["machine"] = "devbox"
+
+    cards = {c["name"]: c for c in asyncio.run(_home(stub_setup=setup))["cards"]}
+    assert cards["billing"]["state"] == "Finished" and cards["billing"]["buttons"] == ["Hear it", "Dismiss"], cards["billing"]
 
 
 def test_send_this_to_shows_all_of_it_and_sends_only_once_read_and_aimed():
