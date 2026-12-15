@@ -34,6 +34,21 @@ Everything else (the brain, consent rules, the read-out allowlist, Face ID taps,
 is shared. The feed lines an adapter produces are the bracketed lines `sessions.follow_transcript` writes, labelled
 with the harness; a turn end is `harnesses.finished_tag(label)`, read back by the daemon through one constant.
 
+## What reaches the inbox
+
+What each adapter reads for the inbox when an agent rarely asks for permission, as `tests/test_inbox_auto_mode.py` shows
+it. What you see for each: [When your agents rarely ask](features/inbox.md#when-your-agents-rarely-ask).
+
+| Event | Claude Code | Codex | OpenCode |
+|---|---|---|---|
+| A permission request | Yes: the `PermissionRequest` hook | Yes: `item/.../requestApproval` | Yes: `permission.asked` |
+| A question with choices | Yes: the same hook, for `AskUserQuestion` | No: `item/tool/requestUserInput` is not read | No: `form.created` is not read |
+| A plan to accept | Yes: the same hook, for `ExitPlanMode` | Not covered | Not covered |
+| A prompt at its terminal | Yes: `waitingFor` in `claude agents --json` | Yes: a request Pointe does not hold | Yes: a request Pointe does not hold |
+| A finished turn | Only on a call or in a watched session: the transcript | Only on a call or in a watched session: `turn/completed` | Only on a call or in a watched session: `session.execution.succeeded` |
+| A turn that ended on an error | Only in a watched session: `isApiErrorMessage` | Only in a watched session: `turn/completed`, status `failed` | Only in a watched session: `session.execution.failed` |
+| A command auto mode refused | No: Pointe has no `PermissionDenied` hook | Does not apply | Does not apply |
+
 ## One call, several harnesses and accounts
 
 Sessions of different harnesses, and Claude Code sessions of different accounts, sit side by side: routing, status,
