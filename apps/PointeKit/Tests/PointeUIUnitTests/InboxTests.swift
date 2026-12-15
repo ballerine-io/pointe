@@ -186,6 +186,23 @@ final class InboxTests: XCTestCase {
         XCTAssertEqual(Set(list?.done.map(\.id) ?? []).count, 3)
     }
 
+    /// A turn that stopped on an error is its own row, first, and never reads as finished. An older Pointe sends no
+    /// such list.
+    func testATurnThatStoppedOnAnErrorComesFirstWithItsNameAndTime() throws {
+        let clock: (Double) -> String = { _ in "10:42" }
+        let list = try JSONDecoder().decode(InboxDoneList.self, from: Data("""
+        {"since": 5, "done": [{"session": "billing", "session_id": "a", "machine": "", "turns": 2, "last_at": 4}],
+         "failed": [{"session": "billing", "session_id": "a", "machine": "", "turns": 3, "last_at": 9},
+                    {"session": "api", "session_id": "b", "machine": "devbox", "turns": 1, "last_at": 8}], "epoch": "e1", "seq": 3}
+        """.utf8))
+        XCTAssertEqual(list.rows.map { $0.line(clock) }, ["billing: Stopped on an error at 10:42",
+                                                          "api · devbox: Stopped on an error at 10:42",
+                                                          "billing: 2 turns, last at 10:42"])
+        XCTAssertEqual(Set(list.rows.map(\.id)).count, 3, "one session can be in both lists")
+        let older = try JSONDecoder().decode(InboxDoneList.self, from: Data(#"{"since": 5, "done": []}"#.utf8))
+        XCTAssertEqual(older.rows, [])
+    }
+
     func testDoneSinceSaysTurnsAndTimes() {
         let clock: (Double) -> String = { _ in "10:42" }
         XCTAssertEqual(InboxDone(session: "shop", machine: "", turns: 3, last_at: 1).line(clock), "shop: 3 turns, last at 10:42")

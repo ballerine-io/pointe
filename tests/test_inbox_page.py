@@ -60,6 +60,7 @@ class InboxMac(StubMac):
     """The stub, with the inbox's own route, and /voice/approve as the daemon answers it: 409 for another digest."""
 
     done = []
+    failed = None  # a Pointe from before the list sends none
     refuse_digest = False
     inbox_delay = 0.0  # seconds before /voice/inbox answers: an ask still out while the tab is left or Clear is pressed
 
@@ -71,7 +72,7 @@ class InboxMac(StubMac):
     async def _inbox(self, request):
         self.inbox_asks.append(float(request.query.get("since", "0")))
         await asyncio.sleep(self.inbox_delay)
-        return web.json_response({"since": float(request.query.get("since", "0")), "done": self.done, "epoch": "e1", "seq": 9})
+        return web.json_response({"since": float(request.query.get("since", "0")), "done": self.done, **({} if self.failed is None else {"failed": self.failed}), "epoch": "e1", "seq": 9})
 
     async def _approve(self, request):
         body = await request.json()
@@ -126,6 +127,27 @@ def test_home_is_needs_you_working_and_done_since_in_words():
         rows = await page.eval("[...document.querySelectorAll('#inbox li.working')].map(li => li.innerText.replace(/\\s+/g, ' '))")
         assert rows == ["s0-shop Claude Working Tell me when done", "s3-infra OpenCode Working Tell me when done"]  # the agent named: more than one kind runs
         assert not await page.eval("document.querySelector('#inbox .st, #inbox .dot')"), "status in words, not dots"
+        return True
+    assert run(test)
+
+
+def test_a_turn_that_stopped_on_an_error_is_first_under_done_since_with_its_name_and_time():
+    """Also when nothing finished; Clear takes it away, and a Pointe from before the list (no `failed`) draws as it did."""
+    read = "[...document.querySelectorAll('#inbox li.failed, #inbox li.done')].map(li => [li.className, li.innerText.replace(/\\s+/g, ' ')])"
+    row = {"session": "s2-mobile", "session_id": "b", "machine": "devbox", "turns": 2, "last_at": time.time() - 60}
+
+    async def test(stub, page):
+        stub.failed = [row, {**row, "session": "<b>x</b>", "session_id": "c", "machine": ""}]
+        got = await until(page, f"{read}.length === 2 && {read}", 12)
+        assert [c for c, _ in got] == ["failed", "failed"]
+        assert got[0][1].startswith("s2-mobile · devbox Stopped on an error at ") and got[1][1].startswith("<b>x</b> Stopped")
+        assert not await page.eval("document.querySelector('#inbox section:last-of-type .ib-none')"), "not also: nothing finished"
+        stub.done = [{"session": "s0-shop", "session_id": "a", "machine": "", "turns": 1, "last_at": time.time()}]
+        got = await until(page, f"{read}.length === 3 && {read}", 12)
+        assert [c for c, _ in got] == ["failed", "failed", "done"]
+        stub.done, stub.failed = [], []
+        await page.eval("document.getElementById('ib-clear').click()")
+        assert await until(page, f"{read}.length === 0 && !!document.querySelector('#inbox .ib-none')")
         return True
     assert run(test)
 

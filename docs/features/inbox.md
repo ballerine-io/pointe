@@ -27,7 +27,7 @@ call, a Claude Code, Codex or OpenCode request waits in the inbox while one of y
 |---|---|
 | Needs you | Each thing that waits, oldest first, requests Pointe holds before anything else (one from an older Mac, with no item, last). Each card names its session, its agent when more than one kind runs, how long it has waited, and its state in words |
 | Working | Each session at work, as a word ("Working"), never a coloured dot. Idle and offline sessions are listed on one quiet line under it |
-| Done since | Each session Pointe heard finish a turn since you last looked: "Finished at 10:42", or "3 turns, last at 10:42". Names and times only. With or without a call ([which turns](#which-turns-are-listed)) |
+| Done since | Each session Pointe heard finish a turn since you last looked: "Finished at 10:42", or "3 turns, last at 10:42". Before them, each session whose turn stopped on an error: "Stopped on an error at 10:42", the last time. Names and times only. With or without a call ([which turns](#which-turns-are-listed)) |
 
 "Since you last looked" is per screen: on the page, the time you last left the tab (switched away or closed it), read
 again each time you come back; in the Mac menu, the time the menu last closed. A first look shows "Done in the last 12
@@ -103,7 +103,7 @@ is live ([Hold without a call](#hold-without-a-call)).
 | A question with choices, or a plan to accept | Claude Code | Waiting at its terminal | Needs approval | Needs approval |
 | A question with choices | Codex, OpenCode | No | No | No |
 | A turn that finished | All three | Done since | Done since | Done since |
-| A turn that ended on an error | All three | In `failed` only | In `failed` only | In `failed` only |
+| A turn that ended on an error | All three | Done since: "Stopped on an error at 10:42" | The same | The same |
 | A command auto mode refused | Claude Code | No | No | No |
 
 - "Waiting at its terminal" and "Needs approval" are under Needs you. A Claude Code prompt that goes back to its terminal
@@ -113,8 +113,8 @@ is live ([Hold without a call](#hold-without-a-call)).
   the answer itself as well: answer them in the terminal.
 - A request that goes back to its terminal shows as "Waiting at its terminal" after about 20 to 40 seconds, by the
   timers in the code: the 15 seconds above, and how often Pointe asks Claude Code. Not timed with a live agent.
-- `failed` is a list in `GET /voice/inbox`. No screen shows it yet. A session whose turn ended on an error is no longer
-  under Working. Closing a terminal in the middle of a turn is not an error, and nothing is listed for it.
+- A session whose turn ended on an error is no longer under Working. An app older than this list does not show the
+  error. Closing a terminal in the middle of a turn is not an error, and nothing is listed for it.
 - [Watch a session](handoffs.md) to be told when its turn ends: Needs you then says "billing finished" or "billing
   stopped with an error", for all three agents.
 - A plan in Codex or OpenCode is not covered by the tests.
@@ -131,6 +131,7 @@ words for this, and asks no model. It looks about every 1.5 seconds.
 | Ended with the agent's answer | Yes |
 | Ended, and a command it started still runs in the background | Yes. A dev server runs until you stop it. A long build can still be running when its session shows as finished |
 | Ended, and an agent it started still runs in the background | When that agent has reported and the turn its report starts has ended. If no new turn comes for an hour (the agent died), the held turn is listed then, with that later time. An agent that works longer than an hour is listed early for the same reason |
+| Stopped on an error | Yes, as "Stopped on an error at 10:42" |
 | Was interrupted, or its terminal was closed in the middle of it | No |
 | Is the one that ran `/pointe:voice` | No, for a session on this machine. On another machine that turn is listed too |
 
@@ -239,7 +240,7 @@ Done since 09:40
   control characters written as escapes), and how to answer it. Anything an agent only told Pointe about (a question,
   a prompt in its own terminal, a reply) says where it is answered, and never offers approve.
 - **Working**: sessions running a turn that wait for nothing.
-- **Done since**: each session Pointe heard finish a turn since the time. Without `--since`, the last 8 hours.
+- **Done since**: each session whose turn stopped on an error, then each that finished one, since the time. Without `--since`, the last 8 hours.
 
 `pointe approve <n>` and `pointe deny <n>` answer item `n` of the list `pointe inbox` printed last. `pointe approve` is
 refused when its input is not a terminal (an agent's shell tool has none): type it in a terminal yourself, or approve

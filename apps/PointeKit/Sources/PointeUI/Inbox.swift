@@ -38,6 +38,7 @@ public enum InboxCopy {
     static let tooLong = "Too long for the menu. Open Pointe to read all of it before you approve."
     static let finishedAt = "Finished at"
     static let turnsLast = "turns, last at"
+    static let stoppedAt = "Stopped on an error at"
     static let clear = "Clear"
     static let openToAnswer = "Open Pointe to answer it"
     static let moreBelow = "More below: scroll the box to read all of it before you approve."
@@ -119,7 +120,7 @@ public struct InboxItem: Identifiable, Equatable, Sendable {
     public var lines: [String] { detail.split(omittingEmptySubsequences: false, whereSeparator: \.isNewline).map(String.init) }
 }
 
-/// What finished since the screen last looked: one line per session (GET /voice/inbox).
+/// What finished, or stopped on an error, since the screen last looked: one line per session (GET /voice/inbox).
 struct InboxDone: Decodable, Equatable, Sendable, Identifiable {
     let session: String
     /// Two sessions under one name (one left, another joined under it) are two rows. Empty from an older Pointe.
@@ -127,11 +128,14 @@ struct InboxDone: Decodable, Equatable, Sendable, Identifiable {
     var machine: String? = nil
     var turns: Int = 1
     var last_at: Double = 0
-    var id: String { "\((session_id ?? "").isEmpty ? session : session_id!)|\(machine ?? "")" }
+    /// Its turn stopped on an error (InboxDoneList.failed).
+    var stopped: Bool? = nil
+    var id: String { "\((session_id ?? "").isEmpty ? session : session_id!)|\(machine ?? "")\(stopped == true ? "|stopped" : "")" }
 
-    /// "s0-shop: 3 turns, last at 10:42", or "billing: Finished at 09:20".
+    /// "s0-shop: 3 turns, last at 10:42", "billing: Finished at 09:20", or "billing: Stopped on an error at 09:20".
     func line(_ clock: (Double) -> String = InboxModel.clock) -> String {
         let name = (machine ?? "").isEmpty ? session : "\(session) · \(machine ?? "")"
+        if stopped == true { return "\(name): \(InboxCopy.stoppedAt) \(clock(last_at))" }
         return turns > 1 ? "\(name): \(turns) \(InboxCopy.turnsLast) \(clock(last_at))" : "\(name): \(InboxCopy.finishedAt) \(clock(last_at))"
     }
 }
@@ -139,6 +143,13 @@ struct InboxDone: Decodable, Equatable, Sendable, Identifiable {
 struct InboxDoneList: Decodable, Equatable, Sendable {
     let since: Double
     let done: [InboxDone]
+    /// Whose turn stopped on an error; nil from an older Pointe.
+    var failed: [InboxDone]? = nil
+
+    /// What "Done since" shows: what stopped on an error first, then what finished.
+    var rows: [InboxDone] {
+        (failed ?? []).map { var row = $0; row.stopped = true; return row } + done
+    }
 }
 
 /// The inbox from one status. Pure, so it is tested without a screen.
