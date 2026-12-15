@@ -96,10 +96,12 @@ class Seen:
 
 def snapshot(session, owner_named: bool = False, joined_at: float | None = None) -> Seen:
     """A sessions.Session as continuity reads it."""
+    from pointe.sessions import ASKED_BEFORE
+
     return Seen(id=session.id, name=session.name, folder=session.cwd or "", named_by=session.named_by,
                 owner_named=owner_named, joined_at=joined_at,
                 permission_since=session.permission_since if session.permission_id else None,
-                blocked_on=session.blocked_on or "", busy=bool(session.busy), active_at=session.active_at or 0.0)
+                blocked_on="" if session.blocked_on == ASKED_BEFORE else session.blocked_on or "", busy=bool(session.busy), active_at=session.active_at or 0.0)
 
 
 # ---------- words from a record, made safe to put in Pointe's words ----------

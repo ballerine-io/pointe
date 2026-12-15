@@ -15,7 +15,7 @@ import subprocess
 import time
 import uuid
 from contextvars import ContextVar
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, fields
 from datetime import datetime
 from difflib import SequenceMatcher
 from pathlib import Path
@@ -177,7 +177,8 @@ PERSISTED = ("id", "name", "named_by", "cwd", "pid", "transcript", "inbox_socket
              "permission_id", "permission_text", "permission_since", "permission_cut", "permission_full", "permission_spoken",
              "permission_note", "permission_truncated", "permission_masked", "permission_unshown",
              "harness", "home", "harness_data", "machine", "tone", "owner", "quiet",
-             "label", "spoken_label", "label_from")  # Claude Code still waits after a restart
+             "label", "spoken_label", "label_from",
+             "blocked_on")  # a request that waits, and what `load` makes of it: _asked_before
 MAX_DEPARTED = 20
 # What is kept of a session that left, across a restart (the Sessions manager's Left the voice): never its inbox token.
 DEPARTED_KEPT = ("id", "name", "named_by", "cwd", "harness", "machine", "transcript", "left_at", "label",
@@ -400,6 +401,7 @@ class Registry:
             except (TypeError, AttributeError):
                 logger.error(f"skipping a bad session entry in {path}")
                 continue
+            _asked_before(session)
             if session.machine:  # its pid is the node's: kept, offline until the node reconnects (or its grace ends)
                 MACHINES.setdefault(session.machine, Machine(name=session.machine, since=time.time()))
                 self.sessions[session.id] = session
@@ -1472,10 +1474,40 @@ def _text(content) -> str:
     return ""
 
 
+# `blocked_on` of a session whose request waited when Pointe stopped, until something says whether it still does.
+ASKED_BEFORE = "asked before the restart"
+
+
+def _asked_before(session: Session) -> None:
+    """A session read back at a start. A request it waited on was held over a connection that ended with the last
+    process, and can have been answered in its terminal since: it never comes back as one to answer here, only as one
+    to check there. Cleared by the harness's own word, its record moving, or its next request. Another machine's keeps
+    its card: its node holds the request, says at its link whether it still does, and checks every answer."""
+    if session.machine:
+        session.blocked_on = ""
+        return
+    waited = bool(session.permission_id) or session.blocked_on == ASKED_BEFORE
+    for f in fields(Session):
+        if f.name.startswith("permission_"):
+            setattr(session, f.name, f.default)
+    from pointe import harnesses
+
+    # an agent framework has no terminal to check: its own timeout ends the request
+    waited = waited and not getattr(harnesses.of(session), "framework", False)
+    session.blocked_on, session.blocked_since = (ASKED_BEFORE, time.time()) if waited else ("", None)
+
+
+def checked_there(session: Session) -> None:
+    """Whether the request from before the restart still waits is known now."""
+    if session.blocked_on == ASKED_BEFORE:
+        session.blocked_on, session.blocked_since = "", None
+
+
 # What a harness says a session waits for at a prompt in its terminal, in the words the voice and the screens use. Fixed
 # words: the harness's own string is never said or shown as it came.
 TERMINAL_WAITS = {"permission prompt": "a permission prompt", "input needed": "a question", "sandbox request": "a sandbox request",
-                  "worker request": "a request from one of its workers", "dialog open": "an open dialog"}
+                  "worker request": "a request from one of its workers", "dialog open": "an open dialog",
+                  ASKED_BEFORE: "a request from before the restart, to check"}
 HELD_WAIT = "a message from the voice, held for approval"
 # The one setting that lets the voice's messages through (Claude Code's cross-session messaging docs).
 INBOX_FIX = "Set crossSessionInbound to accept in that session's Claude Code settings to let the voice through."
@@ -1485,7 +1517,7 @@ REFUSED_SHOW_SECS = 300.0  # how long the screens say so: as long as Claude Code
 
 
 # The prompts the agent itself put up. An open dialog may be one the user opened, at the keyboard: it is state, not news.
-ASKED_WAITS = ("permission prompt", "input needed", "sandbox request")
+ASKED_WAITS = ("permission prompt", "input needed", "sandbox request", ASKED_BEFORE)
 TERMINAL_NEWS_AFTER_SECS = 15.0  # a prompt answered at the keyboard within this never alerts
 
 

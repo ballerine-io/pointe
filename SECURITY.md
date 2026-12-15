@@ -205,6 +205,11 @@ own prompt at once, as before. What holds:
   only in OpenCode's prompt (a tap on such a card approves the whole command).
 - **An answer goes back to the request it was for.** Codex numbers its requests anew each time its daemon restarts:
   Pointe answers only on the connection a request came on, and a card from before a restart closes and refuses a tap.
+- **A restart of Pointe brings no card back.** A request that waited when Pointe stopped can have been answered in its
+  terminal since, and the connection it was held on is gone. `Registry.load` drops it, so its id and its digest approve
+  nothing, and the session says there is one to check in its terminal (`tests/test_restart_requests.py`). Only a session
+  on another machine keeps its card: that machine holds the request, says at its link whether it still does, and checks
+  each answer again.
 - **Nothing reads the session.** With no call, Pointe follows a joined Codex or OpenCode session only for its
   permission requests: no record is kept, no model reads it, nothing is paid for.
 - **Never for nobody.** With no screen live as the request comes, it never waits in Pointe. `approvals.hold: call`

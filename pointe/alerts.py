@@ -74,6 +74,13 @@ def terminal_alert(session: str, session_id: str, wait: str, since: float, title
             "title": f"{title or session} waits in its terminal", "body": body, "text": body, "approvable": False, "at": since}
 
 
+def check_alert(session: str, session_id: str, since: float, title: str = "") -> dict:
+    """A session asked for approval before Pointe restarted, and nothing says whether it still waits. No actions."""
+    body = "It asked for approval before Pointe restarted. If it still waits, answer it there."
+    return {**terminal_alert(session, session_id, "", since), "title": f"Check {title or session}'s terminal",
+            "body": body, "text": body}
+
+
 def hand_alert(meeting: str, n: int, line: str, at: float) -> dict:
     """In a meeting, Pointe has a point to make and waits for the owner's go-ahead."""
     body = line if line and readout.redact(line) and not _hidden(line) else "open Pointe to hear it"

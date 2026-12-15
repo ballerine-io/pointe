@@ -157,11 +157,12 @@ class Source:
 def source_of(session) -> Source:
     """A sessions.Session as tell reads it."""
     from pointe import harnesses
+    from pointe.sessions import ASKED_BEFORE
 
     return Source(id=session.id, name=session.name, folder=session.cwd or "", named_by=session.named_by,
                   harness=harnesses.of(session).name,
                   permission_since=session.permission_since if session.permission_id else None,
-                  blocked_on=session.blocked_on or "", busy=bool(session.busy), active_at=session.active_at or 0.0)
+                  blocked_on="" if session.blocked_on == ASKED_BEFORE else session.blocked_on or "", busy=bool(session.busy), active_at=session.active_at or 0.0)
 
 
 def words(key: str, name: str = "", minutes: int = 0) -> str:

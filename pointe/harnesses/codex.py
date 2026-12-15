@@ -516,9 +516,12 @@ class Codex(Harness):
         return [run()]
 
     async def _resume(self, session) -> None:
+        from pointe import sessions
+
         got = await self.link.request("thread/resume", {"threadId": session.id, "excludeTurns": True})
         session.harness_data["approval_policy"] = got.get("approvalPolicy")  # how it asks, as its daemon runs it now
         session.harness_data["sandbox"] = sandbox_of(got.get("sandbox"))
+        sessions.checked_there(session)  # what still waits in the TUI is sent again with the resume
         status = ((got.get("thread") or {}).get("status") or {}).get("type")
         if status != "active":
             self._active_turn[session.id] = None

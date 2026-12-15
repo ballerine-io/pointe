@@ -1606,18 +1606,19 @@ def _with_pending(tmp_path) -> Path:
     return path
 
 
-def test_o47_pending_permissions_survive_a_restart(tmp_path):
+def test_o47_a_pending_permission_is_to_check_in_the_terminal_after_a_restart(tmp_path):
+    """It can have been answered there while Pointe was down, and nothing tells a channel: tests/test_restart_requests.py."""
     restored = Registry()
     restored.load(_with_pending(tmp_path))
     s = restored.sessions["a"]
-    assert (s.permission_id, s.permission_text) == ("p9", "[permission request] Bash: rm -rf build")
-    assert s.permission_delivered_at == INF
+    assert (s.permission_id, s.permission_text, s.permission_since) == (None, None, None)
+    assert s.permission_delivered_at == INF and s.blocked_on == "asked before the restart"
 
 
-def test_o47_a_restored_permission_shows_and_is_asked_on_connect(d, monkeypatch, tmp_path):
+def test_o47_a_request_from_before_the_restart_is_never_read_out_on_connect(d, monkeypatch, tmp_path):
     path = _with_pending(tmp_path)
     d.REGISTRY.load(path)
-    assert client_for(d).get("/voice/status").json()["sessions"][0]["waiting"] is True
+    assert client_for(d).get("/voice/status").json()["sessions"][0]["waiting"] is False
     on_connect = required(d, "_on_connect")
 
     async def no_worker(_session):
@@ -1626,7 +1627,7 @@ def test_o47_a_restored_permission_shows_and_is_asked_on_connect(d, monkeypatch,
     monkeypatch.setattr(d, "_add_worker", no_worker)
     conn = fake_conn()
     asyncio.run(maybe_await(on_connect(conn)))
-    assert any("rm -rf build" in t and respond for t, respond in conn.injector.fed), conn.injector.fed
+    assert not any("rm -rf build" in t for t, _ in conn.injector.fed), conn.injector.fed
 
 
 def test_o48_reregistering_keeps_identity(d):
@@ -3769,10 +3770,10 @@ def test_a_request_that_cannot_be_read_out_is_never_approved_by_voice(d, monkeyp
     assert verdicts(posts) == []
 
 
-def test_a_cut_request_stays_cut_after_a_restart(tmp_path):
+def test_another_machines_cut_request_stays_cut_after_a_restart(tmp_path):
     path = _with_pending(tmp_path)
     data = json.loads(path.read_text())
-    data["sessions"][0].update(permission_cut=True, permission_full="the whole request", permission_spoken="")
+    data["sessions"][0].update(machine="devbox", channel_url=None, permission_cut=True, permission_full="the whole request", permission_spoken="")
     path.write_text(json.dumps(data))
     restored = Registry()
     restored.load(path)
