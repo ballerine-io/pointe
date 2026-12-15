@@ -21,4 +21,4 @@ def test_pointe_version():
     want = json.loads((ROOT / ".claude-plugin" / "plugin.json").read_text())["version"]
     for flag in ("--version", "version"):
         got = subprocess.run([str(ROOT / "bin" / "pointe"), flag], capture_output=True, text=True, timeout=10)
-        assert got.returncode == 0 and got.stdout == f"Pointe {want}{skew.build()}\n"  # the build: tests/test_version.py
+        assert got.returncode == 0 and got.stdout == f"Pointe {want}{skew.build(ROOT)}\n"  # the build: tests/test_version.py

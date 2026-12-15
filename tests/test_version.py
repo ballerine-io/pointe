@@ -139,7 +139,7 @@ def test_pointe_version_says_the_build_beside_the_version(tmp_path):
     for word in ("version", "--version", "-V"):
         got = subprocess.run([str(ROOT / "bin" / "pointe"), word], capture_output=True, text=True, timeout=30,
                              env={"PATH": os.environ["PATH"], "HOME": str(tmp_path)})
-        assert got.returncode == 0 and got.stdout == f"Pointe {manifest}{skew.build()}\n", got
+        assert got.returncode == 0 and got.stdout == f"Pointe {manifest}{skew.build(ROOT)}\n", got
 
 
 def test_pointe_status_says_which_build_runs_and_from_where(tmp_path):
