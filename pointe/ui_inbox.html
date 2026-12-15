@@ -142,6 +142,8 @@
     readFirst: 'Read it first.',
     keys: '⌘↩ approves the first request, ⌘⌫ denies it',
   };
+  // Why Pointe holds a command on its short list (risky.py), in a session that skips prompts: inbox.risky_why's words.
+  const INBOX_RISKY = reason => `Are you sure? It ${reason}. Pointe asks because this session skips permission prompts.`;
   // A reported item's state, by kind: what the agent told us, never a request Pointe holds.
   // An agent's reply, on the page: the Mac's body is fixed words for a notification and the disk ("Open Pointe to read
   // it.", attention.BODIES), never the agent's own; here, inside Pointe, the card says how to hear or read it instead.
@@ -312,6 +314,7 @@
     }
     exact.tabIndex = 0; exact.setAttribute('aria-label', 'What runs: ' + shown.exact);
     card.append(exact);
+    if (x.request_risk) card.append(el('div', 'ib-line warn', INBOX_RISKY(x.request_risk)));
     if (x.request_note) card.append(el('div', 'ib-line', "Agent's note (not what runs): " + x.request_note));
     if (x.request_masked) card.append(el('div', 'ib-line warn', INBOX_COPY.masked));
     else if (x.request_truncated) card.append(el('div', 'ib-line warn', INBOX_COPY.cutShort));

@@ -252,6 +252,26 @@ def test_on_a_call_the_page_is_the_call_and_its_card_sends_the_digest_too():
     assert run(test)
 
 
+def test_a_risky_commands_card_says_why_it_is_asked_on_the_inbox_and_on_a_call():
+    """A command on the list of risky.py, held in a session that skips prompts: the card says so in words."""
+    why = inbox.risky_why("rewrites or deletes a branch on the remote")
+
+    async def test(stub, page):
+        assert await page.eval("INBOX_RISKY('x')") == inbox.risky_why("x"), "the page's words are inbox.risky_why's"
+        (held,) = [c for c in await page.eval(CARDS) if c["trust"] == "held"]
+        assert why in held["text"]
+        stub.status = status(connected=True)
+        stub.status["sessions"][1]["request_risk"] = "rewrites or deletes a branch on the remote"
+        await page.eval("__fresh()")
+        assert await until(page, "!!document.querySelector('#attention .ask')")
+        assert why in await page.eval("document.querySelector('#attention .ask').innerText")
+        return True
+
+    s = status()
+    s["sessions"][1]["request_risk"] = "rewrites or deletes a branch on the remote"
+    assert run(test, s)
+
+
 def test_phone_width_fits_without_sideways_scroll():
     async def test(stub, page):
         await asyncio.sleep(0.8)  # the sessions drawer slides away after the first paint

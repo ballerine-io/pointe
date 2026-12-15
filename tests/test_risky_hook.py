@@ -238,6 +238,26 @@ def test_a_yes_runs_it_and_a_no_does_not_with_no_call_and_no_screen(box, tmp_pat
     with_claude(box, tmp_path, scenario)
 
 
+def test_the_inbox_says_why_a_risky_command_is_asked(box, tmp_path):
+    """`pointe inbox` says it in words: a command that is hard to undo, in a session that skips prompts."""
+    from pointe import inbox, inbox_cli
+
+    async def scenario(claude, s):
+        held = asyncio.create_task(claude.runs(PUSH))
+        assert await until(lambda: bool(s.permission_id))
+        async with client(box, cli=True) as c:
+            view = (await c.get("/voice/inbox")).json()
+        [row] = view["needs_you"]
+        assert row["risk"] == risky.REMOTE
+        assert f"     {inbox.risky_why(risky.REMOTE)}" in inbox_cli.render(view).split("\n")
+        await answer(box, s, "deny")
+        await held
+
+    with_claude(box, tmp_path, scenario)
+    assert inbox.risky_why(risky.REMOTE) == ("Are you sure? It rewrites or deletes a branch on the remote. Pointe asks because "
+                                             "this session skips permission prompts.")
+
+
 def test_an_ordinary_command_is_never_held(box, tmp_path, monkeypatch):
     async def never(*a, **k):
         raise AssertionError("asked")

@@ -73,7 +73,7 @@ def _since(arg: str, now: float) -> float | None:
 def render(view: dict) -> str:
     """The three groups in words (inbox.COPY, the page's and the Mac's words). A held request says what runs and how to
     answer it; nothing else says approve."""
-    from pointe.inbox import COPY
+    from pointe.inbox import COPY, risky_why
 
     out = [COPY["needs_you"]]
     needs = view.get("needs_you") or []
@@ -84,6 +84,8 @@ def render(view: dict) -> str:
             out += [f"     {_clean(line)}" for line in str(row.get("request") or "").split("\n") if line]
             if row.get("note"):
                 out.append(f"     Its note: {_clean(row['note'])}")
+            if row.get("risk"):
+                out.append(f"     {_clean(risky_why(str(row['risk'])))}")
             if row.get("can_approve"):
                 out.append(f"     Answer: pointe approve {n}, or pointe deny {n}")
             elif row.get("can_deny"):

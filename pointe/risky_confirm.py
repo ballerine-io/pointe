@@ -2,8 +2,9 @@
 
 The session's hook (risky_hook.py) posts the command here and keeps the connection open. It is held as any permission
 request is, with the same card, read-out, alerts and checks of a yes, and these differences: it waits 12 hours whether or
-not a screen is live, because no prompt in the terminal stands behind it; only an answer, a stop or the hook's end ends it; its
-card and its read-out say why it is asked; only the owner is asked; and a yes is for this one command, never the session.
+not a screen is live, because no prompt in the terminal stands behind it; only an answer, a stop or the hook's end ends it; the
+read-out, the page's cards and `pointe inbox` say why it is asked (inbox.risky_why; the Mac and iPhone apps' cards do not
+yet); only the owner is asked; and a yes is for this one command, never the session.
 
 The reply names the request and the command it was given for. The hook runs the command only when both are its own.
 """

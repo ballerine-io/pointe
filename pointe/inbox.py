@@ -62,6 +62,12 @@ HIDDEN = COPY["masked"]
 LIMIT = 50  # sessions listed under "Done since"; more is a briefing's work
 
 
+def risky_why(reason: str) -> str:
+    """Why Pointe holds this request: a command on the list of risky.py, in a session that skips prompts. `reason`
+    reads on from "It ". The page's INBOX_RISKY says the same (tests/test_inbox_page.py)."""
+    return f"Are you sure? It {reason}. Pointe asks because this session skips permission prompts."
+
+
 def view(reader, since: float, now: float | None = None) -> dict:
     """What finished since `since`: one entry per session (and machine), newest first, with how many turns it finished
     and when the first and the last of them were. Names, ids and times only, never what the session said: a `done` event
@@ -98,7 +104,7 @@ def needs(entries: list[dict], sessions, *, working, online, asked_first) -> dic
                "session": e.get("session") or "", "title": e.get("title") or "", "at": e.get("at")}
         if e["trust"] == "held" and s is not None and s.permission_id == e.get("request_id"):
             first = asked_first(s) if s.machine else None  # at its own machine the owner's tap always counts
-            row.update(request_id=s.permission_id, request=s.permission_full, note=s.permission_note,
+            row.update(request_id=s.permission_id, request=s.permission_full, note=s.permission_note, risk=s.permission_risk or None,
                        can_deny=online(s) and not first,
                        can_approve=online(s) and not first and not s.permission_truncated and not s.permission_masked,
                        why=(COPY["offline_answer"] if not online(s) else
