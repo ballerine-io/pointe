@@ -81,7 +81,8 @@ class DeviceTokenRefused(AgentError):
 
 
 class TokenRefused(AgentError):
-    """The gateway refused the shared token: it was changed. Asked for once; not tried again until it is given again."""
+    """The gateway refused the shared token: it was changed. Tried again every Link.REFUSED_SECS, and at once when the
+    person enters it again (OpenClaw.credential_changed)."""
 
 
 class ScopesChanged(NotAllowed):
@@ -114,17 +115,24 @@ def _drop(agent, token: str) -> None:
         logger.warning(f"agent {agent.name}: its refused device token is still in the Keychain ({why}); it is not sent")
 
 
-def _held(agent, identity: Identity) -> dict | None:
+def _held(agent, identity: Identity | None) -> dict | None:
     """The kept device token when it was issued to this device at this address for the operator role and no gateway
-    refused it, else None."""
-    record = base.DEVICE_TOKEN(agent)
+    refused it, else None. Raises AgentError when the Keychain did not give it, or not the device key it goes with: the
+    link asks again, and the shared token is not sent in its place."""
+    unread = AgentError(f"Pointe could not read {agent.name}'s device token from the Keychain")
+    try:
+        record = base.DEVICE_TOKEN(agent)
+    except Exception:
+        raise unread from None
     if not isinstance(record, dict) or not isinstance(record.get("token"), str) or not record["token"]:
         return None
     if _digest(record["token"]) in _refused:
         return None
-    if (record.get("device"), record.get("url"), record.get("role")) != (identity.device_id, agent.url, "operator"):
+    if (record.get("url"), record.get("role")) != (agent.url, "operator"):
         return None
-    return record
+    if identity is None:
+        raise unread
+    return record if record.get("device") == identity.device_id else None
 
 
 def _keep(agent, identity: Identity, payload: dict, held: dict | None) -> None:
@@ -167,10 +175,10 @@ async def hello(ws, agent, secret: str | None, caps: list[str], not_a_gateway: s
     if challenge.get("event") != "connect.challenge":
         raise AgentError(not_a_gateway)
     nonce, ts = (challenge.get("payload") or {}).get("nonce"), (challenge.get("payload") or {}).get("ts")
-    identity = await asyncio.to_thread(_identity, agent)
-    if not (isinstance(nonce, str) and nonce and isinstance(ts, int) and not isinstance(ts, bool) and ts >= 0):
-        identity = None  # nothing to sign: a gateway from before the challenge carried them
-    held = await asyncio.to_thread(_held, agent, identity) if keep and identity is not None else None
+    # Nothing to sign without both: a gateway from before the challenge carried them.
+    signable = isinstance(nonce, str) and nonce and isinstance(ts, int) and not isinstance(ts, bool) and ts >= 0
+    identity = await asyncio.to_thread(_identity, agent) if signable else None
+    held = await asyncio.to_thread(_held, agent, identity) if keep and signable else None
     sent = held if use_kept else None
     token = sent["token"] if sent is not None else secret
     if not token:
@@ -232,6 +240,7 @@ class Link:
     without its wait, whatever ended the last connect."""
 
     BACKOFF = (1.0, 30.0)  # first wait, longest wait
+    REFUSED_SECS = 300.0  # between tries of a refused shared token: ten refusals in a minute lock an address out
 
     def __init__(self, harness: "OpenClaw", agent, secret_fn):
         self.harness, self.agent, self.secret_fn = harness, agent, secret_fn
@@ -244,11 +253,17 @@ class Link:
         self.refusal: NotAllowed | None = None  # the gateway answers but lets Pointe send nothing (no approval, no scope)
         self.connects = 0
         self.shared_next = False  # connects send the shared token, not the kept device token, until one is accepted (ScopesChanged)
-        self.halted = False  # the shared token was refused: no connect until the agent is connected again (TokenRefused)
+        self.halted = False  # the shared token was refused: tried again only every REFUSED_SECS, or on `again`
+        self.wake = asyncio.Event()
 
     def start(self) -> None:
-        if not self.halted and (self.task is None or self.task.done()):
+        if self.task is None or self.task.done():
             self.task = asyncio.get_running_loop().create_task(self._run())
+
+    def again(self) -> None:
+        """The person entered the token again: connect now, not after the wait."""
+        self.halted = False
+        self.wake.set()
 
     async def close(self) -> None:
         if self.task:
@@ -261,6 +276,7 @@ class Link:
     async def _run(self) -> None:
         backoff = self.BACKOFF[0]
         while True:
+            halted = False
             try:
                 await self._connect_and_read()
                 backoff = self.BACKOFF[0]
@@ -270,7 +286,7 @@ class Link:
                 self.why, self.refusal = e.fix, e
                 self.shared_next = self.shared_next or isinstance(e, ScopesChanged)
             except TokenRefused as e:
-                self.why, self.refusal, self.halted = str(e), None, True
+                self.why, self.refusal, halted = str(e), None, True
             except AgentError as e:
                 self.why, self.refusal = str(e), None
             except Exception as e:
@@ -282,9 +298,12 @@ class Link:
                 if not future.done():
                     future.set_exception(ConnectionError("the gateway connection dropped"))
             self.pending.clear()
-            if self.halted:
-                return
-            await asyncio.sleep(backoff)
+            self.halted = halted and not self.wake.is_set()  # set: refused with the token from before it was entered
+            try:
+                await asyncio.wait_for(self.wake.wait(), self.REFUSED_SECS if self.halted else backoff)
+            except asyncio.TimeoutError:
+                pass
+            self.wake.clear()
             backoff = min(backoff * 2, self.BACKOFF[1])
 
     async def _connect_and_read(self) -> None:
@@ -296,7 +315,7 @@ class Link:
             payload, identity = await hello(ws, self.agent, secret, CAPS, f"{self.agent.name} is not an OpenClaw gateway",
                                             keep=True, use_kept=not self.shared_next)
             secret = None
-            self.ws, self.why, self.shared_next = ws, "", False
+            self.ws, self.why, self.shared_next, self.halted = ws, "", False, False
             self.refusal = None if may_send(payload) else no_send_scope(self.agent.name, identity)
             self.connects += 1
             self.ready.set()
@@ -391,6 +410,11 @@ class OpenClaw(AgentHarness):
         self.sessions[session.id] = session
         link.start()
         return link
+
+    def credential_changed(self, session) -> None:
+        super().credential_changed(session)
+        if (link := self.links.get(session.id)) is not None:
+            link.again()
 
     async def health(self, session, agent) -> str:
         link = self.link(session, agent)

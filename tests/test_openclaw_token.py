@@ -286,6 +286,94 @@ def test_a_changed_shared_token_stops_the_retries_and_asks_once(world):
     _run(scenario, remote=False)
 
 
+def test_a_refused_shared_token_is_tried_again_slowly_without_a_restart(world, monkeypatch):
+    assert openclaw.Link.REFUSED_SECS >= 120, "minutes: a gateway locks out an address after ten refusals in one"
+    monkeypatch.setattr(openclaw.Link, "REFUSED_SECS", 0.6)
+
+    async def scenario(fake, url):
+        world["agent"] = agent = agents.Agent(name="juniper", kind="openclaw", url=url)
+        session, harness = _session(agent), OpenClaw()
+        fake.change_token("a-new-made-up-token")
+        try:
+            assert (await _checked(harness, session))[0] == "offline"
+            await asyncio.sleep(0.3)
+            assert len(fake.connects) == 1, "not at the pace of an ordinary reconnect"
+            fake.change_token(TOKEN)  # the owner puts the old one back
+            await _until(harness.links[session.id].ready.is_set)
+            assert await _checked(harness, session) == ("online", "")
+            assert len(fake.connects) == 2
+        finally:
+            await harness.leave(session)
+
+    _run(scenario, remote=False)
+
+
+def test_a_new_shared_token_connects_at_once(world):
+    async def scenario(fake, url):
+        world["agent"] = agent = agents.Agent(name="juniper", kind="openclaw", url=url)
+        session, harness = _session(agent), OpenClaw()
+        fake.change_token("a-new-made-up-token")
+        try:
+            assert (await _checked(harness, session))[0] == "offline"
+            world["secret"] = "a-new-made-up-token"
+            harness.credential_changed(session)
+            assert harness.state(session)[0] == "unknown", "checked again, not the answer from before"
+            await _until(harness.links[session.id].ready.is_set, secs=2)
+            assert await _checked(harness, session) == ("online", "")
+        finally:
+            await harness.leave(session)
+
+    _run(scenario, remote=False)
+
+
+@pytest.mark.parametrize("unread", ["device token", "device key"])
+def test_a_keychain_that_does_not_answer_is_asked_again_and_the_shared_token_is_not_sent(world, monkeypatch, unread):
+    async def scenario(fake, url):
+        agent, session, harness, device = _paired_world(world, fake, url)
+        try:
+            assert await _checked(harness, session) == ("online", "")
+            before, tries = len(fake.connects), []
+            hook = "DEVICE_TOKEN" if unread == "device token" else "DEVICE"
+            reads = getattr(base, hook)
+
+            def silent(agent):
+                tries.append(1)
+                if len(tries) > 2:
+                    return reads(agent)
+                if hook == "DEVICE":
+                    return None  # agents.device_key: "it can be neither read nor saved"
+                raise TimeoutError("no answer in time")
+
+            monkeypatch.setattr(base, hook, silent)
+            for ws in list(fake.sockets):
+                await ws.close()
+            link = harness.links[session.id]
+            await _until(lambda: "Keychain" in link.why)
+            await _until(lambda: len(fake.connects) > before and link.ready.is_set())
+            assert len(tries) >= 3 and [_sends_shared(c) for c in fake.connects[before:]] == [False]
+            assert world["writes"] == [_record(world, agent)], "still kept, not replaced"
+        finally:
+            await harness.leave(session)
+
+    _run(scenario)
+
+
+def test_an_unreadable_device_token_is_not_an_absent_one(monkeypatch):
+    from pointe import vendors
+
+    agent = agents.Agent(name="mika", kind="openclaw", url="http://10.0.0.2:18789")
+
+    def locked(item, timeout=5):
+        raise vendors.KeyUnreadable(item, "the Keychain answered 36")
+
+    monkeypatch.setattr(vendors, "from_store", locked)
+    with pytest.raises(vendors.KeyUnreadable):
+        agents.device_token(agent)
+    for nothing in (None, "not json", '{"role": "operator"}'):
+        monkeypatch.setattr(vendors, "from_store", lambda item, timeout=5: nothing)
+        assert agents.device_token(agent) is None
+
+
 def test_fewer_scopes_says_permissions_changed_never_a_bad_token(world):
     async def scenario(fake, url):
         agent, session, harness, device = _paired_world(world, fake, url)

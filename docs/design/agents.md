@@ -69,12 +69,13 @@ again keeps the record, as OpenClaw's protocol says). A connect from the same de
 alone, in `auth.token` and `auth.deviceToken`, as OpenClaw's reference client sends a stored one: no shared token and
 no `password` copy, and the device signature covers it. Sent in `auth.token` only, any refusal comes back as
 `AUTH_TOKEN_MISMATCH`, the shared token's code; `auth.deviceToken` gets `AUTH_DEVICE_TOKEN_MISMATCH`. The shared token
-stays saved. Failures (`openclaw.hello`, `Link`):
+stays saved. A Keychain that does not answer for the device token or the device key is asked again at the next try: the
+shared token is never sent in place of a device token that is there but unread. Failures (`openclaw.hello`, `Link`):
 
 | Gateway answer | Pointe does |
 |---|---|
 | `AUTH_DEVICE_TOKEN_MISMATCH` (rotated, revoked, device removed), or `AUTH_TOKEN_MISMATCH` / `PAIRING_REQUIRED` to a device token | Deletes the device token, keeps the device key, and after the usual wait connects with the shared token: a new device token, or `PAIRING_REQUIRED` and the approval words. The refused token is also remembered while Pointe runs, so a Keychain that does not delete it cannot bring it back |
-| `AUTH_TOKEN_MISMATCH` to the shared token (it was changed) | Stops reconnecting ("connect it again with a current one") until the agent is connected again; a turn that was running ends with those words. A paired device's token survives the change: OpenClaw issues a backend client's device token with no shared-auth issuer |
+| `AUTH_TOKEN_MISMATCH` to the shared token (it was changed) | Says "connect it again with a current one", and tries again every five minutes (OpenClaw locks an address out after ten refusals in a minute) or at once when the token is entered again, with no restart; a turn that was running ends with those words. A paired device's token survives the change: OpenClaw issues a backend client's device token with no shared-auth issuer |
 | `AUTH_SCOPE_MISMATCH` | "<name>'s permissions for this Mac changed: ask for approval again", never "bad token"; sends the shared token from then on until it is accepted: a new device token while the approval still covers the scopes, else a request to approve |
 
 The conversation key of an agent added now ends in `pointe-<first 12 hex of the person id>`: `agents.person_id`, 32

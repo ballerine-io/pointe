@@ -124,6 +124,8 @@ def _keys() -> None:
     agents.delete_secret = lambda agent: None
     agent_harness.SECRET = lambda agent: AGENT_TOKEN or None
     agent_harness.DEVICE = lambda agent: None
+    agent_harness.DEVICE_TOKEN = lambda agent: None
+    agent_harness.KEEP_DEVICE_TOKEN = lambda agent, record: None
 
 
 def _heard_route(daemon) -> None:

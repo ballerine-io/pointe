@@ -283,12 +283,15 @@ def _absent(item: str) -> bool:
 
 def device_token(agent: Agent) -> dict | None:
     """The device token its OpenClaw gateway issued (hello-ok.auth.deviceToken), as kept by keep_device_token: {token,
-    role, scopes, url, device}. None when there is none, or it cannot be read or is damaged (the shared one is sent)."""
+    role, scopes, url, device}. None when there is none, or it is damaged. Raises when the store did not answer
+    (vendors.KeyUnreadable, a timeout): one that is there but unread is not none, and the shared token must not go out
+    in its place. A Linux keyring that is locked reads as empty, and then the shared token is unread too."""
     from pointe import vendors
 
+    saved = vendors.from_store(agent.token_item)
     try:
-        record = json.loads(vendors.from_store(agent.token_item) or "null")
-    except Exception:
+        record = json.loads(saved or "null")
+    except ValueError:
         return None
     return record if isinstance(record, dict) and isinstance(record.get("token"), str) and record["token"] else None
 

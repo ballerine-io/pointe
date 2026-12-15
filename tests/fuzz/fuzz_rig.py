@@ -134,6 +134,8 @@ def main() -> None:
     from pointe import harnesses; import pointe.harnesses.agent
 
     harnesses.agent.DEVICE = lambda _agent: None  # agent_routes pointed it at the Keychain
+    harnesses.agent.DEVICE_TOKEN = lambda _agent: None
+    harnesses.agent.KEEP_DEVICE_TOKEN = lambda _agent, _record: None
     daemon.COPY_SESSIONS = False
     arm_daemon(daemon, log)
     daemon.run_call = no_call
