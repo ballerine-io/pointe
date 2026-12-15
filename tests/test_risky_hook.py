@@ -68,7 +68,7 @@ def disguised(command: str, rnd: random.Random) -> str:
     words = [m for m in re.finditer(r"[a-z]{2,}", command)]
     m = rnd.choice(words)
     at = rnd.randrange(m.start() + 1, m.end())
-    return command[:at] + rnd.choice(["''", '""', "\\", "\\\n"]) + command[at:]
+    return command[:at] + rnd.choice(["''", '""', "$''", '$""', "\\", "\\\n"]) + command[at:]
 
 
 def test_the_first_look_passes_on_every_command_the_rule_asks_about(tmp_path):

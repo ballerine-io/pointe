@@ -101,7 +101,7 @@ class _Parser:
                 arm = re.compile(r";;&?|;&").match(s, self.i)
                 self.i += len(arm[0]) if arm else 2 if two in ("&&", "||") else 1
                 if arm and cases:
-                    self._pattern()
+                    self._pattern(cmd)
             elif c == "|":
                 if cmd.words or cmd.fed or cmd.subs:
                     line.append(cmd)
@@ -142,7 +142,7 @@ class _Parser:
                     elif len(head) == 3 and head[0] == "case" and word == "in":
                         end_line()
                         cases += 1
-                        self._pattern()
+                        self._pattern(cmd)
         if nested:
             raise ValueError("a substitution that never ends")
         end_line()
@@ -162,12 +162,12 @@ class _Parser:
                 return
         raise ValueError(f"no {end}")
 
-    def _pattern(self) -> None:
+    def _pattern(self, cmd: _Cmd) -> None:
         """After `case x in`, or after the end of one of its arms: the next arm's patterns, or `esac`, left to be read."""
         self.i = re.compile(r"(?:\s|\\\n|#.*)*").match(self.s, self.i).end()
         if self.i < len(self.s) and not re.compile(r"esac(?!\w)").match(self.s, self.i):
             self.i += self.s[self.i] == "("
-            self._skip(_Cmd(), ")")
+            self._skip(cmd, ")")
 
     def _redirect(self, cmd: _Cmd) -> None:
         s = self.s
@@ -307,7 +307,7 @@ class _Parser:
             start, deep = self.i, 0
             while self.i < len(s):
                 c = s[self.i]
-                if s.startswith("$(", self.i):  # ${X:-$(command)}
+                if c == "`" or s.startswith("$(", self.i):  # ${X:-$(command)}
                     self._dollar(cmd, [])
                     continue
                 self.i += 2 if c == "\\" else 1

@@ -5,11 +5,11 @@
 # out that is not a yes prints a deny (pointe/risky_hook.py).
 BIN="$(cd "${BASH_SOURCE[0]%/*}" && pwd -P)"
 
-# Whether the command may be on the list: one of its words, in any case, also with a quote, a backslash or a continued
+# Whether the command may be on the list: one of its words, in any case, also with quotes, a backslash or a continued
 # line inside it, as JSON writes them. Python decides. This only spares most commands its start, so it must never say no
 # to one the list has (tests/test_risky_hook.py).
 may_be_risky() {
-  local LC_ALL=C text="${1#*\"command\":}" gap='(\\\\\\n|[\\"'\''])*' words='' word i
+  local LC_ALL=C text="${1#*\"command\":}" gap='(\\\\\\n|[\\"$'\''])*' words='' word i
   [ "${#text}" -le 8000 ] || return 0  # Python is faster from here
   for word in push reset clean checkout restore switch publish upload delete terraform tofu sudo doas mkfs diskutil; do
     for ((i = 0; i < ${#word}; i++)); do words+="${word:i:1}$gap"; done
