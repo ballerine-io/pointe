@@ -111,10 +111,15 @@ def _from_git(where: Path) -> str:
 
 def local_open(request, timeout: float = 5):
     """urllib's urlopen for the Pointe on this machine (127.0.0.1), never through a proxy: with http_proxy set and no
-    no_proxy, urlopen hands a loopback request, and the bearer token in it, to the proxy. bin/ uses curl --noproxy '*'."""
+    no_proxy, urlopen hands a loopback request, and the bearer token in it, to the proxy. bin/ uses curl --noproxy '*'.
+    A redirect is an HTTPError: followed, it would take the token to the address it names."""
     import urllib.request  # here, not at the top: bin/voice-ask runs this file for its sentence alone
 
-    return urllib.request.build_opener(urllib.request.ProxyHandler({})).open(request, timeout=timeout)
+    class Stay(urllib.request.HTTPRedirectHandler):
+        def redirect_request(self, *_):
+            return None
+
+    return urllib.request.build_opener(urllib.request.ProxyHandler({}), Stay).open(request, timeout=timeout)
 
 
 def header(part: str, version: str) -> str:

@@ -134,7 +134,8 @@ Pointe reaches an agent at any address it can open from this machine:
 Plain http to an internet address is refused: the agent's credential goes with every request. The agent must listen on
 an address the network reaches, not only its own `127.0.0.1` (OpenClaw: `--bind`; Hermes: `API_SERVER_HOST`). For an
 A2A agent, Pointe sends the token only to the address you gave: an agent card that names another host or says `http`
-behind https (OpenClaw and Hermes both build it from the request) changes only the path Pointe calls.
+behind https (OpenClaw and Hermes both build it from the request) changes only the path Pointe calls. An address that
+redirects to another one is refused: give Pointe the agent's own address.
 
 ## Manage them
 

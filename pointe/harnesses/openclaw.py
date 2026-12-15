@@ -309,7 +309,7 @@ class Link:
     async def _connect_and_read(self) -> None:
         secret = await asyncio.to_thread(self.secret_fn, self.agent)
         if self.http is None or self.http.closed:
-            self.http = aiohttp.ClientSession()
+            self.http = base.client()
         async with self.http.ws_connect(ws_url(dial_url(self.agent.url)), max_msg_size=0, heartbeat=30,
                                         timeout=aiohttp.ClientWSTimeout(ws_close=5)) as ws:
             payload, identity = await hello(ws, self.agent, secret, CAPS, f"{self.agent.name} is not an OpenClaw gateway",
@@ -425,7 +425,7 @@ class OpenClaw(AgentHarness):
     async def check(self, agent, secret: str) -> str | None:
         """The credential works: a full handshake on a socket of its own, then closed. Returns what the agent's owner
         still has to do on its server before it takes a message (approve this machine), or None."""
-        async with aiohttp.ClientSession() as http:
+        async with base.client() as http:
             async with http.ws_connect(ws_url(dial_url(agent.url)), max_msg_size=0) as ws:
                 try:
                     payload, identity = await hello(ws, agent, secret, [], "That address is not an OpenClaw gateway.")

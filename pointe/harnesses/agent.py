@@ -70,6 +70,24 @@ class AgentError(Exception):
     """A turn that could not be handed over or did not finish. Its text is fixed words for the user."""
 
 
+class Redirected(AgentError):
+    """The agent's address answered with a redirect (`client`)."""
+
+
+def client(refused: type[Exception] = Redirected, **options):
+    """The HTTP session of every agent connection, sockets too: a redirect ends the request before anything goes to the
+    address it names. The person gave a credential and their words to one address, not to whatever it points at."""
+    import aiohttp
+
+    async def stop(_session, _context, params) -> None:
+        params.response.close()
+        raise refused("that address redirects to another one, and Pointe does not follow it: use the agent's own address")
+
+    trace = aiohttp.TraceConfig()
+    trace.on_request_redirect.append(stop)
+    return aiohttp.ClientSession(trace_configs=[trace], **options)
+
+
 class NotAllowed(AgentError):
     """The agent answers but will not take a message from Pointe. Its text is the one line the voice says; `fix` is what
     the screens and `pointe agents` show: the step on the agent's side, with what to type."""
@@ -518,6 +536,8 @@ def _offline_words(name: str, error: Exception) -> str:
     """Fixed words for a failure: never the exception's own text, which may quote a URL with a credential or a reply."""
     import aiohttp
 
+    if isinstance(error, Redirected):
+        return f"{name}: {error}"  # its text is fixed words
     if isinstance(error, aiohttp.ClientResponseError):
         if error.status in (401, 403):
             return f"{name} refused Pointe's credential: connect it again with a current one"

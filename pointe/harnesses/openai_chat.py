@@ -16,7 +16,7 @@ import json
 
 import aiohttp
 
-from .agent import AgentError, AgentHarness, Reply, _final_text, dial_url
+from .agent import AgentError, AgentHarness, Reply, _final_text, client, dial_url
 
 HISTORY_TURNS = 20
 HISTORY_CHARS = 60_000
@@ -36,7 +36,7 @@ class OpenAIChat(AgentHarness):
 
     def http(self) -> aiohttp.ClientSession:
         if self._http is None or self._http.closed:
-            self._http = aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=TURN_SECS, sock_connect=5))
+            self._http = client(timeout=aiohttp.ClientTimeout(total=TURN_SECS, sock_connect=5))
         return self._http
 
     @staticmethod

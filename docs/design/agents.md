@@ -105,6 +105,8 @@ added and when the setting turns on; with it off, nothing is registered and the 
 - A2A: the JSON-RPC address is the card's path at the agent's own scheme, host and port. OpenClaw and Hermes build the
   card from the Host header and always say `http`, so behind a TLS proxy the advertised address would carry the token
   in clear; a card may also name another host.
+- No agent connection follows a redirect, a WebSocket's included (`harnesses/agent.py` `client`, the one HTTP session
+  every kind uses): the credential and the words go to the address the person gave, never to one it points at.
 
 ## Turns are asynchronous
 
