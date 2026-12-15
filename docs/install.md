@@ -181,9 +181,10 @@ resolves the dependencies again instead of installing the hashes in `uv.lock`.
 - **From 0.12** (installed with `install.sh` or the Mac app): run the new installer once, not 0.12's `pointe update`:
   `curl -fsSLO https://eng.ballerine.com/pointe/install.sh && bash install.sh`. 0.12's `pointe update` runs the 0.12
   updater, which does not put the old version back when the new one does not start, and does not update the Claude Code
-  plugin. If you added that plugin from GitHub, the new installer leaves it alone too, so update it through Claude Code:
-  `claude plugin marketplace update pointe && claude plugin update pointe@pointe`. Then restart your open Claude Code
-  sessions. If `pointe update` already took you to 0.13, only those plugin commands are left to run.
+  plugin. If you added that plugin from GitHub, the new installer leaves it alone too and names the commands that update
+  it: `claude plugin marketplace update pointe && claude plugin update pointe@pointe`. Then restart your open Claude Code
+  sessions. If 0.12's `pointe update` already took you to 0.13, run `pointe update` once more: it updates the plugin, or
+  names those commands. Update Pointe in the 0.13 Mac app runs the new installer too.
 - **The plugin added by the installer or the Mac app** follows the standalone install: `pointe update` moves
   `~/.pointe/.claude-marketplace` to the new version before the old one goes, and updates the Claude Code plugin added
   from it. The app never installs a second copy beside a plugin.

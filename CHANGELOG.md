@@ -40,7 +40,8 @@ breaks in [GitHub issues](https://github.com/ballerine-io/pointe/issues).
   `curl -fsSLO https://eng.ballerine.com/pointe/install.sh && bash install.sh`. 0.12's own updater does not put the old
   version back when the new one does not start, and it leaves the Claude Code plugin on 0.12. A plugin you added from
   GitHub updates through Claude Code: `claude plugin marketplace update pointe && claude plugin update pointe@pointe`,
-  then restart your open Claude Code sessions ([docs/install.md](docs/install.md#updating)).
+  then restart your open Claude Code sessions. If you already updated with 0.12's `pointe update`, run `pointe update`
+  once more: it updates the plugin, or names those commands ([docs/install.md](docs/install.md#updating)).
 - **Unreleased** (beta): A lost phone is unpaired on the Mac, and the docs now say so
 
   Unpair this phone, in the iPhone app, deletes only the phone's own key: the Mac still takes that key until you unpair

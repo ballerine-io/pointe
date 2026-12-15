@@ -344,9 +344,10 @@ resolves the dependencies again instead of installing the hashes in <code>uv.loc
 <p><strong>From 0.12</strong> (installed with <code>install.sh</code> or the Mac app): run the new installer once, not 0.12's <code>pointe update</code>:
   <code>curl -fsSLO https://eng.ballerine.com/pointe/install.sh &amp;&amp; bash install.sh</code>. 0.12's <code>pointe update</code> runs the 0.12
   updater, which does not put the old version back when the new one does not start, and does not update the Claude Code
-  plugin. If you added that plugin from GitHub, the new installer leaves it alone too, so update it through Claude Code:
-  <code>claude plugin marketplace update pointe &amp;&amp; claude plugin update pointe@pointe</code>. Then restart your open Claude Code
-  sessions. If <code>pointe update</code> already took you to 0.13, only those plugin commands are left to run.</p>
+  plugin. If you added that plugin from GitHub, the new installer leaves it alone too and names the commands that update
+  it: <code>claude plugin marketplace update pointe &amp;&amp; claude plugin update pointe@pointe</code>. Then restart your open Claude Code
+  sessions. If 0.12's <code>pointe update</code> already took you to 0.13, run <code>pointe update</code> once more: it updates the plugin, or
+  names those commands. Update Pointe in the 0.13 Mac app runs the new installer too.</p>
 </li>
 <li>
 <p><strong>The plugin added by the installer or the Mac app</strong> follows the standalone install: <code>pointe update</code> moves
