@@ -17,8 +17,8 @@ OpenCode, follow under [Other ways](#other-ways). To work on Pointe itself, see 
 2. Open it and drag Pointe to Applications.
 3. Open Pointe from Applications.
 
-The app sets up the rest, in one window with a progress bar, in about five minutes on a fast connection (not yet timed
-on a fresh Mac account):
+The app sets up the rest, in one window with a progress bar: four steps, and about 180 MB to download. How long that
+takes on a fresh Mac account has not been timed.
 
 1. **Pointe.** Press Install Pointe. No Terminal and no password; what it does is below the list.
 2. **Your setup.** One question: Start with Free start, or choose another setup from the menu.
@@ -76,8 +76,8 @@ Desktop app: `/plugin marketplace add https://github.com/ballerine-io/pointe.git
 
 This installs the repository's current `main`, not a release. `pointe version` says which build you have.
 
-Then open a new Claude Code session and run `/pointe:setup`: about 5 minutes; one free Google key is enough to try it
-([what the free tier costs you](#try-it-for-free-or-cheap)). The session
+Then open a new Claude Code session and run `/pointe:setup`: four steps, and about 180 MB to download the first time;
+one free Google key is enough to try it ([what the free tier costs you](#try-it-for-free-or-cheap)). The session
 says "Pointe is installed. Run /pointe:setup to finish." Claude checks your Mac and installs what is missing, asks one
 question ("Start with Free start?"; the other setups only if you ask), opens the vendor's key page and a Mac window for
 the key so it goes straight to your Keychain, checks the key with one tiny call, and starts your first call. Say
@@ -97,9 +97,11 @@ pointe setup
 
 `install.sh` says what it will do and asks first ([The standalone install](#the-standalone-install)). `pointe setup` is
 the same one-question flow as `/pointe:setup`, in the terminal: it checks your Mac, asks "Start with Free start?", opens
-the key page and the Mac window for the key, and starts your first call; the page opens, and you say hello. Then, if
-Codex is on the Mac, it sets Codex up for the voice. Pointe needs Codex to run through its shared app-server, so setup
-offers to add one alias to your shell's startup file; it asks first, and `pointe uninstall` removes it:
+the key page and the Mac window for the key, and starts your first call; the page opens, and you say hello. It prints
+"Done" only when Pointe answered that hello. Otherwise it prints "Installed. First call not checked yet." with how to
+try again, and still ends with exit code 0; exit code 1 means a step did not finish. Then, if Codex is on the Mac, it
+sets Codex up for the voice. Pointe needs Codex to run through its shared app-server, so setup offers to add one alias
+to your shell's startup file; it asks first, and `pointe uninstall` removes it:
 
 - It starts Codex's shared app-server (`codex app-server daemon start`). Pointe joins a Codex session through it: a
   `codex` started with `--remote unix://` is its client, so Pointe sees and sends to the thread you type in.

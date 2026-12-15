@@ -3,7 +3,8 @@ description: Set Pointe up on this Mac, start to finish, for someone who does no
 allowed-tools: Bash(${CLAUDE_PLUGIN_ROOT}/bin/pointe setup:*), Bash(${CLAUDE_PLUGIN_ROOT}/bin/pointe key:*), Bash(${CLAUDE_PLUGIN_ROOT}/bin/pointe apps doctor:*), Bash(${CLAUDE_PLUGIN_ROOT}/bin/pointe apps mac:*), Bash(${CLAUDE_PLUGIN_ROOT}/bin/pointe apps ios:*), Bash(${CLAUDE_PLUGIN_ROOT}/bin/voice-doctor:*), Bash(${CLAUDE_PLUGIN_ROOT}/bin/claude-voice-attach:*), Bash(${CLAUDE_PLUGIN_ROOT}/bin/install-uv:*), Bash(${CLAUDE_PLUGIN_ROOT}/bin/voice-open --browser), Bash(uname -s), Bash(ls /Applications:*), Bash(sw_vers:*), Bash(mkdir -p ~/.claude-voice), Bash(touch ~/.claude-voice/setup-done)
 ---
 
-Set Pointe up for the user, start to finish: about 5 minutes, free with one Google key. They may not be a developer.
+Set Pointe up for the user, start to finish: four steps, about 180 MB to download the first time, free with one Google
+key. They may not be a developer.
 Do the work yourself; say each step in one plain sentence before you do it; keep each reply short. Two rules without
 exception: never ask them to type in a terminal, and never ask them to paste a key into this chat (a key typed here ends
 up in the transcript). Keys go only through the Mac window that `pointe key` opens.
@@ -28,7 +29,7 @@ installer, checked against a known checksum. It also makes `pointe` a command in
 say so in one line.
 
 **Step 2 of 4: your setup.** Run `${CLAUDE_PLUGIN_ROOT}/bin/voice-doctor` with a 10-minute timeout. The first run downloads Pointe's
-Python packages, about 180 MB: say so first ("this downloads what Pointe needs, usually under a minute"). Read back only
+Python packages, about 180 MB: say so first ("this downloads what Pointe needs; how long depends on your connection"). Read back only
 its verdict: the line that starts "Pointe is ready" or "Pointe is not ready", and the "Fix:" line under it. The lines
 before it (uv, node, the download) are not for the person.
 
@@ -92,10 +93,11 @@ billing for the same key and change nothing else.
 to a minute, then a Chrome tab opens. If it says a key was refused, go back to step 3 for that key. Say exactly one
 thing: "Put on headphones, allow the microphone, press Connect, and say hello." Then run
 `${CLAUDE_PLUGIN_ROOT}/bin/claude-voice-attach heard 180` with a 4-minute timeout: it waits until Pointe has answered their first words.
-When it says "Pointe heard you. You're set up.", say that line. If not, read them its one line of help and run it once
-more.
+When it says "Pointe heard you. You're set up.", say that line. If it says this call was not checked, read them that line
+and do not run it again. If it heard nothing, read them its one line of help and run it once more.
 
-**Done.** Run `mkdir -p ~/.claude-voice && touch ~/.claude-voice/setup-done` so new sessions stop suggesting setup.
+**Done.** Only when it said "Pointe heard you", run `mkdir -p ~/.claude-voice && touch ~/.claude-voice/setup-done` and say
+"Done". Otherwise say "Installed. First call not checked yet. To try it: `/pointe:open`, press Connect, and say hello."
 Then three lines: which setup they have; `/pointe:voice` joins any other session to the call, `/pointe:stop` ends it;
 `/pointe:doctor` shows what runs and the one thing to improve. Then, in one message, the optional extras, one line each:
 "Optional, any time: your phone (`/pointe:setup phone`), the Mac app (`/pointe:setup apps`), or a faster setup (ask me

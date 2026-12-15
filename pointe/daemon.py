@@ -442,7 +442,25 @@ ATTENTION = attention.Store(STATE_DIR)  # what waits for the user, and what beca
 MEMORY = memory.STORE = memory.Memory(STATE_DIR, prefs=lambda: PREFS)  # the user's own lines (memory.py)
 PRESENCE = presence.Presence()  # the user's screens that can answer a held request now (presence.py)
 JOURNAL_MAX_BYTES = 20_000_000
-HAD_CALLS = JOURNAL.exists()  # before this start writes to it: a Mac used with a pre-release build is not on its first call
+
+
+def _heard_before(journal: Path, marker: Path) -> bool:
+    """Somebody spoke to an earlier Pointe here, one from before first-hello existed: the next call is not a first call.
+    Read off the journal's own lines, since every start writes the journal, with a call or without. With the marker there
+    the journal is not read: first_call asks the marker first."""
+    if marker.exists():
+        return False
+    for path in (journal, journal.with_suffix(".jsonl.1")):
+        try:
+            with path.open("rb") as f:
+                if any(b'"event": "user said: ' in line for line in f):
+                    return True
+        except OSError:
+            pass
+    return False
+
+
+HAD_CALLS = _heard_before(JOURNAL, STATE_DIR / "first-hello")
 
 
 PROBLEM_SHOWN_SECS = 90.0
@@ -2053,7 +2071,8 @@ async def _watch_machines() -> None:
     state.machines_down = down
 
 
-FIRST_HELLO = STATE_DIR / "first-hello"  # Pointe has answered someone on this Mac: /pointe:setup waits for it
+FIRST_HELLO = STATE_DIR / "first-hello"  # no first call from here on; with HELLO_ANSWERED in it, Pointe answered someone
+HELLO_ANSWERED = "hello answered"  # what setup waits for (claude-voice-attach heard): the file alone is no proof of a hello
 FIRST_GREETING = "Hi, I'm Pointe. Say hello so I know I can hear you."
 
 
@@ -2061,7 +2080,7 @@ def first_call() -> bool:
     """No one on this Mac has been answered yet: the first call greets with an ask to say hello, and answers it itself.
     A Mac with a call journal from before the marker existed is past its first call."""
     if not FIRST_HELLO.exists() and HAD_CALLS:
-        _first_hello_done("calls before the marker: not a first call")
+        _first_hello_done("calls before the marker: not a first call", answered=False)
     return not FIRST_HELLO.exists()
 
 
@@ -2086,9 +2105,11 @@ def first_hello_reply() -> str:
     return f"I can hear you. {len(sessions)} sessions are joined: {names}. Ask me what one of them is doing."
 
 
-def _first_hello_done(why: str = "first hello answered") -> None:
+def _first_hello_done(why: str = "first hello answered", answered: bool = True) -> None:
     try:
-        FIRST_HELLO.touch()
+        fresh = FIRST_HELLO.with_suffix(".new")  # setup reads the file the second it appears: never half written
+        fresh.write_text(f"{HELLO_ANSWERED if answered else 'calls before this marker'}\n")
+        fresh.replace(FIRST_HELLO)
     except OSError as e:
         logger.info(f"first hello not saved: {type(e).__name__}")
     logger.info(why)
