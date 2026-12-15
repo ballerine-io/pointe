@@ -264,7 +264,7 @@ TEMPLATE = """<!doctype html>
 <meta property="og:image" content="{origin}social.png">
 <meta property="og:image:width" content="1280">
 <meta property="og:image:height" content="640">
-<meta property="og:image:alt" content="Pointe: Stop typing to one agent. Talk to all of them. One voice over your Claude Code, Codex and OpenCode sessions.">
+<meta property="og:image:alt" content="Pointe: Know which agent needs you. One inbox and one voice for Claude Code, Codex and OpenCode. Beside it, the inbox: a request waits for Deny or Approve.">
 <link rel="canonical" href="{url}">
 <meta property="og:url" content="{url}">
 <meta name="twitter:card" content="summary_large_image">

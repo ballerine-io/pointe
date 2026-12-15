@@ -111,7 +111,7 @@ def test_the_link_preview_is_one_image_in_both_places():
     assert png_header(ROOT / "docs" / "social-preview.png")[:2] == (1280, 640)
     assert (ROOT / "docs" / "social-preview.png").read_bytes() == (ROOT / "site" / "pointe" / "social.png").read_bytes()
     source = (ROOT / "docs" / "social-preview.html").read_text()
-    assert "Stop typing to one agent." in source and "Built and open-sourced by Ballerine Engineering" in source
+    assert "Know which agent" in source and "needs you." in source and "Built and open-sourced by Ballerine Engineering" in source
     assert "Ballerine" not in source.replace("Built and open-sourced by Ballerine Engineering", ""), "no Ballerine logo"
 
 
