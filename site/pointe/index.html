@@ -310,6 +310,10 @@ Done since 09:40
           the full command is on screen.</p>
         <p class="body"><b>A Claude Code session that Pointe starts</b> skips permission prompts by default, so it does not
           stop at every command. <a href="docs/features/new-session/#permissions-for-new-sessions">One setting makes it ask</a>.</p>
+        <p class="body"><b>In those sessions, on this computer</b>, Pointe asks you once before a short published list of
+          commands that are hard to undo, such as a force-push or deleting outside the project. Until you answer, the command
+          does not run, and the session shows under Needs you. The list checks common commands. It is not a sandbox: it
+          cannot see inside a script, and it does not cover sessions you started yourself with prompts skipped.</p>
         <p class="body"><b>On a call</b>, Pointe reads a request aloud before a yes counts: in short for commands it knows,
           word for word for the rest. A command that holds a credential-like value is never read out: it takes a tap.</p>
         <p class="body"><b>Claude Code now starts in auto mode</b>, so a session asks less often. The inbox is for what

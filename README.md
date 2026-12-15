@@ -85,7 +85,9 @@ The first word comes a median of 1.9 s after you stop speaking, measured on 0.8.
 ## What a spoken yes can do
 
 - **One default to know.** A new Claude Code session that Pointe starts for you skips permission prompts, so it keeps
-  moving and almost nothing in it waits for your yes. Want it to ask? Settings, Permissions for new sessions. Sessions
+  moving. On this computer, Pointe still asks you once before a short list of commands that are hard to undo, such as a
+  force-push or deleting outside the project. It checks common commands; it is not a sandbox, and it cannot see inside a
+  script. Want the session to ask about everything? Settings, Permissions for new sessions. Sessions
   you join keep their own prompts. <!-- fact: F34 F68 F92 F98 -->
 - **44 ways to trick a spoken yes, each closed one a test.** [The list](docs/security/bypasses.md). The approval code is
   also fuzzed: 4,910 adversarial trials from a fixed seed, none approved. The ways that still work are
