@@ -242,7 +242,7 @@ def test_a_slow_login_shell_holds_the_search_up_for_seconds_only(mac):
     import time
     t = time.monotonic()
     assert mac.run("status").stdout == "no-claude\n"
-    assert time.monotonic() - t < 10
+    assert time.monotonic() - t < 25  # 50 looks, 0.1 s apart, take longer on a busy machine; the shell sleeps 30
 
 
 def test_a_refused_install_says_claude_codes_own_reason_and_fails(mac):

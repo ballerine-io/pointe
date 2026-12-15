@@ -304,7 +304,9 @@ def test_a_watch_person_is_sent_no_request_and_can_answer_none(box):
         assert await wim.quiet("permission.request")
         got = await answer(wim)
         assert (got["ok"], got["why"]) == (False, "watch") and not wait.done()
-        [entry] = last_list(wim)  # the list again: the session waits, and that is all
+        while not last_list(wim)[0]["blocked_on"]:  # the list again: the session waits, and that is all
+            assert await wim.recv("sessions")
+        [entry] = last_list(wim)
         assert entry["pending"] is None and entry["capabilities"]["approvals"] is False
         assert entry["blocked_on"] == "permission prompt"
         await wim.drop()
