@@ -8,7 +8,7 @@ import Foundation
 /// pinned in it, uv installed the checked way, `~/.local/bin/pointe` linked. No Terminal, no sudo.
 public struct Installer: Sendable {
     /// install.sh's SHA-256. `tools/release_tarball.py pin` and `app` write it; tests/test_install.py holds it to the file.
-    public static let scriptSHA256 = "b7c846c33defa48d502c09cc4587cd4f74ea29f2a5f55b2e149e7e8846c0e5a9"
+    public static let scriptSHA256 = "c85b7e460a0e90ac306169cf8a78980efa3fb0e27cbb82569e3594ca2c65a969"
 
     public enum Problem: Error, Equatable, Sendable {
         /// The app was built without install.sh.

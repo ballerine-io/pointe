@@ -331,7 +331,7 @@ def test_every_page_that_counts_the_ways_to_trick_a_yes_counts_the_list():
 RETIRED = {
     "reads the exact command": re.compile(r"\b(?:reads?|hears?|reading|says?|read)\b(?: \w+){0,3} (?:exact|full) command\b"
                                           r"|\bcommand (?:is )?read (?:out )?in full\b", re.I),
-    "a timed first call": re.compile(r"\b(?:about|in|under) (?:5|five) minutes\b(?=[^.]{0,80}\b(?:key|setup|call|connection)\b)", re.I),
+    "a timed first call": re.compile(r"(?<!expires )\b(?:about|in|under) (?:5|five) minutes\b(?=[^.]{0,80}\b(?:key|setup|call|connection)\b)", re.I),
     "a trailer search over the old history": re.compile(r"git log --grep"),
     "a daemon that needs a key to start": re.compile(r"refuses? to start without", re.I),
     "apps with no download": re.compile(r"not in the App Store|Neither has a download", re.I),
@@ -345,7 +345,8 @@ RETIRED = {
 
 @pytest.mark.parametrize("claim", RETIRED)
 def test_no_page_says_what_is_no_longer_true(claim):
-    found = [f"{p.relative_to(ROOT)}: {m.group(0)}" for p in PUBLIC for m in [RETIRED[claim].search(_flat(p))] if m]
+    pages = [*PUBLIC, *CODE, ROOT / "install.sh"]  # what the page, the apps and the installer say too
+    found = [f"{p.relative_to(ROOT)}: {m.group(0)}" for p in pages for m in [RETIRED[claim].search(_flat(p))] if m]
     assert not found, "\n".join(found)
 
 
@@ -353,6 +354,7 @@ def test_the_retired_claims_are_the_old_words():
     for claim, old in (("reads the exact command", "It reads you the exact command, then waits for your yes."),
                        ("reads the exact command", "you hear the exact command"),
                        ("a timed first call", "About 5 minutes, with one free Google key."),
+                       ("a timed first call", "Step 1 of 4. About five minutes, then your first call."),
                        ("a trailer search over the old history", "git log --grep 'Co-Authored-By: Claude'"),
                        ("a daemon that needs a key to start", "The daemon refuses to start without a model key"),
                        ("apps with no download", "The iPhone app is not in the App Store or on TestFlight yet"),

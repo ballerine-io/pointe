@@ -394,10 +394,10 @@ if [ "$ROLE" = node ]; then
 fi
 say "Next: $CMD setup"
 if [ "$(uname -s)" = Darwin ]; then
-  say "  About 5 minutes: one question, your key (it goes to your Keychain, never a file), and your first call."
+  say "  Four steps: this Mac, one question, your key (it goes to your Keychain, never a file), and your first call."
 else
-  say "  About 5 minutes: one question, your key (typed hidden, kept in your login keyring through secret-tool, never a"
-  say "  file), and your first call. Without a keyring: docs/linux.md, \"Keys\"."
+  say "  Four steps: this machine, one question, your key (typed hidden, kept in your login keyring through secret-tool,"
+  say "  never a file), and your first call. Without a keyring: docs/linux.md, \"Keys\"."
 fi
 say "  It then sets up Codex (pointe join codex) and OpenCode (/voice), if you have them."
 say "  In Claude Code, sessions join through Pointe's plugin (added above when Claude Code was found): /pointe:voice."

@@ -80,7 +80,7 @@ struct MainWindow: View {
                                 ProgressView(value: run.fraction).frame(width: 120)
                             } else {
                                 Button("Update Pointe to \(model.appVersion)") { Task { await model.installPointe() } }
-                                    .help("Installs Pointe \(model.appVersion), checked, beside the old one, restarts Pointe on it (a call in progress ends), then removes the old one.")
+                                    .help("Installs Pointe \(model.appVersion), checked, beside the old one, restarts Pointe on it, then removes the old one. During a call Pointe keeps running on the old version, until pointe restart or a restart after the call.")
                                     .accessibilityIdentifier("updatePointe")
                             }
                         } else {
@@ -169,7 +169,7 @@ struct SetupPanel: View {
                 }
                 VStack(alignment: .leading, spacing: 6) {
                     ProgressView(value: Double(stepsDone), total: 4).tint(PointeLook.primary)
-                    Text(stepsDone == 4 ? "Ready: press Connect and say hello." : "Step \(stepsDone + 1) of 4. About five minutes, then your first call.")
+                    Text(stepsDone == 4 ? "Ready: press Connect and say hello." : "Step \(stepsDone + 1) of 4. The last step is your first call.")
                         .font(PointeLook.font(.footnote)).foregroundStyle(PointeLook.muted)
                 }
                 .accessibilityElement(children: .combine)
