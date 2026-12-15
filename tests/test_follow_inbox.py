@@ -223,11 +223,12 @@ def test_the_last_lines_of_a_record_the_session_left_are_still_told(state, monke
         f, told = follower()
         await inbox(f, s)
         await asyncio.sleep(0.2)
-        write(s.transcript, [*turn(1, "failed"), *turn(2)])
+        now = time.time()  # each entry is stamped, as Claude Code does it: a record may still be being opened
+        write(s.transcript, [*turn(1, "failed", at=now), *turn(2, at=now)])
         write(new, turn(9, at=time.time() - 3600) if to == "/resume" else [])
         s.transcript = str(new)
         assert await until(lambda: len(told) == 2)
-        write(new, turn(3))
+        write(new, turn(3, at=time.time()))
         assert await until(lambda: len(told) == 3)
         await stop(f)
         return [o for _, o in told]
