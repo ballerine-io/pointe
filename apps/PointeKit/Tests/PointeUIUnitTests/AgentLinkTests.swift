@@ -83,6 +83,23 @@ final class AgentLinkTests: XCTestCase {
         XCTAssertEqual(sent.count, 1, "the refused token went out once")
     }
 
+    /// A gateway that hands the refused token out again: kept, it would go out once more after the app starts anew.
+    func testARefusedTokenHandedOutAgainIsNotKept() async {
+        let link = await approved()
+        let before = stub.connects.count
+        stub.deviceRefusal = "AUTH_DEVICE_TOKEN_MISMATCH"
+        stub.dropAll()
+        await until("online with the shared token") { link.state == .online && stub.connects.count >= before + 2 }
+        XCTAssertEqual(saved()?.proof(), .shared(shared))
+    }
+
+    /// OpenClaw locks an address out after ten refusals in a minute.
+    func testNoWaitIsShortEnoughForTheGatewaysLockout() {
+        let pace = AgentPace()
+        XCTAssertGreaterThan(pace.approval, .seconds(6))
+        XCTAssertGreaterThanOrEqual(pace.refused, .seconds(60))
+    }
+
     func testARetryAfterARefusalWaits() async {
         var pace = Self.fast
         pace.first = .milliseconds(400)

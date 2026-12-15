@@ -50,11 +50,11 @@ final class GatewaySocket: NSObject, AgentSocket, URLSessionTaskDelegate, @unche
 }
 
 /// The waits of a link. `approval`: while somebody has to approve this device; a request there lasts five minutes after
-/// the last time it was asked for. `refused`: after the shared token was refused, which only a person can change.
+/// the last time it was asked for, and OpenClaw locks an address out after ten refusals in a minute. `refused`: after the shared token was refused, which only a person can change.
 struct AgentPace: Sendable {
     var first: Duration = .seconds(1)
     var longest: Duration = .seconds(30)
-    var approval: Duration = .seconds(5)
+    var approval: Duration = .seconds(7)
     var refused: Duration = .seconds(300)
     var hello: Duration = .seconds(10)
     var request: Duration = .seconds(20)
@@ -230,7 +230,7 @@ final class AgentLink {
             return .backOff(afresh: false)
         }
         if Task.isCancelled { return .stop }
-        if gateway.keep(grant) {
+        if !refused.tokens.contains(grant.deviceToken ?? ""), gateway.keep(grant) {
             self.gateway = gateway
             unsaved = !store.save(gateway)
         }

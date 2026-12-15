@@ -25,7 +25,7 @@ final class AgentContractTests: XCTestCase {
 
     func testNames() throws {
         let contract = try load()
-        for c in contract.names { XCTAssertEqual(AgentName.problem(c.name), c.problem, c.name) }
+        for c in contract.names { XCTAssertEqual(AgentNameRule.problem(c.name), c.problem, c.name) }
     }
 
     func testAddresses() throws {

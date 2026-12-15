@@ -149,7 +149,7 @@ public enum AgentAddress {
     }
 }
 
-public enum AgentName {
+public enum AgentNameRule {
     public static let rule = "A name is 1 to 30 letters, digits, spaces or dashes, starting with a letter."
 
     /// Why an agent cannot be called `name`, or nil (agents.py `name_problem`).
@@ -173,23 +173,23 @@ public enum AgentConversationKey {
 
 /// This device as a gateway knows it: an Ed25519 key its owner approves once, and the signature over each connect.
 public struct AgentIdentity: Sendable {
-    private let key: Curve25519.Signing.PrivateKey
+    private let signer: Curve25519.Signing.PrivateKey
 
     /// `saved`: the 32 private-key bytes in base64url, as `newKey` made them. Nil when it is not one.
     public init?(saved: String) {
-        guard let seed = Data(base64URL: saved), let key = try? Curve25519.Signing.PrivateKey(rawRepresentation: seed) else { return nil }
-        self.key = key
+        guard let seed = Data(base64URL: saved), let signer = try? Curve25519.Signing.PrivateKey(rawRepresentation: seed) else { return nil }
+        self.signer = signer
     }
 
     public static func newKey() -> String { Curve25519.Signing.PrivateKey().rawRepresentation.base64URL }
 
-    public var publicKey: String { key.publicKey.rawRepresentation.base64URL }
-    public var deviceID: String { SHA256.hash(data: key.publicKey.rawRepresentation).map { String(format: "%02x", $0) }.joined() }
+    public var publicKey: String { signer.publicKey.rawRepresentation.base64URL }
+    public var deviceID: String { SHA256.hash(data: signer.publicKey.rawRepresentation).map { String(format: "%02x", $0) }.joined() }
 
     /// connect.params.device. `signedAt` is the gateway's own clock, from its challenge.
     func block(client: AgentClient, role: String, scopes: [String], token: String, nonce: String, signedAt: Int) -> JSONValue? {
         let text = AgentSignature.payload(deviceID: deviceID, client: client, role: role, scopes: scopes, token: token, nonce: nonce, signedAt: signedAt)
-        guard let signature = try? key.signature(for: Data(text.utf8)) else { return nil }
+        guard let signature = try? signer.signature(for: Data(text.utf8)) else { return nil }
         return .object(["id": .string(deviceID), "publicKey": .string(publicKey), "signedAt": .int(signedAt), "nonce": .string(nonce),
                         "signature": .string(signature.base64URL)])
     }
