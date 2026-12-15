@@ -152,6 +152,10 @@ def d(tmp_path, monkeypatch):
     monkeypatch.setattr(daemon, "_NIGHT_WATCH", {})
     monkeypatch.setattr(daemon, "_NIGHT_SEEN", set())
     monkeypatch.setattr(daemon, "BRIEFINGS", daemon.briefing.Store(tmp_path / "briefings.json"))
+    # What an earlier test's sessions left in the follower: a watcher of a closed loop would read as one that runs.
+    for name, value in vars(daemon.follow.Follower()).items():
+        if isinstance(value, dict):
+            monkeypatch.setattr(daemon.FOLLOW, name, value)
     monkeypatch.setattr(daemon, "PREFS", daemon.Prefs(tmp_path / "prefs.json"))
     monkeypatch.setattr(daemon, "DICTIONARY", daemon.vocabulary.Dictionary(tmp_path / "dictionary.json"))
     monkeypatch.setattr(daemon, "RECENT_FOLDERS", daemon.newsession.Recent(tmp_path / "folders.json"))

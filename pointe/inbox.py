@@ -83,6 +83,26 @@ def view(reader, since: float, now: float | None = None) -> dict:
     return {"since": since, "done": done, "epoch": reader.epoch, "seq": reader.seq}
 
 
+def failed(ends: list[dict], since: float, named: dict[str, str], sessions: dict, now: float | None = None) -> list[dict]:
+    """Whose turn stopped on an error since `since`: one row per session, newest first, with how many times and when
+    last. `ends`: the failed turn ends kept (since.Ends), which name a session only by its id; `named`: the name each id
+    had, also of one that left; `sessions`: the registry's, by id. An end whose session has no name left is not shown."""
+    now = time.time() if now is None else now
+    since = since if isinstance(since, (int, float)) and math.isfinite(since) and since <= now else now
+    rows: dict[str, dict] = {}
+    for e in ends:
+        sid, at = e["session_id"], float(e["at"])
+        live = sessions.get(sid)
+        name = live.name if live else named.get(sid)
+        if at < since or not name:
+            continue
+        row = rows.setdefault(sid, {"session": name, "session_id": sid, "machine": (live.machine or "") if live else "",
+                                    "turns": 0, "last_at": at})
+        row["turns"] += 1
+        row["last_at"] = max(row["last_at"], at)
+    return sorted(rows.values(), key=lambda r: -r["last_at"])[:LIMIT]
+
+
 def needs(entries: list[dict], sessions, *, working, online, asked_first) -> dict:
     """"Needs you" and "Working" as `pointe inbox` prints them (inbox_cli.py). `entries`: the live status entries
     (`daemon._attention()`), each carrying its `item`, `trust` and `action_digest`; `sessions`: the registry's.
