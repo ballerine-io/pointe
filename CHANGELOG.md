@@ -16,8 +16,9 @@ breaks in [GitHub issues](https://github.com/ballerine-io/pointe/issues).
   - **Done since works without a call**, for Claude Code, Codex and OpenCode: before, a turn was listed only when it
     ended on a call. Each turn is listed once
     ([docs/features/inbox.md](docs/features/inbox.md#which-turns-are-listed)).
-  - **"Stopped on an error"**, with the session's name and the time, on the page, the iPhone, the Mac menu and in
-    `pointe inbox`. That session no longer shows as working. Closing a terminal in the middle of a turn is not an error.
+  - **"Its last turn failed"** is under Needs you when an agent stops on an error, with the time, Reply and Dismiss: on
+    the page, the iPhone, the Mac menu and in `pointe inbox`, and your alerts say it too. It goes when a new turn begins.
+    That session no longer shows as working. Closing a terminal in the middle of a turn is not an error.
   - **A command left running in the background** does not keep a session out of the list. An agent left running does,
     until it has reported.
 - **Unreleased** (beta): A half-typed answer to a question stays while other questions come and go

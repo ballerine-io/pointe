@@ -81,6 +81,14 @@ def check_alert(session: str, session_id: str, since: float, title: str = "") ->
             "body": body, "text": body}
 
 
+def failed_alert(session: str, session_id: str, at: float, title: str = "") -> dict:
+    """A session's last turn stopped on an error, and nothing more happens there until the user goes on. Fixed words: an
+    error's own text can hold anything. No actions: it is no request, and nothing of it can be approved."""
+    body = "It stopped on an error. Open Pointe to reply."
+    return {"id": f"failed:{session_id}:{int(at)}", "kind": "failed", "session": session, "session_id": session_id,
+            "title": f"{title or session}'s last turn failed", "body": body, "text": body, "approvable": False, "at": at}
+
+
 def hand_alert(meeting: str, n: int, line: str, at: float) -> dict:
     """In a meeting, Pointe has a point to make and waits for the owner's go-ahead."""
     body = line if line and readout.redact(line) and not _hidden(line) else "open Pointe to hear it"

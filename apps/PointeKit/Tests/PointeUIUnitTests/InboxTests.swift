@@ -186,21 +186,32 @@ final class InboxTests: XCTestCase {
         XCTAssertEqual(Set(list?.done.map(\.id) ?? []).count, 3)
     }
 
-    /// A turn that stopped on an error is its own row, first, and never reads as finished. An older Pointe sends no
-    /// such list.
-    func testATurnThatStoppedOnAnErrorComesFirstWithItsNameAndTime() throws {
-        let clock: (Double) -> String = { _ in "10:42" }
-        let list = try JSONDecoder().decode(InboxDoneList.self, from: Data("""
-        {"since": 5, "done": [{"session": "billing", "session_id": "a", "machine": "", "turns": 2, "last_at": 4}],
-         "failed": [{"session": "billing", "session_id": "a", "machine": "", "turns": 3, "last_at": 9},
-                    {"session": "api", "session_id": "b", "machine": "devbox", "turns": 1, "last_at": 8}], "epoch": "e1", "seq": 3}
-        """.utf8))
-        XCTAssertEqual(list.rows.map { $0.line(clock) }, ["billing: Stopped on an error at 10:42",
-                                                          "api · devbox: Stopped on an error at 10:42",
-                                                          "billing: 2 turns, last at 10:42"])
-        XCTAssertEqual(Set(list.rows.map(\.id)).count, 3, "one session can be in both lists")
-        let older = try JSONDecoder().decode(InboxDoneList.self, from: Data(#"{"since": 5, "done": []}"#.utf8))
-        XCTAssertEqual(older.rows, [])
+    /// A failed turn is reported: Pointe's own words with the time, Reply and Dismiss, counted, never Approve.
+    func testAFailedTurnNeedsYouWithReplyAndDismissAndNeverApprove() throws {
+        let json: [String: Any] = ["active": "", "connected": false,
+                                   "sessions": [["name": "billing", "working": false, "waiting": false],
+                                                ["name": "api", "working": false, "waiting": false, "online": false]],
+                                   "attention": ["billing", "api"].map { name in
+            ["id": "failed:\(name):1", "kind": "failed", "session": name, "title": "\(name)'s last turn failed",
+             "body": "Open Pointe to reply.", "at": 900, "item": "1a", "trust": "reported", "action_digest": Self.asked] }]
+        let status = try JSONDecoder().decode(API.Status.self, from: JSONSerialization.data(withJSONObject: json))
+        for menu in [true, false] {
+            let inbox = InboxModel.make(status, forMenu: menu)
+            let item = try XCTUnwrap(inbox.needsYou.first { $0.session == "billing" })
+            XCTAssertEqual(item.trust, .reported)
+            XCTAssertEqual(item.headline, "billing: Its last turn failed")
+            XCTAssertEqual(item.detail, "Stopped on an error at \(InboxModel.clock(900))")
+            XCTAssertEqual(InboxModel.menuLines(item), [item.detail], "Pointe's own line: no mark of an agent's words")
+            XCTAssertEqual(item.actions, [.reply, .dismiss])
+            XCTAssertNil(item.note)
+            XCTAssertNil(inbox.topHeld)
+            XCTAssertNil(inbox.keyed, "no key answers it")
+            XCTAssertEqual(inbox.needsYou.first { $0.session == "api" }?.actions, [.dismiss], "offline: no call reaches it")
+            XCTAssertEqual(inbox.waitingForYou, 1)
+            XCTAssertEqual(inbox.idle, [])
+        }
+        XCTAssertEqual(InboxHome.label(try XCTUnwrap(InboxModel.make(status).needsYou.first { $0.session == "billing" })),
+                       "billing, Its last turn failed. Stopped on an error at \(InboxModel.clock(900))")
     }
 
     func testDoneSinceSaysTurnsAndTimes() {

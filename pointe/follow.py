@@ -570,6 +570,7 @@ class Follower:
         self._heard: dict[str, float] = {}  # session id -> up to when its turn ends were heard; a key: the inbox's
         self._last: dict[str, str] = {}  # session id -> the last turn end told, for a watcher that begins again
         # session id -> (until, its ends, the turn_end event, the agents known to hold it) of a turn an agent holds
+        self._tracks: dict[str, _Track] = {}  # session id -> what its watcher knows
         self._held: dict[str, tuple[float, object, dict, set[str]]] = {}
         self._locked: dict[str, float] = {}  # Codex thread a plain `codex` holds -> when to ask for it again
         self._streams: dict[int, _Stream] = {}  # an OpenCode service (its id()) -> its one event stream here
@@ -584,6 +585,11 @@ class Follower:
     def refused(self, session_id: str) -> str | None:
         """Why a handoff on this session is not followed although it was asked for, in words to say; else None."""
         return self._refused.get(session_id)
+
+    def turn_runs(self, session_id: str) -> bool:
+        """A turn is known to run in it now."""
+        track = self._tracks.get(session_id)
+        return bool(track and track.ends and track.ends.open)
 
     def hears(self, session_id: str) -> bool:
         """`turn_over` is told each turn of this session that ends from now on: nobody else may count them."""
@@ -716,6 +722,7 @@ class Follower:
         if watch is None:
             return
         track, told = _Track(), False
+        self._tracks[session.id] = track
         body = asyncio.create_task(watch(session, adapter, track))
         try:
             while not body.done():
@@ -738,6 +745,8 @@ class Follower:
         finally:
             body.cancel()
             await asyncio.gather(body, return_exceptions=True)
+            if self._tracks.get(session.id) is track:
+                del self._tracks[session.id]
             # Taken off as it exited, before the check above saw it: an answered turn is a finished one. The watch on
             # it was already told that the session left.
             if not told and session.id in self._heard and getattr(track.ends, "answered", False) \

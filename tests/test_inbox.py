@@ -93,7 +93,7 @@ def test_the_page_and_the_apps_say_the_same_words():
 
 
 def test_no_word_a_reported_card_uses_says_approve():
-    for key in ("asks", "at_terminal", "replied", "reply", "hear_it", "dismiss", "not_held", "its_words"):
+    for key in ("asks", "at_terminal", "failed", "stopped_at", "replied", "reply", "hear_it", "dismiss", "not_held", "its_words"):
         assert "approv" not in inbox.COPY[key].lower(), key
 
 

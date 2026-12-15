@@ -21,6 +21,7 @@ public enum InboxCopy {
     static let needsApproval = "Needs approval"
     static let asks = "Asks you"
     static let atTerminal = "Waiting at its terminal"
+    static let failed = "Its last turn failed"
     static let replied = "Replied"
     static let tells = "Tells you"
     static let approve = "Approve"
@@ -120,7 +121,7 @@ public struct InboxItem: Identifiable, Equatable, Sendable {
     public var lines: [String] { detail.split(omittingEmptySubsequences: false, whereSeparator: \.isNewline).map(String.init) }
 }
 
-/// What finished, or stopped on an error, since the screen last looked: one line per session (GET /voice/inbox).
+/// What finished since the screen last looked: one line per session (GET /voice/inbox).
 struct InboxDone: Decodable, Equatable, Sendable, Identifiable {
     let session: String
     /// Two sessions under one name (one left, another joined under it) are two rows. Empty from an older Pointe.
@@ -128,14 +129,11 @@ struct InboxDone: Decodable, Equatable, Sendable, Identifiable {
     var machine: String? = nil
     var turns: Int = 1
     var last_at: Double = 0
-    /// Its turn stopped on an error (InboxDoneList.failed).
-    var stopped: Bool? = nil
-    var id: String { "\((session_id ?? "").isEmpty ? session : session_id!)|\(machine ?? "")\(stopped == true ? "|stopped" : "")" }
+    var id: String { "\((session_id ?? "").isEmpty ? session : session_id!)|\(machine ?? "")" }
 
-    /// "s0-shop: 3 turns, last at 10:42", "billing: Finished at 09:20", or "billing: Stopped on an error at 09:20".
+    /// "s0-shop: 3 turns, last at 10:42", or "billing: Finished at 09:20".
     func line(_ clock: (Double) -> String = InboxModel.clock) -> String {
         let name = (machine ?? "").isEmpty ? session : "\(session) · \(machine ?? "")"
-        if stopped == true { return "\(name): \(InboxCopy.stoppedAt) \(clock(last_at))" }
         return turns > 1 ? "\(name): \(turns) \(InboxCopy.turnsLast) \(clock(last_at))" : "\(name): \(InboxCopy.finishedAt) \(clock(last_at))"
     }
 }
@@ -143,13 +141,6 @@ struct InboxDone: Decodable, Equatable, Sendable, Identifiable {
 struct InboxDoneList: Decodable, Equatable, Sendable {
     let since: Double
     let done: [InboxDone]
-    /// Whose turn stopped on an error; nil from an older Pointe.
-    var failed: [InboxDone]? = nil
-
-    /// What "Done since" shows: what stopped on an error first, then what finished.
-    var rows: [InboxDone] {
-        (failed ?? []).map { var row = $0; row.stopped = true; return row } + done
-    }
 }
 
 /// The inbox from one status. Pure, so it is tested without a screen.
@@ -167,9 +158,9 @@ public struct InboxModel: Equatable, Sendable {
     /// What a menu shows of an item, one menu item per line: a held request's tool and where it runs, then all of what
     /// runs; one too long for the menu, and what an agent said, as one cut line. Every line an agent wrote (a request's
     /// input too) starts with `quote`, so none can pass for Pointe's words or for a button ("Approve", "billing: Needs
-    /// approval"); the tool's line and a terminal prompt's line are Pointe's own.
+    /// approval"); the tool's line, a terminal prompt's and a failed turn's are Pointe's own.
     static func menuLines(_ item: InboxItem) -> [String] {
-        let theirs = item.kind != "terminal"
+        let theirs = item.kind != "terminal" && item.kind != "failed"
         let mark: (String) -> String = { theirs ? quote + $0 : $0 }
         let tool = item.trust == .held ? item.tool.map { ["\(InboxCopy.tool): \($0)"] } ?? [] : []
         if item.trust == .held && item.actions.contains(.approve) { return tool + item.lines.map(mark) }
@@ -236,7 +227,8 @@ public struct InboxModel: Equatable, Sendable {
     }
 
     /// A reported item's state, by kind: what the agent told us, never a request Pointe holds.
-    static let reportedState = ["question": InboxCopy.asks, "terminal": InboxCopy.atTerminal, "agent_reply": InboxCopy.replied]
+    static let reportedState = ["question": InboxCopy.asks, "terminal": InboxCopy.atTerminal, "failed": InboxCopy.failed,
+                                "agent_reply": InboxCopy.replied]
 
     private static func heldItem(_ s: API.Session, _ a: API.Attention?, _ machines: MachineView, forMenu: Bool) -> InboxItem {
         let shown = RequestText.parse(s.request ?? "")
@@ -269,8 +261,9 @@ public struct InboxModel: Equatable, Sendable {
     }
 
     private static func reportedItem(_ a: API.Attention, _ s: API.Session, _ state: String, _ machines: MachineView) -> InboxItem {
-        let said = a.body ?? a.text ?? ""
-        let talk: [InboxItem.Action] = s.isOffline ? [] : a.kind == "question" ? [.reply] : a.kind == "agent_reply" ? [.hearIt] : []
+        let failed = a.kind == "failed"
+        let said = failed ? "\(InboxCopy.stoppedAt) \(clock(a.at ?? 0))" : a.body ?? a.text ?? ""
+        let talk: [InboxItem.Action] = s.isOffline ? [] : failed || a.kind == "question" ? [.reply] : a.kind == "agent_reply" ? [.hearIt] : []
         // Its own words may ask for approval: Pointe holds nothing here, and says so. A finished reply the page can send on
         // to another session (its own button, as ui_handoffs.html offers it) says where that is.
         let sendable = a.tell?.end == "done" && a.tell?.gate == "send" && !s.isOffline

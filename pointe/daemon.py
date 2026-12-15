@@ -4002,8 +4002,12 @@ def _turn_over(session: Session, outcome: str | None, event: dict) -> None:
     """The follower's word on each turn of a session it hears (follow.Follower.turn_over), on a call or not. The turn
     that only ran the join is not listed, unless it was sent something meanwhile."""
     joined = _JOIN_TURN.pop(session.id, None)
+    if event["at"] >= (session.failed_at or 0.0):  # a held turn can be told after a later one failed
+        session.failed_at = None
     if outcome == "failed":
         session.busy = False  # on a call nothing else says so: a turn that stopped on an error has no report
+        if not HANDOFFS.told_failed(session.id, event["at"]):  # its watch has a card of its own for it
+            session.failed_at = event["at"]
         since_end(session, event)
     elif outcome == "finished" and (joined is None or session.last_delegation_at > joined):
         attention.finished(ATTENTION, session)
@@ -8451,6 +8455,14 @@ def _working(s: Session) -> bool:
     return s.busy and not terminal_wait(s)
 
 
+def _failed_alert(s: Session) -> dict | None:
+    """Its last turn stopped on an error: what waits for the user until a new turn begins or they dismiss it."""
+    if s.failed_at is None or FOLLOW.turn_runs(s.id):
+        return None
+    alert = alerts.failed_alert(s.name, s.id, s.failed_at, _alert_name(s))
+    return None if alert["id"] in state.attention_dismissed else alert
+
+
 def _waiting_items(s: Session) -> list[str]:
     """What a session waits on the user for, from the daemon's records."""
     waits = list(s.open_questions)
@@ -8464,6 +8476,8 @@ def _waiting_items(s: Session) -> list[str]:
                      "a permission approval, now only in its terminal: its machine is offline")
     elif wait := terminal_wait(s):
         waits.insert(0, f"{wait}: the user answers it there, a yes by voice does not reach it")
+    elif _failed_alert(s):
+        waits.insert(0, "its last turn stopped on an error: it goes on when the user sends it words, and there is nothing to approve")
     if s.typed_approval:
         waits.append(f"the user must type this approval in its terminal: {s.typed_approval}")
     return waits
@@ -13034,7 +13048,7 @@ def _tell_asking(session: Session) -> bool:
 
 
 FOLLOW.listen(_tell_end)
-FOLLOW.turn_over = _turn_over  # the inbox's "Done since" and "Failed"
+FOLLOW.turn_over = _turn_over  # the inbox's "Done since" and "Its last turn failed"
 SINCE_ARMED.append(lambda: since.armed_of(HANDOFFS.armed()))  # continuity's "Armed": tell's watches
 
 
@@ -14427,11 +14441,8 @@ async def approvals_record():
 @app.get("/voice/inbox")
 async def inbox_route(since: float = 0):
     """The inbox's "Done since": the sessions that finished a turn after `since` (epoch seconds), from the attention
-    store (inbox.py), and those whose turn stopped on an error (`failed`, from SINCE_ENDS). Also "Needs you" and
-    "Working" as `pointe inbox` prints them, from the live status entries."""
-    named = {sid: name for name, sid, _ in SINCE_NAMES.seen}  # who failed may have left
+    store (inbox.py). Also "Needs you" and "Working" as `pointe inbox` prints them, from the live status entries."""
     return {**inbox.view(ATTENTION.reader(), since),
-            "failed": inbox.failed(SINCE_ENDS.all(), since, named, REGISTRY.sessions),
             **inbox.needs(_attention(), list(REGISTRY.sessions.values()), working=_working, online=online,
                           asked_first=_asked_first),
             "presence": presence.status(PRESENCE, PREFS)}
@@ -15839,6 +15850,8 @@ def _attention_of(s: Session, items: list[dict], quiet: bool) -> None:
         items.append(alerts.check_alert(s.name, s.id, since, _alert_name(s)))
     elif since:
         items.append(alerts.terminal_alert(s.name, s.id, terminal_wait(s), since, _alert_name(s)))
+    elif failed := _failed_alert(s):
+        items.append(failed)
     elif unheard := _agent_unheard(s):
         items.append(alerts.agent_reply_alert(s.name, s.id, *unheard, _alert_name(s)))
     elif s.idle_since and s.needs and s.needs.get("need"):

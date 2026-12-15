@@ -97,7 +97,9 @@ def render(view: dict) -> str:
                 out.append("     Answer it on Pointe's page (pointe open), or by voice on a call.")
         else:
             out.append(f"  {n}. {_clean(row.get('title')) or session}")
-            if row.get("words"):
+            if row.get("kind") == "failed":
+                out.append(f"     {COPY['stopped_at']} {_clock(row['at'])}")
+            elif row.get("words"):
                 out.append(f"     {_clean(row['words'])}")
             if row.get("kind") != "terminal":
                 out.append("     Answer it in its session, or on a call.")
@@ -107,16 +109,14 @@ def render(view: dict) -> str:
     out += ["", COPY["working"]]
     out += [f"  {_clean(w['session'])}" for w in working] or [f"  {COPY['nothing_working']}"]
     out += ["", f"{COPY['done_since']} {_clock(view.get('since') or time.time())}"]
-    failed = view.get("failed") or []
-    for d in [*failed, *(view.get("done") or [])]:
+    for d in view.get("done") or []:
         name = _clean(d.get("session")) or "A session"
         if d.get("machine"):
             name += f" on {_clean(d['machine'])}"
-        when = (f"{COPY['stopped_at']} {_clock(d['last_at'])}" if d in failed else
-                f"{COPY['finished_at']} {_clock(d['last_at'])}" if d.get("turns") == 1 else
+        when = (f"{COPY['finished_at']} {_clock(d['last_at'])}" if d.get("turns") == 1 else
                 f"{d.get('turns')} {COPY['turns_last']} {_clock(d['last_at'])}")
         out.append(f"  {name}: {when}")
-    if not failed and not view.get("done"):
+    if not view.get("done"):
         out.append(f"  {COPY['nothing_done']}")
     return "\n".join(out)
 
