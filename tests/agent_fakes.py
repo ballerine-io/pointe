@@ -150,12 +150,23 @@ class FakeOpenClaw:
     2026.11.10, src/gateway: resolvePairingLocality, evaluateMissingDeviceIdentity): no device identity -> the token is
     accepted with scopes []; an identity whose signature does not verify -> DEVICE_AUTH_*; a valid one not yet approved
     -> NOT_PAIRED with a request id (the same one while it waits); approved (`approve()`) -> the scopes it asked for.
-    Scope-gated methods answer FORBIDDEN "missing scope", as the gateway does."""
+    Scope-gated methods answer FORBIDDEN "missing scope", as the gateway does.
+
+    Device tokens, as 2026.9.1 issues and checks them (docs/gateway/protocol.md "Auth"; src/gateway/server/ws-connection/
+    auth-context.ts, src/infra/device-pairing-tokens.ts): a shared-token connect of an approved device gets
+    `hello-ok.auth.deviceToken` (the one it has, while it covers the scopes). A connect whose token is not the shared one
+    is checked as that device's token: refused as AUTH_DEVICE_TOKEN_MISMATCH when it came in `auth.deviceToken`, as
+    AUTH_TOKEN_MISMATCH when only in `auth.token` (the gateway then reports the shared check that failed), and as
+    AUTH_SCOPE_MISMATCH when it covers fewer scopes than asked. `rotate()`, `revoke()` and `remove()` are `openclaw
+    devices rotate|revoke|remove`; `change_token()` changes the shared token, which a backend client's device token
+    survives (it is issued with no shared-auth issuer). On the gateway's own loopback no device token is issued."""
 
     def __init__(self, remote: bool = False):
         self.remote = remote
         self.pending: dict[str, dict] = {}  # device id -> its pairing request
         self.paired: dict[str, list[str]] = {}  # device id -> approved scopes
+        self.device_tokens: dict[str, dict] = {}  # device id -> {"token", "scopes"}: its operator token
+        self.token = TOKEN  # the shared token (change_token)
         self.sent: list[dict] = []
         self.connects: list[dict] = []
         self.resolved: list[dict] = []
@@ -185,6 +196,54 @@ class FakeOpenClaw:
         device, request = next((d, r) for d, r in self.pending.items() if r["requestId"] == request_id)
         self.paired[device] = request["scopes"]
         del self.pending[device]
+
+    def rotate(self, device_id: str, scopes: list[str] | None = None) -> str:
+        """`openclaw devices rotate --device <id> --role operator [--scope ...]`: a new token; the old one is refused."""
+        held = self.device_tokens.get(device_id) or {"scopes": self.paired[device_id]}
+        self.device_tokens[device_id] = {"token": f"device-token-{uuid.uuid4().hex}",
+                                         "scopes": list(scopes if scopes is not None else held["scopes"])}
+        return self.device_tokens[device_id]["token"]
+
+    def revoke(self, device_id: str) -> None:
+        """`openclaw devices revoke --device <id> --role operator`: the device stays paired, its token is gone."""
+        self.device_tokens.pop(device_id, None)
+
+    def remove(self, device_id: str) -> None:
+        """`openclaw devices remove <id>`: its pairing and its token."""
+        self.paired.pop(device_id, None)
+        self.device_tokens.pop(device_id, None)
+
+    def change_token(self, token: str) -> None:
+        """The owner sets a new shared token (`openclaw configure --section gateway`)."""
+        self.token = token
+
+    def _issue(self, device_id: str, scopes: list[str]) -> str:
+        """ensureDeviceToken: the token the device has while it covers `scopes`, else a new one."""
+        held = self.device_tokens.get(device_id)
+        if held is None or not set(scopes) <= set(held["scopes"]):
+            return self.rotate(device_id, scopes)
+        return held["token"]
+
+    def _admit(self, params: dict, nonce: str, ts: int) -> tuple[list[str] | None, dict | None, str | None]:
+        """(the scopes this connection gets, or the error that refuses it; the device token hello-ok carries)."""
+        auth, device = params.get("auth") or {}, params.get("device")
+        if auth.get("token") == self.token:
+            scopes, error = self._grant(params, nonce, ts)
+            issued = None
+            if error is None and self.remote and device and device["id"] in self.paired:
+                issued = self._issue(device["id"], scopes)
+            return scopes, error, issued
+        candidate = auth.get("deviceToken") or auth.get("token")
+        # Without a device there is no device-token candidate: only the shared check, which failed.
+        code = "AUTH_DEVICE_TOKEN_MISMATCH" if device and auth.get("deviceToken") else "AUTH_TOKEN_MISMATCH"
+        if device and candidate and verify_device(device, params, nonce, ts):
+            held = self.device_tokens.get(device["id"]) if device["id"] in self.paired else None
+            if held is not None and held["token"] == candidate:
+                asked = list(params.get("scopes") or [])
+                if set(asked) <= set(held["scopes"]):
+                    return asked, None, candidate
+                code = "AUTH_SCOPE_MISMATCH"
+        return None, {"code": "INVALID_REQUEST", "message": "unauthorized", "details": {"code": code}}, None
 
     def _grant(self, params: dict, nonce: str, ts: int) -> tuple[list[str] | None, dict | None]:
         """(the scopes this connection gets, or the error that refuses it)."""
@@ -217,19 +276,15 @@ class FakeOpenClaw:
             method, params, rid = frame.get("method"), frame.get("params") or {}, frame.get("id")
             if method == "connect":
                 self.connects.append(params)
-                if (params.get("auth") or {}).get("token") != TOKEN:
-                    await ws.send_json({"type": "res", "id": rid, "ok": False,
-                                        "error": {"code": "UNAUTHORIZED", "details": {"code": "AUTH_TOKEN_MISMATCH"}}})
-                    await ws.close()
-                    break
-                scopes, error = self._grant(params, nonce, ts)
+                scopes, error, issued = self._admit(params, nonce, ts)
                 if error is not None:
                     await ws.send_json({"type": "res", "id": rid, "ok": False, "error": error})
                     await ws.close()
                     break
                 self.sockets.append(ws)
                 await ws.send_json({"type": "res", "id": rid, "ok": True, "payload": {
-                    "type": "hello-ok", "protocol": 4, "auth": {"role": "operator", "scopes": scopes}}})
+                    "type": "hello-ok", "protocol": 4, "auth": {"role": "operator", "scopes": scopes,
+                                                                **({"deviceToken": issued} if issued else {})}}})
             elif method in SCOPE_OF and SCOPE_OF[method] not in scopes:
                 await ws.send_json({"type": "res", "id": rid, "ok": False, "error": {
                     "code": "FORBIDDEN", "message": f"missing scope: {SCOPE_OF[method]}"}})
