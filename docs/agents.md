@@ -66,7 +66,8 @@ An agent that still asks for a "written" yes can be told once. Add this line to 
    with the gateway token again, which gets a new device token or a new request to approve. A gateway token that was
    changed stops the connection attempts until you connect the agent again with the current one; a device this Mac
    already paired keeps working with its device token. "<name>'s permissions for this Mac changed" means the device
-   token no longer covers what Pointe asks for: approve this Mac's request on the server again.
+   token no longer covers what Pointe asks for: Pointe asks again with the gateway token, and if the agent stays
+   "connected, not allowed to send", approve this Mac's request on the server again.
 6. Each agent you add gets a conversation of its own on the gateway, named after you (a random id Pointe keeps in
    `config.json`), not after the agent's name: two people who give an agent the same name no longer share one. An
    agent added before keeps its conversation and its history. Conversations are separate by default, not private:

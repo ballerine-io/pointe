@@ -85,7 +85,7 @@ class TokenRefused(AgentError):
 
 class ScopesChanged(NotAllowed):
     """The device token is good but no longer covers the scopes Pointe asks for: the next connect sends the shared
-    token, so the gateway makes a request its owner can approve."""
+    token, which gets a new device token, or a request its owner can approve."""
 
 
 def scopes_changed(name: str, identity: Identity | None) -> ScopesChanged:
@@ -218,7 +218,7 @@ class Link:
         self.why = ""  # the last connect failure, fixed words
         self.refusal: NotAllowed | None = None  # the gateway answers but lets Pointe send nothing (no approval, no scope)
         self.connects = 0
-        self.shared_next = False  # the next connect sends the shared token, not the kept device token (ScopesChanged)
+        self.shared_next = False  # connects send the shared token, not the kept device token, until one is accepted (ScopesChanged)
         self.halted = False  # the shared token was refused: no connect until the agent is connected again (TokenRefused)
 
     def start(self) -> None:
@@ -244,7 +244,7 @@ class Link:
                 raise
             except NotAllowed as e:
                 self.why, self.refusal = e.fix, e
-                self.shared_next = isinstance(e, ScopesChanged)
+                self.shared_next = self.shared_next or isinstance(e, ScopesChanged)
             except DeviceTokenRefused as e:
                 self.why, self.refusal, again = str(e), None, True
             except TokenRefused as e:
@@ -419,6 +419,9 @@ class OpenClaw(AgentHarness):
         future = self.waiting.setdefault(handle["run"], asyncio.get_running_loop().create_future())
         link = self.link(session, agent)
         while not future.done():
+            if link.halted:  # no connection will bring the reply
+                future.set_exception(AgentError(link.why))
+                break
             try:
                 await asyncio.wait_for(asyncio.shield(future), 60)
             except asyncio.TimeoutError:

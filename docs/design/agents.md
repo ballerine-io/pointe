@@ -74,8 +74,8 @@ stays saved. Failures (`openclaw.hello`, `Link`):
 | Gateway answer | Pointe does |
 |---|---|
 | `AUTH_DEVICE_TOKEN_MISMATCH` (rotated, revoked, device removed), or `AUTH_TOKEN_MISMATCH` / `PAIRING_REQUIRED` to a device token | Deletes the device token, keeps the device key, connects at once with the shared token: a new device token, or `PAIRING_REQUIRED` and the approval words. Never the same token twice |
-| `AUTH_TOKEN_MISMATCH` to the shared token (it was changed) | Stops reconnecting ("connect it again with a current one") until the agent is connected again. A paired device's token survives the change: OpenClaw issues a backend client's device token with no shared-auth issuer |
-| `AUTH_SCOPE_MISMATCH` | "<name>'s permissions for this Mac changed: ask for approval again", never "bad token"; keeps the device token and sends the shared token next, so the gateway has a request to approve |
+| `AUTH_TOKEN_MISMATCH` to the shared token (it was changed) | Stops reconnecting ("connect it again with a current one") until the agent is connected again; a turn that was running ends with those words. A paired device's token survives the change: OpenClaw issues a backend client's device token with no shared-auth issuer |
+| `AUTH_SCOPE_MISMATCH` | "<name>'s permissions for this Mac changed: ask for approval again", never "bad token"; sends the shared token from then on until it is accepted: a new device token while the approval still covers the scopes, else a request to approve |
 
 The conversation key of an agent added now ends in `pointe-<first 12 hex of the person id>`: `agents.person_id`, 32
 random hex digits made once and kept in `config.json` as `person` (not a secret: it names a conversation and opens

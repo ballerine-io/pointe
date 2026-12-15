@@ -266,6 +266,51 @@ def test_fewer_scopes_says_permissions_changed_never_a_bad_token(world):
     _run(scenario)
 
 
+def test_after_a_scope_mismatch_every_connect_sends_the_shared_token_until_one_is_accepted(world):
+    async def scenario(fake, url):
+        agent, session, harness, device = _paired_world(world, fake, url)
+        try:
+            assert await _checked(harness, session) == ("online", "")
+            narrow = fake.rotate(device, scopes=["operator.read"])
+            world["keychain"][agent.token_item] = json.dumps({**_record(world, agent), "token": narrow})
+            fake.paired.pop(device)  # the gateway wants a new approval for the scopes
+            admit = fake._admit
+
+            def mismatch(params, nonce, ts):
+                if params["auth"]["token"] == narrow:
+                    return None, {"code": "INVALID_REQUEST", "details": {"code": "AUTH_SCOPE_MISMATCH"}}, None
+                return admit(params, nonce, ts)
+
+            fake._admit = mismatch
+            before = len(fake.connects)
+            await _dropped(fake, harness, session)
+            await _until(lambda: len(fake.connects) >= before + 4)
+            assert [_sends_shared(c) for c in fake.connects[before:before + 4]] == [False, True, True, True]
+            fake.approve(fake.pending[device]["requestId"])
+            await _until(harness.links[session.id].ready.is_set)
+            assert await _checked(harness, session) == ("online", "")
+        finally:
+            await harness.leave(session)
+
+    _run(scenario)
+
+
+def test_a_turn_running_when_the_shared_token_is_refused_ends_with_why(world):
+    async def scenario(fake, url):
+        world["agent"] = agent = agents.Agent(name="juniper", kind="openclaw", url=url)
+        session, harness = _session(agent), OpenClaw()
+        fake.change_token("a-new-made-up-token")
+        try:
+            await _checked(harness, session)
+            with pytest.raises(base.AgentError, match="refused Pointe's credential"):
+                await asyncio.wait_for(harness.wait(session, agent, TOKEN, {"run": "run-1"}), 2)
+            assert "run-1" not in harness.waiting
+        finally:
+            await harness.leave(session)
+
+    _run(scenario, remote=False)
+
+
 @pytest.mark.keychain  # it calls keep_device_token and delete_secret, with every store and child process faked
 def test_the_saved_record_lives_in_its_own_keychain_item(monkeypatch):
     """agents.py: pointe.agent.<name>.token, JSON; a damaged one reads as none; removing the agent deletes it too."""
