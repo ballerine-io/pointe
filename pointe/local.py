@@ -120,6 +120,8 @@ def restore_config() -> None:
         restored = {k: v for k, v in vendors.config().items() if k not in LOCAL_KEYS}
     if restored.get("setup") in ("local", "voice-local"):
         restored.pop("setup")
+    if "person" in (current := vendors.config()):  # agents.person_id, made while local was on: it names conversations
+        restored["person"] = current["person"]
     _config_path().write_text(json.dumps(restored, indent=2) + "\n")
 
 

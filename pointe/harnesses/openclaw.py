@@ -349,17 +349,16 @@ class OpenClaw(AgentHarness):
 
     @staticmethod
     def key(session, agent) -> str:
-        """The conversation on the gateway: the one this install made when the agent was added (own_conversation),
-        else, for an agent added before, the one named after it."""
+        """The conversation on the gateway: the person's own, set when the agent was added (own_conversation), else,
+        for an agent added before, the one named after it."""
         own = getattr(agent, "conversation", "") or f"pointe-{session.id.removeprefix('agent-')}"
         return f"agent:{agent.agent or 'main'}:{own}"
 
     @staticmethod
-    def own_conversation(agent) -> str:
-        """A new agent's conversation, pointe-<first 12 hex of its device id>: one per install, so two people who give
-        an agent the same name do not share one. "" without a device key (the key named after the agent is used)."""
-        identity = _identity(agent)
-        return f"pointe-{identity.device_id[:12]}" if identity is not None else ""
+    def own_conversation(person: str) -> str:
+        """A new agent's conversation, pointe-<first 12 hex of the person id> (agents.person_id): one per person, so two
+        people who give an agent the same name do not share one, and one person's devices can."""
+        return f"pointe-{person[:12]}"
 
     def link(self, session, agent) -> Link:
         from .agent import SECRET

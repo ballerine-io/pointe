@@ -82,6 +82,17 @@ def test_pointe_local_keeps_other_settings_and_off_restores_the_previous_choice(
     assert json.loads((state / "config.json").read_text()) == before
 
 
+def test_off_keeps_the_person_id_made_while_local_was_on(state):
+    """agents.person_id names the person's conversations with new agents: `pointe local off` must not drop it."""
+    from pointe import agents
+
+    (state / "config.json").write_text(json.dumps({"brain": "gemini:gemini-3.8-flash"}))
+    local.write_config()
+    person = agents.person_id(state)
+    local.restore_config()
+    assert json.loads((state / "config.json").read_text()) == {"brain": "gemini:gemini-3.8-flash", "person": person}
+
+
 def test_off_without_a_saved_choice_drops_only_the_local_settings(state):
     local.write_config()
     local.restore_config()

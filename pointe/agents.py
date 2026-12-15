@@ -21,6 +21,7 @@ import ipaddress
 import json
 import os
 import re
+import secrets
 import subprocess
 import sys
 import threading
@@ -92,8 +93,8 @@ class Agent:
     agent: str = ""  # the agent inside the framework (OpenClaw: an agent id; openai: the model name); "" for its default
     added: float = field(default_factory=time.time)
     profile: dict = field(default_factory=dict)  # its conversation profile (agent_profile.py), only what was changed
-    # OpenClaw: the end of its conversation key, pointe-<first 12 hex of its device id>, set when it is added. "" for one
-    # added before (or with no device key), which keeps pointe-<its name> and so its history (OpenClaw.key).
+    # OpenClaw: the end of its conversation key, pointe-<first 12 hex of the person id> (person_id), set when it is added.
+    # "" for one added before, which keeps pointe-<its name> and so its history (OpenClaw.key).
     conversation: str = ""
 
     @property
@@ -332,6 +333,20 @@ def owner(state_dir: Path) -> str:
     """The name the owner gave (config.json "owner"), as agents and people's voices read it; "" when none was given."""
     name = _config(state_dir).get("owner")
     return " ".join(name.split()) if isinstance(name, str) else ""
+
+
+def person_id(state_dir: Path) -> str:
+    """The id of the person this Pointe belongs to: config.json "person", 32 random hex digits, made once. Not a secret
+    (it names a conversation and opens nothing), so not in the Keychain. A new OpenClaw agent's conversation is named
+    after it, not after this Mac, so the person's other devices can share that conversation."""
+    current = _config(state_dir)
+    if isinstance(current.get("person"), str) and re.fullmatch(r"[0-9a-f]{32}", current["person"]):
+        return current["person"]
+    current["person"] = secrets.token_hex(16)
+    path = Path(state_dir) / "config.json"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(current, indent=2) + "\n")
+    return current["person"]
 
 
 def save_owner(state_dir: Path, name: str) -> None:

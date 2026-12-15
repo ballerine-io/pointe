@@ -108,7 +108,7 @@ class Agents:
             return 409, f"Not added: the credential could not be saved ({why})."
         secret = None
         if callable(own := getattr(self.harness(agent), "own_conversation", None)):
-            agent.conversation = await asyncio.to_thread(own, agent)
+            agent.conversation = own(await asyncio.to_thread(agents.person_id, self.host.state_dir))
         self.store.put(agent)
         await self.register(agent)
         self.changed()
