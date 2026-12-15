@@ -1,7 +1,7 @@
 # Privacy
 
 Pointe is open-source software you run yourself: a voice daemon on your own computer (a Mac or a Linux machine), and an
-iPhone app that talks to that computer. It was built and open-sourced by Ballerine Engineering. The iPhone app is
+iPhone app that talks to that computer, or to an agent you add to it. It was built and open-sourced by Ballerine Engineering. The iPhone app is
 published on the App Store from the personal Apple developer account of a Ballerine engineer. Neither Ballerine nor the
 developer who publishes the iPhone app runs a server for it, and nothing in Pointe sends anything to either.
 
@@ -9,7 +9,8 @@ developer who publishes the iPhone app runs a server for it, and nothing in Poin
 
 **The app collects nothing.** It has no analytics, no crash reporting, no advertising, no tracking, no third-party SDKs
 and no accounts. It contacts only the computers you paired it with (a Mac or a Linux machine), at the address in each
-pairing code, over TLS pinned to that computer's certificate. If you set up your own relay, the app reaches your
+pairing code, over TLS pinned to that computer's certificate, and the agents you added to it, at the address you typed
+([below](#an-agent-you-add-to-the-iphone)). If you set up your own relay, the app reaches your
 computer through it; the relay passes the encrypted bytes and cannot read them. It contacts no server of Ballerine or of
 the app's publisher.
 
@@ -27,10 +28,32 @@ the Drive mode suggestion) is read on the phone, is never sent anywhere, and onl
 camera reads the pairing QR code and nothing else. Notifications are posted by the app itself; there is no push server.
 If you turn on the voice lock, your computer learns your voiceprint from the call's audio and keeps it there.
 
-"Try a demo" uses made-up sample data built into the app and contacts no server.
+"Try a demo" and the sample agent use made-up data built into the app and contact no server.
 
 Unpair this phone (in the app's menu) deletes the pairing from the phone. To revoke that phone's key on your computer as
 well, unpair it from your computer's page (Settings → Phone).
+
+### An agent you add to the iPhone
+
+With **Connect an agent** the app talks to an OpenClaw agent itself, with no computer between. It sends what you write
+to the gateway at the address you typed. **Whoever runs that agent can read what you send it**, and keeps it under
+their own rules; so can the model providers they use. Your conversation is separate from other people's by default, not
+private: anyone with access to the agent can open it. Ask whoever gave you the address and the token how they treat it.
+
+| What | When | Why |
+|---|---|---|
+| What you write to the agent | when you send it | the agent answers it |
+| The token you were given | until this iPhone is approved, and again only if its own token stops working | the gateway lets you in |
+| This iPhone's public key for that agent, then the token the gateway issued to it | at each connection | the gateway knows this iPhone |
+| The app's version, and that it is Pointe on an iPhone | at each connection | the gateway's list of devices |
+
+The address, both tokens, this iPhone's private key for that agent and the list of your agents are in the Keychain, on
+this iPhone only: not in iCloud, and not in a backup put on another device. The app keeps no copy of the conversation; it
+reads it from the agent. The connection is encrypted and checked against the certificates iOS trusts; plain http is
+accepted only for an address on your own network. Removing the last agent at an address deletes its tokens and key from
+the iPhone; the conversation stays with the agent.
+
+<!-- Talking to an agent by voice: what Apple's speech recognition hears, and where, goes here when the app has it. -->
 
 ## The Mac app
 

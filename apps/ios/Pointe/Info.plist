@@ -11,9 +11,10 @@
 			<array><string>pointe</string></array>
 		</dict>
 	</array>
-	<!-- Pointe talks only to the Mac it paired with, and pins that Mac's exact certificate (Pairing.swift), which is
-	     stricter than ATS's CA check. ATS cannot be scoped to a name the user picks (a Twingate or VPN name), and it
-	     refuses the self-signed certificate before the pin is checked (-9802). -->
+	<!-- The paired Mac's exact certificate is pinned (Pairing.swift), which is stricter than ATS's CA check. ATS cannot be
+	     scoped to a name the user picks (a Twingate or VPN name), and it refuses the self-signed certificate before the
+	     pin is checked (-9802). An agent the person added gets the system's own check, and plain http only on a private
+	     network (AgentAddress). -->
 	<key>NSAppTransportSecurity</key>
 	<dict><key>NSAllowsArbitraryLoads</key><true/></dict>
 	<!-- Drive.swift: only to suggest Drive mode after a minute of driving, and only once turned on with a tap. -->

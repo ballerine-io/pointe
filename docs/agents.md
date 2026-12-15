@@ -10,6 +10,10 @@ Settings, Agents offer **Connect an agent**.
 `POINTE_AGENTS=on` or `off` in Pointe's environment decides instead, until Pointe restarts without it, and the switch
 says so.
 
+With no computer at all, the iPhone app connects to an OpenClaw agent itself, in text:
+[An agent with no computer](iphone-app.md#an-agent-with-no-computer). It is a device of its own there, so its owner
+approves it apart from your Mac, for read and write only.
+
 ## What you can say
 
 - "Talk to hermes": a [direct conversation](features/direct-conversation.md). Your words reach it as you said them, and its own words are read as written, in its own voice. "Back" leaves it.

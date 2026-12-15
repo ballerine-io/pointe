@@ -1217,8 +1217,22 @@ connector sees agent traffic in the clear inside the cluster; the NetworkPolicy 
 
 ### The iPhone app
 
+- **Two kinds of connection.** To a paired computer, pinned to its certificate (below), and to an OpenClaw agent the
+  person added with **Connect an agent**. No other code in the app opens one (`tests/test_app_store.py`).
+- **An agent on the iPhone** (`AgentLink.swift`, `AgentStore.swift`, `AgentWire.swift`; design:
+  [docs/design/agents.md](docs/design/agents.md#on-the-iphone)). The address must be https, with a certificate iOS trusts,
+  or plain http on a private network: the daemon's rule, held to it by `tests/fixtures/agent_contract.json`. No redirect
+  is followed, so a token goes to the address that was typed and to no other. The app asks for `operator.read` and
+  `operator.write` only. The shared token goes out until the agent's owner has approved this iPhone; from then on only
+  the token the gateway issued to this device does, and the shared one is sent again only after that one was refused or
+  no longer covers those two scopes. A refused device token is never sent again while the app runs. Tokens and the
+  device's private key are in the Keychain (`WhenUnlockedThisDeviceOnly`, not synchronizable), and in no description or
+  log line. A Keychain that does not answer is asked again: it is never read as "no token", which would send the shared
+  one. The request to share for the approval holds no secret, and a request id that is not plain letters, digits and
+  dashes is left out of the command in it. The token's Paste button clears the clipboard; a token pasted from the menu
+  stays there. Anyone with access to the agent can open any conversation on it.
 - **Pairing.** `pointe pair tailscale|wifi|host <name>` makes a TLS certificate for that one name, and a QR code with its
-  SHA-256 and the phone's own key (`phone_key`, 0600). The app keeps both in the Keychain and talks only to that Mac.
+  SHA-256 and the phone's own key (`phone_key`, 0600). The app keeps both in the Keychain, and sends that key only there.
 - **Only a code scanned or pasted in the app pairs** (`PairingFlow.swift`). The app first shows the Mac's address and
   the first 16 characters of its certificate's SHA-256, and pairs only on the owner's confirm; the page's Settings →
   Phone and the Mac app's show the same 16 beside the code to compare. The confirm pairs only the code it shows: one the
@@ -1235,7 +1249,8 @@ connector sees agent traffic in the clear inside the cluster; the NetworkPolicy 
   Add a machine with the line in it. It changes no pairing and sends nothing: the sheet names the machine's address and
   says the invite came from outside the app, and the Mac is asked to add it only after the owner chooses Add and passes
   Face ID or the passcode (`AddMachineModel`). The UI tests' launch settings that pair or forget a pairing
-  (`POINTE_PAIR`, `POINTE_FORGET`) are compiled into Debug builds only.
+  (`POINTE_PAIR`, `POINTE_FORGET`) or put a stand-in in place of an agent (`POINTE_STUB_GATEWAY`) are compiled into Debug
+  builds only.
 - **A code scanned outside the app can still reach another app.** If a person scans the page's code with the Camera and
   another installed app has claimed `pointe://`, iOS may hand that app the link. With the page's code, that app can
   trade the one-time code for a phone key of its own within the 5 minutes; the page then shows "Connected:" with the

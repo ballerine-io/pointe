@@ -11,6 +11,15 @@ breaks in [GitHub issues](https://github.com/ballerine-io/pointe/issues).
 
 ## 0.13 (beta)
 
+- **Unreleased** (beta): The iPhone app talks to an OpenClaw agent with no computer, in text
+
+  The first screen offers Connect a computer or Connect an agent. An agent needs its address, its token and one approval
+  by whoever runs it, which the app writes for you to send. A paired iPhone opens on the call as before, and has its
+  agents in Settings, Agents on this iPhone
+  ([docs/iphone-app.md](docs/iphone-app.md#an-agent-with-no-computer)).
+- **Unreleased** (beta): An agent's address written as one number is refused over plain http
+
+  `http://134744072` is 8.8.8.8, and counted as a name on your own network.
 - **Unreleased** (beta): An OpenClaw agent connects with its device token once its gateway approved this Mac, and a new
   agent's conversation is named after you, not after its name
 - **Unreleased** (beta): A half-typed answer to a question stays while other questions come and go

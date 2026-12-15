@@ -151,9 +151,57 @@
 <h1 id="the-iphone-app">The iPhone app</h1>
 <p>The iPhone app has the same call and controls as the page: the sessions, the conversation, approvals (Face ID), the
 modes, and alerts that reach an Apple Watch. It draws the same screens as the Mac app, from the shared <code>PointeKit</code>
-package. It needs a paired route to your Mac: <a href="../phone/">Connect your phone</a> says which one to use and how to pair.
-Opened before Pointe is on your computer, the pairing screen's <strong>Install Pointe on your Mac</strong> opens the
+package. For your coding sessions it needs a paired route to your Mac: <a href="../phone/">Connect your phone</a> says which one to
+use and how to pair. With nothing connected, the first screen offers <strong>Connect a computer</strong> and <strong>Connect an agent</strong>
+(<a href="#an-agent-with-no-computer">below</a>). Opened before Pointe is on your computer, the pairing screen's <strong>Install Pointe on your Mac</strong> opens the
 README's Install section on GitHub (<a href="../install/">Install</a> has every way); then <code>/pointe:setup phone</code> in Claude Code shows the code to scan.</p>
+<h2 id="an-agent-with-no-computer">An agent with no computer</h2>
+<p>If somebody gave you access to an OpenClaw agent, the app can talk to it without a Mac. This is text for now.</p>
+<ol>
+<li>On the first screen, tap <strong>Connect an agent</strong>. (With a computer paired: Settings, <strong>Agents on this iPhone</strong>.)</li>
+<li>
+<p>Enter a name for it, its address and its token. Paste the token with the <strong>Paste</strong> button beside the field: Pointe
+   then clears it from the clipboard. Pointe checks the address and the token before it keeps anything.</p>
+</li>
+<li>
+<p>The screen shows a request. Tap <strong>Share the request</strong> and send it to whoever runs the agent. They approve this iPhone
+   once, with the command in it. The screen goes on by itself when they have.</p>
+</li>
+<li>
+<p>Write. The reply appears as the agent writes it, and <strong>Stop</strong> ends it.</p>
+</li>
+</ol>
+<p>The conversation is on the agent's side: it is there after a restart of the app, and a reply that ended while your
+iPhone was away is there when it is back. <strong>Whoever runs the agent can read what you send it</strong>, and your conversation is
+separate from other people's by default, not private.</p>
+<div class="dx-table"><table>
+<thead>
+<tr>
+<th>It says</th>
+<th>What to do</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Waiting for approval</td>
+<td>Send the request again, or tap <strong>Check now</strong> once it is approved</td>
+</tr>
+<tr>
+<td>Needs the token again</td>
+<td>The agent's token was changed. Enter the new one: your conversation and the approval stay</td>
+</tr>
+<tr>
+<td>Connected, not allowed to send</td>
+<td>Ask for this iPhone to be approved for <code>operator.write</code></td>
+</tr>
+<tr>
+<td>Offline</td>
+<td>The line under the conversation says why. Pointe tries again by itself while the app is open</td>
+</tr>
+</tbody>
+</table></div>
+<p>The app connects while it is open, so a reply that comes later shows the next time you open it, with no notification.
+No agent yet? The form's last row opens a sample one that answers inside the app.</p>
 <h2 id="the-home-the-inbox">The home: the inbox</h2>
 <p>With no call up, the app's home is the <a href="../features/inbox/">inbox</a>, the same list as the page and the Mac menu: Needs
 you (a request Pointe holds, with Deny and Approve; a question, a prompt waiting at a terminal, an agent's reply, with
@@ -471,6 +519,7 @@ your own ntfy server, Telegram or a webhook keep it private (<a href="../feature
 <aside class="dx-toc" aria-label="On this page">
 <details class="dx-fold" open data-fold="1080"><summary>On this page</summary>
 <ul>
+<li class="dx-l2"><a href="#an-agent-with-no-computer">An agent with no computer</a></li>
 <li class="dx-l2"><a href="#the-home-the-inbox">The home: the inbox</a></li>
 <li class="dx-l2"><a href="#sessions-focus-and-the-conversation">Sessions, focus and the conversation</a></li>
 <li class="dx-l2"><a href="#getting-the-app">Getting the app</a></li>

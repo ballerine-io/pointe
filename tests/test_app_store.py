@@ -1,6 +1,6 @@
 """What App Review looks at that a test can hold in place (docs/ios/app-store.md): the privacy manifests name the
 required-reason APIs the code calls, "Try a demo" is in a Release build, every permission the app asks for has its
-purpose string, the app reaches no host but the paired Mac, and the listing fits App Store Connect's limits."""
+purpose string, the app reaches only the paired Mac and the agents a person added, and the listing fits App Store Connect's limits."""
 import plistlib
 import re
 import struct
@@ -113,13 +113,19 @@ def _in_release(file: str, needle: str) -> bool:
 
 
 def test_try_a_demo_is_in_a_release_build():
-    """App Review 2.1: the reviewer has no Mac to pair with, so the demo is the way in, and it must ship."""
-    assert _in_release("PairView.swift", 'Label("No Mac yet? Try a demo"')
+    """App Review 2.1: the reviewer has no Mac to pair with and no agent, so the demo and the sample agent are the way in,
+    and both must ship."""
+    assert _in_release("AgentBook.swift", 'demo = "Nothing to connect yet? Try a demo"')
+    assert _in_release("AgentHome.swift", "Label(AgentCopy.demo")
+    assert _in_release("AgentBook.swift", 'sample = "No agent yet? Try a sample one"')
+    assert _in_release("AgentHome.swift", "NavigationLink(AgentCopy.sample)")
+    assert _in_release("AgentSample.swift", "final class AgentSample")
     assert _in_release("PointeRoot.swift", "tryDemo: { tried = Demo.tryIt }")
     assert _in_release("Demo.swift", "static var tryIt: Demo?")
     assert _in_release("Demo.swift", "static func make(_ screen: Screen")
     assert not _in_release("Demo.swift", 'args.firstIndex(of: "-demo")'), "the launch argument is for tests only"
-    assert '"No Mac yet? Try a demo"' in LISTING, "the review notes name the button as the app shows it"
+    for name in ("Nothing to connect yet? Try a demo", "No agent yet? Try a sample one"):
+        assert f'"{name}"' in _quoted("App Review notes"), "the review notes name the button as the app shows it"
 
 
 def test_every_permission_the_app_asks_for_has_its_purpose_string():
@@ -157,18 +163,51 @@ def test_the_pairing_screens_install_link_is_the_readmes_install_section():
     assert "\n## Install\n" in (ROOT / "README.md").read_text()
 
 
-def test_the_app_reaches_only_the_paired_mac():
-    """App Privacy is Data Not Collected: the only hosts the app names are links a person taps, opened in Safari.
-    Every connection is built on the paired Mac's host (`https://\\(host)`), or loopback on the Mac app."""
+def test_the_app_names_no_host_of_its_own():
+    """App Privacy is Data Not Collected: the only hosts the app names are links a person taps, opened in Safari, and the
+    example in the address field. A connection goes to the paired Mac's host (`https://\\(host)`), loopback on the Mac app,
+    or an agent's address (the next test)."""
     links = {"https://github.com/ballerine-io/pointe", "https://ballerine.com", PRIVACY_URL,
              "https://github.com/ballerine-io/pointe/blob/main/docs/phone/wifi.md#when-it-stops-working",
              "https://github.com/ballerine-io/pointe/blob/main/docs/phone/tailscale.md#when-it-stops-working",
              "https://github.com/ballerine-io/pointe/blob/main/docs/phone/twingate.md#when-it-stops-working",
-             "https://github.com/ballerine-io/pointe.git"}  # MacCopy.installCommand, a command shown to copy
+             "https://github.com/ballerine-io/pointe.git",  # MacCopy.installCommand, a command shown to copy
+             "https://agent.example.com"}  # AgentCopy.urlField, the example in an empty field
     for target in TARGETS:
         named = set(re.findall(r"https?://[^\s\"\\]+", _sources(target)))
         assert named <= links, f"{target}: a new host {sorted(named - links)}; check App Privacy and PRIVACY.md"
         assert re.findall(r'"http://\\\((\w+)', _sources(target)) in ([], ["Self"]), "plain http is the Mac's loopback only"
+
+
+def test_a_connection_goes_to_the_paired_computer_or_to_an_agent_the_person_added():
+    """Every place that opens a connection: pinned to the paired computer's certificate, or to the typed address of an
+    agent with the system's certificate checks and no redirect. A new one is a new answer in App Privacy."""
+    opens = re.compile(r"URLSession\(|URLSession\.shared|NWConnection\(|CFStreamCreate|WKWebView|contentsOf: url")
+    makers = {f.name for d in TARGETS["Pointe"] for f in d.rglob("*.swift")
+              if any(opens.search(line) and not debug
+                     for line, debug in zip(_code(f).splitlines(), _debug_only(_code(f)), strict=True))}
+    assert makers == {"DaemonClient.swift", "Pairing.swift", "DaemonLink.swift", "AgentLink.swift"}, makers
+
+    paired = (KIT / "PointeUI" / "DaemonLink.swift").read_text() + (KIT / "PointeUI" / "Pairing.swift").read_text()
+    assert "PinnedDelegate(" in paired
+
+    agent = _code(KIT / "PointeUI" / "AgentLink.swift")
+    assert "didReceive challenge" not in agent, "an agent's certificate is checked by the system, never waved through"
+    assert re.search(r"willPerformHTTPRedirection.*?\{ completionHandler\(nil\) \}", agent, flags=re.S), "a redirect is not followed"
+    assert re.findall(r"\bdial\((.*?)\)", agent) == ["address"] and "let address = AgentAddress.socket(url)" in agent
+    book = _code(KIT / "PointeUI" / "AgentBook.swift")
+    uses = [f.name for f in KIT.rglob("*.swift") if "GatewaySocket.dial" in _code(f)]
+    assert uses == ["AgentBook.swift"] and book.count("PhoneAgent(name:") == 1, "only a form the person filled in adds an agent"
+
+
+def test_an_agents_operator_reading_what_is_sent_is_said_where_it_matters():
+    said = "Whoever runs that agent can read what you send it"
+    assert said in " ".join((ROOT / "PRIVACY.md").read_text().split())
+    assert "Whoever runs an agent can read what you send it" in _quoted("Description")
+    assert "goes to that agent's operator, who can read it" in _quoted("App Review notes")
+    form = (KIT / "PointeUI" / "AgentHome.swift").read_text()
+    assert "Whoever runs the agent can read what you send it." in (KIT / "PointeUI" / "AgentBook.swift").read_text()
+    assert "Text(AgentCopy.reads)" in form, "on the form, before anything is sent"
 
 
 def test_the_iphone_app_is_iphone_only_and_its_screenshots_are_the_69_inch_size():

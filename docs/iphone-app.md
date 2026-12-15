@@ -2,9 +2,35 @@
 
 The iPhone app has the same call and controls as the page: the sessions, the conversation, approvals (Face ID), the
 modes, and alerts that reach an Apple Watch. It draws the same screens as the Mac app, from the shared `PointeKit`
-package. It needs a paired route to your Mac: [Connect your phone](phone.md) says which one to use and how to pair.
-Opened before Pointe is on your computer, the pairing screen's **Install Pointe on your Mac** opens the
+package. For your coding sessions it needs a paired route to your Mac: [Connect your phone](phone.md) says which one to
+use and how to pair. With nothing connected, the first screen offers **Connect a computer** and **Connect an agent**
+([below](#an-agent-with-no-computer)). Opened before Pointe is on your computer, the pairing screen's **Install Pointe on your Mac** opens the
 README's Install section on GitHub ([Install](install.md) has every way); then `/pointe:setup phone` in Claude Code shows the code to scan.
+
+## An agent with no computer
+
+If somebody gave you access to an OpenClaw agent, the app can talk to it without a Mac. This is text for now.
+
+1. On the first screen, tap **Connect an agent**. (With a computer paired: Settings, **Agents on this iPhone**.)
+2. Enter a name for it, its address and its token. Paste the token with the **Paste** button beside the field: Pointe
+   then clears it from the clipboard. Pointe checks the address and the token before it keeps anything.
+3. The screen shows a request. Tap **Share the request** and send it to whoever runs the agent. They approve this iPhone
+   once, with the command in it. The screen goes on by itself when they have.
+4. Write. The reply appears as the agent writes it, and **Stop** ends it.
+
+The conversation is on the agent's side: it is there after a restart of the app, and a reply that ended while your
+iPhone was away is there when it is back. **Whoever runs the agent can read what you send it**, and your conversation is
+separate from other people's by default, not private.
+
+| It says | What to do |
+|---|---|
+| Waiting for approval | Send the request again, or tap **Check now** once it is approved |
+| Needs the token again | The agent's token was changed. Enter the new one: your conversation and the approval stay |
+| Connected, not allowed to send | Ask for this iPhone to be approved for `operator.write` |
+| Offline | The line under the conversation says why. Pointe tries again by itself while the app is open |
+
+The app connects while it is open, so a reply that comes later shows the next time you open it, with no notification.
+No agent yet? The form's last row opens a sample one that answers inside the app.
 
 ## The home: the inbox
 

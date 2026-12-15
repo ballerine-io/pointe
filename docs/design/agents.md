@@ -102,6 +102,29 @@ added and when the setting turns on; with it off, nothing is registered and the 
   card from the Host header and always say `http`, so behind a TLS proxy the advertised address would carry the token
   in clear; a card may also name another host.
 
+## On the iPhone
+
+The iPhone app connects to an OpenClaw gateway itself, with no computer paired (`AgentLink`, `AgentBook`, `AgentTalk` in
+`apps/PointeKit`). The protocol and the rules above are the same; what the two must do alike (the address rule, names, the
+conversation key, the device identity and its signature, the words that ask for the approval) is in one file of cases,
+`tests/fixtures/agent_contract.json`, which `tests/test_agent_contract.py` runs on the daemon and `AgentContractTests` on
+the app. What differs:
+
+- **Identity.** A device of its own: client `gateway-client`, mode `backend`, platform `ios`, with a key made on the phone.
+  Scopes `operator.read` and `operator.write`; no approvals, for which the phone has no screen without a computer.
+- **Person.** The phone makes its own person id and keeps it. A conversation on the Mac and one on the phone are two.
+- **One record per address**, in the Keychain: the shared token, the device key and the device token. Agents at one
+  address share it, so one token and one approval serve them all, and the last one removed takes it along.
+- **Nothing is kept before the gateway answered.** The form connects once with a key in memory; accepted or
+  `PAIRING_REQUIRED` saves that key, a refusal saves nothing.
+- **While the app is open.** iOS ends the socket behind another app. Every connect reads `chat.history` and pairs it
+  with the lines on screen (`AgentTranscript.history`), events that come meanwhile wait for it, and `inFlightRun` goes on.
+- **A message whose answer was lost** is looked for in the history; if it is not there, it goes again within two minutes
+  with the same `idempotencyKey`, and after that only on a tap.
+- **No approval poll faster than the gateway's lockout** (ten refusals in a minute): a waiting phone asks every 7 seconds.
+
+A paired computer's agents and the phone's own are two lists for now. `AgentBook.agents` is where they join.
+
 ## Turns are asynchronous
 
 `send()` writes the user's turn to the mirror, starts the turn in a background task and returns at once: the call never
