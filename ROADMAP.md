@@ -17,37 +17,37 @@ Votes as of 2026-12-15.
 
 Being worked on, or ready to pick up now.
 
-- 👍 0 · [Fully local mode: speak with Kokoro on MLX instead of kokoro-onnx](https://github.com/ballerine-io/pointe/issues/4) (#4) · area/daemon · good first issue, help wanted
-- 👍 0 · [Check the call page in Safari and Firefox](https://github.com/ballerine-io/pointe/issues/8) (#8) · area/web · good first issue, help wanted
-- 👍 0 · [Show "at the Mac" and "keeping your Mac awake" on both clients](https://github.com/ballerine-io/pointe/issues/10) (#10) · area/ios, area/web · good first issue, help wanted
+- [Fully local mode: speak with Kokoro on MLX instead of kokoro-onnx](https://github.com/ballerine-io/pointe/issues/4) (#4) · area/daemon · good first issue, help wanted
+- [Check the call page in Safari and Firefox](https://github.com/ballerine-io/pointe/issues/8) (#8) · area/web · good first issue, help wanted
+- [Show "at the Mac" and "keeping your Mac awake" on both clients](https://github.com/ballerine-io/pointe/issues/10) (#10) · area/ios, area/web · good first issue, help wanted
 
 ## Next
 
 After what is in Now. The approach is clear.
 
-- 👍 0 · [Live Activity and Dynamic Island during a call](https://github.com/ballerine-io/pointe/issues/12) (#12) · area/ios · help wanted
-- 👍 0 · [Pi harness adapter](https://github.com/ballerine-io/pointe/issues/13) (#13) · area/harness · help wanted
-- 👍 0 · [Sessions on other machines: show their files and diffs, fork their side questions](https://github.com/ballerine-io/pointe/issues/14) (#14) · area/daemon
+- [Live Activity and Dynamic Island during a call](https://github.com/ballerine-io/pointe/issues/12) (#12) · area/ios · help wanted
+- [Pi harness adapter](https://github.com/ballerine-io/pointe/issues/13) (#13) · area/harness · help wanted
+- [Sessions on other machines: show their files and diffs, fork their side questions](https://github.com/ballerine-io/pointe/issues/14) (#14) · area/daemon
 
 ## Later
 
 Needs a design, a maintainer decision, or something outside Pointe first.
 
-- 👍 0 · [Android app, at parity with the iPhone app](https://github.com/ballerine-io/pointe/issues/15) (#15) · area/android · help wanted
-- 👍 0 · [Windows: a node first, then a hub](https://github.com/ballerine-io/pointe/issues/16) (#16) · platform/windows · help wanted
-- 👍 0 · [More harnesses: Gemini CLI, Cursor CLI, Aider and others](https://github.com/ballerine-io/pointe/issues/17) (#17) · area/harness · help wanted
-- 👍 0 · [Start new agents by voice (start(cwd), ACP)](https://github.com/ballerine-io/pointe/issues/18) (#18) · area/daemon, area/harness
-- 👍 0 · [herdr-core adapter for agents with no API of their own](https://github.com/ballerine-io/pointe/issues/19) (#19) · area/harness
-- 👍 0 · [Alerts while the iPhone app is closed: an opt-in, self-hosted push relay](https://github.com/ballerine-io/pointe/issues/20) (#20) · area/daemon, area/ios
-- 👍 0 · [Fully local mode on 16 GB Macs](https://github.com/ballerine-io/pointe/issues/21) (#21) · area/daemon · help wanted
-- 👍 0 · [More spoken languages beyond English and Hebrew](https://github.com/ballerine-io/pointe/issues/22) (#22) · area/daemon · help wanted
-- 👍 0 · [A native Apple Watch app](https://github.com/ballerine-io/pointe/issues/23) (#23) · area/ios
-- 👍 0 · [Measure on real voices, without any recording leaving the volunteer's machine](https://github.com/ballerine-io/pointe/issues/24) (#24) · area/daemon · help wanted
-- 👍 0 · [Cloud sessions hosted by Anthropic or OpenAI (Claude Code on the web, Codex Cloud)](https://github.com/ballerine-io/pointe/issues/29) (#29) · area/harness
+- [Android app, at parity with the iPhone app](https://github.com/ballerine-io/pointe/issues/15) (#15) · area/android · help wanted
+- [Windows: a node first, then a hub](https://github.com/ballerine-io/pointe/issues/16) (#16) · platform/windows · help wanted
+- [More harnesses: Gemini CLI, Cursor CLI, Aider and others](https://github.com/ballerine-io/pointe/issues/17) (#17) · area/harness · help wanted
+- [Start new agents by voice (start(cwd), ACP)](https://github.com/ballerine-io/pointe/issues/18) (#18) · area/daemon, area/harness
+- [herdr-core adapter for agents with no API of their own](https://github.com/ballerine-io/pointe/issues/19) (#19) · area/harness
+- [Alerts while the iPhone app is closed: an opt-in, self-hosted push relay](https://github.com/ballerine-io/pointe/issues/20) (#20) · area/daemon, area/ios
+- [Fully local mode on 16 GB Macs](https://github.com/ballerine-io/pointe/issues/21) (#21) · area/daemon · help wanted
+- [More spoken languages beyond English and Hebrew](https://github.com/ballerine-io/pointe/issues/22) (#22) · area/daemon · help wanted
+- [A native Apple Watch app](https://github.com/ballerine-io/pointe/issues/23) (#23) · area/ios
+- [Measure on real voices, without any recording leaving the volunteer's machine](https://github.com/ballerine-io/pointe/issues/24) (#24) · area/daemon · help wanted
+- [Cloud sessions hosted by Anthropic or OpenAI (Claude Code on the web, Codex Cloud)](https://github.com/ballerine-io/pointe/issues/29) (#29) · area/harness
 
 ## Done
 
 Shipped. Closed as completed.
 
-- 👍 0 · [Linux hub: hold the call on a Linux machine, not only on a Mac](https://github.com/ballerine-io/pointe/issues/9) (#9) · area/daemon, platform/linux · help wanted
-- 👍 0 · [iPhone app on TestFlight, then the App Store](https://github.com/ballerine-io/pointe/issues/11) (#11) · area/ios
+- [Linux hub: hold the call on a Linux machine, not only on a Mac](https://github.com/ballerine-io/pointe/issues/9) (#9) · area/daemon, platform/linux · help wanted
+- [iPhone app on TestFlight, then the App Store](https://github.com/ballerine-io/pointe/issues/11) (#11) · area/ios

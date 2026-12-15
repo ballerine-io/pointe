@@ -108,7 +108,8 @@ def markdown(by: dict[str, list[dict]], date: str) -> str:
             lines.append("Nothing here yet.")
         for it in by[section]:
             extra = "".join(f" · {', '.join(group)}" for group in (it["tags"], it["open_to"]) if group)
-            lines.append(f"- 👍 {it['votes']} · [{md_text(it['title'])}]({ISSUES}/{it['number']}) (#{it['number']}){extra}")
+            votes = f"👍 {it['votes']} · " if it["votes"] else ""
+            lines.append(f"- {votes}[{md_text(it['title'])}]({ISSUES}/{it['number']}) (#{it['number']}){extra}")
     return "\n".join(lines) + "\n"
 
 
@@ -116,15 +117,16 @@ def page(by: dict[str, list[dict]], date: str) -> str:
     esc = html.escape
     parts = []
     for section in SECTIONS:
-        rows = []
+        rows, voted = [], any(it["votes"] for it in by[section])  # no votes yet: no column of zeros
         for it in by[section]:
             tags = "".join(f'<span class="pg-tag">{esc(t)}</span>' for t in it["tags"])
             tags += "".join(f'<span class="pg-tag pg-tag--open">{esc(t)}</span>' for t in it["open_to"])
             url = f"{ISSUES}/{it['number']}"
             votes = "vote" if it["votes"] == 1 else "votes"
+            count = f'<span>{it["votes"]}</span> <span class="pg-small">👍 {votes}</span>' if it["votes"] else ""
             rows.append(
                 f'      <li class="pg-item">\n'
-                f'        <p class="pg-votes"><span>{it["votes"]}</span> <span class="pg-small">👍 {votes}</span></p>\n'
+                + (f'        <p class="pg-votes">{count}</p>\n' if voted else "") +
                 f'        <div><p class="pg-item-title"><a href="{url}">{esc(it["title"])}</a></p>\n'
                 f'          <p class="pg-tags"><span class="pg-small">#{it["number"]}</span>{tags}</p></div>\n'
                 f'        <p class="pg-action"><a href="{url}">{"See it" if section == "Done" else "Vote on GitHub"} →</a></p>\n'
@@ -134,7 +136,7 @@ def page(by: dict[str, list[dict]], date: str) -> str:
             f'  <section class="pg-section" id="{section.lower()}" aria-labelledby="h-{section.lower()}">\n'
             f'    <div class="pg-section-head"><h2 class="pg-h2" id="h-{section.lower()}">{section}</h2>'
             f'<p class="pg-body">{esc(INTRO[section])}</p></div>\n'
-            f'    <ol class="pg-items">\n{body}\n    </ol>\n  </section>')
+            f'    <ol class="pg-items{"" if voted else " pg-items--novotes"}">\n{body}\n    </ol>\n  </section>')
     return TEMPLATE.replace("{{DATE}}", esc(date)).replace("{{SECTIONS}}", "\n".join(parts)).replace("{{IDEAS}}", IDEAS)
 
 
@@ -153,6 +155,10 @@ TEMPLATE = """<!doctype html>
 <meta property="og:title" content="Pointe roadmap">
 <meta property="og:description" content="What may come next in Pointe, sorted by votes.">
 <meta property="og:image" content="https://eng.ballerine.com/pointe/social.png">
+<meta property="og:image:width" content="1280">
+<meta property="og:image:height" content="640">
+<meta property="og:image:alt" content="Pointe: Stop typing to one agent. Talk to all of them. One voice over your Claude Code, Codex and OpenCode sessions.">
+<link rel="canonical" href="https://eng.ballerine.com/pointe/roadmap/">
 <meta property="og:url" content="https://eng.ballerine.com/pointe/roadmap/">
 <meta name="twitter:card" content="summary_large_image">
 <script>
@@ -169,7 +175,7 @@ TEMPLATE = """<!doctype html>
 <a class="pg-skip" href="#main">Skip to content</a>
 <header class="pg-wrap pg-header">
   <a class="pg-wordmark" href="../"><picture><source srcset="../brand/lockup-small-on-dark.svg" media="(prefers-color-scheme: dark)"><img src="../brand/lockup-small.svg" width="112" height="32" alt="Pointe"></picture></a>
-  <nav aria-label="Pages">
+  <nav class="pg-nav" aria-label="Pages">
     <a href="../features/">Features</a>
     <a href="../docs/">Docs</a>
     <a href="../benchmarks/">Benchmarks</a>
@@ -177,6 +183,16 @@ TEMPLATE = """<!doctype html>
     <a href="../contribute/">Contribute</a>
     <a class="pg-gh" href="https://github.com/ballerine-io/pointe">GitHub</a>
   </nav>
+  <details class="nav-menu" data-menu>
+    <summary>Menu</summary>
+    <nav aria-label="Pages">
+      <a href="../features/">Features</a>
+      <a href="../docs/">Docs</a>
+      <a href="../benchmarks/">Benchmarks</a>
+      <a href="./" aria-current="page">Roadmap</a>
+      <a href="../contribute/">Contribute</a>
+    </nav>
+  </details>
 </header>
 <main id="main" class="pg-wrap">
   <section class="pg-hero">
@@ -202,10 +218,11 @@ TEMPLATE = """<!doctype html>
       <a href="../docs/">Docs</a>
       <a href="https://github.com/ballerine-io/pointe/blob/main/ROADMAP.md">ROADMAP.md</a>
       <a href="https://github.com/ballerine-io/pointe">Source</a>
-      <a href="https://github.com/ballerine-io/pointe/blob/main/SECURITY.md">Security</a>
+      <a href="../docs/security/">Security</a>
     </nav>
   </div>
 </footer>
+<script src="../page.js" defer></script>
 </body>
 </html>
 """

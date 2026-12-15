@@ -12,6 +12,10 @@
 <meta property="og:title" content="Contribute to Pointe">
 <meta property="og:description" content="Your first pull request to Pointe in 15 minutes.">
 <meta property="og:image" content="https://eng.ballerine.com/pointe/social.png">
+<meta property="og:image:width" content="1280">
+<meta property="og:image:height" content="640">
+<meta property="og:image:alt" content="Pointe: Stop typing to one agent. Talk to all of them. One voice over your Claude Code, Codex and OpenCode sessions.">
+<link rel="canonical" href="https://eng.ballerine.com/pointe/contribute/">
 <meta property="og:url" content="https://eng.ballerine.com/pointe/contribute/">
 <meta name="twitter:card" content="summary_large_image">
 <script>
@@ -28,7 +32,7 @@
 <a class="pg-skip" href="#main">Skip to content</a>
 <header class="pg-wrap pg-header">
   <a class="pg-wordmark" href="../"><picture><source srcset="../brand/lockup-small-on-dark.svg" media="(prefers-color-scheme: dark)"><img src="../brand/lockup-small.svg" width="112" height="32" alt="Pointe"></picture></a>
-  <nav aria-label="Pages">
+  <nav class="pg-nav" aria-label="Pages">
     <a href="../features/">Features</a>
     <a href="../docs/">Docs</a>
     <a href="../benchmarks/">Benchmarks</a>
@@ -36,6 +40,16 @@
     <a href="./" aria-current="page">Contribute</a>
     <a class="pg-gh" href="https://github.com/ballerine-io/pointe">GitHub</a>
   </nav>
+  <details class="nav-menu" data-menu>
+    <summary>Menu</summary>
+    <nav aria-label="Pages">
+      <a href="../features/">Features</a>
+      <a href="../docs/">Docs</a>
+      <a href="../benchmarks/">Benchmarks</a>
+      <a href="../roadmap/">Roadmap</a>
+      <a href="./" aria-current="page">Contribute</a>
+    </nav>
+  </details>
 </header>
 <main id="main" class="pg-wrap">
   <section class="pg-hero">
@@ -46,17 +60,17 @@
 
   <ol class="pg-steps">
     <li><div><b>Clone, and install uv</b> (pinned, checked against its SHA-256; it does nothing if uv is there).
-      <pre class="pg-term"><code>git clone https://github.com/ballerine-io/pointe.git &amp;&amp; cd pointe
-bin/install-uv</code></pre></div></li>
+      <div class="term-box" data-cmd><pre class="pg-term"><code>git clone https://github.com/ballerine-io/pointe.git &amp;&amp; cd pointe
+bin/install-uv</code></pre><button type="button" class="copy" hidden>Copy</button></div></div></li>
     <li><div><b>Run the offline suite.</b> A few minutes on every core. Tests that need a key or Apple silicon skip themselves.
-      <pre class="pg-term"><code>uv run --locked --group test-tools pytest -q tests/ --ignore=tests/e2e --runslow -n auto</code></pre></div></li>
+      <div class="term-box" data-cmd><pre class="pg-term"><code>uv run --locked --group test-tools pytest -q tests/ --ignore=tests/e2e --runslow -n auto</code></pre><button type="button" class="copy" hidden>Copy</button></div></div></li>
     <li><div><b>Run a daemon of your own</b>, on its own port and state folder, so it never touches a Pointe you use.
-      It needs one model key, from the Keychain or its environment variable.
-      <pre class="pg-term"><code>export CLAUDE_VOICE_STATE="$(mktemp -d)" CLAUDE_VOICE_DAEMON_PORT=7870
-bin/voice-daemon ensure</code></pre></div></li>
+      It starts without a key; a call needs one model key, from the Keychain or its environment variable.
+      <div class="term-box" data-cmd><pre class="pg-term"><code>export CLAUDE_VOICE_STATE="$(mktemp -d)" CLAUDE_VOICE_DAEMON_PORT=7870
+bin/voice-daemon ensure</code></pre><button type="button" class="copy" hidden>Copy</button></div></div></li>
     <li><div><b>Change one thing, test it</b> (<code>tools/test-changed</code> runs the tests your change can break),
       <b>sign the commit</b> (<code>git commit -s</code>, the
-      <a href="https://github.com/ballerine-io/pointe/blob/main/CONTRIBUTING.md#sign-your-commits-dco">DCO</a>), and open a pull request. A maintainer reviews every one.</div></li>
+      <a href="../docs/contributing/#sign-your-commits-dco">DCO</a>), and open a pull request. A maintainer reviews every one.</div></li>
   </ol>
 
   <section class="pg-section">
@@ -78,7 +92,7 @@ bin/voice-daemon ensure</code></pre></div></li>
       <tr><th scope="row"><code>daemon.py</code></th><td>The hub: routes, the call pipeline, approvals, the status.</td></tr>
       <tr><th scope="row"><code>brain.py</code></th><td>Decides what to say. Speech is a tool call, so code checks a reply before anyone hears it.</td></tr>
       <tr><th scope="row"><code>guards.py</code></th><td>Rules in code: what can be read out, what counts as a plain yes.</td></tr>
-      <tr><th scope="row"><code>harnesses/</code></th><td>One adapter per agent: Claude Code, OpenCode, Codex. The contract is <a href="https://github.com/ballerine-io/pointe/blob/main/docs/harnesses.md">docs/harnesses.md</a>.</td></tr>
+      <tr><th scope="row"><code>harnesses/</code></th><td>One adapter per agent: Claude Code, OpenCode, Codex. The contract is <a href="../docs/harnesses/">Harnesses</a>.</td></tr>
       <tr><th scope="row"><code>ui.html</code></th><td>The call page: one file, no build step.</td></tr>
       <tr><th scope="row"><code>apps/ios/</code></th><td>The iPhone app, in SwiftUI, with its tests.</td></tr>
       <tr><th scope="row"><code>tests/</code>, <code>bench/</code></th><td>The offline suite, and the benchmarks behind every default. Synthetic data only.</td></tr>
@@ -98,8 +112,8 @@ bin/voice-daemon ensure</code></pre></div></li>
         <a href="https://github.com/ballerine-io/pointe/discussions/categories/q-a">Q&amp;A</a>. A vulnerability goes
         to private reporting, never an issue.</p></div>
     </div>
-    <p class="pg-small" style="margin-top:28px">The whole guide: <a href="https://github.com/ballerine-io/pointe/blob/main/CONTRIBUTING.md">CONTRIBUTING.md</a>.
-      Security: <a href="https://github.com/ballerine-io/pointe/blob/main/SECURITY.md">SECURITY.md</a>.</p>
+    <p class="pg-small" style="margin-top:28px">The whole guide: <a href="../docs/contributing/">Contributing</a>.
+      Security: <a href="../docs/security/">Security</a>.</p>
   </section>
 </main>
 <footer class="pg-footer">
@@ -115,5 +129,6 @@ bin/voice-daemon ensure</code></pre></div></li>
     </nav>
   </div>
 </footer>
+<script src="../page.js" defer></script>
 </body>
 </html>

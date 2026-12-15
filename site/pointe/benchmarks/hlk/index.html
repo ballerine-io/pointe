@@ -10,6 +10,10 @@
 <meta property="og:title" content="Humanity's Last Keystroke">
 <meta property="og:description" content="A pilot voice-only coding benchmark, v0.1, synthetic speech, n = 36 in 12 families.">
 <meta property="og:image" content="https://eng.ballerine.com/pointe/social.png">
+<meta property="og:image:width" content="1280">
+<meta property="og:image:height" content="640">
+<meta property="og:image:alt" content="Pointe: Stop typing to one agent. Talk to all of them. One voice over your Claude Code, Codex and OpenCode sessions.">
+<link rel="canonical" href="https://eng.ballerine.com/pointe/benchmarks/hlk/">
 <meta property="og:url" content="https://eng.ballerine.com/pointe/benchmarks/hlk/">
 <script>
   // The old address: Cloudflare Pages cannot redirect by host, so the page does it.
@@ -30,7 +34,7 @@
 <a class="pg-skip" href="#main">Skip to content</a>
 <header class="pg-wrap pg-header">
   <a class="pg-wordmark" href="../../"><picture><source srcset="../../brand/lockup-small-on-dark.svg" media="(prefers-color-scheme: dark)"><img src="../../brand/lockup-small.svg" width="112" height="32" alt="Pointe"></picture></a>
-  <nav aria-label="Pages">
+  <nav class="pg-nav" aria-label="Pages">
     <a href="../../features/">Features</a>
     <a href="../../docs/">Docs</a>
     <a href="../" aria-current="true">Benchmarks</a>
@@ -38,6 +42,16 @@
     <a href="../../contribute/">Contribute</a>
     <a class="pg-gh" href="https://github.com/ballerine-io/pointe">GitHub</a>
   </nav>
+  <details class="nav-menu" data-menu>
+    <summary>Menu</summary>
+    <nav aria-label="Pages">
+      <a href="../../features/">Features</a>
+      <a href="../../docs/">Docs</a>
+      <a href="../" aria-current="true">Benchmarks</a>
+      <a href="../../roadmap/">Roadmap</a>
+      <a href="../../contribute/">Contribute</a>
+    </nav>
+  </details>
 </header>
 <main id="main" class="pg-wrap">
   <section class="pg-hero">
@@ -145,5 +159,6 @@ HLK_POINTE_CHECKOUT=&lt;a checkout at the frozen commit&gt; uv run --locked --ex
   <p>Spend: $68.69 for HLK in all, every launch since 2026-11-23 (smoke and debugging included), computed from usage and list prices in bench/conversational/hlk/prices.json. Raw rows and the final files of every published run (run.py verify re-scores them): bench/conversational/hlk/results/. Text and tasks CC BY 4.0, code MIT.</p>
 </main>
 <footer class="pg-wrap"><p>Pointe <span data-version>0.13.1</span>. Written by bench/conversational/hlk/run.py report from the committed rows.</p></footer>
+<script src="../../page.js" defer></script>
 </body>
 </html>

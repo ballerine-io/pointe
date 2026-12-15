@@ -12,7 +12,7 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1]
 FIXTURE = ROOT / "tests" / "fixtures" / "roadmap_issues.json"
 SECTIONS = ["Now", "Next", "Later", "Done"]
-ITEM = re.compile(r"^- 👍 (\d+) · \[(.+)\]\(https://github\.com/ballerine-io/pointe/issues/(\d+)\) \(#(\d+)\)( · .+)?$")
+ITEM = re.compile(r"^- (?:👍 (\d+) · )?\[(.+)\]\(https://github\.com/ballerine-io/pointe/issues/(\d+)\) \(#(\d+)\)( · .+)?$")
 
 spec = importlib.util.spec_from_file_location("roadmap", ROOT / "tools" / "roadmap.py")
 roadmap = importlib.util.module_from_spec(spec)
@@ -33,11 +33,12 @@ def read_markdown(text: str) -> tuple[str, dict[str, list[tuple[int, int]]]]:
         if line.startswith("## "):
             section = line[3:]
             by.setdefault(section, [])
-        elif line.startswith("- 👍") and section in SECTIONS:
+        elif line.startswith("- ") and section in SECTIONS:
             m = ITEM.match(line)
             assert m, f"item line out of shape: {line}"
             assert m[3] == m[4], f"the link and the number name the same issue: {line}"
-            by[section].append((int(m[3]), int(m[1])))
+            assert m[1] != "0", f"a zero count is not shown: {line}"
+            by[section].append((int(m[3]), int(m[1] or 0)))
     for section in SECTIONS:
         votes = [v for _, v in by[section]]
         assert votes == sorted(votes, reverse=True), f"{section} is sorted by votes, most first"
@@ -51,8 +52,12 @@ def read_page(text: str) -> tuple[str, dict[str, list[tuple[int, int]]]]:
     by = {}
     for section in SECTIONS:
         block = re.search(rf'<section class="pg-section" id="{section.lower()}".*?</section>', text, re.S)[0]
-        by[section] = [(int(n), int(v)) for v, n in re.findall(
-            r'<p class="pg-votes"><span>(\d+)</span>.*?<span class="pg-small">#(\d+)</span>', block, re.S)]
+        items = re.findall(r'<li class="pg-item">.*?</li>', block, re.S)
+        by[section] = []
+        for item in items:
+            votes = re.search(r'<p class="pg-votes"><span>(\d+)</span>', item)
+            assert not votes or votes[1] != "0", "a zero count is not shown"
+            by[section].append((int(re.search(r'<span class="pg-small">#(\d+)</span>', item)[1]), int(votes[1]) if votes else 0))
     return date, by
 
 
@@ -90,6 +95,15 @@ def test_the_generator_runs_offline_from_the_fixture_and_sorts_by_votes(built):
     assert read_page(page) == (date, by)
 
 
+def test_an_item_nobody_voted_for_shows_no_count():
+    item = {"title": "t", "tags": [], "open_to": []}
+    by = {s: [] for s in SECTIONS} | {"Now": [{**item, "number": 1, "votes": 2}, {**item, "number": 2, "votes": 0}],
+                                      "Next": [{**item, "number": 3, "votes": 0}]}
+    md, page = roadmap.markdown(by, "2031-02-03"), roadmap.page(by, "2031-02-03")
+    assert read_markdown(md)[1] == read_page(page)[1] == {"Now": [(1, 2), (2, 0)], "Next": [(3, 0)], "Later": [], "Done": []}
+    assert "👍 2 · [t]" in md and md.count("👍 0") == 0 and page.count('<p class="pg-votes">') == 2
+
+
 def test_tags_and_open_to_contributors_are_shown(built):
     md, page = built
     assert "(#101) · area/daemon · help wanted" in md
@@ -108,9 +122,11 @@ def test_an_issue_title_cannot_inject_markup(built):
 
 def test_the_page_loads_nothing_and_links_only_github_and_itself(built):
     _, page = built
-    assert not re.search(r"<(?:script|link|img|iframe|source|video|audio)\b[^>]*\b(?:src|href)=[\"'](?:https?:)?//", page)
+    assert not re.search(r"<(?!link rel=\"canonical\")(?:script|link|img|iframe|source|video|audio)\b[^>]*\b(?:src|href)=[\"'](?:https?:)?//", page)
     hosts = set(re.findall(r'href="https://([^/"]+)', page))
-    assert hosts <= {"github.com"}, hosts
+    assert hosts <= {"github.com", "eng.ballerine.com"}, hosts  # its own address, in rel="canonical"
+    assert re.findall(r'<[^>]*href="https://eng\.ballerine\.com[^>]*>', page) == [
+        '<link rel="canonical" href="https://eng.ballerine.com/pointe/roadmap/">']
 
 
 def test_the_same_answer_writes_the_same_files(built, tmp_path, monkeypatch):

@@ -99,7 +99,7 @@ def test_every_repository_link_in_the_docs_names_a_file_that_exists():
 def test_the_pages_load_nothing_from_another_host():
     for page in doc_pages():
         text = page.read_text()
-        assert not re.search(r"<(?:script|link|img|iframe|source|video|audio)\b[^>]*\b(?:src|href|srcset)=[\"'](?:https?:)?//", text), page
+        assert not re.search(r"<(?!link rel=\"canonical\")(?:script|link|img|iframe|source|video|audio)\b[^>]*\b(?:src|href|srcset)=[\"'](?:https?:)?//", text), page
 
 
 def test_markdown_constructs_render_as_on_github():
