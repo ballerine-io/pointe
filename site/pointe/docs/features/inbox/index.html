@@ -190,7 +190,7 @@ call, a Claude Code, Codex or OpenCode request waits in the inbox while one of y
 </tr>
 <tr>
 <td>Done since</td>
-<td>Each session Pointe heard finish a turn since you last looked: "Finished at 10:42", or "3 turns, last at 10:42". Names and times only. With no call up, most turn ends are not heard (<a href="#when-your-agents-rarely-ask">When your agents rarely ask</a>)</td>
+<td>Each session Pointe heard finish a turn since you last looked: "Finished at 10:42", or "3 turns, last at 10:42". Names and times only. With or without a call (<a href="#which-turns-are-listed">which turns</a>)</td>
 </tr>
 </tbody>
 </table></div>
@@ -372,16 +372,16 @@ is live (<a href="#hold-without-a-call">Hold without a call</a>).</p>
 <tr>
 <td>A turn that finished</td>
 <td>All three</td>
-<td>No</td>
-<td>No</td>
+<td>Done since</td>
+<td>Done since</td>
 <td>Done since</td>
 </tr>
 <tr>
 <td>A turn that ended on an error</td>
 <td>All three</td>
-<td>No</td>
-<td>No</td>
-<td>No</td>
+<td>In <code>failed</code> only</td>
+<td>In <code>failed</code> only</td>
+<td>In <code>failed</code> only</td>
 </tr>
 <tr>
 <td>A command auto mode refused</td>
@@ -403,15 +403,63 @@ is live (<a href="#hold-without-a-call">Hold without a call</a>).</p>
   the answer itself as well: answer them in the terminal.</p>
 </li>
 <li>
-<p>With no call, <a href="../handoffs/">watch a session</a> to hear how its turn ends: Needs you then says "billing finished" or
-  "billing stopped with an error", for all three agents.</p>
+<p>A request that goes back to its terminal shows as "Waiting at its terminal" after about 20 to 40 seconds, by the
+  timers in the code: the 15 seconds above, and how often Pointe asks Claude Code. Not timed with a live agent.</p>
 </li>
 <li>
-<p>After a turn that ended on an API error, a Claude Code session stays under Working while no call is up.</p>
+<p><code>failed</code> is a list in <code>GET /voice/inbox</code>. No screen shows it yet. A session whose turn ended on an error is no longer
+  under Working. Closing a terminal in the middle of a turn is not an error, and nothing is listed for it.</p>
 </li>
-<li>A plan in Codex or OpenCode is not covered by the tests.</li>
+<li>
+<p><a href="../handoffs/">Watch a session</a> to be told when its turn ends: Needs you then says "billing finished" or "billing
+  stopped with an error", for all three agents.</p>
+</li>
+<li>
+<p>A plan in Codex or OpenCode is not covered by the tests.</p>
+</li>
 </ul>
 <p>How each agent's events reach Pointe: <a href="../../harnesses/#what-reaches-the-inbox">harnesses.md</a>.</p>
+<h3 id="which-turns-are-listed">Which turns are listed</h3>
+<p>Pointe follows the turn ends of every joined session, with or without a call, and lists each turn once. It reads no
+words for this, and asks no model. It looks about every 1.5 seconds.</p>
+<div class="dx-table"><table>
+<thead>
+<tr>
+<th>The turn</th>
+<th>Done since</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Ended with the agent's answer</td>
+<td>Yes</td>
+</tr>
+<tr>
+<td>Ended, and a command it started still runs in the background</td>
+<td>Yes. A dev server runs until you stop it. A long build can still be running when its session shows as finished</td>
+</tr>
+<tr>
+<td>Ended, and an agent it started still runs in the background</td>
+<td>When that agent has reported and the turn its report starts has ended. If no new turn comes for an hour (the agent died), the held turn is listed then, with that later time. An agent that works longer than an hour is listed early for the same reason</td>
+</tr>
+<tr>
+<td>Was interrupted, or its terminal was closed in the middle of it</td>
+<td>No</td>
+</tr>
+<tr>
+<td>Is the one that ran <code>/pointe:voice</code></td>
+<td>No</td>
+</tr>
+</tbody>
+</table></div>
+<p>Not listed:</p>
+<ul>
+<li>A turn that ended while Pointe was not running, or in the first seconds after it started.</li>
+<li>A turn of a Codex session started with a plain <code>codex</code>, which keeps its thread to itself.</li>
+<li>With no call up: a turn of an agent from a framework (<a href="../../harnesses/">harnesses.md</a>), or of Codex or OpenCode on
+  another machine. On a call these are listed.</li>
+</ul>
+<p>Codex does not tell Pointe about work left in the background, so its turn is listed when it ends.</p>
 <h2 id="the-answer-names-what-it-answers">The answer names what it answers</h2>
 <p>Approve and Deny send the request's action digest, taken when the card was drawn, never when it is clicked. When the
 request changed in the meantime, the Mac refuses the answer and nothing reaches the session; the card says "That request
@@ -652,7 +700,7 @@ to its terminal, as in 0.12, even with a screen of yours live.</p>
 </tr>
 </tbody>
 </table></div>
-<p>With no call, nothing else follows a Codex or OpenCode session, so Pointe runs a watcher for each joined one that only
+<p>With no call, nothing else reads the requests of a Codex or OpenCode session, so Pointe runs a watcher for each joined one that only
 brings its permission requests (<code>watch_approvals</code> in <code>pointe/harnesses/codex.py</code> and <code>opencode.py</code>): no record, no
 report, nothing a model reads, no paid call. It runs while <code>approvals.hold</code> is <code>present</code> and <code>approvals</code> is not
 <code>terminal</code>, and stops when a call or a night shift follows the session; a request it already brought stays held. A
@@ -703,7 +751,7 @@ Code names such a request in its hook (<code>agent_id</code>) from 2.1.69; an ol
 </tr>
 <tr>
 <td><code>GET /voice/inbox?since=&lt;epoch seconds&gt;</code></td>
-<td><code>since</code>, <code>done</code> (<code>[{session, machine, source, turns, first_at, last_at}]</code>), <code>epoch</code>, <code>seq</code>; and, for <code>pointe inbox</code>, <code>needs_you</code> (each with <code>n</code>, <code>kind</code>, <code>trust</code>, <code>item</code>, <code>action_digest</code>, <code>session</code>, <code>title</code>, <code>at</code>; a held one adds <code>request_id</code>, <code>request</code>, <code>note</code>, <code>can_approve</code>, <code>can_deny</code>, <code>why</code>; a reported one <code>words</code>, and an agent's question through <code>pointe mcp</code> also <code>question</code> and <code>notice</code>), <code>working</code> (<code>[{session}]</code>) and <code>presence</code></td>
+<td><code>since</code>, <code>done</code> (<code>[{session, machine, source, turns, first_at, last_at}]</code>), <code>failed</code> (whose turn stopped on an error: <code>[{session, session_id, machine, turns, last_at}]</code>), <code>epoch</code>, <code>seq</code>; and, for <code>pointe inbox</code>, <code>needs_you</code> (each with <code>n</code>, <code>kind</code>, <code>trust</code>, <code>item</code>, <code>action_digest</code>, <code>session</code>, <code>title</code>, <code>at</code>; a held one adds <code>request_id</code>, <code>request</code>, <code>note</code>, <code>can_approve</code>, <code>can_deny</code>, <code>why</code>; a reported one <code>words</code>, and an agent's question through <code>pointe mcp</code> also <code>question</code> and <code>notice</code>), <code>working</code> (<code>[{session}]</code>) and <code>presence</code></td>
 </tr>
 <tr>
 <td><code>GET /voice/status</code></td>
@@ -724,6 +772,7 @@ Code names such a request in its hook (<code>agent_id</code>) from 2.1.69; an ol
 <li class="dx-l2"><a href="#since-you-were-last-here">Since you were last here</a></li>
 <li class="dx-l2"><a href="#held-and-reported-never-share-a-card">Held and reported never share a card</a></li>
 <li class="dx-l2"><a href="#when-your-agents-rarely-ask">When your agents rarely ask</a></li>
+<li class="dx-l3"><a href="#which-turns-are-listed">Which turns are listed</a></li>
 <li class="dx-l2"><a href="#the-answer-names-what-it-answers">The answer names what it answers</a></li>
 <li class="dx-l2"><a href="#keys">Keys</a></li>
 <li class="dx-l2"><a href="#mac-menu-specifics">Mac menu specifics</a></li>

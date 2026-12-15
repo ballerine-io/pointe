@@ -235,15 +235,21 @@ it. What you see for each: <a href="../features/inbox/#when-your-agents-rarely-a
 </tr>
 <tr>
 <td>A finished turn</td>
-<td>Only on a call or in a watched session: the transcript</td>
-<td>Only on a call or in a watched session: <code>turn/completed</code></td>
-<td>Only on a call or in a watched session: <code>session.execution.succeeded</code></td>
+<td>Yes: <code>turn_duration</code> in the transcript</td>
+<td>Yes: <code>turn/completed</code></td>
+<td>Yes: <code>session.execution.succeeded</code></td>
 </tr>
 <tr>
 <td>A turn that ended on an error</td>
-<td>Only in a watched session: <code>isApiErrorMessage</code></td>
-<td>Only in a watched session: <code>turn/completed</code>, status <code>failed</code></td>
-<td>Only in a watched session: <code>session.execution.failed</code></td>
+<td>Yes: <code>isApiErrorMessage</code></td>
+<td>Yes: <code>turn/completed</code>, status <code>failed</code></td>
+<td>Yes: <code>session.execution.failed</code></td>
+</tr>
+<tr>
+<td>An agent left running in the background</td>
+<td>Yes: <code>pendingBackgroundAgentCount</code></td>
+<td>Not read</td>
+<td>Yes: a job of kind <code>subagent</code>, from v2.3.0</td>
 </tr>
 <tr>
 <td>A command auto mode refused</td>
@@ -343,7 +349,7 @@ dialog) can only be answered in the terminal. The transcript cannot tell it from
 to count as working. Now <code>/voice/status</code> gives it <code>working: false</code>, <code>needs</code> ("A permission prompt in its terminal.") and
 <code>blocked_on</code>; the voice is told it stopped there and that a yes does not reach it. The words are fixed ones, never the
 string Claude Code sent. At most one read per account every 15 seconds, and none while every session is idle or its
-record is moving. With no call up the hub follows no transcript, so the adapter reads the end of it when the file
+record is moving. With no call up the hub follows only where each turn ends, so the adapter reads the end of it when the file
 changes to tell whether a turn is open. A node reads it for its own sessions and ships it in its <code>sessions</code>
 snapshot (since a pre-release build), so a session on another machine shows the same way.</p>
 <p>A send can be held. Claude Code holds an inbox message to a session that bypasses permission prompts (plan mode can
