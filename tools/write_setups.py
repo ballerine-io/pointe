@@ -43,8 +43,8 @@ more cases, Sonnet answered faster. Pick by what matters to you:
 
 {chr(10).join(f"- **Best for {s.pick_for}**: {s.name} (`pointe setup {s.id}`)" for s in setups.SETUPS)}
 
-With nothing chosen, `/pointe:setup` asks one question, "Start with {setups.BY_ID[setups.DEFAULT].name}?": one key, about 5
-minutes, and this table only if you ask for the other setups.
+With nothing chosen, `/pointe:setup` asks one question, "Start with {setups.BY_ID[setups.DEFAULT].name}?": one key, four
+steps, and this table only if you ask for the other setups.
 
 ## Choosing and switching
 

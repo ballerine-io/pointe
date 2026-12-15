@@ -262,6 +262,10 @@ TEMPLATE = """<!doctype html>
 <meta property="og:title" content="{title}">
 <meta property="og:description" content="{description}">
 <meta property="og:image" content="{origin}social.png">
+<meta property="og:image:width" content="1280">
+<meta property="og:image:height" content="640">
+<meta property="og:image:alt" content="Pointe: Stop typing to one agent. Talk to all of them. One voice over your Claude Code, Codex and OpenCode sessions.">
+<link rel="canonical" href="{url}">
 <meta property="og:url" content="{url}">
 <meta name="twitter:card" content="summary_large_image">
 <script>
@@ -279,7 +283,7 @@ TEMPLATE = """<!doctype html>
 <a class="pg-skip" href="#main">Skip to content</a>
 <header class="pg-wrap dx-wrap pg-header">
   <a class="pg-wordmark" href="{up}"><picture><source srcset="{up}brand/lockup-small-on-dark.svg" media="(prefers-color-scheme: dark)"><img src="{up}brand/lockup-small.svg" width="112" height="32" alt="Pointe"></picture></a>
-  <nav aria-label="Pages">
+  <nav class="pg-nav" aria-label="Pages">
     <a href="{up}features/">Features</a>
     <a href="{home}" aria-current="true">Docs</a>
     <a href="{up}benchmarks/">Benchmarks</a>
@@ -287,6 +291,16 @@ TEMPLATE = """<!doctype html>
     <a href="{up}contribute/">Contribute</a>
     <a class="pg-gh" href="https://github.com/ballerine-io/pointe">GitHub</a>
   </nav>
+  <details class="nav-menu" data-menu>
+    <summary>Menu</summary>
+    <nav aria-label="Pages">
+      <a href="{up}features/">Features</a>
+      <a href="{home}" aria-current="true">Docs</a>
+      <a href="{up}benchmarks/">Benchmarks</a>
+      <a href="{up}roadmap/">Roadmap</a>
+      <a href="{up}contribute/">Contribute</a>
+    </nav>
+  </details>
 </header>
 <div class="pg-wrap dx-wrap dx-grid">
 <nav class="dx-side" aria-label="Documentation">
@@ -335,6 +349,7 @@ TEMPLATE = """<!doctype html>
     }});
   }}
 </script>
+<script src="{up}page.js" defer></script>
 </body>
 </html>
 """

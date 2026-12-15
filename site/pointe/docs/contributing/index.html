@@ -12,6 +12,10 @@
 <meta property="og:title" content="Contributing">
 <meta property="og:description" content="Pointe is a voice layer for your coding agents. It is MIT licensed and community-supported. Pull requests, bug reports, test reports from machines we do not…">
 <meta property="og:image" content="https://eng.ballerine.com/pointe/social.png">
+<meta property="og:image:width" content="1280">
+<meta property="og:image:height" content="640">
+<meta property="og:image:alt" content="Pointe: Stop typing to one agent. Talk to all of them. One voice over your Claude Code, Codex and OpenCode sessions.">
+<link rel="canonical" href="https://eng.ballerine.com/pointe/docs/contributing/">
 <meta property="og:url" content="https://eng.ballerine.com/pointe/docs/contributing/">
 <meta name="twitter:card" content="summary_large_image">
 <script>
@@ -29,7 +33,7 @@
 <a class="pg-skip" href="#main">Skip to content</a>
 <header class="pg-wrap dx-wrap pg-header">
   <a class="pg-wordmark" href="../../"><picture><source srcset="../../brand/lockup-small-on-dark.svg" media="(prefers-color-scheme: dark)"><img src="../../brand/lockup-small.svg" width="112" height="32" alt="Pointe"></picture></a>
-  <nav aria-label="Pages">
+  <nav class="pg-nav" aria-label="Pages">
     <a href="../../features/">Features</a>
     <a href="../" aria-current="true">Docs</a>
     <a href="../../benchmarks/">Benchmarks</a>
@@ -37,6 +41,16 @@
     <a href="../../contribute/">Contribute</a>
     <a class="pg-gh" href="https://github.com/ballerine-io/pointe">GitHub</a>
   </nav>
+  <details class="nav-menu" data-menu>
+    <summary>Menu</summary>
+    <nav aria-label="Pages">
+      <a href="../../features/">Features</a>
+      <a href="../" aria-current="true">Docs</a>
+      <a href="../../benchmarks/">Benchmarks</a>
+      <a href="../../roadmap/">Roadmap</a>
+      <a href="../../contribute/">Contribute</a>
+    </nav>
+  </details>
 </header>
 <div class="pg-wrap dx-wrap dx-grid">
 <nav class="dx-side" aria-label="Documentation">
@@ -140,8 +154,9 @@ licensed and community-supported. Pull requests, bug reports, test reports from 
 all welcome. What may come next, sorted by votes: <a href="https://github.com/ballerine-io/pointe/blob/main/ROADMAP.md">ROADMAP.md</a>. Teams that use Pointe in real work can join
 the <a href="#the-voice-coding-working-group">Voice Coding Working Group</a>.</p>
 <h2 id="how-pointe-is-built">How Pointe is built</h2>
-<p>Most of Pointe is written with Claude Code. Each commit co-written with Claude Code carries a
-<code>Co-Authored-By: Claude</code> trailer, so <code>git log --grep "Co-Authored-By: Claude" --oneline | wc -l</code> counts them. The
+<p>Most of Pointe is written with Claude Code. The history of <code>main</code> starts at 0.13, in one commit that holds all the
+work before it, so its log does not show how the earlier parts were made. Since then, a commit co-written with Claude Code
+carries a <code>Co-Authored-By: Claude</code> trailer; the commits the release tool makes do not. The
 <a href="https://github.com/ballerine-io/pointe/blob/main/docs/security/reviews/README.md">security reviews</a> run in Claude Code too. Pull requests written
 with any tool, or none, are welcome under the same rules.</p>
 <h2 id="your-first-pull-request-in-15-minutes">Your first pull request in 15 minutes</h2>
@@ -163,12 +178,13 @@ bin/install-uv</code></pre><button class="dx-copy" type="button" hidden>Copy</bu
 uv run --locked pytest -q tests/test_ui_page.py --runslow   # one file</code></pre><button class="dx-copy" type="button" hidden>Copy</button></div>
 </li>
 <li>
-<p><strong>Run a daemon of your own</strong>, on its own port and state folder, so it never touches a Pointe you use (port 7860,
-   <code>~/.claude-voice</code>). It needs one model key, from the Keychain (<code>bin/pointe key gemini</code> opens a window for it) or
-   from its environment variable; it refuses to start without one.</p>
+<p><strong>Run a daemon of your own</strong>, on its own port and state folder, so it never touches a Pointe you use: the commands
+   below give it port 7870 and a new temporary folder. (The Pointe you use has port 7860 and <code>~/.claude-voice</code>.) It
+   starts without a model key: the page, the inbox and approvals by tap work. A call needs one, from the Keychain
+   (<code>bin/pointe key gemini</code> opens a window for it) or from its environment variable.</p>
 <div class="dx-code"><pre><code>export CLAUDE_VOICE_STATE=&quot;$(mktemp -d)&quot; CLAUDE_VOICE_DAEMON_PORT=7870
-bin/voice-daemon ensure                                  # prints the page&#x27;s address
-bin/voice-daemon stop</code></pre><button class="dx-copy" type="button" hidden>Copy</button></div>
+bin/voice-daemon ensure                                  # prints the page&#x27;s address, on port 7870
+bin/voice-daemon stop                                    # in the same terminal: it reads the two variables</code></pre><button class="dx-copy" type="button" hidden>Copy</button></div>
 <p>Never put a key on a command line or in a file in the repository.</p>
 </li>
 <li>
@@ -231,7 +247,7 @@ git commit -s -m &quot;The sessions column keeps a long name on one line&quot;</
 </tr>
 <tr>
 <td>Model keys</td>
-<td>only the live and end-to-end tests, and a daemon of your own</td>
+<td>only the live and end-to-end tests, and a call on a daemon of your own</td>
 <td>The macOS Keychain or the environment, never a file or a command line</td>
 </tr>
 </tbody>
@@ -735,5 +751,6 @@ so write nothing there you would not publish.</p>
     });
   }
 </script>
+<script src="../../page.js" defer></script>
 </body>
 </html>

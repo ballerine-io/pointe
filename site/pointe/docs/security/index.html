@@ -12,6 +12,10 @@
 <meta property="og:title" content="Security">
 <meta property="og:description" content="Report a vulnerability through GitHub&#x27;s private vulnerability reporting on this repository, or by email to security@ballerine.com. Do not open a public…">
 <meta property="og:image" content="https://eng.ballerine.com/pointe/social.png">
+<meta property="og:image:width" content="1280">
+<meta property="og:image:height" content="640">
+<meta property="og:image:alt" content="Pointe: Stop typing to one agent. Talk to all of them. One voice over your Claude Code, Codex and OpenCode sessions.">
+<link rel="canonical" href="https://eng.ballerine.com/pointe/docs/security/">
 <meta property="og:url" content="https://eng.ballerine.com/pointe/docs/security/">
 <meta name="twitter:card" content="summary_large_image">
 <script>
@@ -29,7 +33,7 @@
 <a class="pg-skip" href="#main">Skip to content</a>
 <header class="pg-wrap dx-wrap pg-header">
   <a class="pg-wordmark" href="../../"><picture><source srcset="../../brand/lockup-small-on-dark.svg" media="(prefers-color-scheme: dark)"><img src="../../brand/lockup-small.svg" width="112" height="32" alt="Pointe"></picture></a>
-  <nav aria-label="Pages">
+  <nav class="pg-nav" aria-label="Pages">
     <a href="../../features/">Features</a>
     <a href="../" aria-current="true">Docs</a>
     <a href="../../benchmarks/">Benchmarks</a>
@@ -37,6 +41,16 @@
     <a href="../../contribute/">Contribute</a>
     <a class="pg-gh" href="https://github.com/ballerine-io/pointe">GitHub</a>
   </nav>
+  <details class="nav-menu" data-menu>
+    <summary>Menu</summary>
+    <nav aria-label="Pages">
+      <a href="../../features/">Features</a>
+      <a href="../" aria-current="true">Docs</a>
+      <a href="../../benchmarks/">Benchmarks</a>
+      <a href="../../roadmap/">Roadmap</a>
+      <a href="../../contribute/">Contribute</a>
+    </nav>
+  </details>
 </header>
 <div class="pg-wrap dx-wrap dx-grid">
 <nav class="dx-side" aria-label="Documentation">
@@ -228,8 +242,8 @@ reopen, and new sessions under Ask before actions.</p>
   (unknown programs or flags, <code>$</code>, backticks, globs, braces, subshells, heredocs, several lines, wrappers such as <code>sudo</code>
   or <code>env</code>, <code>VAR=</code> other than a few harmless ones, more than 25 words, or a credential-like value such as a key, a
   token or <code>password=</code>: <code>readout.redact</code>) has no short form. Each way around this found so far is a test, listed in
-  <a href="bypasses/">38 ways to trick a spoken yes</a>. File tools are read as their path. The line ends in "Should it?",
-  with no consent word, so it cannot come back through the speakers as a yes.</p>
+  <a href="bypasses/">44 ways to trick a spoken yes</a>. File tools are read as their path. The line ends in
+  "Should it?", with no consent word, so it cannot come back through the speakers as a yes.</p>
 </li>
 <li>
 <p>Everything can be approved by voice, and a spoken yes approves what was read out (Pointe's rule since 0.8.4). For a
@@ -2005,5 +2019,6 @@ uses.</p>
     });
   }
 </script>
+<script src="../../page.js" defer></script>
 </body>
 </html>

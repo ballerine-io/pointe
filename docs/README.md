@@ -1,7 +1,9 @@
 # Pointe documentation
 
 Pointe is a voice layer for your coding agents. You talk to all your coding-agent sessions by voice: ask what
-each one did, switch by saying its name, and answer permission prompts out loud, under rules enforced in code. Pointe works with
+each one did, switch by saying its name, and answer permission prompts out loud, under rules enforced in code. (New
+Claude Code sessions that Pointe starts skip those prompts so they keep moving, until
+[one setting](features/new-session.md#permissions-for-new-sessions) makes them ask.) Pointe works with
 Claude Code, OpenCode and Codex, and runs on your Mac with your own model keys, or with models on the Mac.
 
 ## Getting started

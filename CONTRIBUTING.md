@@ -7,8 +7,9 @@ the [Voice Coding Working Group](#the-voice-coding-working-group).
 
 ## How Pointe is built
 
-Most of Pointe is written with Claude Code. Each commit co-written with Claude Code carries a
-`Co-Authored-By: Claude` trailer, so `git log --grep "Co-Authored-By: Claude" --oneline | wc -l` counts them. The
+Most of Pointe is written with Claude Code. The history of `main` starts at 0.13, in one commit that holds all the
+work before it, so its log does not show how the earlier parts were made. Since then, a commit co-written with Claude Code
+carries a `Co-Authored-By: Claude` trailer; the commits the release tool makes do not. The
 [security reviews](docs/security/reviews/README.md) run in Claude Code too. Pull requests written
 with any tool, or none, are welcome under the same rules.
 
@@ -34,14 +35,15 @@ You need git and a Mac or a Linux machine. No keys and no cost, until step 4.
    uv run --locked pytest -q tests/test_ui_page.py --runslow   # one file
    ```
 
-4. **Run a daemon of your own**, on its own port and state folder, so it never touches a Pointe you use (port 7860,
-   `~/.claude-voice`). It needs one model key, from the Keychain (`bin/pointe key gemini` opens a window for it) or
-   from its environment variable; it refuses to start without one.
+4. **Run a daemon of your own**, on its own port and state folder, so it never touches a Pointe you use: the commands
+   below give it port 7870 and a new temporary folder. (The Pointe you use has port 7860 and `~/.claude-voice`.) It
+   starts without a model key: the page, the inbox and approvals by tap work. A call needs one, from the Keychain
+   (`bin/pointe key gemini` opens a window for it) or from its environment variable.
 
    ```
    export CLAUDE_VOICE_STATE="$(mktemp -d)" CLAUDE_VOICE_DAEMON_PORT=7870
-   bin/voice-daemon ensure                                  # prints the page's address
-   bin/voice-daemon stop
+   bin/voice-daemon ensure                                  # prints the page's address, on port 7870
+   bin/voice-daemon stop                                    # in the same terminal: it reads the two variables
    ```
 
    Never put a key on a command line or in a file in the repository.
@@ -68,7 +70,7 @@ You need git and a Mac or a Linux machine. No keys and no cost, until step 4.
 | Google Chrome | the page's tests (`tests/test_ui_page.py`, `tests/test_ui_layout.py`) and the end-to-end suites | They skip without it |
 | Xcode 16 or newer, macOS 15 or newer | the Mac app, the iPhone app and PointeKit | Free in the App Store. The iPhone app targets iOS 18; its tests run in the iPhone Simulator |
 | Node.js | channel mode only (`pointe start`) | |
-| Model keys | only the live and end-to-end tests, and a daemon of your own | The macOS Keychain or the environment, never a file or a command line |
+| Model keys | only the live and end-to-end tests, and a call on a daemon of your own | The macOS Keychain or the environment, never a file or a command line |
 
 `bin/voice-doctor` says which of these it found.
 

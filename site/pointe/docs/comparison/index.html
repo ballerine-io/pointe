@@ -12,6 +12,10 @@
 <meta property="og:title" content="Compared to other tools">
 <meta property="og:description" content="Other tools cover parts of this, and several do more than Pointe in their own area. Each row was read at the project&#x27;s own docs, store page or source on…">
 <meta property="og:image" content="https://eng.ballerine.com/pointe/social.png">
+<meta property="og:image:width" content="1280">
+<meta property="og:image:height" content="640">
+<meta property="og:image:alt" content="Pointe: Stop typing to one agent. Talk to all of them. One voice over your Claude Code, Codex and OpenCode sessions.">
+<link rel="canonical" href="https://eng.ballerine.com/pointe/docs/comparison/">
 <meta property="og:url" content="https://eng.ballerine.com/pointe/docs/comparison/">
 <meta name="twitter:card" content="summary_large_image">
 <script>
@@ -29,7 +33,7 @@
 <a class="pg-skip" href="#main">Skip to content</a>
 <header class="pg-wrap dx-wrap pg-header">
   <a class="pg-wordmark" href="../../"><picture><source srcset="../../brand/lockup-small-on-dark.svg" media="(prefers-color-scheme: dark)"><img src="../../brand/lockup-small.svg" width="112" height="32" alt="Pointe"></picture></a>
-  <nav aria-label="Pages">
+  <nav class="pg-nav" aria-label="Pages">
     <a href="../../features/">Features</a>
     <a href="../" aria-current="true">Docs</a>
     <a href="../../benchmarks/">Benchmarks</a>
@@ -37,6 +41,16 @@
     <a href="../../contribute/">Contribute</a>
     <a class="pg-gh" href="https://github.com/ballerine-io/pointe">GitHub</a>
   </nav>
+  <details class="nav-menu" data-menu>
+    <summary>Menu</summary>
+    <nav aria-label="Pages">
+      <a href="../../features/">Features</a>
+      <a href="../" aria-current="true">Docs</a>
+      <a href="../../benchmarks/">Benchmarks</a>
+      <a href="../../roadmap/">Roadmap</a>
+      <a href="../../contribute/">Contribute</a>
+    </nav>
+  </details>
 </header>
 <div class="pg-wrap dx-wrap dx-grid">
 <nav class="dx-side" aria-label="Documentation">
@@ -136,7 +150,7 @@
 <article class="dx-doc">
 <h1 id="compared-to-other-tools">Compared to other tools</h1>
 <p>Other tools cover parts of this, and several do more than Pointe in their own area. Each row was read at the
-project's own docs, store page or source on 2026-12-06, and links to what was read. A cell marked <strong>not verified</strong>
+project's own docs, store page or source on 2026-12-06 (Happy and Happier on 2026-12-15), and links to what was read. A cell marked <strong>not verified</strong>
 is one we could not confirm from a primary source. These products change often: follow the link before you rely on
 a row.</p>
 <h2 id="tools-that-reach-your-agents-from-the-phone">Tools that reach your agents from the phone</h2>
@@ -178,6 +192,20 @@ a row.</p>
 <td>Directly, Tailscale, or an optional end-to-end encrypted relay</td>
 <td>Dictation, and a voice mode that talks back (off by default); local speech runs on the daemon's computer (<a href="https://github.com/getpaseo/paseo/blob/main/public-docs/voice.md">voice</a>)</td>
 <td>Not described in its voice docs</td>
+</tr>
+<tr>
+<td><a href="https://github.com/slopus/happy">Happy</a> (MIT)</td>
+<td>iOS, Android and web apps, and a <a href="https://github.com/slopus/happy-desktop">desktop app</a>, for Claude, Codex and more agents</td>
+<td>Its relay server, end-to-end encrypted</td>
+<td>A spoken conversation on an ElevenLabs agent: 20 minutes free every 30 days, then a subscription, or an ElevenLabs agent of your own; its desktop app has experimental calls on GPT-Live (<a href="https://happy.engineering/docs/features/voice-coding-with-claude-code/">voice</a>)</td>
+<td>Yes: its voice docs say it "reads permission requests out loud" and "allows or denies one only when you say so, unless you tell it to accept the ones that follow". The prompt of another phone call in its repository says to answer in the app instead (<a href="https://github.com/slopus/happy/blob/main/docs/agent-voice-call.md">agent voice call</a>). We read the docs, not the code</td>
+</tr>
+<tr>
+<td><a href="https://github.com/happier-dev/happier">Happier</a> (MIT)</td>
+<td>iOS, Android, desktop and browser apps for many agents, Claude Code, Codex and OpenCode among them</td>
+<td>A relay, hosted or run by you, that cannot read session content</td>
+<td>Realtime ElevenLabs voice, or a pipeline you choose, local speech included</td>
+<td>Its README says the voice assistant "answers permission requests for you". Whether it reads the request aloud, and what counts as your yes, is <strong>not verified</strong></td>
 </tr>
 <tr>
 <td><a href="https://opencode.ai/mobile">OpenCode mobile</a> (the <a href="https://github.com/anomalyco/opencode-mobile">repository</a> has no license)</td>
@@ -250,12 +278,15 @@ a row.</p>
 <li>
 <p><strong>Code decides what a spoken yes approves.</strong> Pointe's daemon reads a request out itself, from the command that will
   run: in short when every part of it is on an allowlist, word for word otherwise. It takes a plain yes only right
-  after that read-out, on that session; a request that holds a credential-like value is never read out and waits for
+  after that read-out, on that session; a command that holds a credential-like value is never read out and waits for
   a tap (<a href="../security/#what-a-spoken-word-can-do">SECURITY.md</a>). Each closed way we know around this is a test:
-  <a href="../security/bypasses/">38 ways to trick a spoken yes</a>. OpenCode mobile and Antigravity also approve by voice. In
-  OpenCode mobile's docs a separate delegator model answers through <code>reply_permission</code>, only for a request the user
-  spoke to; Antigravity's docs say a click is needed for
-  destructive actions. We read the docs, not the code.</p>
+  <a href="../security/bypasses/">44 ways to trick a spoken yes</a>. Happy, Happier, OpenCode mobile and Antigravity also approve
+  by voice, and Happy reads the request out too. The difference is who decides that you said yes. In Happy's docs the
+  voice agent answers through a tool (<code>processPermissionRequest</code>,
+  <a href="https://github.com/slopus/happy/blob/main/docs/voice-architecture.md">voice architecture</a>); in OpenCode mobile's, a
+  separate delegator model answers through <code>reply_permission</code>, only for a request the user spoke to. Antigravity's docs
+  say a click is needed for destructive actions. In Pointe, rules in code with tests decide, not a model. We read the
+  others' docs, not their code.</p>
 </li>
 <li>
 <p><strong>Several agents in one place.</strong> On a call, one voice speaks for all of them. With no call, requests of Claude Code
@@ -266,8 +297,8 @@ a row.</p>
 <li>
 <p><strong>No account, and Ballerine hosts no relay or server.</strong> The call is between your browser or phone and a daemon on
   your computer. The phone reaches it only over a network you set up: the same Wi-Fi, Tailscale, Twingate or a
-  Cloudflare tunnel (<a href="../phone/">phone</a>). You can run <a href="../relay/">your own relay</a>, which is experimental. T3 Code, Orca and Paseo also work without their relay; OpenCode mobile's tunnel needs no
-  account.</p>
+  Cloudflare tunnel (<a href="../phone/">phone</a>). You can run <a href="../relay/">your own relay</a>, which is experimental. T3 Code, Orca
+  and Paseo also work without their relay, Happier's can be your own, and OpenCode mobile's tunnel needs no account.</p>
 </li>
 <li>
 <p><strong>You choose each model, or run them on your computer.</strong> Three or four vendors for each role, two local modes, and
@@ -278,12 +309,13 @@ a row.</p>
   pentest"), and they keep their context. It can also start a new one, or reopen a closed one, on your yes.</p>
 </li>
 </ul>
-<p><strong>Where the others are ahead.</strong> T3 Code, Herdr, Orca and Paseo have Android apps, and T3 Code, Orca and Paseo offer a
-hosted relay, so the phone needs no VPN and no server of your own. Pointe's iPhone app is on the App Store. The App
-Store build can be older than the Mac's version. If the app says Update the Pointe app, use the
-<a href="https://testflight.apple.com/join/gkRJccpc">TestFlight</a> build. There is no Android app, and the phone needs a network
-you set up. The built-in voices need nothing installed and work on Linux and Windows too. Dictation and Pointe work side
-by side.</p>
+<p><strong>Where the others are ahead.</strong> T3 Code, Herdr, Orca, Paseo, Happy and Happier have Android apps, and T3 Code, Orca,
+Paseo, Happy and Happier offer a hosted relay, so the phone needs no VPN and no server of your own. Happy and Happier
+also send push notifications; Pointe's alerts come only while its app runs, or through ntfy, Telegram or a webhook.
+Pointe's iPhone app is on the App Store. The App Store build can be older than the Mac's version. If the app says
+Update the Pointe app, use the <a href="https://testflight.apple.com/join/gkRJccpc">TestFlight</a> build. There is no Android app,
+and the phone needs a network you set up. The built-in voices need nothing installed and work on Linux and Windows too.
+Dictation and Pointe work side by side.</p>
 </article>
 <p class="pg-small dx-source">This page is <a href="https://github.com/ballerine-io/pointe/blob/main/docs/comparison.md">docs/comparison.md</a> in the repository.</p>
 <nav class="dx-pager" aria-label="Previous and next"><a class="dx-prev" href="../"><span class="pg-small">Previous</span>Pointe documentation</a><a class="dx-next" href="../limits/"><span class="pg-small">Next</span>Limits</a></nav>
@@ -329,5 +361,6 @@ by side.</p>
     });
   }
 </script>
+<script src="../../page.js" defer></script>
 </body>
 </html>

@@ -26,8 +26,8 @@ gone).
 ## Permissions for new sessions
 
 **A new Claude Code session that Pointe starts skips permission prompts by default.** It can edit files and run
-commands without asking you first, so there are no requests to approve, by voice or otherwise. This is the owner's
-choice for Pointe ([SECURITY.md](../../SECURITY.md#starting-a-session)). If you want to approve each action, choose Ask
+commands without asking you first, so there are no requests to approve, by voice or otherwise. This is Pointe's
+default ([SECURITY.md](../../SECURITY.md#starting-a-session)). If you want to approve each action, choose Ask
 before actions.
 
 | Setting | What Claude Code starts with | Requests to approve |

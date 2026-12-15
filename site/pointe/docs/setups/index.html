@@ -12,6 +12,10 @@
 <meta property="og:title" content="Setups: which keys Pointe needs, and for what">
 <meta property="og:description" content="Written by tools/write_setups.py from setups.py: edit those, not this file.">
 <meta property="og:image" content="https://eng.ballerine.com/pointe/social.png">
+<meta property="og:image:width" content="1280">
+<meta property="og:image:height" content="640">
+<meta property="og:image:alt" content="Pointe: Stop typing to one agent. Talk to all of them. One voice over your Claude Code, Codex and OpenCode sessions.">
+<link rel="canonical" href="https://eng.ballerine.com/pointe/docs/setups/">
 <meta property="og:url" content="https://eng.ballerine.com/pointe/docs/setups/">
 <meta name="twitter:card" content="summary_large_image">
 <script>
@@ -29,7 +33,7 @@
 <a class="pg-skip" href="#main">Skip to content</a>
 <header class="pg-wrap dx-wrap pg-header">
   <a class="pg-wordmark" href="../../"><picture><source srcset="../../brand/lockup-small-on-dark.svg" media="(prefers-color-scheme: dark)"><img src="../../brand/lockup-small.svg" width="112" height="32" alt="Pointe"></picture></a>
-  <nav aria-label="Pages">
+  <nav class="pg-nav" aria-label="Pages">
     <a href="../../features/">Features</a>
     <a href="../" aria-current="true">Docs</a>
     <a href="../../benchmarks/">Benchmarks</a>
@@ -37,6 +41,16 @@
     <a href="../../contribute/">Contribute</a>
     <a class="pg-gh" href="https://github.com/ballerine-io/pointe">GitHub</a>
   </nav>
+  <details class="nav-menu" data-menu>
+    <summary>Menu</summary>
+    <nav aria-label="Pages">
+      <a href="../../features/">Features</a>
+      <a href="../" aria-current="true">Docs</a>
+      <a href="../../benchmarks/">Benchmarks</a>
+      <a href="../../roadmap/">Roadmap</a>
+      <a href="../../contribute/">Contribute</a>
+    </nav>
+  </details>
 </header>
 <div class="pg-wrap dx-wrap dx-grid">
 <nav class="dx-side" aria-label="Documentation">
@@ -246,8 +260,8 @@ more cases, Sonnet answered faster. Pick by what matters to you:</p>
 <li><strong>Best for confidential work where text may leave the Mac but your voice may not</strong>: Voice stays on your Mac (<code>pointe setup voice-local</code>)</li>
 <li><strong>Best for work where nothing may leave the Mac, on a 32 GB Mac</strong>: Fully local (<code>pointe setup local</code>)</li>
 </ul>
-<p>With nothing chosen, <code>/pointe:setup</code> asks one question, "Start with Free start?": one key, about 5
-minutes, and this table only if you ask for the other setups.</p>
+<p>With nothing chosen, <code>/pointe:setup</code> asks one question, "Start with Free start?": one key, four
+steps, and this table only if you ask for the other setups.</p>
 <h2 id="choosing-and-switching">Choosing and switching</h2>
 <p><code>pointe setup</code> shows this table and the setup in use; <code>pointe setup &lt;id&gt;</code> switches, and from then on the daemon uses
 exactly that setup's vendors, whatever other keys the Keychain holds, unless a <code>CLAUDE_VOICE_&lt;ROLE&gt;</code> variable in its
@@ -293,5 +307,6 @@ key, Use this setup for a setup, each shown with the key as In use, Needed or Op
     });
   }
 </script>
+<script src="../../page.js" defer></script>
 </body>
 </html>

@@ -4,7 +4,7 @@ allowed-tools: Bash(${CLAUDE_PLUGIN_ROOT}/bin/claude-voice-attach:*), Bash(${CLA
 ---
 
 First run `${CLAUDE_PLUGIN_ROOT}/bin/voice-first-run --needed`. If it prints `needed`, Pointe has never been set up on this Mac: say in
-one line "Pointe is not set up on this Mac yet: run `/pointe:setup` (about 5 minutes); it joins this session at the end.", and do not run anything below.
+one line "Pointe is not set up on this Mac yet: run `/pointe:setup` (four steps); it joins this session at the end.", and do not run anything below.
 
 Otherwise run `${CLAUDE_PLUGIN_ROOT}/bin/claude-voice-attach $ARGUMENTS` with the Bash tool and a 10-minute timeout: the first run downloads about 180 MB (less on a node, which installs no voice models). Report its output in one line, then its note about approvals in one sentence.
 If its output says `"node": true`, this machine is a node: the call, its page and the phone app are on the hub it names, not here. Then say in one line that this session joined the voice on that hub, and that its permission prompts go there while a call is up and stay in this terminal otherwise.

@@ -19,4 +19,4 @@ if [ "${1:-}" = "--needed" ]; then
 fi
 [ -f "$STATE/setup-done" ] && exit 0
 [ -f "$STATE/token" ] && { touch "$STATE/setup-done"; exit 0; }
-printf '{"systemMessage": "Pointe is installed. Run /pointe:setup to finish: about 5 minutes, free with one Google key."}\n'
+printf '{"systemMessage": "Pointe is installed. Run /pointe:setup to finish: four steps, free with one Google key."}\n'

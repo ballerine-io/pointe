@@ -12,6 +12,10 @@
 <meta property="og:title" content="Limits">
 <meta property="og:description" content="What does not work yet, and what was not measured. Each feature page lists its own limits too.">
 <meta property="og:image" content="https://eng.ballerine.com/pointe/social.png">
+<meta property="og:image:width" content="1280">
+<meta property="og:image:height" content="640">
+<meta property="og:image:alt" content="Pointe: Stop typing to one agent. Talk to all of them. One voice over your Claude Code, Codex and OpenCode sessions.">
+<link rel="canonical" href="https://eng.ballerine.com/pointe/docs/limits/">
 <meta property="og:url" content="https://eng.ballerine.com/pointe/docs/limits/">
 <meta name="twitter:card" content="summary_large_image">
 <script>
@@ -29,7 +33,7 @@
 <a class="pg-skip" href="#main">Skip to content</a>
 <header class="pg-wrap dx-wrap pg-header">
   <a class="pg-wordmark" href="../../"><picture><source srcset="../../brand/lockup-small-on-dark.svg" media="(prefers-color-scheme: dark)"><img src="../../brand/lockup-small.svg" width="112" height="32" alt="Pointe"></picture></a>
-  <nav aria-label="Pages">
+  <nav class="pg-nav" aria-label="Pages">
     <a href="../../features/">Features</a>
     <a href="../" aria-current="true">Docs</a>
     <a href="../../benchmarks/">Benchmarks</a>
@@ -37,6 +41,16 @@
     <a href="../../contribute/">Contribute</a>
     <a class="pg-gh" href="https://github.com/ballerine-io/pointe">GitHub</a>
   </nav>
+  <details class="nav-menu" data-menu>
+    <summary>Menu</summary>
+    <nav aria-label="Pages">
+      <a href="../../features/">Features</a>
+      <a href="../" aria-current="true">Docs</a>
+      <a href="../../benchmarks/">Benchmarks</a>
+      <a href="../../roadmap/">Roadmap</a>
+      <a href="../../contribute/">Contribute</a>
+    </nav>
+  </details>
 </header>
 <div class="pg-wrap dx-wrap dx-grid">
 <nav class="dx-side" aria-label="Documentation">
@@ -207,11 +221,13 @@
   (there is no push server). Conflict alarms have no live run with real OpenCode or Codex sessions.</p>
 </li>
 <li>
-<p><strong>A request without a short form is read word for word.</strong> Every request can be approved by voice, but a yes counts
-  only after the whole request was said (<code>pointe/guards.py</code>, <code>spoken_request</code>). Known programs in plain pipelines have
+<p><strong>A request without a short form is read word for word.</strong> Most requests can be approved by voice, and a yes counts
+  only after the read-out has ended (<code>pointe/guards.py</code>, <code>spoken_request</code>). Known programs in plain pipelines have
   a short form (<code>pointe/readout.py</code>); anything else, a compound shell command or an MCP tool call, is read word for
-  word, which can take tens of seconds. A request that holds a credential-like value is never read out: it waits for a
-  tap on the page, the phone or the terminal.</p>
+  word, which can take tens of seconds. A command or tool call that holds a credential-like value is never read out: it
+  waits for a tap on the page, the phone or the terminal. A file write or edit is approved by its path, whatever it
+  writes: look at its card first. A tap is also what approves a request whose card cannot show everything a yes grants: a Codex file
+  change, an OpenCode edit or shell command.</p>
 </li>
 <li>
 <p><strong>"Yes for this session" approves a command again, not its effect.</strong> The exact same request is approved again without
@@ -269,5 +285,6 @@
     });
   }
 </script>
+<script src="../../page.js" defer></script>
 </body>
 </html>

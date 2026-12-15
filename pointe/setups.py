@@ -145,7 +145,7 @@ SETUPS = (
           short="No key. Every model on the Mac; slow, English only."),
 )
 BY_ID = {s.id: s for s in SETUPS}
-DEFAULT = "free"  # the one /pointe:setup offers first: one key, about 5 minutes
+DEFAULT = "free"  # the one /pointe:setup offers first: one key, four steps
 NO_ANTHROPIC = "soniox-openai"  # offered first when no Anthropic key works and a Soniox key is saved
 
 
