@@ -7,6 +7,7 @@ import json
 import subprocess
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 
 import aiohttp
 import pytest
@@ -183,6 +184,46 @@ def test_a_refused_device_token_is_deleted_and_the_shared_token_asks_once(world)
     _run(scenario)
 
 
+@pytest.mark.parametrize("stuck", ["not deleted", "not deleted, and no other one saved", "the deletion raises"])
+def test_a_refused_device_token_is_never_sent_again_whatever_the_keychain_does(world, monkeypatch, stuck):
+    """The refused token stays in the Keychain: it is remembered for this run, and each retry waits."""
+    monkeypatch.setattr(openclaw.Link, "BACKOFF", (0.2, 0.2))
+    keep = base.KEEP_DEVICE_TOKEN
+
+    async def scenario(fake, url):
+        agent, session, harness, device = _paired_world(world, fake, url)
+        seen, admit = [], fake._admit
+
+        def timed(params, nonce, ts):
+            seen.append((asyncio.get_running_loop().time(), params["auth"]["token"]))
+            return admit(params, nonce, ts)
+
+        fake._admit = timed
+        try:
+            assert await _checked(harness, session) == ("online", "")
+            old = _record(world, agent)["token"]
+
+            def broken(agent, record):
+                if record is None and stuck == "the deletion raises":
+                    raise OSError("no keychain tool")
+                return "not saved" if record is None or "no other" in stuck else keep(agent, record)
+
+            monkeypatch.setattr(base, "KEEP_DEVICE_TOKEN", broken)
+            fake.rotate(device)
+            seen.clear()
+            for _ in range(2):  # the second drop: still not the refused one
+                await _dropped(fake, harness, session)
+                await _until(harness.links[session.id].ready.is_set)
+            assert await _checked(harness, session) == ("online", "")
+        finally:
+            await harness.leave(session)
+        assert [token == old for _, token in seen].count(True) == 1, "sent once, refused once"
+        assert len(seen) <= 4, "no loop"
+        assert seen[1][0] - seen[0][0] >= 0.19, "the retry after a refusal waits"
+
+    _run(scenario)
+
+
 def test_a_removed_device_waits_for_approval_again_with_the_same_key(world):
     async def scenario(fake, url):
         agent, session, harness, device = _paired_world(world, fake, url)
@@ -323,7 +364,8 @@ def test_the_saved_record_lives_in_its_own_keychain_item(monkeypatch):
     monkeypatch.setattr(keys, "save", lambda item, value, keychain=None: store.__setitem__(item, value))
     monkeypatch.setattr(vendors, "from_store", lambda item, timeout=5: store.get(item))
     ran: list = []
-    monkeypatch.setattr(subprocess, "run", lambda argv, *a, **k: ran.append(argv))
+    answers = {"returncode": 0}
+    monkeypatch.setattr(subprocess, "run", lambda argv, *a, **k: ran.append(argv) or SimpleNamespace(**answers))
     record = {"token": "t", "role": "operator", "scopes": ["operator.read"], "url": agent.url, "device": "ab" * 32}
     assert agents.keep_device_token(agent, record) is None
     assert agents.device_token(agent) == record
@@ -331,7 +373,9 @@ def test_the_saved_record_lives_in_its_own_keychain_item(monkeypatch):
     assert agents.device_token(agent) is None
     store[agent.token_item] = json.dumps({"role": "operator"})
     assert agents.device_token(agent) is None, "no token in it"
-    agents.keep_device_token(agent, None)
+    assert agents.keep_device_token(agent, None) is None
+    answers["returncode"] = 36  # a locked Keychain
+    assert agents.keep_device_token(agent, None) == "the Keychain did not delete it"
     assert any(agent.token_item in argv for argv in ran)
     ran.clear()
     agents.delete_secret(agent)

@@ -299,20 +299,20 @@ def keep_device_token(agent: Agent, record: dict | None) -> str | None:
     from pointe import keys
 
     if record is None:
-        _delete(agent.token_item)
-        return None
+        return None if _delete(agent.token_item) else "the Keychain did not delete it"
     return keys.save(agent.token_item, json.dumps(record, separators=(",", ":"), sort_keys=True))
 
 
-def _delete(item: str) -> None:
+def _delete(item: str) -> bool:
+    """The item is gone: deleted, or never there."""
     from pointe import childenv
 
     command = (["/usr/bin/security", "delete-generic-password", "-s", item] if sys.platform == "darwin"
                else ["secret-tool", "clear", "service", item])
     try:
-        subprocess.run(command, capture_output=True, timeout=10, env=childenv.child_env())
+        return subprocess.run(command, capture_output=True, timeout=10, env=childenv.child_env()).returncode in (0, NOT_FOUND)
     except (OSError, subprocess.TimeoutExpired):
-        pass
+        return False
 
 
 def delete_secret(agent: Agent) -> None:

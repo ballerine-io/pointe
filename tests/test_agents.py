@@ -485,6 +485,7 @@ def fake_keychain(tmp_path, monkeypatch):
     def run(argv, *a, **k):  # a delete: `security delete-generic-password -s <item>` on a Mac, `secret-tool clear service <item>` elsewhere
         assert argv[1] in ("delete-generic-password", "clear"), argv
         store.pop(argv[-1] if argv[0] == "secret-tool" else argv[argv.index("-s") + 1], None)
+        return SimpleNamespace(returncode=0)
     monkeypatch.setattr(agents.subprocess, "run", run)
     return store
 

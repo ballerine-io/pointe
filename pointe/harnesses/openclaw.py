@@ -26,6 +26,7 @@ command. A connect the gateway accepted with no `operator.write` is "blocked", n
 from __future__ import annotations
 
 import asyncio
+import hashlib
 import json
 import sys
 import time
@@ -76,7 +77,7 @@ def pairing_needed(name: str, request: str, device: str) -> NotAllowed:
 
 class DeviceTokenRefused(AgentError):
     """The gateway refused the kept device token (rotated, revoked, the device removed): it is deleted, and the next
-    connect, at once, sends the saved shared token."""
+    connect sends the saved shared token."""
 
 
 class TokenRefused(AgentError):
@@ -95,10 +96,31 @@ def scopes_changed(name: str, identity: Identity | None) -> ScopesChanged:
                          f"{name} runs on, run openclaw devices list and approve {MACHINE}'s request{device}.")
 
 
+_refused: set[str] = set()  # digests of the device tokens a gateway refused: never sent again while this process runs
+
+
+def _digest(token: str) -> str:
+    return hashlib.sha256(token.encode()).hexdigest()
+
+
+def _drop(agent, token: str) -> None:
+    """A refused device token: remembered first, so a Keychain that does not delete it cannot bring it back."""
+    _refused.add(_digest(token))
+    try:
+        why = base.KEEP_DEVICE_TOKEN(agent, None)
+    except Exception as e:
+        why = type(e).__name__
+    if why:
+        logger.warning(f"agent {agent.name}: its refused device token is still in the Keychain ({why}); it is not sent")
+
+
 def _held(agent, identity: Identity) -> dict | None:
-    """The kept device token when it was issued to this device at this address for the operator role, else None."""
+    """The kept device token when it was issued to this device at this address for the operator role and no gateway
+    refused it, else None."""
     record = base.DEVICE_TOKEN(agent)
     if not isinstance(record, dict) or not isinstance(record.get("token"), str) or not record["token"]:
+        return None
+    if _digest(record["token"]) in _refused:
         return None
     if (record.get("device"), record.get("url"), record.get("role")) != (identity.device_id, agent.url, "operator"):
         return None
@@ -111,6 +133,8 @@ def _keep(agent, identity: Identity, payload: dict, held: dict | None) -> None:
     auth = payload.get("auth") if isinstance(payload.get("auth"), dict) else {}
     token = auth.get("deviceToken")
     if not isinstance(token, str) or not token or (held is not None and held["token"] == token):
+        return
+    if _digest(token) in _refused:
         return
     scopes = [s for s in auth.get("scopes") or [] if isinstance(s, str)] if isinstance(auth.get("scopes"), list) else []
     why = base.KEEP_DEVICE_TOKEN(agent, {"token": token, "role": str(auth.get("role") or "operator"), "scopes": scopes,
@@ -177,8 +201,8 @@ async def hello(ws, agent, secret: str | None, caps: list[str], not_a_gateway: s
     if code == "AUTH_SCOPE_MISMATCH":
         raise scopes_changed(agent.name, identity)
     if sent is not None and code in ("AUTH_DEVICE_TOKEN_MISMATCH", "AUTH_TOKEN_MISMATCH", "PAIRING_REQUIRED", "NOT_PAIRED"):
-        # Rotated, revoked, or the device removed: never tried again. The shared token gets a new one, or a new request.
-        await asyncio.to_thread(base.KEEP_DEVICE_TOKEN, agent, None)
+        # Rotated, revoked, or the device removed. The shared token gets a new one, or a new request.
+        await asyncio.to_thread(_drop, agent, sent["token"])
         raise DeviceTokenRefused(f"{agent.name}'s gateway no longer takes {MACHINE}'s device token ({code})")
     if code in ("AUTH_TOKEN_MISMATCH", "AUTH_PASSWORD_MISMATCH"):
         raise TokenRefused(f"{agent.name} refused Pointe's credential: connect it again with a current one")
@@ -204,7 +228,8 @@ def may_send(payload: dict) -> bool:
 
 class Link:
     """One gateway socket: requests by id, events to the harness. Reconnects with backoff while it is wanted (while a
-    pairing waits too: each connect keeps the gateway's request alive, as OpenClaw's own nodes do)."""
+    pairing waits too: each connect keeps the gateway's request alive, as OpenClaw's own nodes do). No retry goes
+    without its wait, whatever ended the last connect."""
 
     BACKOFF = (1.0, 30.0)  # first wait, longest wait
 
@@ -236,7 +261,6 @@ class Link:
     async def _run(self) -> None:
         backoff = self.BACKOFF[0]
         while True:
-            again = False
             try:
                 await self._connect_and_read()
                 backoff = self.BACKOFF[0]
@@ -245,8 +269,6 @@ class Link:
             except NotAllowed as e:
                 self.why, self.refusal = e.fix, e
                 self.shared_next = self.shared_next or isinstance(e, ScopesChanged)
-            except DeviceTokenRefused as e:
-                self.why, self.refusal, again = str(e), None, True
             except TokenRefused as e:
                 self.why, self.refusal, self.halted = str(e), None, True
             except AgentError as e:
@@ -262,8 +284,6 @@ class Link:
             self.pending.clear()
             if self.halted:
                 return
-            if again:
-                continue
             await asyncio.sleep(backoff)
             backoff = min(backoff * 2, self.BACKOFF[1])
 
