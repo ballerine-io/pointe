@@ -196,6 +196,63 @@ folder (<code>start(cwd, name, start_id)</code>, below, and <a href="../features
 <p>Everything else (the brain, consent rules, the read-out allowlist, Face ID taps, reports, notes, routing, the apps)
 is shared. The feed lines an adapter produces are the bracketed lines <code>sessions.follow_transcript</code> writes, labelled
 with the harness; a turn end is <code>harnesses.finished_tag(label)</code>, read back by the daemon through one constant.</p>
+<h2 id="what-reaches-the-inbox">What reaches the inbox</h2>
+<p>What each adapter reads for the inbox when an agent rarely asks for permission, as <code>tests/test_inbox_auto_mode.py</code> shows
+it. What you see for each: <a href="../features/inbox/#when-your-agents-rarely-ask">When your agents rarely ask</a>.</p>
+<div class="dx-table"><table>
+<thead>
+<tr>
+<th>Event</th>
+<th>Claude Code</th>
+<th>Codex</th>
+<th>OpenCode</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>A permission request</td>
+<td>Yes: the <code>PermissionRequest</code> hook</td>
+<td>Yes: <code>item/.../requestApproval</code></td>
+<td>Yes: <code>permission.asked</code></td>
+</tr>
+<tr>
+<td>A question with choices</td>
+<td>Yes: the same hook, for <code>AskUserQuestion</code></td>
+<td>No: <code>item/tool/requestUserInput</code> is not read</td>
+<td>No: <code>form.created</code> is not read</td>
+</tr>
+<tr>
+<td>A plan to accept</td>
+<td>Yes: the same hook, for <code>ExitPlanMode</code></td>
+<td>Not covered</td>
+<td>Not covered</td>
+</tr>
+<tr>
+<td>A prompt at its terminal</td>
+<td>Yes: <code>waitingFor</code> in <code>claude agents --json</code></td>
+<td>Yes: a request Pointe does not hold</td>
+<td>Yes: a request Pointe does not hold</td>
+</tr>
+<tr>
+<td>A finished turn</td>
+<td>Only on a call or in a watched session: the transcript</td>
+<td>Only on a call or in a watched session: <code>turn/completed</code></td>
+<td>Only on a call or in a watched session: <code>session.execution.succeeded</code></td>
+</tr>
+<tr>
+<td>A turn that ended on an error</td>
+<td>Only in a watched session: <code>isApiErrorMessage</code></td>
+<td>Only in a watched session: <code>turn/completed</code>, status <code>failed</code></td>
+<td>Only in a watched session: <code>session.execution.failed</code></td>
+</tr>
+<tr>
+<td>A command auto mode refused</td>
+<td>No: Pointe has no <code>PermissionDenied</code> hook</td>
+<td>Does not apply</td>
+<td>Does not apply</td>
+</tr>
+</tbody>
+</table></div>
 <h2 id="one-call-several-harnesses-and-accounts">One call, several harnesses and accounts</h2>
 <p>Sessions of different harnesses, and Claude Code sessions of different accounts, sit side by side: routing, status,
 reports and approvals work per session. In practice:</p>
@@ -611,6 +668,7 @@ every tool call through the voice.</p>
 <aside class="dx-toc" aria-label="On this page">
 <details class="dx-fold" open data-fold="1080"><summary>On this page</summary>
 <ul>
+<li class="dx-l2"><a href="#what-reaches-the-inbox">What reaches the inbox</a></li>
 <li class="dx-l2"><a href="#one-call-several-harnesses-and-accounts">One call, several harnesses and accounts</a></li>
 <li class="dx-l2"><a href="#sessions-on-other-machines">Sessions on other machines</a></li>
 <li class="dx-l2"><a href="#claude-code-pointeharnessesclaude_codepy">Claude Code (pointe/harnesses/claude_code.py)</a></li>

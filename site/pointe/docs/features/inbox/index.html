@@ -190,7 +190,7 @@ call, a Claude Code, Codex or OpenCode request waits in the inbox while one of y
 </tr>
 <tr>
 <td>Done since</td>
-<td>Each session that finished a turn since you last looked: "Finished at 10:42", or "3 turns, last at 10:42". Names and times only</td>
+<td>Each session Pointe heard finish a turn since you last looked: "Finished at 10:42", or "3 turns, last at 10:42". Names and times only. With no call up, most turn ends are not heard (<a href="#when-your-agents-rarely-ask">When your agents rarely ask</a>)</td>
 </tr>
 </tbody>
 </table></div>
@@ -297,6 +297,121 @@ watches (<a href="../handoffs/">Watch a session</a>). Pointe builds it in code f
 <p>A prompt waiting in its own terminal has no answer here: answer it there.</p>
 </li>
 </ul>
+<h2 id="when-your-agents-rarely-ask">When your agents rarely ask</h2>
+<p>In Claude Code's <code>auto</code> and <code>bypassPermissions</code> modes a session asks for permission less often. This is what still
+reaches the inbox, and what does not. The two modes give the same result: Pointe does not read the mode here. The table
+says what <code>tests/test_inbox_auto_mode.py</code> shows with made-up sessions, not with a live agent. "Screen" is a screen that
+is live (<a href="#hold-without-a-call">Hold without a call</a>).</p>
+<div class="dx-table"><table>
+<thead>
+<tr>
+<th>Event</th>
+<th>Agent</th>
+<th>No call, no screen</th>
+<th>No call, a screen</th>
+<th>On a call</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>A permission it still asks for</td>
+<td>Claude Code</td>
+<td>Waiting at its terminal</td>
+<td>Needs approval</td>
+<td>Needs approval</td>
+</tr>
+<tr>
+<td></td>
+<td>Codex, a command</td>
+<td>Waiting at its terminal</td>
+<td>Needs approval</td>
+<td>Needs approval</td>
+</tr>
+<tr>
+<td></td>
+<td>Codex, a file change</td>
+<td>Waiting at its terminal</td>
+<td>Waiting at its terminal</td>
+<td>Needs approval</td>
+</tr>
+<tr>
+<td></td>
+<td>OpenCode, a read outside the project</td>
+<td>Waiting at its terminal</td>
+<td>Needs approval</td>
+<td>Needs approval</td>
+</tr>
+<tr>
+<td></td>
+<td>OpenCode, an edit</td>
+<td>Waiting at its terminal</td>
+<td>Waiting at its terminal</td>
+<td>Needs approval</td>
+</tr>
+<tr>
+<td>The same, asked by a subagent</td>
+<td>Claude Code</td>
+<td>Waiting at its terminal</td>
+<td>Waiting at its terminal</td>
+<td>Needs approval</td>
+</tr>
+<tr>
+<td>A question with choices, or a plan to accept</td>
+<td>Claude Code</td>
+<td>Waiting at its terminal</td>
+<td>Needs approval</td>
+<td>Needs approval</td>
+</tr>
+<tr>
+<td>A question with choices</td>
+<td>Codex, OpenCode</td>
+<td>No</td>
+<td>No</td>
+<td>No</td>
+</tr>
+<tr>
+<td>A turn that finished</td>
+<td>All three</td>
+<td>No</td>
+<td>No</td>
+<td>Done since</td>
+</tr>
+<tr>
+<td>A turn that ended on an error</td>
+<td>All three</td>
+<td>No</td>
+<td>No</td>
+<td>No</td>
+</tr>
+<tr>
+<td>A command auto mode refused</td>
+<td>Claude Code</td>
+<td>No</td>
+<td>No</td>
+<td>No</td>
+</tr>
+</tbody>
+</table></div>
+<ul>
+<li>
+<p>"Waiting at its terminal" and "Needs approval" are under Needs you. A Claude Code prompt that goes back to its terminal
+  is listed only once Claude Code says the session waits there and has waited 15 seconds. A session idle at its own empty
+  prompt is not listed.</p>
+</li>
+<li>
+<p>A held question or plan has Approve, but Approve sends only "allow". Claude Code's hooks reference says these two need
+  the answer itself as well: answer them in the terminal.</p>
+</li>
+<li>
+<p>With no call, <a href="../handoffs/">watch a session</a> to hear how its turn ends: Needs you then says "billing finished" or
+  "billing stopped with an error", for all three agents.</p>
+</li>
+<li>
+<p>After a turn that ended on an API error, a Claude Code session stays under Working while no call is up.</p>
+</li>
+<li>A plan in Codex or OpenCode is not covered by the tests.</li>
+</ul>
+<p>How each agent's events reach Pointe: <a href="../../harnesses/#what-reaches-the-inbox">harnesses.md</a>.</p>
 <h2 id="the-answer-names-what-it-answers">The answer names what it answers</h2>
 <p>Approve and Deny send the request's action digest, taken when the card was drawn, never when it is clicked. When the
 request changed in the meantime, the Mac refuses the answer and nothing reaches the session; the card says "That request
@@ -406,7 +521,7 @@ Done since 09:40
 <li>
 <p><strong>Working</strong>: sessions running a turn that wait for nothing.</p>
 </li>
-<li><strong>Done since</strong>: each session that finished a turn since the time. Without <code>--since</code>, the last 8 hours.</li>
+<li><strong>Done since</strong>: each session Pointe heard finish a turn since the time. Without <code>--since</code>, the last 8 hours.</li>
 </ul>
 <p><code>pointe approve &lt;n&gt;</code> and <code>pointe deny &lt;n&gt;</code> answer item <code>n</code> of the list <code>pointe inbox</code> printed last. <code>pointe approve</code> is
 refused when its input is not a terminal (an agent's shell tool has none): type it in a terminal yourself, or approve
@@ -608,6 +723,7 @@ Code names such a request in its hook (<code>agent_id</code>) from 2.1.69; an ol
 <li class="dx-l2"><a href="#what-it-shows">What it shows</a></li>
 <li class="dx-l2"><a href="#since-you-were-last-here">Since you were last here</a></li>
 <li class="dx-l2"><a href="#held-and-reported-never-share-a-card">Held and reported never share a card</a></li>
+<li class="dx-l2"><a href="#when-your-agents-rarely-ask">When your agents rarely ask</a></li>
 <li class="dx-l2"><a href="#the-answer-names-what-it-answers">The answer names what it answers</a></li>
 <li class="dx-l2"><a href="#keys">Keys</a></li>
 <li class="dx-l2"><a href="#mac-menu-specifics">Mac menu specifics</a></li>
