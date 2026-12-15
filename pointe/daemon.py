@@ -4617,15 +4617,16 @@ async def _refresh_brief(session: Session, tries: int = BRIEF_RETRIES) -> None:
             asyncio.create_task(_refresh_brief(session))
 
 
-def _terminal_reminder(session: Session, now: float) -> str:
+def _terminal_reminder(session: Session, now: float) -> arbiter.Speech:
     """The reminder of a session at a prompt of its own in its terminal, which no words here answer."""
     if session.blocked_on == ASKED_BEFORE and not message_held(session, now):
-        return (f"[idle session] {session.name} asked for approval before Pointe restarted, and Pointe cannot tell whether "
-                f"it still waits. In one short sentence, tell the user to check that session's terminal.")
+        return arbiter.Speech(f"[idle session] {session.name} asked for approval before Pointe restarted, and Pointe cannot "
+                              f"tell whether it still waits. In one short sentence, tell the user to check that session's "
+                              f"terminal.", "reminder")
     minutes = max(1, round((now - (waiting_since(session) or now)) / 60))
-    return (f"[idle session] {session.name} has been stopped about {minutes} minute(s) at {terminal_wait(session)}. "
-            f"The voice cannot answer it. In one short sentence, tell the user to answer it in "
-            f"that session's terminal.")
+    return arbiter.Speech(f"[idle session] {session.name} has been stopped about {minutes} minute(s) at "
+                          f"{terminal_wait(session)}. The voice cannot answer it. In one short sentence, tell the user to "
+                          f"answer it in that session's terminal.", "reminder")
 
 
 async def _refresh_brief_soon(session: Session) -> None:
@@ -4676,7 +4677,7 @@ async def _nudger() -> None:
             need, unblock = "a permission approval", f"switch to {session.name}, then yes or no"
         elif wait := terminal_wait(session):  # no words unblock it: saying "say yes" would invite a yes that reaches nothing
             logger.info(f"nudging about {session.name}: {wait}")
-            await say(arbiter.Speech(_terminal_reminder(session, now), "reminder"))
+            await say(_terminal_reminder(session, now))
             continue
         else:
             need, unblock = session.needs["need"], session.needs["unblock"]
