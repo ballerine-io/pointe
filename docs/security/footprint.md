@@ -136,6 +136,11 @@ on each push and writes the table into the run's summary. Milliseconds, from sta
 | `voice-first-run` (each session start), never set up / set up | 13.5 / 13.4 | 23.0 / 23.7 |
 | `voice-auto-join` (each session start), never set up / set up | 18.1 / 21.2 | 32.2 / 38.6 |
 
+A session that Pointe starts to skip permission prompts has one more hook, on Bash alone, in that session's own settings
+([Are you sure?](../features/risky-confirm.md)). A later run on the same kind of runner, where `sh -c true` took 6.1 ms: an
+ordinary command 13.7 ms (23.4 ms at the 95th percentile), and a command on the list, with Pointe stopped, 100.9 ms
+(148.0 ms). A command that has one of the list's words starts Python, also when Pointe then lets it run.
+
 With Pointe set up and stopped, the permission hook used to look for Pointe's port with `lsof` (100 to 200 ms on each
 prompt). A pid file whose process is gone now ends it first. To measure on your Mac: `python3 tools/hook_cost.py`. It
 uses throwaway state folders and never reads `~/.claude-voice`; the numbers move with the machine's load.

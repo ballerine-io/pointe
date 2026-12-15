@@ -3,7 +3,7 @@
 A Claude Code session that Pointe starts [skips permission prompts](new-session.md#permissions-for-new-sessions). Before
 a few commands that are hard to undo, Pointe still asks you once:
 
-> Are you sure? It rewrites or deletes a branch on the remote. billing wants to run: git push, force, origin main. Should it?
+> Are you sure? It rewrites or deletes a branch on the remote. billing wants to run: git push --force-with-lease origin retry-fix. Should it?
 
 Say yes or no on a call, tap the request's card, or use `pointe inbox`, then `pointe approve 1` or `pointe deny 1`.
 
@@ -17,7 +17,7 @@ It checks common cases. It is not a sandbox: a command that the list does not kn
 | `rm -r` of the project's own folder | deletes the whole project |
 | `rm -r .git` | deletes the project's Git history |
 | `git push` with `--force`, `--force-with-lease`, `--delete`, `--mirror`, `+branch` or `:branch`, and `--prune` together with `--all` | rewrites or deletes a branch on the remote |
-| `git reset --hard`, `git clean -f`, `git checkout .`, `git restore .`, and `git checkout` or `git switch` with `--force` | discards work that is not committed |
+| `git reset --hard`, `git clean -f`, `git checkout .` and `git restore .` (not with `--ours` or `--theirs`), and `git checkout` or `git switch` with `--force` | discards work that is not committed |
 | `npm publish`, and the same in pnpm, yarn, bun, cargo, uv and poetry; `twine upload`, `gem push` | publishes a package |
 | `gh repo delete`, `gh release delete` | deletes it on GitHub |
 | `terraform destroy`, `tofu destroy`, `kubectl delete` | changes or deletes live infrastructure |
