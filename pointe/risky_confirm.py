@@ -8,12 +8,11 @@ card and its read-out say why it is asked; only the owner is asked; and a yes is
 The reply names the request and the command it was given for. The hook runs the command only when both are its own.
 """
 
-import asyncio
 import time
 
 from fastapi import HTTPException, Request
 
-from pointe import attention, nightshift, risky, risky_hook
+from pointe import attention, nightshift, presence, risky, risky_hook
 
 STOPPED = "it was stopped in its terminal"
 SAME_RUN_SECS = 60.0
@@ -46,13 +45,6 @@ def _id(store, session, asked: str) -> str:
     return asked if item is None or item.waiting() or item.state == "expired" else f"{asked}-{int(time.time())}"
 
 
-async def _closed(request: Request) -> None:
-    """Returns when the hook's connection closes. Not `request.is_disconnected()`: that one only looks whether the news is
-    there already, and behind the daemon's middleware it never is."""
-    while (await request.receive())["type"] != "http.disconnect":
-        pass
-
-
 def install(app, deps) -> None:
     """`POST /voice/risky-hook`, for the hook alone. `deps`: auth, find (a session by its id), hold
     (daemon.hold_permission), store (the attention items) and stopping (the server waits for this request to end before it
@@ -74,17 +66,13 @@ def install(app, deps) -> None:
         if session is None:  # it left the voice: no screen shows it
             return {"id": asked, "digest": digest, "verdict": None}
 
-        left = asyncio.create_task(_closed(request))
+        async with presence.connection(request) as left:
+            async def gone() -> str | bool:
+                return STOPPED if await left() or deps.stopping() else False
 
-        async def gone() -> str | bool:
-            return STOPPED if left.done() or deps.stopping() else False
-
-        try:
             verdict = await deps.hold(session, "Bash", tool_input, gone, deadline_secs=nightshift.PARK_SECS, run_in=cwd or None,
                                       risk=risk if risk in risky.REASONS else risky.UNREAD,
                                       request_id=_id(deps.store(), session, asked))
-        finally:
-            left.cancel()
         if verdict is None and deps.stopping():
             raise HTTPException(status_code=503, detail="Pointe is stopping: the hook asks the next one")
         if verdict == "allow":

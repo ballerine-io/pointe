@@ -107,7 +107,7 @@ def test_two_approvals_from_two_harnesses_at_once(d):
 
     async def scenario():
         held_cc = asyncio.create_task(d.permission_hook(
-            SimpleNamespace(json=_async(hook), is_disconnected=_async(False)), "Bearer secret"))
+            SimpleNamespace(json=_async(hook), receive=asyncio.Event().wait), "Bearer secret"))
         held_oc = asyncio.create_task(d._harness_permission(shop, "Bash", {"command": "rm -rf dist", "description": "clean"}))
         while not (billing.permission_id and shop.permission_id):
             await asyncio.sleep(0.01)
@@ -870,7 +870,7 @@ def test_a_remote_session_beside_a_local_one_each_with_its_own_prompt(d, node):
 
     async def scenario():
         held = asyncio.create_task(d.permission_hook(
-            SimpleNamespace(json=_async(hook), is_disconnected=_async(False)), "Bearer secret"))
+            SimpleNamespace(json=_async(hook), receive=asyncio.Event().wait), "Bearer secret"))
         await d.remote_permission(shop, "r9", "Bash", "clean", '{"command": "rm -rf dist"}', "run: rm -rf dist")
         while not billing.permission_id:
             await asyncio.sleep(0.01)

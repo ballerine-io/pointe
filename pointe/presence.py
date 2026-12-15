@@ -12,6 +12,8 @@ the setting `approvals.hold` is "present" (the default) and a screen is live, or
 (`approvals.hold_for_phone`). Otherwise it goes to its own prompt at once, as before. "call" is the behaviour of 0.12:
 held only on a call. Which agents and why: docs/features/inbox.md, "Which agents, and why"."""
 
+import asyncio
+import contextlib
 import json
 import re
 import time
@@ -114,6 +116,25 @@ def _results_since(transcript: str, offset: int) -> tuple[set[str] | None, int]:
             if isinstance(block, dict) and block.get("type") == "tool_result" and block.get("tool_use_id"):
                 ids.add(str(block["tool_use_id"]))
     return ids, offset + cut
+
+
+@contextlib.asynccontextmanager
+async def connection(request):
+    """Whether a hook that waits on this request went away: an async function, for `gone()`. Not `request.is_disconnected()`:
+    that one only looks whether the news is there already, and behind the daemon's middleware it never is."""
+    async def closed() -> None:
+        while (await request.receive())["type"] != "http.disconnect":
+            pass
+
+    watch = asyncio.create_task(closed())
+
+    async def gone() -> bool:
+        return watch.done()
+
+    try:
+        yield gone
+    finally:
+        watch.cancel()
 
 
 def answered_at_its_prompt(transcript: str | None, disconnected, screen_hold, tool_name: str | None = None,

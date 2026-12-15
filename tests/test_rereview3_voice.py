@@ -135,10 +135,7 @@ def test_the_hook_reads_a_request_from_the_folder_claude_code_reports(d):
         async def body():
             return hook
 
-        async def gone():
-            return False
-
-        await d.permission_hook(SimpleNamespace(json=body, is_disconnected=gone), "Bearer secret")
+        await d.permission_hook(SimpleNamespace(json=body, receive=asyncio.Event().wait), "Bearer secret")
         await task
 
     asyncio.run(scenario())

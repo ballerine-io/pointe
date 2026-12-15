@@ -3606,7 +3606,7 @@ def test_the_hook_holds_the_prompt_until_the_voice_answers(d, monkeypatch):
             session.permission_answer.set_result("deny")
 
         task = asyncio.create_task(answer())
-        request = SimpleNamespace(json=_async(hook), is_disconnected=_async(False))
+        request = SimpleNamespace(json=_async(hook), receive=asyncio.Event().wait)
         reply = await d.permission_hook(request, "Bearer secret")
         await task
         return reply

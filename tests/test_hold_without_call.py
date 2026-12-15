@@ -920,3 +920,26 @@ def test_a_request_answered_in_its_own_dialog_is_let_go_by_its_own_result(h, tmp
             return (await asyncio.wait_for(hook, 3)).json(), s.permission_id
 
     assert asyncio.run(go()) == ({}, None)
+
+
+def test_a_hook_that_goes_away_clears_its_request_on_the_real_server(h, tmp_path):
+    """Over a socket, behind the daemon's own middleware: a faked request said "disconnected", and the real one never did."""
+    from test_risky_hook import listening
+
+    s = add(h, "s1", "billing", cwd="/work/shop")
+    h.state.conn = fake_conn()  # on a call: an answer in the terminal is not looked for, so only the connection says it
+    body = json.dumps({"session_id": "s1", "hook_event_name": "PermissionRequest", "tool_name": "Bash", "cwd": "/work/shop",
+                       "tool_input": {"command": "git status"}}).encode()
+
+    async def go():
+        async with listening(h, tmp_path) as port:
+            _, hook = await asyncio.open_connection("127.0.0.1", port)
+            hook.write(f"POST /voice/permission-hook HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nAuthorization: Bearer {h.TOKEN}\r\n"
+                       f"Content-Type: application/json\r\nContent-Length: {len(body)}\r\n\r\n".encode() + body)
+            assert await until(lambda: bool(s.permission_id), 30)
+            await asyncio.sleep(1.5)
+            assert s.permission_id  # a hook that waits keeps it
+            hook.close()
+            assert await until(lambda: s.permission_id is None, 10)
+
+    asyncio.run(go())
