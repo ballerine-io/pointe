@@ -18,6 +18,7 @@ import pytest
 sys.path[0:0] = [str(Path(__file__).resolve().parents[1])]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from pointe import follow, since  # noqa: E402
+from pointe.harnesses import claude_code  # noqa: E402
 from pointe.harnesses.claude_code import ClaudeCode  # noqa: E402
 from test_follow_inbox import background, report, turn, write  # noqa: E402
 from test_hold_agents import _close_codex, _codex, cx_fake, h  # noqa: E402,F401  (fixtures)
@@ -322,3 +323,11 @@ def test_an_error_is_one_row_a_session_with_its_last_time_kept_over_a_restart_an
             assert (await c.get(f"/voice/inbox?since={time.time() + 0.0}")).json()["failed"] == []
 
     run(pointe, go)
+
+
+@pytest.mark.parametrize("end,still", [("working", True), ("finished", False), ("failed", False)])
+def test_the_record_of_a_turn_that_stopped_on_an_error_is_not_read_as_an_open_turn(tmp_path, end, still):
+    """With no call the housekeeping reads Working from the record's end, also after the follower said the turn failed."""
+    record = tmp_path / "cc-1.jsonl"
+    write(record, turn(1, end)[:2])
+    assert claude_code.turn_open(str(record)) is still
