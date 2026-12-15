@@ -232,6 +232,17 @@ final class AgentTalkTests: XCTestCase {
         XCTAssertEqual(stub.state.history.values.first?.count, 2, "one question, one answer at the agent")
     }
 
+    /// The connection stays up and nothing is answered: no reconnect will settle it, so the person can.
+    func testAMessageAGatewayNeverAnswersCanBeSentAgain() async {
+        let talk = await talk()
+        stub.mute = true
+        XCTAssertTrue(talk.send("book a table"))
+        await until("it says so") { talk.transcript.lines.last?.state == .failed(AgentTalk.notArrived) }
+        stub.mute = false
+        talk.again(talk.transcript.lines.last!)
+        await until("the reply") { self.line(talk.transcript) == ["me: book a table", "agent: Booked: seven o'clock, two people."] }
+    }
+
     func testARefusedMessageSaysSoAndCanBeSentAgain() async {
         let talk = await talk()
         stub.refusesSend = true

@@ -46,6 +46,8 @@ final class StubGateway: @unchecked Sendable {
     /// The next messages are lost: the connection goes before the gateway reads them.
     var loses = 0
     var refusesSend = false
+    /// Connected, and answers no request.
+    var mute = false
     /// Runs before a history is answered, after it was read.
     var beforeHistory: ((String) -> Void)?
 
@@ -113,7 +115,7 @@ final class StubGateway: @unchecked Sendable {
             }
             return
         }
-        guard socket.admitted else { return }
+        guard socket.admitted, !mute else { return }
         let key = params["sessionKey"]?.string ?? ""
         switch method {
         case "chat.send" where lock.withLock({ loses > 0 }):

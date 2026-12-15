@@ -134,6 +134,17 @@ final class AgentLinkTests: XCTestCase {
         XCTAssertEqual(stub.state.requests, [:], "no new request to approve")
     }
 
+    /// The form goes away while a new token is tried, and comes back when that one is refused too.
+    func testEnteringAnotherWrongTokenShowsThatItWasTried() async {
+        let link = await approved()
+        stub.change { $0.shared = "made-up-new-token"; $0.tokens = [:] }
+        stub.dropAll()
+        await until("it asks for the token") { link.state == .needsToken }
+        XCTAssertTrue(link.enter(token: "made-up-wrong"))
+        XCTAssertNotEqual(link.state, .needsToken)
+        await until("asked again") { link.state == .needsToken }
+    }
+
     func testTheOwnerPuttingTheOldTokenBackRecoversByItself() async {
         let link = await approved()
         stub.change { $0.shared = "made-up-new-token"; $0.tokens = [:] }

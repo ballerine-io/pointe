@@ -79,6 +79,8 @@ final class AgentTalk {
                 for (name, payload) in heard ?? [] { transcript.event(name, payload) }
                 (heard, loading) = (nil, false)
                 if case AgentLinkError.refused = error { problem = Self.noHistory }
+                // Still connected, so no reconnect will read the record again: the person decides.
+                if channel.state == .online { transcript.unsettled.compactMap(\.run).forEach { transcript.failed(run: $0, Self.notArrived) } }
             }
         }
     }
