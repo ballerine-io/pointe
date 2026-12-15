@@ -141,8 +141,8 @@ Done since 09:40
     <div class="page">
       <div class="head-stack">
         <h2 id="h-install" class="h2">Get Pointe.</h2>
-        <p class="body">The Mac app, the iPhone app, or one line on Linux. The inbox works before you add a model key. The voice
-          needs one, or local models on Apple silicon.</p>
+        <p class="body">Three steps: install Pointe, open the inbox, and add a voice when you want one. The inbox needs no
+          model key. The voice needs one, or local models on Apple silicon.</p>
       </div>
       <div id="apps" class="apps block">
         <!-- apps:begin (tools/apps_status.py writes this from site/pointe/apps.json; edit it there) -->
@@ -166,10 +166,10 @@ Done since 09:40
         <div class="split split--term tabpanel" role="tabpanel" id="install-claude" aria-labelledby="tab-claude">
           <ol class="steps">
             <li><div><span class="title">Install the plugin</span>One line in a terminal.</div></li>
-            <li><div><span class="title">Run <code>/pointe:setup</code></span>Four steps; the first run downloads about 180 MB.
-              One free Google key is enough. It goes to your Keychain, never the chat.</div></li>
-            <li><div><span class="title">Run <code>/pointe:voice</code> in each session</span>Allow the microphone, press
-              Connect, say hello.</div></li>
+            <li><div><span class="title">Run <code>/pointe:setup</code></span>Choose "Inbox only": no key and no microphone.
+              Claude Code sessions you open from now on join by themselves.</div></li>
+            <li><div><span class="title">Add a voice when you want one</span><code>pointe setup --voice</code> asks for one
+              model key. It goes to your Keychain, never the chat.</div></li>
           </ol>
           <div>
             <div class="term-box" data-cmd><pre class="term" aria-label="Claude Code: the commands, in order"><code><span class="p">$ </span><span data-copy>claude plugin marketplace add https://github.com/ballerine-io/pointe.git &amp;&amp; claude plugin install pointe@pointe</span>
@@ -177,8 +177,8 @@ Done since 09:40
 <span class="c"># in a new Claude Code session</span>
 <span class="p">&gt; </span>/pointe:setup
 
-<span class="c"># in each session you want on the voice</span>
-<span class="p">&gt; </span>/pointe:voice</code></pre><button type="button" class="copy" aria-label="Copy the install line" hidden>Copy</button></div>
+<span class="c"># later, in a terminal, for the voice</span>
+<span class="p">$ </span>pointe setup --voice</code></pre><button type="button" class="copy" aria-label="Copy the install line" hidden>Copy</button></div>
           </div>
         </div>
         <div class="split split--term tabpanel" role="tabpanel" id="install-codex" aria-labelledby="tab-codex">

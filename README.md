@@ -44,7 +44,8 @@ for the voice, headphones (only one of the speech vendors has an echo guard) and
 enough to start.
 <!-- fact: F64 F5 F2 F65 F90 F91 -->
 
-**With Claude Code** (macOS): paste this into a terminal, then open a new Claude Code session and run `/pointe:setup`.
+**With Claude Code** (macOS): paste this into a terminal, then open a new Claude Code session, run `/pointe:setup` and
+choose "Inbox only". Add a voice later with `pointe setup --voice`.
 <!-- fact: F11 -->
 
 ```
