@@ -13,8 +13,12 @@ case "${1:-on}" in
   off)  # this session leaves the voice; it keeps running here, and /pointe:voice joins it again
     : "${CLAUDE_CODE_SESSION_ID:?run this from inside a Claude Code session}"
     "$BIN/voice-ours" || { echo "this session was not on the voice"; exit 0; }  # the token goes only to the daemon
+    # With its process and inbox: a join of this session that is still on its way (bin/voice-auto-join) then adds nothing.
+    LEAVES="$("$BIN/pointe-python" -I -c 'import json, os
+print(json.dumps({"id": os.environ["CLAUDE_CODE_SESSION_ID"], "pid": int(os.environ.get("CLAUDE_PID") or 0),
+                  "inbox_socket": os.environ.get("CLAUDE_CODE_MESSAGING_SOCKET")}))')"
     # voice-ask prints the body, or one sentence on stderr: "not on the voice" (a 404) is the ordinary answer here.
-    if WHY="$("$BIN/voice-ask" plugin /voice/disconnect -H 'Content-Type: application/json' -d "{\"id\": \"$CLAUDE_CODE_SESSION_ID\"}" 2>&1)"; then
+    if WHY="$("$BIN/voice-ask" plugin /voice/disconnect -H 'Content-Type: application/json' -d "$LEAVES" 2>&1)"; then
       echo "this session left the voice; its permission prompts are back in this terminal"
     else
       case "$WHY" in *"not on the voice"*|"") echo "this session was not on the voice" ;; *) echo "$WHY" ;; esac

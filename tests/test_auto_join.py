@@ -137,6 +137,34 @@ def test_a_cleared_session_the_user_took_off_is_not_put_back_by_a_resume(client)
     assert _join(http, "bbbb2222", socket="/tmp/cc-socks/synthetic-new.sock", pid=_exits()).json()["joined"] is False
 
 
+def test_a_session_taken_off_before_its_join_arrived_stays_off(client):
+    """The hook joins in the background, so /pointe:leave can come first: the join after it adds nothing."""
+    daemon, http = client
+    body = {"id": "aaaa1111", "pid": os.getpid(), "inbox_socket": SOCKET}
+    assert http.post("/voice/disconnect", json=body).status_code == 404  # it was not on the voice
+    assert _join(http, "aaaa1111").json()["joined"] is False
+    assert _join(http, "bbbb2222").json()["joined"] is False, "nor after a /clear: the same process, a new id"
+    assert daemon.REGISTRY.sessions == {}
+    assert _join(http, "aaaa1111", auto=False).json()["name"] == "shop"  # /pointe:voice joins it again
+    http.post("/voice/disconnect", json={"name": "no such name"})  # a screen names a session it lists: nothing to keep
+    assert "no such name" not in daemon.REGISTRY.left
+
+
+def test_pointe_leave_names_the_process_it_runs_in(tmp_path):
+    from test_scripts_token import FakeDaemon
+    import json
+
+    fake = FakeDaemon(tmp_path / "state", {"disconnected": "shop"})
+    try:
+        env = fake.env(CLAUDE_CODE_SESSION_ID="aaaa1111", CLAUDE_PID="4242", CLAUDE_CODE_MESSAGING_SOCKET=SOCKET)
+        got = subprocess.run([str(ROOT / "bin" / "claude-voice-attach"), "off"], env=env, capture_output=True, text=True,
+                             timeout=30)
+        assert got.returncode == 0, got.stderr
+        assert json.loads(fake.requests[-1]["body"]) == {"id": "aaaa1111", "pid": 4242, "inbox_socket": SOCKET}
+    finally:
+        fake.close()
+
+
 def test_two_sessions_in_one_process_list_are_told_apart_by_their_inbox_socket(client):
     daemon, http = client
     _join(http, "aaaa1111", socket="/tmp/cc-socks/synthetic-1.sock")

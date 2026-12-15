@@ -14737,6 +14737,7 @@ async def disconnect_by_request(request: Request):
     session = REGISTRY.find(body.get("id") or "") or next(
         (s for s in REGISTRY.sessions.values() if s.name == body.get("name")), None)
     if session is None:
+        REGISTRY.left_before_joining(body.get("id"), body.get("pid"), body.get("inbox_socket"))
         raise HTTPException(status_code=404, detail="no such session")
     result = await disconnect(session, "from the page or phone" if body.get("name") else "by the session")
     if state.conn is not None:

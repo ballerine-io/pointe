@@ -1103,6 +1103,13 @@ def test_register_session_and_status_work_against_the_node(served):
     assert auto["joined"] is False and "auto-1" not in served["node"].registry.sessions, "the setting holds on a node"
 
 
+def test_a_session_that_left_before_its_join_arrived_stays_off_a_node(served):
+    env = {**_env(served), "CLAUDE_CODE_SESSION_ID": "late-1", "CLAUDE_PID": "4242", "CLAUDE_CODE_MESSAGING_SOCKET": "/tmp/s"}
+    subprocess.run([str(ROOT / "bin" / "claude-voice-attach"), "off"], env=env, capture_output=True, timeout=30)
+    late = _on(served, served["node"].register(_body(served["tmp"], "late-1", auto=True)))
+    assert late["joined"] is False and "late-1" not in served["node"].registry.sessions
+
+
 def _hook(served, path: str | None) -> subprocess.CompletedProcess:
     payload = {"session_id": "sess-1", "tool_name": "Bash", "tool_input": READABLE[1], "hook_event_name": "PermissionRequest"}
     return subprocess.Popen([str(ROOT / "bin" / "voice-permission-hook")], env=_env(served, path), stdin=subprocess.PIPE,

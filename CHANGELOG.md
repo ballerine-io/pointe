@@ -21,6 +21,12 @@ breaks in [GitHub issues](https://github.com/ballerine-io/pointe/issues).
   The page hid them for every session, as if each ran on another machine. A session on this machine has Tell me when done
   on its Working row and in its menu in Sessions, and its finished card sends its reply to another session here. A session
   on another machine still has neither on the page ([docs/features/handoffs.md](docs/features/handoffs.md)).
+- **Unreleased** (beta): A session joins by itself on a busy Mac too
+
+  Claude Code cancelled Pointe's join at its 2 second limit, and nothing said that the session had not joined. The join
+  now runs in the background, so it never holds Claude Code's start, and it tries again for about half a minute while
+  Pointe does not answer. `/pointe:leave` before the join arrived keeps the session off
+  ([docs/getting-started.md](docs/getting-started.md#every-claude-code-session-joins-by-itself)).
 - **Unreleased** (beta): A request from before a restart is never offered again as one to approve
 
   If Pointe stopped while a request waited, the page and `pointe inbox` offered it again after the start, also when you

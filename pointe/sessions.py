@@ -574,8 +574,18 @@ class Registry:
 
     def took_off(self, session: Session) -> None:
         """The user took this session off the voice: an automatic join does not put it back (`left`)."""
-        for sid in _ids(session):
-            self.left[sid] = [session.pid, session.inbox_socket or ""]
+        self._stay_off(_ids(session), session.pid, session.inbox_socket)
+
+    def left_before_joining(self, session_id, pid, inbox_socket) -> None:
+        """/pointe:leave in a session that is not on the voice: its automatic join can still be on its way."""
+        if isinstance(session_id, str) and re.fullmatch(r"[\w-]{1,128}", session_id):
+            self._stay_off([session_id], pid if isinstance(pid, int) else 0,
+                           inbox_socket if isinstance(inbox_socket, str) else None)
+            self.save()
+
+    def _stay_off(self, ids: list[str], pid: int, inbox_socket: str | None) -> None:
+        for sid in ids:
+            self.left[sid] = [pid, inbox_socket or ""]
         for sid in list(self.left)[:-MAX_KEPT]:
             del self.left[sid]
 
