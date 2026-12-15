@@ -3,6 +3,7 @@ import Foundation
 /// A JSON value a request body may carry. `[String: Any]` is not `Sendable`; this is.
 public enum JSONValue: Sendable, Equatable, ExpressibleByStringLiteral, ExpressibleByBooleanLiteral, ExpressibleByIntegerLiteral {
     case string(String), bool(Bool), int(Int), double(Double), strings([String]), null
+    case array([JSONValue]), object([String: JSONValue])
 
     public init(stringLiteral value: String) { self = .string(value) }
     public init(booleanLiteral value: Bool) { self = .bool(value) }
@@ -16,6 +17,8 @@ public enum JSONValue: Sendable, Equatable, ExpressibleByStringLiteral, Expressi
         case .double(let v): v
         case .strings(let v): v
         case .null: NSNull()
+        case .array(let v): v.map(\.any)
+        case .object(let v): v.mapValues(\.any)
         }
     }
 }

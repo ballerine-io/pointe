@@ -1,0 +1,412 @@
+{
+ "about": "What Pointe on a computer (pointe/agents.py, pointe/harnesses/openclaw.py) and the iPhone app (PointeKit's AgentWire.swift) must do alike for an OpenClaw agent. tests/test_agent_contract.py and AgentContractTests.swift both run every case. The key is RFC 8032's first test key; every name, token and address is made up.",
+ "names": [
+  {
+   "name": "mika",
+   "problem": null
+  },
+  {
+   "name": "Shop helper",
+   "problem": null
+  },
+  {
+   "name": "ops-2",
+   "problem": null
+  },
+  {
+   "name": "a",
+   "problem": null
+  },
+  {
+   "name": "mmmmmmmmmmmmmmmmmmmmmmmmmmmmmm",
+   "problem": null
+  },
+  {
+   "name": "mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm",
+   "problem": "A name is 1 to 30 letters, digits, spaces or dashes, starting with a letter."
+  },
+  {
+   "name": "2fast",
+   "problem": "A name is 1 to 30 letters, digits, spaces or dashes, starting with a letter."
+  },
+  {
+   "name": "mika;ls",
+   "problem": "A name is 1 to 30 letters, digits, spaces or dashes, starting with a letter."
+  },
+  {
+   "name": "",
+   "problem": "A name is 1 to 30 letters, digits, spaces or dashes, starting with a letter."
+  },
+  {
+   "name": "mika\nkite",
+   "problem": "A name is 1 to 30 letters, digits, spaces or dashes, starting with a letter."
+  }
+ ],
+ "addresses": [
+  {
+   "typed": "https://agent.example.com",
+   "url": "https://agent.example.com",
+   "problem": null,
+   "socket": "wss://agent.example.com"
+  },
+  {
+   "typed": "https://agent.example.com:8443/gateway/",
+   "url": "https://agent.example.com:8443/gateway/",
+   "problem": null,
+   "socket": "wss://agent.example.com:8443/gateway"
+  },
+  {
+   "typed": "HTTPS://Agent.Example.com",
+   "url": "HTTPS://Agent.Example.com",
+   "problem": null,
+   "socket": "wss://Agent.Example.com"
+  },
+  {
+   "typed": "127.0.0.1:18789",
+   "url": "http://127.0.0.1:18789",
+   "problem": null,
+   "socket": "ws://127.0.0.1:18789"
+  },
+  {
+   "typed": " http://localhost:18789 ",
+   "url": "http://localhost:18789",
+   "problem": null,
+   "socket": "ws://localhost:18789"
+  },
+  {
+   "typed": "http://studio:18789",
+   "url": "http://studio:18789",
+   "problem": null,
+   "socket": "ws://studio:18789"
+  },
+  {
+   "typed": "http://studio.local:18789",
+   "url": "http://studio.local:18789",
+   "problem": null,
+   "socket": "ws://studio.local:18789"
+  },
+  {
+   "typed": "http://mika.internal",
+   "url": "http://mika.internal",
+   "problem": null,
+   "socket": "ws://mika.internal"
+  },
+  {
+   "typed": "http://studio.tail1234.ts.net:18789",
+   "url": "http://studio.tail1234.ts.net:18789",
+   "problem": null,
+   "socket": "ws://studio.tail1234.ts.net:18789"
+  },
+  {
+   "typed": "http://10.1.2.3:18789",
+   "url": "http://10.1.2.3:18789",
+   "problem": null,
+   "socket": "ws://10.1.2.3:18789"
+  },
+  {
+   "typed": "http://172.16.0.9",
+   "url": "http://172.16.0.9",
+   "problem": null,
+   "socket": "ws://172.16.0.9"
+  },
+  {
+   "typed": "http://172.31.255.1",
+   "url": "http://172.31.255.1",
+   "problem": null,
+   "socket": "ws://172.31.255.1"
+  },
+  {
+   "typed": "http://192.168.1.20:18789",
+   "url": "http://192.168.1.20:18789",
+   "problem": null,
+   "socket": "ws://192.168.1.20:18789"
+  },
+  {
+   "typed": "http://100.64.0.7:18789",
+   "url": "http://100.64.0.7:18789",
+   "problem": null,
+   "socket": "ws://100.64.0.7:18789"
+  },
+  {
+   "typed": "http://100.127.255.254",
+   "url": "http://100.127.255.254",
+   "problem": null,
+   "socket": "ws://100.127.255.254"
+  },
+  {
+   "typed": "http://169.254.3.4",
+   "url": "http://169.254.3.4",
+   "problem": null,
+   "socket": "ws://169.254.3.4"
+  },
+  {
+   "typed": "http://[::1]:18789",
+   "url": "http://[::1]:18789",
+   "problem": null,
+   "socket": "ws://[::1]:18789"
+  },
+  {
+   "typed": "http://[fd7a:115c:a1e0::1]:18789",
+   "url": "http://[fd7a:115c:a1e0::1]:18789",
+   "problem": null,
+   "socket": "ws://[fd7a:115c:a1e0::1]:18789"
+  },
+  {
+   "typed": "http://[fe80::1]",
+   "url": "http://[fe80::1]",
+   "problem": null,
+   "socket": "ws://[fe80::1]"
+  },
+  {
+   "typed": "http://172.32.0.1",
+   "url": "http://172.32.0.1",
+   "problem": "Plain http only to this machine or a private network: use https for an agent on the internet."
+  },
+  {
+   "typed": "http://100.128.0.1",
+   "url": "http://100.128.0.1",
+   "problem": "Plain http only to this machine or a private network: use https for an agent on the internet."
+  },
+  {
+   "typed": "http://100.63.255.255",
+   "url": "http://100.63.255.255",
+   "problem": "Plain http only to this machine or a private network: use https for an agent on the internet."
+  },
+  {
+   "typed": "http://8.8.8.8:18789",
+   "url": "http://8.8.8.8:18789",
+   "problem": "Plain http only to this machine or a private network: use https for an agent on the internet."
+  },
+  {
+   "typed": "http://192.169.1.1",
+   "url": "http://192.169.1.1",
+   "problem": "Plain http only to this machine or a private network: use https for an agent on the internet."
+  },
+  {
+   "typed": "http://[2606:4700::1111]",
+   "url": "http://[2606:4700::1111]",
+   "problem": "Plain http only to this machine or a private network: use https for an agent on the internet."
+  },
+  {
+   "typed": "http://agent.example.com",
+   "url": "http://agent.example.com",
+   "problem": "Plain http only to this machine or a private network: use https for an agent on the internet."
+  },
+  {
+   "typed": "agent.example.com",
+   "url": "http://agent.example.com",
+   "problem": "Plain http only to this machine or a private network: use https for an agent on the internet."
+  },
+  {
+   "typed": "http://internal.example.com",
+   "url": "http://internal.example.com",
+   "problem": "Plain http only to this machine or a private network: use https for an agent on the internet."
+  },
+  {
+   "typed": "http://local",
+   "url": "http://local",
+   "problem": null,
+   "socket": "ws://local"
+  },
+  {
+   "typed": "http://studio.local.example.com",
+   "url": "http://studio.local.example.com",
+   "problem": "Plain http only to this machine or a private network: use https for an agent on the internet."
+  },
+  {
+   "typed": "http://10.example.com",
+   "url": "http://10.example.com",
+   "problem": "Plain http only to this machine or a private network: use https for an agent on the internet."
+  },
+  {
+   "typed": "http://134744072",
+   "url": "http://134744072",
+   "problem": "Plain http only to this machine or a private network: use https for an agent on the internet."
+  },
+  {
+   "typed": "http://0x08080808",
+   "url": "http://0x08080808",
+   "problem": "Plain http only to this machine or a private network: use https for an agent on the internet."
+  },
+  {
+   "typed": "http://127.1",
+   "url": "http://127.1",
+   "problem": "Plain http only to this machine or a private network: use https for an agent on the internet."
+  },
+  {
+   "typed": "ws://192.168.1.20:18789",
+   "url": "ws://192.168.1.20:18789",
+   "problem": "The address must be an http or https URL."
+  },
+  {
+   "typed": "wss://agent.example.com",
+   "url": "wss://agent.example.com",
+   "problem": "The address must be an http or https URL."
+  },
+  {
+   "typed": "ftp://agent.example.com",
+   "url": "ftp://agent.example.com",
+   "problem": "The address must be an http or https URL."
+  },
+  {
+   "typed": "file:///etc/hosts",
+   "url": "file:///etc/hosts",
+   "problem": "The address must be an http or https URL."
+  },
+  {
+   "typed": "https://",
+   "url": "https://",
+   "problem": "The address must be an http or https URL."
+  },
+  {
+   "typed": "https://sam:made-up@agent.example.com",
+   "url": "https://sam:made-up@agent.example.com",
+   "problem": "Put the credential in its own field, not in the address."
+  },
+  {
+   "typed": "https://made-up-token@agent.example.com",
+   "url": "https://made-up-token@agent.example.com",
+   "problem": "Put the credential in its own field, not in the address."
+  },
+  {
+   "typed": "",
+   "url": "",
+   "problem": "The address must be an http or https URL."
+  },
+  {
+   "typed": "https://agent.example.com/?token=made-up-agent-token",
+   "url": "https://agent.example.com/?token=made-up-agent-token",
+   "problem": null,
+   "socket": "wss://agent.example.com/?token=made-up-agent-token",
+   "phone": "Put the credential in its own field, not in the address."
+  },
+  {
+   "typed": "http://127.0.0.1:18789/#token=made-up-agent-token",
+   "url": "http://127.0.0.1:18789/#token=made-up-agent-token",
+   "problem": null,
+   "socket": "ws://127.0.0.1:18789/#token=made-up-agent-token",
+   "phone": "Put the credential in its own field, not in the address."
+  }
+ ],
+ "conversations": [
+  {
+   "agent": "",
+   "person": "0123456789abcdef0123456789abcdef",
+   "conversation": "pointe-0123456789ab",
+   "key": "agent:main:pointe-0123456789ab"
+  },
+  {
+   "agent": "support",
+   "person": "0123456789abcdef0123456789abcdef",
+   "conversation": "pointe-0123456789ab",
+   "key": "agent:support:pointe-0123456789ab"
+  },
+  {
+   "agent": "main",
+   "person": "fedcba98765432100123456789abcdef",
+   "conversation": "pointe-fedcba987654",
+   "key": "agent:main:pointe-fedcba987654"
+  }
+ ],
+ "identity": {
+  "seed": "nWGxne_9WmC6hEr0kuwsxERJxWl7MmkZcDusAxyuf2A",
+  "publicKey": "11qYAYKxCrfVS_7TyWQHOg7hcvPapiMlrwIaaPcHURo",
+  "deviceId": "21fe31dfa154a261626bf854046fd2271b7bed4b6abe45aa58877ef47f9721b9"
+ },
+ "signatures": [
+  {
+   "client": {
+    "id": "gateway-client",
+    "displayName": "Pointe",
+    "version": "1",
+    "platform": "ios",
+    "deviceFamily": "iphone",
+    "mode": "backend"
+   },
+   "role": "operator",
+   "scopes": [
+    "operator.read",
+    "operator.write"
+   ],
+   "token": "made-up-agent-token",
+   "nonce": "made-up-nonce",
+   "signedAt": 1795734223229,
+   "payload": "v3|21fe31dfa154a261626bf854046fd2271b7bed4b6abe45aa58877ef47f9721b9|gateway-client|backend|operator|operator.read,operator.write|1795734223229|made-up-agent-token|made-up-nonce|ios|iphone",
+   "signature": "WpYjdB1XhKsq7Z0BL_btIQmhUTEcPibaiTzlyGFdmGorTyObXqSxXjy-RtzEewiIJUuijmiulvT0Hex_RBehBw"
+  },
+  {
+   "client": {
+    "id": "gateway-client",
+    "displayName": "Pointe",
+    "version": "1",
+    "platform": "ios",
+    "deviceFamily": "iphone",
+    "mode": "backend"
+   },
+   "role": "operator",
+   "scopes": [
+    "operator.read",
+    "operator.write"
+   ],
+   "token": "made-up-device-token",
+   "nonce": "made-up-nonce",
+   "signedAt": 1795734223229,
+   "payload": "v3|21fe31dfa154a261626bf854046fd2271b7bed4b6abe45aa58877ef47f9721b9|gateway-client|backend|operator|operator.read,operator.write|1795734223229|made-up-device-token|made-up-nonce|ios|iphone",
+   "signature": "b2H2an-Stv3IJWd6vKNjuRp2bOIi8l_rSgI5zmM7cHtVqSDQQnmWHGfwjDjF2DBTuqImVbo7d3rE55Iu6ZCjAw"
+  },
+  {
+   "client": {
+    "id": "gateway-client",
+    "displayName": "Pointe",
+    "version": "1",
+    "platform": "iOS",
+    "deviceFamily": "iPhone",
+    "mode": "backend"
+   },
+   "role": "operator",
+   "scopes": [
+    "operator.read",
+    "operator.write"
+   ],
+   "token": "made-up-agent-token",
+   "nonce": "made-up-nonce",
+   "signedAt": 1795734223229,
+   "payload": "v3|21fe31dfa154a261626bf854046fd2271b7bed4b6abe45aa58877ef47f9721b9|gateway-client|backend|operator|operator.read,operator.write|1795734223229|made-up-agent-token|made-up-nonce|ios|iphone",
+   "signature": "WpYjdB1XhKsq7Z0BL_btIQmhUTEcPibaiTzlyGFdmGorTyObXqSxXjy-RtzEewiIJUuijmiulvT0Hex_RBehBw"
+  },
+  {
+   "client": {
+    "id": "gateway-client",
+    "version": "1",
+    "platform": "pointe",
+    "mode": "backend"
+   },
+   "role": "operator",
+   "scopes": [
+    "operator.admin",
+    "operator.approvals",
+    "operator.read",
+    "operator.write"
+   ],
+   "token": "made-up-agent-token",
+   "nonce": "made-up-nonce",
+   "signedAt": 1795734223229,
+   "payload": "v3|21fe31dfa154a261626bf854046fd2271b7bed4b6abe45aa58877ef47f9721b9|gateway-client|backend|operator|operator.admin,operator.approvals,operator.read,operator.write|1795734223229|made-up-agent-token|made-up-nonce|pointe|",
+   "signature": "d1g1qCdawmAIYJKqOQdaMaGEWPBlkObnZKKeJbe7QqiVoSAFbdj7WXEt45D1vJhPIMun_knZjN2zzTvX3F1HBA"
+  }
+ ],
+ "approvals": [
+  {
+   "agent": "mika",
+   "request": "6f1c2b9e-0d7a-4a53-9d55-1f2e3d4c5b6a",
+   "device": "21fe31dfa154a261626bf854046fd2271b7bed4b6abe45aa58877ef47f9721b9",
+   "text": "Please approve my Pointe app on mika. Run: openclaw devices approve 6f1c2b9e-0d7a-4a53-9d55-1f2e3d4c5b6a. Check that the device id starts with 21fe31dfa154. It asks for read and write only."
+  },
+  {
+   "agent": "mika",
+   "request": "r1; rm -rf ~",
+   "device": "21fe31dfa154a261626bf854046fd2271b7bed4b6abe45aa58877ef47f9721b9",
+   "text": "Please approve my Pointe app on mika. Run: openclaw devices list, then approve this device's request. Check that the device id starts with 21fe31dfa154. It asks for read and write only."
+  }
+ ]
+}
