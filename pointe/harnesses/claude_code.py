@@ -737,7 +737,7 @@ def conversation_grew(path: str, start: int, end: int) -> tuple[bool, int]:
 
 
 def turn_open(transcript: str) -> bool | None:
-    """The record's last turn has not ended: its last message is not a final answer, nor the user stopping it. None
+    """The record's last turn has not ended: its last message is not a final answer, an API error, nor the user stopping it. None
     when the record holds no message to tell by."""
     try:
         with open(transcript, "rb") as f:
@@ -756,7 +756,7 @@ def turn_open(transcript: str) -> bool | None:
             continue
         message = entry.get("message") or {}
         if entry["type"] == "assistant":
-            return message.get("stop_reason") != "end_turn"
+            return message.get("stop_reason") != "end_turn" and not entry.get("isApiErrorMessage")
         content = message.get("content")
         blocks = content if isinstance(content, list) else [{"type": "text", "text": content or ""}]
         text = " ".join(str(b.get("text") or "") for b in blocks if isinstance(b, dict) and b.get("type") == "text")

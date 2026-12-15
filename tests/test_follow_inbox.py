@@ -1,0 +1,416 @@
+"""Following every joined session for the inbox (pointe/follow.py, the reason "inbox"): each turn that finished or failed
+is told once, whatever else starts, stops or moves meanwhile; what it costs is bounded. The daemon's side, with
+/voice/inbox, is tests/test_inbox_turn_ends.py. Synthetic records only: no agent, vendor or model runs.
+
+uv run --locked pytest -q tests/test_follow_inbox.py
+"""
+
+import asyncio
+import json
+import subprocess
+import sys
+import time
+import tracemalloc
+from datetime import datetime, timezone
+from pathlib import Path
+
+import pytest
+
+sys.path[0:0] = [str(Path(__file__).resolve().parents[1])]
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from pointe import follow  # noqa: E402
+from pointe.sessions import Session  # noqa: E402
+from test_codex import THREAD, _turn  # noqa: E402
+from test_follow import CodexAgent, OpenCodeAgent, _cc_session, _codex, _opencode, cx_path, state, until  # noqa: E402,F401
+from test_hold_agents import Everyone  # noqa: E402
+
+
+@pytest.fixture(autouse=True)
+def quick(monkeypatch):
+    monkeypatch.setattr(follow, "INBOX_POLL_SECS", 0.02)
+    monkeypatch.setattr(follow, "ALIVE_EVERY_SECS", 0.05)
+
+
+def stamp(at: float) -> str:
+    return datetime.fromtimestamp(at, timezone.utc).isoformat().replace("+00:00", "Z")
+
+
+def turn(n, end="finished", at=None, **duration) -> list[dict]:
+    """One turn as Claude Code writes it; `at` stamps its entries."""
+    when = {} if at is None else {"timestamp": stamp(at)}
+    last = {"finished": {"message": {"id": f"m{n}", "stop_reason": "end_turn", "content": [{"type": "text", "text": "Done."}]}},
+            "failed": {"isApiErrorMessage": True, "message": {"id": f"m{n}", "stop_reason": "stop_sequence", "content": []}},
+            "working": {"message": {"id": f"m{n}", "stop_reason": "tool_use", "content": []}}}[end]
+    return [{"type": "user", "uuid": f"u{n}", **when, "message": {"content": "go on"}},
+            {"type": "assistant", "uuid": f"a{n}", **when, **last},
+            *([] if end == "working" else [{"type": "system", "subtype": "turn_duration", "uuid": f"d{n}", **when,
+                                            "durationMs": 9, **duration}])]
+
+
+def write(path, entries, mode="a") -> None:
+    with open(path, mode) as f:
+        f.writelines(json.dumps(e) + "\n" for e in entries)
+
+
+def follower():
+    """A follower and what it tells the inbox: (session id, outcome)."""
+    told, f = [], follow.Follower(clock=time.time)
+    f.turn_over = lambda session, outcome, event: told.append((session.id, outcome))
+    return f, told
+
+
+async def inbox(f, s, *more):
+    await f.update({s.id: s}, {s.id: {"inbox", *more}}, feed=None)
+
+
+async def stop(f):
+    await f.update({}, {})
+
+
+# ---------- Claude Code ----------
+
+def test_each_turn_that_finished_or_failed_is_told_once_and_no_other(state):  # noqa: F811
+    s = _cc_session(state)
+
+    async def go():
+        f, told = follower()
+        await inbox(f, s)
+        await asyncio.sleep(0.1)
+        write(s.transcript, [*turn(1), *turn(2, "failed"), *turn(3, "working"),
+                             {"type": "user", "uuid": "i", "message": {"content": "[Request interrupted by user]"}}, *turn(4)])
+        await asyncio.sleep(0.4)
+        await inbox(f, s)  # the next rounds change nothing
+        await asyncio.sleep(0.1)
+        await stop(f)
+        return told
+
+    assert asyncio.run(go()) == [("cc-1", "finished"), ("cc-1", "failed"), ("cc-1", None), ("cc-1", "finished")]
+
+
+def test_a_call_and_a_watch_coming_and_going_change_nothing(state):  # noqa: F811
+    """The same watcher runs on: the turn each began or ended in is told once."""
+    s = _cc_session(state)
+
+    async def go():
+        f, told = follower()
+        await inbox(f, s)
+        await asyncio.sleep(0.1)
+        n = 0
+        for change in (lambda: f.update({s.id: s}, {s.id: {"inbox"}}, call_up=True), lambda: inbox(f, s),
+                       lambda: f.want(s), lambda: f.drop(s.id)):
+            n += 1
+            entries = turn(n)
+            write(s.transcript, entries[:2])  # the change comes in the middle of the turn
+            await change()
+            write(s.transcript, entries[2:])
+            await asyncio.sleep(0.15)
+        await stop(f)
+        return told
+
+    assert asyncio.run(go()) == [("cc-1", "finished")] * 4
+
+
+def test_an_exit_in_the_middle_of_a_turn_is_no_outcome_and_one_after_its_answer_is_a_finished_turn(state):  # noqa: F811
+    """Closing a terminal is no failure. A turn whose final answer was written is over, also when its process went
+    before anything read it."""
+    def exits_after(entries):
+        child = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)"])
+        s = _cc_session(state, pid=child.pid)
+        Path(s.transcript).write_text("")
+
+        async def go():
+            f, told = follower()
+            await inbox(f, s)
+            await asyncio.sleep(0.15)
+            write(s.transcript, entries)
+            child.kill()
+            child.wait()
+            await asyncio.sleep(0.3)
+            await stop(f)
+            return told
+
+        return asyncio.run(go())
+
+    assert exits_after(turn(1, "working")) == [("cc-1", None)]
+    assert exits_after(turn(1)[:2]) == [("cc-1", "finished")]
+    assert exits_after(turn(1)) == [("cc-1", "finished")]
+    assert exits_after(turn(1, "failed")) == [("cc-1", "failed")]
+
+
+def test_a_session_that_went_and_is_still_listed_is_told_once(state):  # noqa: F811
+    """Each round that still names it starts nothing: its exit is not told again, to the inbox or to a watch."""
+    child = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)"])
+    s = _cc_session(state, pid=child.pid)
+
+    async def go():
+        f, told = follower()
+        events = []
+        f.listen(events.append)
+        await inbox(f, s)
+        await asyncio.sleep(0.15)
+        write(s.transcript, turn(1, "working"))
+        child.kill()
+        child.wait()
+        await asyncio.sleep(0.3)
+        for _ in range(3):
+            await inbox(f, s)
+            await asyncio.sleep(0.15)
+        await stop(f)
+        return told, len(events)
+
+    assert asyncio.run(go()) == ([("cc-1", None)], 1)
+
+
+def test_a_session_taken_off_before_its_last_lines_were_read_still_tells_them(state, monkeypatch):  # noqa: F811
+    monkeypatch.setattr(follow, "INBOX_POLL_SECS", 5.0)
+    s = _cc_session(state)
+
+    async def go():
+        f, told = follower()
+        await inbox(f, s)
+        await asyncio.sleep(0.2)
+        write(s.transcript, turn(1))
+        await stop(f)
+        return told
+
+    assert asyncio.run(go()) == [("cc-1", "finished")]
+
+
+def test_a_turn_that_ended_before_following_is_not_told_and_one_that_ended_while_it_began_is(state):  # noqa: F811
+    s = _cc_session(state)
+
+    async def go():
+        f, told = follower()
+        write(s.transcript, turn(1, at=time.time() - 60))
+        f.follow(s)  # as it registers; its watcher has read nothing yet
+        write(s.transcript, turn(2, at=time.time() + 0.01))
+        await asyncio.sleep(0.3)
+        await stop(f)
+        return told
+
+    assert asyncio.run(go()) == [("cc-1", "finished")]
+
+
+def test_a_turn_that_ended_in_a_new_record_before_it_was_found_is_told(state, monkeypatch):  # noqa: F811
+    """/clear moves the session to a new file; a quick first turn there may be over before Pointe asks where it is."""
+    monkeypatch.setattr(follow, "REPOINT_SECS", 0.3)
+    s = _cc_session(state)
+    new = Path(s.transcript).with_name("cc-2.jsonl")
+
+    async def go():
+        f, told = follower()
+        await inbox(f, s)
+        await asyncio.sleep(0.1)
+        write(new, [*turn(1, at=time.time() - 3600), *turn(2, at=time.time())])  # the old one: /resume to a long record
+        s.transcript = str(new)
+        await asyncio.sleep(0.6)
+        await stop(f)
+        return told
+
+    assert asyncio.run(go()) == [("cc-1", "finished")]
+
+
+@pytest.mark.parametrize("where", ["in the tail", "before it"])
+def test_background_work_the_read_can_see_holds_the_end(state, monkeypatch, where):  # noqa: F811
+    """A command still running in the background is not a finished turn; its own report starts the turn that is. Launched
+    before the part read at the start, only Claude Code's own count of background agents says so."""
+    monkeypatch.setattr(follow, "TAIL_BYTES", 20_000)
+    s = _cc_session(state)
+    launch = {"type": "assistant", "uuid": "a0", "timestamp": stamp(time.time()), "message": {
+        "id": "m0", "stop_reason": "tool_use", "content": [
+            {"type": "tool_use", "id": "toolu_bg", "name": "Bash", "input": {"command": "make", "run_in_background": True}}]}}
+    filler = {"type": "user", "uuid": "f", "message": {"content": [{"type": "tool_result", "tool_use_id": "t", "content": "x" * 30_000}]}}
+    write(s.transcript, [launch, *([filler] if where == "before it" else []), *turn(0)])
+
+    async def go():
+        f, told = follower()
+        await inbox(f, s)
+        await asyncio.sleep(0.1)
+        write(s.transcript, turn(1))
+        write(s.transcript, turn(2, pendingBackgroundAgentCount=1))
+        await asyncio.sleep(0.2)
+        await stop(f)
+        return [outcome for _, outcome in told]
+
+    assert asyncio.run(go()) == ([None, None] if where == "in the tail" else ["finished", None])
+
+
+def test_a_huge_record_is_read_only_at_its_end(state):  # noqa: F811
+    s = _cc_session(state)
+    with open(s.transcript, "wb") as f:
+        f.truncate(400_000_000)  # a hole: no disk is used, and reading it all would still take 400 MB
+        f.seek(0, 2)
+        f.write(b"\n")
+    write(s.transcript, turn(1))
+
+    async def go():
+        f, told = follower()
+        tracemalloc.start()
+        try:
+            await inbox(f, s)
+            await asyncio.sleep(0.5)
+            write(s.transcript, turn(2))
+            assert await until(lambda: told)
+            return told, tracemalloc.get_traced_memory()[1]
+        finally:
+            tracemalloc.stop()
+            await stop(f)
+
+    told, peak = asyncio.run(go())
+    assert told == [("cc-1", "finished")]
+    assert peak < 20_000_000, f"{peak / 1e6:.0f} MB at peak"
+
+
+def test_a_session_followed_for_the_inbox_only_is_read_slowly_and_a_watched_one_quickly(state, monkeypatch):  # noqa: F811
+    monkeypatch.undo()
+    assert 1.0 <= follow.INBOX_POLL_SECS <= 2.0
+    f, _ = follower()
+    assert f._poll("a") == follow.INBOX_POLL_SECS
+    f._armed["a"] = {"handoff"}
+    assert f._poll("a") == follow.POLL_SECS == 0.3
+
+
+# ---------- Codex ----------
+
+def with_codex(monkeypatch, path, go, **kw):
+    fake = CodexAgent(path, **kw)
+
+    async def run():
+        cx, s = await _codex(monkeypatch, fake)
+        f, told = follower()
+        try:
+            return await go(fake, f, s, told)
+        finally:
+            await stop(f)
+            await cx.link.close()
+            await fake.stop()
+
+    return asyncio.run(run())
+
+
+def test_codex_turns_are_told_and_one_that_ended_while_following_began_is(state, monkeypatch, cx_path):  # noqa: F811
+    async def go(fake, f, s, told):
+        now = int(time.time())
+        fake.turns += [{**_turn("turn2", "a", "b"), "completedAt": now - 60},
+                       {**_turn("turn3", "a", "b"), "completedAt": now + 1}]
+        f.follow(s)
+        assert await until(lambda: len(told) == 1)
+        for tid, status in (("turn4", "completed"), ("turn5", "failed"), ("turn6", "interrupted")):
+            await fake.push("turn/completed", {"threadId": THREAD, "turn": {"id": tid, "status": status}})
+        await asyncio.sleep(0.2)
+        return [outcome for _, outcome in told]
+
+    assert with_codex(monkeypatch, cx_path, go) == ["finished", "finished", "failed", None]
+
+
+def test_a_thread_a_plain_codex_holds_is_left_alone_for_a_while(state, monkeypatch, cx_path):  # noqa: F811
+    """Not asked again each round, and not heard: its turns are written by whoever else follows it."""
+    async def go(fake, f, s, told):
+        fake.plain_tui = True
+        await inbox(f, s)
+        assert await until(lambda: not f.hears(s.id))
+        asked = [m for m, _ in fake.calls].count("thread/resume")
+        for _ in range(3):
+            await inbox(f, s)
+            await asyncio.sleep(0.05)
+        return asked, [m for m, _ in fake.calls].count("thread/resume"), f.hears(s.id)
+
+    assert with_codex(monkeypatch, cx_path, go) == (1, 1, False)
+
+
+# ---------- OpenCode ----------
+
+class Broadcasting(OpenCodeAgent):
+    """OpenCodeAgent with every event sent to every client, and any session id."""
+
+    def __init__(self):
+        super().__init__()
+        self.events = Everyone(heard=True)
+
+    async def get_session(self, request):
+        return web_json({"data": {"id": request.match_info["sid"], "title": "Shop", "time": {"created": 1}}})
+
+    async def job_list(self, request):
+        return web_json({"data": []})
+
+    async def event_stream(self, request):
+        from aiohttp import web
+
+        self.streams += 1
+        response = web.StreamResponse(headers={"Content-Type": "text/event-stream"})
+        await response.prepare(request)
+        await response.write(b'data: {"type": "server.connected", "data": {}}\n\n')
+        mine = asyncio.Queue()
+        self.events.clients.append(mine)
+        try:
+            while (event := await mine.get()).get("type") != "test.close":
+                await response.write(f"data: {json.dumps(event)}\n\n".encode())
+            return response
+        finally:
+            self.streams -= 1
+            self.events.clients.remove(mine)
+
+
+def web_json(body):
+    from aiohttp import web
+
+    return web.json_response(body)
+
+
+def test_fifty_opencode_sessions_share_one_event_stream_also_after_it_dropped(state, monkeypatch):  # noqa: F811
+    """One connection each would use up the client's 100 (the approvals watcher has one each too), and then nothing
+    could be asked of the service."""
+    fake = Broadcasting()
+
+    async def ended(n, sid):
+        await fake.events.put({"id": f"evt_{n}_{sid}", "type": "session.execution.succeeded", "data": {"sessionID": sid}})
+
+    async def go():
+        runner, oc, _ = await _opencode(monkeypatch, fake)
+        f, told = follower()
+        all_ = {f"ses_{i}": Session(id=f"ses_{i}", name=f"n{i}", cwd="/", pid=0, transcript="", harness="opencode")
+                for i in range(50)}
+        try:
+            await f.update(all_, {sid: {"inbox"} for sid in all_})
+            assert await until(lambda: fake.events.clients)
+            await asyncio.sleep(0.3)
+            streams = fake.streams
+            for sid in all_:
+                await ended(1, sid)
+            assert await until(lambda: len(told) == 50)
+            await fake.events.put({"type": "test.close"})
+            assert await until(lambda: fake.streams == 0) and await until(lambda: fake.streams == 1)
+            await asyncio.sleep(0.3)
+            for sid in all_:
+                await ended(2, sid)
+            assert await until(lambda: len(told) == 100)
+            return streams, fake.streams, sorted(told) == sorted([(sid, "finished") for sid in all_] * 2)
+        finally:
+            await stop(f)
+            left = await until(lambda: all(one._task.done() for one in f._streams.values()))
+            await oc.service.close()
+            await runner.cleanup()
+            assert left, "the last session gone, the stream is closed"
+
+    assert asyncio.run(go()) == (1, 1, True)
+
+
+def test_opencode_turns_are_told_and_one_that_ended_while_following_began_is(state, monkeypatch):  # noqa: F811
+    async def go():
+        fake = OpenCodeAgent()
+        runner, oc, s = await _opencode(monkeypatch, fake)
+        f, told = follower()
+        try:
+            f.follow(s)
+            fake.idle = (time.time() * 1000 + 5, "succeeded")
+            assert await until(lambda: len(told) == 1)
+            for n, kind in enumerate(("succeeded", "failed", "interrupted")):
+                await fake.events.put({"id": f"e{n}", "type": f"session.execution.{kind}", "data": {"sessionID": s.id}})
+            assert await until(lambda: len(told) == 4)
+            return [outcome for _, outcome in told]
+        finally:
+            await stop(f)
+            await oc.service.close()
+            await runner.cleanup()
+
+    assert asyncio.run(go()) == ["finished", "finished", "failed", None]

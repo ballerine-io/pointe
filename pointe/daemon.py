@@ -3989,11 +3989,25 @@ def _auth(authorization: str | None) -> None:
         raise HTTPException(status_code=403)
 
 
-def since_end(event: dict) -> None:
-    """The follower's listener for continuity's "Failed" (where both are in the daemon: FOLLOW.listen(since_end)): a
-    failed turn end is kept, with who had the session's name then."""
-    if SINCE_ENDS.record(event) and (s := REGISTRY.sessions.get(event["session_id"])) is not None:
-        SINCE_NAMES.saw(s.name, s.id, event["at"], s.cwd)
+def since_end(session: Session, event: dict) -> None:
+    """A failed turn end is kept, with who had the session's name then: for the inbox and continuity's "Failed"."""
+    if SINCE_ENDS.record(event):
+        SINCE_NAMES.saw(session.name, session.id, event["at"], session.cwd)
+
+
+_JOIN_TURN: dict[str, float] = {}  # a session that joined from inside a turn (/pointe:voice) -> when
+
+
+def _turn_over(session: Session, outcome: str | None, event: dict) -> None:
+    """The follower's word on each turn of a session it hears (follow.Follower.turn_over), on a call or not. The turn
+    that only ran the join is not listed, unless it was sent something meanwhile."""
+    joined = _JOIN_TURN.pop(session.id, None)
+    if outcome == "failed":
+        session.busy = False  # on a call nothing else says so: a turn that stopped on an error has no report
+        since_end(session, event)
+    elif outcome == "finished" and (joined is None or session.last_delegation_at > joined):
+        attention.finished(ATTENTION, session)
+        SINCE_NAMES.saw(session.name, session.id, event["at"], session.cwd)  # the done event carries only the name
 
 
 def _since_saw(to: list[str]) -> None:
@@ -4059,8 +4073,9 @@ async def _feed(session: Session, text: str, respond: bool, kind: str | None) ->
         asyncio.create_task(_refresh_brief(session))
         return
     if FINISHED_MARK in text:
-        attention.finished(ATTENTION, session)
-        SINCE_NAMES.saw(session.name, session.id, time.time(), session.cwd)  # the done event carries only the name
+        if not FOLLOW.hears(session.id):  # else _turn_over lists it, once, whatever is up
+            attention.finished(ATTENTION, session)
+            SINCE_NAMES.saw(session.name, session.id, time.time(), session.cwd)  # the done event carries only the name
         if await SIDE.turn_ended(session, mine=session.turn_mine):  # a side chat's turn: passed on, never read out
             _clear_stop(session)
             session.turn_mine = False
@@ -12970,9 +12985,9 @@ async def _approval_watchers() -> None:
 
 
 async def _follow(night: set[str]) -> None:
-    """Each session's reasons to be followed with no call, to pointe/follow.py: a night front, a request that may wait
+    """Each session's reasons to be followed, to pointe/follow.py: the inbox, a night front, a request that may wait
     for the screens. An armed handoff is the follower's own (FOLLOW.want). The task maps stay the daemon's."""
-    reasons: dict[str, set[str]] = {}
+    reasons: dict[str, set[str]] = {sid: {"inbox"} for sid in REGISTRY.sessions}
     for sid in night:
         reasons.setdefault(sid, set()).add("night")
     for sid in SIDE.following() if state.conn is None else ():
@@ -13019,7 +13034,7 @@ def _tell_asking(session: Session) -> bool:
 
 
 FOLLOW.listen(_tell_end)
-FOLLOW.listen(since_end)  # continuity's "Failed"
+FOLLOW.turn_over = _turn_over  # the inbox's "Done since" and "Failed"
 SINCE_ARMED.append(lambda: since.armed_of(HANDOFFS.armed()))  # continuity's "Armed": tell's watches
 
 
@@ -13522,6 +13537,9 @@ async def _join(body: dict) -> dict:
     session.joining = not session.channel_url and adapter.joins_mid_turn and not started and not body.get("attached")
     REGISTRY.add(session)
     SINCE_NAMES.joined_now(session.id, time.time(), session.cwd)  # when it joined: tell's and continuity's one store
+    if session.joining and claude_code.turn_open(session.transcript):
+        _JOIN_TURN[session.id] = time.time()
+    FOLLOW.follow(session)  # now, not at the next round: the turn it joined in may be over by then
     _agent_tools(grow_only=True)
     if not getattr(adapter, "framework", False):  # an agent's folder is Pointe's own empty one: never offered for a start
         RECENT_FOLDERS.note(session.cwd)
@@ -14409,8 +14427,11 @@ async def approvals_record():
 @app.get("/voice/inbox")
 async def inbox_route(since: float = 0):
     """The inbox's "Done since": the sessions that finished a turn after `since` (epoch seconds), from the attention
-    store (inbox.py). Also "Needs you" and "Working" as `pointe inbox` prints them, from the live status entries."""
+    store (inbox.py), and those whose turn stopped on an error (`failed`, from SINCE_ENDS). Also "Needs you" and
+    "Working" as `pointe inbox` prints them, from the live status entries."""
+    named = {sid: name for name, sid, _ in SINCE_NAMES.seen}  # who failed may have left
     return {**inbox.view(ATTENTION.reader(), since),
+            "failed": inbox.failed(SINCE_ENDS.all(), since, named, REGISTRY.sessions),
             **inbox.needs(_attention(), list(REGISTRY.sessions.values()), working=_working, online=online,
                           asked_first=_asked_first),
             "presence": presence.status(PRESENCE, PREFS)}

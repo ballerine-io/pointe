@@ -237,9 +237,9 @@ def test_a_failed_turn_end_from_the_follower_is_in_the_block_and_survives_a_rest
     s = _billing(d, state_dir, [])
     d.SINCE_NAMES.joined_now(s.id, time.time() - 600, s.cwd)
     now = time.time()
-    d.since_end({"type": "turn_end", "session_id": s.id, "turn_id": "t1", "harness": "codex", "kind": "done_candidate",
+    d.since_end(s, {"type": "turn_end", "session_id": s.id, "turn_id": "t1", "harness": "codex", "kind": "done_candidate",
                  "at": now - 30, "gate": "send"})
-    d.since_end({"type": "turn_end", "session_id": s.id, "turn_id": "t2", "harness": "codex", "kind": "failed",
+    d.since_end(s, {"type": "turn_end", "session_id": s.id, "turn_id": "t2", "harness": "codex", "kind": "failed",
                  "at": now - 20, "gate": "tell_only"})
     monkeypatch.setattr(d, "SINCE_ENDS", since.Ends(state_dir / "since-ends.json"))  # a restart
     block = asyncio.run(d._since_block(at=now - 3600))
@@ -258,7 +258,7 @@ def test_tells_armed_watches_are_in_the_block_through_the_provider(d, state_dir,
 
 
 def test_the_follower_and_tell_feed_failed_and_armed_in_the_running_daemon(d, state_dir, monkeypatch):  # noqa: F811
-    """Wired where both are in the daemon: the follower's listeners include since_end, and SINCE_ARMED reads tell's
+    """Wired where both are in the daemon: the follower tells each turn of a joined session, and SINCE_ARMED reads tell's
     store. A failed end the follower emits and a watch tell arms both reach the block, with no hand-built feed."""
     from pointe import handoffs
 
@@ -267,6 +267,7 @@ def test_the_follower_and_tell_feed_failed_and_armed_in_the_running_daemon(d, st
         monkeypatch.setattr(d.HANDOFFS, key, value)
     s = _billing(d, state_dir, [])
     d.SINCE_NAMES.joined_now(s.id, time.time() - 600, s.cwd)
+    monkeypatch.setitem(d.FOLLOW._heard, s.id, time.time())
     d.FOLLOW._emit(s, "codex", "t9", "failed")  # what the follower does when a followed turn ends in an error
     d.HANDOFFS.arm(handoffs.source_of(s), "page")
     block = asyncio.run(d._since_block(at=time.time() - 3600))

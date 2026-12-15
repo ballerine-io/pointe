@@ -823,14 +823,19 @@ def test_a_store_that_fails_never_breaks_a_finished_turn(d, two, monkeypatch):
     assert d.state.carried and "Pushed." in d.state.carried[-1][1]
 
 
-def test_a_finished_turn_is_done_since(d, two, monkeypatch):
+@pytest.mark.parametrize("hears", [False, True])
+def test_a_finished_turn_the_feed_brings_is_listed_only_if_the_follower_does_not_hear_it(d, two, monkeypatch, hears):
     async def digest(session, text):
         return {}
 
     monkeypatch.setattr(d, "_digest_turn", digest)
+    monkeypatch.setattr(d.FOLLOW, "hears", lambda sid: hears)
     d.state.conn = None
     session = next(s for s in d.REGISTRY.sessions.values() if s.name == "bluebell/dev")
     asyncio.run(d.feed(session, f"[claude-code {d.FINISHED_MARK} {d.FINAL_MARK}Pushed.", True))
+    if hears:  # it says so itself: here it would be twice
+        assert d.ATTENTION.done_since(0) == []
+        return
     (done,) = d.ATTENTION.done_since(0)
     assert (done["session"], done["source"], done["machine"]) == ("bluebell/dev", "session", "")
     assert "Pushed" not in json.dumps(done)
