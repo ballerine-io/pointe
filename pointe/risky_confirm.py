@@ -65,7 +65,7 @@ def install(app, deps) -> None:
             p = await request.json()
             asked, cwd, tool_input = p["id"], p.get("cwd") or "", p["tool_input"]
             command, risk = tool_input["command"], p["risk"]
-            if not all(isinstance(x, str) for x in (asked, cwd, command)) or not asked.isalnum() or p["tool_name"] != "Bash":
+            if not all(isinstance(x, str) for x in (asked, cwd, command)) or not asked.isalnum() or p["tool_name"] not in risky_hook.TOOLS:
                 raise ValueError
         except (ValueError, KeyError, TypeError, AttributeError):
             raise HTTPException(status_code=400, detail="not a command that waits for a yes") from None

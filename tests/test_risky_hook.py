@@ -241,6 +241,25 @@ def test_an_ordinary_command_is_never_held(box, tmp_path, monkeypatch):
     with_claude(box, tmp_path, scenario)
 
 
+def test_a_command_the_monitor_tool_starts_is_held_as_a_bash_one_is(box, tmp_path):
+    """The Bash matcher runs this hook for a command Claude starts with the Monitor tool too (Claude Code 2.1.314)."""
+    def monitor(command: str) -> dict:
+        return {"tool_name": "Monitor", "tool_input": {"command": command, "description": "watch", "timeout_ms": 300000}}
+
+    async def scenario(claude, s):
+        for decision, said in (("deny", (False, risky_hook.SAID_NO)), ("allow", (True, "The user confirmed this in Pointe."))):
+            held = asyncio.create_task(claude.runs(PUSH, **monitor(PUSH)))
+            assert await until(lambda: bool(s.permission_id))
+            assert PUSH in s.permission_full and s.permission_risk == risky.REMOTE
+            await answer(box, s, decision)
+            assert await held == said
+        assert await claude.runs("tail -f build.log", **monitor("tail -f build.log")) == (True, "")
+
+    with_claude(box, tmp_path, scenario)
+    watch = {"tool_name": "Monitor", "cwd": SHOP, "tool_input": {"ws": {"url": "wss://example.com/push"}}}
+    assert risky_hook.decide(watch, [1, 1]) is None  # a WebSocket watch runs no command
+
+
 @pytest.mark.parametrize("mode", ["default", "plan", "acceptEdits", "auto", "dontAsk"])
 def test_a_session_that_no_longer_skips_is_not_asked_twice(box, tmp_path, mode):
     async def scenario(claude, s):

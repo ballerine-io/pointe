@@ -31,6 +31,9 @@ WAIT_SECS = 12 * 3600.0
 HOOK_TIMEOUT_SECS = 43_500  # the hook's own limit, in the session's settings: past WAIT_SECS, so the deny is printed
 AGAIN_SECS = 60.0  # how long a Pointe that went away during the wait is asked again: a restart
 SKIPS = "bypassPermissions"
+# Claude Code runs a hook with the Bash matcher for a command Claude starts with the Monitor tool too (from 2.1.314); its
+# input holds the command in the same field. A deny stops it; an allow changes nothing there.
+TOOLS = ("Bash", "Monitor")
 SAID_NO = "The user said no to this."
 NOT_CONFIRMED = ("The user has not confirmed this command. Do not run it or an equivalent. Go on with other work, or stop "
                  "and say what you need.")
@@ -113,7 +116,7 @@ def decide(event: dict, readers: list[int]) -> tuple[str, str] | None:
     command = (event.get("tool_input") or {}).get("command")
     cwd = event.get("cwd") or ""
     # A session that asks (the start that fell back to it, or the user's switch) has its own prompt: once is enough.
-    if event.get("tool_name") != "Bash" or (event.get("permission_mode") or SKIPS) != SKIPS:
+    if event.get("tool_name") not in TOOLS or (event.get("permission_mode") or SKIPS) != SKIPS:
         return None
     risk = _beside("risky").command(command, cwd or None, os.environ.get("CLAUDE_PROJECT_DIR"))
     if risk is None:
