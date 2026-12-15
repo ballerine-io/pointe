@@ -131,6 +131,64 @@ def test_when_the_page_does_not_open_setup_never_says_to_type_the_page_key(tmp_p
     assert "?key=" not in out and "page_key" not in out, out
 
 
+def _first_call(tmp_path, monkeypatch, heard: int, desktop: bool = True) -> tuple[int, list]:
+    """`pointe setup --yes` with its keys saved, whose first-call check ends with exit code `heard`."""
+    ran = []
+    monkeypatch.setenv("CLAUDE_VOICE_STATE", str(tmp_path))
+    monkeypatch.setattr(terminal_setup, "YES", False, raising=False)
+    monkeypatch.setattr(terminal_setup.platform, "system", lambda: "Darwin")
+    monkeypatch.setattr(terminal_setup, "chrome", lambda: True)
+    monkeypatch.setattr(terminal_setup, "desktop", lambda: desktop)
+    monkeypatch.setattr(terminal_setup, "run", lambda *a: ran.append(a) or (heard if a[0] == "claude-voice-attach" else 0))
+    monkeypatch.setattr(terminal_setup.shutil, "which", lambda name: None)
+    monkeypatch.setattr(terminal_setup, "missing", lambda s: [])
+    return terminal_setup.main(["--yes"]), ran
+
+
+def test_setup_says_done_only_when_pointe_answered_the_first_words(tmp_path, monkeypatch, capsys):
+    code, ran = _first_call(tmp_path, monkeypatch, heard=0)
+    out = capsys.readouterr().out
+    assert ("claude-voice-attach", "heard", "180") in ran
+    assert code == 0 and "\nDone. Setup: " in out and "not checked yet" not in out, out
+    assert (tmp_path / "setup-done").exists()
+
+
+@pytest.mark.parametrize("case", ["nobody was heard", "no desktop", "answered before"])
+def test_setup_whose_first_call_was_not_checked_says_so_and_how_to_try_again(tmp_path, monkeypatch, capsys, case):
+    """The check's answer was dropped: setup printed "Done" over a call nobody had heard. An answer from an earlier
+    call (first-hello was there before this one) says nothing about this one either."""
+    code, ran = _first_call(tmp_path, monkeypatch, heard=3 if case == "answered before" else 1,
+                            desktop=case != "no desktop")
+    out = capsys.readouterr().out
+    assert "Installed. First call not checked yet." in out and "Done" not in out, out
+    assert "pointe open" in out and "say hello" in out, "how to try again"
+    assert not (tmp_path / "setup-done").exists()
+    assert code == 0, "0: Pointe is installed and runs; the words say whether the first call was checked"
+
+
+def _heard(state: Path, secs: str = "1") -> subprocess.CompletedProcess:
+    return subprocess.run([str(ROOT / "bin" / "claude-voice-attach"), "heard", secs], capture_output=True, text=True, timeout=30,
+                          env={"PATH": "/usr/bin:/bin", "HOME": str(state), "CLAUDE_VOICE_STATE": str(state)})
+
+
+def test_the_first_call_check_counts_only_a_hello_answered_now(tmp_path):
+    import os
+    import time
+
+    marker = tmp_path / "first-hello"
+    assert _heard(tmp_path).returncode == 1
+    marker.write_text("hello answered\n")
+    got = _heard(tmp_path)
+    assert got.returncode == 0 and "Pointe heard you. You're set up." in got.stdout
+    old = time.time() - 3600
+    os.utime(marker, (old, old))
+    got = _heard(tmp_path)
+    assert got.returncode == 3 and "You're set up" not in got.stdout and "before" in got.stdout
+    for words in ("", "calls before this marker\n"):  # an older Pointe's marker, and one written for an earlier journal
+        marker.write_text(words)
+        assert _heard(tmp_path).returncode == 3, words
+
+
 def test_setup_yes_adds_no_shortcut_to_the_shells_startup_file(tmp_path, monkeypatch):
     """The cc shortcut's question defaults to yes, and its yes edits ~/.zshrc or ~/.bashrc: --yes leaves it to you."""
     monkeypatch.setattr(terminal_setup, "YES", True)

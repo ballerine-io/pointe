@@ -515,7 +515,8 @@ def test_the_terminal_setup_uses_the_keys_there_and_starts_the_first_call(mac, t
     out = capsys.readouterr().out
     assert "Your Anthropic and Soniox and ElevenLabs and Gemini keys fill the Fastest and most accurate voice setup." in out
     assert terminal == [("voice-daemon", "ensure")] and "The page: pointe open." in out
-    assert (Path(mac.env["CLAUDE_VOICE_STATE"]) / "setup-done").exists()
+    assert "Installed. First call not checked yet." in out, "--no-open opens no page, so nobody has said hello"
+    assert not (Path(mac.env["CLAUDE_VOICE_STATE"]) / "setup-done").exists()
 
 
 def test_the_terminal_setup_runs_on_linux_and_names_the_keyring(mac, terminal, monkeypatch, capsys):

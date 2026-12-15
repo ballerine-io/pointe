@@ -20,10 +20,18 @@ case "${1:-on}" in
       case "$WHY" in *"not on the voice"*|"") echo "this session was not on the voice" ;; *) echo "$WHY" ;; esac
     fi
     exit 0 ;;
-  heard)  # /pointe:setup's first call: waits until Pointe answered the person's first words (daemon.py writes first-hello)
-    [ -f "$STATE/first-hello" ] && { echo "Pointe has answered you on this Mac before. You're set up."; exit 0; }
+  heard)  # setup's first call: waits until Pointe answered the person's first words (daemon.py writes first-hello)
+    # Exit 0: answered now. 1: nobody heard in time. 3: first-hello is from an earlier call, so this call was not checked.
+    HELLO="$STATE/first-hello"
     for _ in $(seq 1 "${2:-180}"); do
-      [ -f "$STATE/first-hello" ] && { echo "Pointe heard you. You're set up."; exit 0; }
+      if [ -f "$HELLO" ]; then
+        # Answered in the last 10 minutes counts as now: the person may say hello before this command starts.
+        if grep -qsx 'hello answered' "$HELLO" && [ -n "$(find "$HELLO" -mmin -10)" ]; then
+          echo "Pointe heard you. You're set up."; exit 0
+        fi
+        echo "Pointe was used on this machine before, so this call was not checked. Say hello: if Pointe answers, it works."
+        exit 3
+      fi
       sleep 1
     done
     echo "No first words heard yet. Is the page open? Press the orange Connect button; if Chrome asks for the microphone, press Allow. Then say hello."

@@ -59,7 +59,29 @@ def test_the_first_call_asks_for_hello_and_answers_it_without_a_model(first):
     assert spoken == ["Hi, I'm Pointe. Say hello so I know I can hear you.",
                       "I can hear you, and billing is joined. Ask me what it is doing."]
     assert not asked, "the first success waits on no model"
-    assert d.FIRST_HELLO.exists() and not d.first_call()
+    assert d.FIRST_HELLO.read_text() == "hello answered\n" and not d.first_call()
+
+
+def test_a_journal_from_earlier_calls_never_reads_as_a_hello(first, monkeypatch):
+    """A Pointe that started before has a journal, so its next call is not a first call; nobody was answered by that."""
+    d, _ = first
+    monkeypatch.setattr(d, "HAD_CALLS", True)
+    assert not d.first_call()
+    assert d.FIRST_HELLO.exists() and "hello answered" not in d.FIRST_HELLO.read_text()
+
+
+def test_a_start_with_no_call_does_not_use_up_the_first_call(d, tmp_path):
+    """Every start writes the journal. A restart before anybody spoke (a key saved late, a reboot) skipped the greeting,
+    and setup then said Pointe had been used before."""
+    journal, marker = tmp_path / "journal.jsonl", tmp_path / "first-hello"
+    assert not d._heard_before(journal, marker)
+    journal.write_text('{"event": "voice ready"}\n{"event": "client connected, two"}\n')
+    assert not d._heard_before(journal, marker), "started, and connected to; nobody was heard"
+    with journal.open("a") as f:
+        f.write('{"event": "user said: \'what is billing doing\'"}\n')
+    assert d._heard_before(journal, marker)
+    journal.replace(journal.with_suffix(".jsonl.1"))
+    assert d._heard_before(journal, marker), "the journal's older half counts"
 
 
 def test_after_the_first_hello_the_model_answers_as_always(first):
@@ -91,7 +113,7 @@ def test_setup_waits_for_the_file_the_first_hello_writes(first):
     d, _ = first
     attach = (ROOT / "bin" / "claude-voice-attach").read_text()
     assert d.FIRST_HELLO.name == "first-hello" and '"$STATE/first-hello"' in attach
-    assert "Pointe heard you. You're set up." in attach
+    assert "Pointe heard you. You're set up." in attach and "'hello answered'" in attach
 
 
 def test_a_reconnect_does_not_print_the_greeting_twice_in_one_bubble(d, monkeypatch):

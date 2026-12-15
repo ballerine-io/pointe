@@ -11,6 +11,10 @@ Pointe without it (install.sh), then Codex and OpenCode.
 
 --no-open runs no window and no browser: it prints the commands that would open them (tests use it). Keys go only
 through the Mac window `pointe key` opens, never through this terminal.
+
+Exit code: 0 when every step ran, even if nobody was heard on the first call (the last lines then say "Installed. First
+call not checked yet."), and when --no-open left a key to save; 1 when a step did not finish, and the line above it
+says which.
 """
 
 from __future__ import annotations
@@ -189,6 +193,7 @@ def first_setup(no_open: bool) -> int:
     if run("voice-daemon", "ensure"):
         say("Pointe did not start: pointe doctor says why.")
         return 1
+    heard = False
     if no_open:
         say("The page: pointe open. Then press Connect and say hello.")
     elif not desktop():
@@ -199,11 +204,15 @@ def first_setup(no_open: bool) -> int:
         if run("voice-open"):  # it said why; an address with the page key typed in would stay in the browser's history
             say("The page did not open by itself: the line above says why. Once that is fixed, pointe open opens it.")
         say("Put on headphones, allow the microphone, press Connect, and say hello.")
-        run("claude-voice-attach", "heard", "180")  # waits for Pointe's answer to the first words: daemon.py writes first-hello
-    state().mkdir(parents=True, exist_ok=True)
-    (state() / "setup-done").touch()
-
-    say(f"\nDone. Setup: {chosen.name}. pointe doctor shows what runs; pointe stop ends the call; pointe open opens the page.")
+        heard = not run("claude-voice-attach", "heard", "180")  # 0 only when Pointe answered the first words just now
+    if heard:
+        state().mkdir(parents=True, exist_ok=True)
+        (state() / "setup-done").touch()
+        say(f"\nDone. Setup: {chosen.name}. pointe doctor shows what runs; pointe stop ends the call; pointe open opens the "
+            "page.")
+    else:
+        say(f"\nInstalled. First call not checked yet. Setup: {chosen.name}. To try it: pointe open, press Connect, and "
+            "say hello. If Pointe does not answer, pointe doctor says why.")
     for harness, there in (("codex", shutil.which("codex")), ("opencode", shutil.which("opencode"))):
         if there and ask(f"\n{'Codex' if harness == 'codex' else 'OpenCode'} is on this {here()}. Set it up for the voice?",
                          default=True):
