@@ -33,6 +33,7 @@ from any voice denies a pending request, in every mode.
 | [Accessibility](accessibility.md) | A name for every control, nothing told by sound, motion or colour alone, Reduce Motion, large text |
 | [Conflict alarm](conflict-alarm.md) | Two sessions claim opposite things about the same work: you hear it at once |
 | [Start a new session](new-session.md) | "Start a Codex session in shop": read back, started on your yes, only in folders you already work in |
+| [Are you sure?](risky-confirm.md) | A session that skips permission prompts still waits for your yes before a few commands that are hard to undo, such as a force-push |
 | [Add sessions](add-sessions.md) | "Connect to the session about the pentest", "reopen yesterday's session about billing": found, read back, joined on your yes; no typing in the session |
 | [Night shift](night-shift.md) | "Tonight: billing fixes the retry tests": the sessions work while you sleep, nothing is approved for you, and the morning briefing leads with it |
 | [Side chat](side-chat.md) | "Let billing and shop talk about the retry contract": two sessions talk on one spoken yes, inside a few messages, and Pointe says the bottom line |
