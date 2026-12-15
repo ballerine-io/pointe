@@ -732,7 +732,7 @@ LINUX_BRANCHES: dict[str, Branch] = {
                           "keyring (Secret Service), not the Keychain", "keys.status"),
     "agents.py:_ask_secret": B("path", "`pointe agent add` asks for the agent's credential in the terminal with hidden typing, "
                                "not in a Mac dialog", "agents.add"),
-    "agents.py:delete_secret": B("path", "removing an agent deletes its credential from the Secret Service (secret-tool), not the "
+    "agents.py:_delete": B("path", "removing an agent deletes its credential from the Secret Service (secret-tool), not the "
                                  "Keychain", "agents.remove"),
     "sinks.py:Sinks.view": B("limit", "a Linux hub cannot read its idle time, so it sends even while you are at it, and "
                              "the card says so; secrets are in the login keyring", "alerts.sinks"),

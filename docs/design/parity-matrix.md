@@ -429,7 +429,7 @@ way; a limit leaves part of the features out on Linux; a bound feature carries i
 | `agent_fleet.py:peer_is_this_process` | path | none | a fleet target's port tells the daemon's own connections from another program's by /proc (the socket's inode among this process's), not lsof |
 | `agents.py:_absent` | path | `agents.add` | an OpenClaw agent's device key is made when the Secret Service has none (secret-tool cannot tell a missing item from a locked keyring; saving fails while it is locked) |
 | `agents.py:_ask_secret` | path | `agents.add` | `pointe agent add` asks for the agent's credential in the terminal with hidden typing, not in a Mac dialog |
-| `agents.py:delete_secret` | path | `agents.remove` | removing an agent deletes its credential from the Secret Service (secret-tool), not the Keychain |
+| `agents.py:_delete` | path | `agents.remove` | removing an agent deletes its credential from the Secret Service (secret-tool), not the Keychain |
 | `daemon.py:_start_harnesses` | path | `sessions.new` | the agent list says Claude Code opens in a tmux window on this machine |
 | `daemon.py:_status_machines` | path | `machines.list` | the hub names its own system, linux, in the machines list |
 | `daemon.py:add_key` | path | `keys.status` | the page's Add answers with the terminal command (pointe key <vendor>, hidden typing) instead of opening a key window |
