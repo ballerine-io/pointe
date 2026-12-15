@@ -276,6 +276,12 @@ a row.</p>
 <h2 id="where-pointe-differs">Where Pointe differs</h2>
 <ul>
 <li>
+<p><strong>Several agents in one place.</strong> With no call, requests of Claude Code
+  in a terminal, plain Codex commands and OpenCode requests other than edits and shell commands wait in the inbox; the
+  rest wait at their own prompt (<a href="../harnesses/">harnesses</a>, <a href="../features/inbox/#hold-without-a-call">inbox</a>). On a call, one
+  voice speaks for all of them.</p>
+</li>
+<li>
 <p><strong>Code decides what a spoken yes approves.</strong> Pointe's daemon reads a request out itself, from the command that will
   run: in short when every part of it is on an allowlist, word for word otherwise. It takes a plain yes only right
   after that read-out, on that session; a command that holds a credential-like value is never read out and waits for
@@ -287,12 +293,6 @@ a row.</p>
   separate delegator model answers through <code>reply_permission</code>, only for a request the user spoke to. Antigravity's docs
   say a click is needed for destructive actions. In Pointe, rules in code with tests decide, not a model. We read the
   others' docs, not their code.</p>
-</li>
-<li>
-<p><strong>Several agents in one place.</strong> On a call, one voice speaks for all of them. With no call, requests of Claude Code
-  in a terminal, plain Codex commands and OpenCode requests other than edits and shell commands wait in the inbox; the
-  rest wait at their own
-  prompt (<a href="../harnesses/">harnesses</a>, <a href="../features/inbox/#hold-without-a-call">inbox</a>).</p>
 </li>
 <li>
 <p><strong>No account, and Ballerine hosts no relay or server.</strong> The call is between your browser or phone and a daemon on
