@@ -219,7 +219,7 @@ mentions a command, such as a commit message, does not ask. A command with one o
 <h2 id="what-it-does-not-see">What it does not see</h2>
 <ul>
 <li>A script or a Makefile target that runs one of these commands. The same inside <code>python -c</code>, or behind an alias.</li>
-<li>A command that another one starts: <code>xargs</code>, <code>find -exec</code>, <code>ssh host "…"</code>, <code>docker exec</code>, <code>uv run</code>, <code>npx</code>, <code>watch</code>.</li>
+<li>A command that another one starts: <code>xargs</code>, <code>find -exec</code>, <code>ssh host "…"</code>, <code>docker exec</code>, <code>uv run --locked …</code>, <code>npx</code>, <code>watch</code>.</li>
 <li>A script saved first and run after: <code>curl -o install.sh …</code>, then <code>sh install.sh</code>.</li>
 <li>
 <p>A script from the internet in any other shape: <code>curl x | (bash)</code>, <code>python3 -c "$(curl x)"</code>, <code>python3 &lt;(curl x)</code>, or

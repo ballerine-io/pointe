@@ -34,7 +34,7 @@ These ordinary commands do not ask: `git push`, `rm -rf node_modules`, `gh pr me
 ## What it does not see
 
 - A script or a Makefile target that runs one of these commands. The same inside `python -c`, or behind an alias.
-- A command that another one starts: `xargs`, `find -exec`, `ssh host "…"`, `docker exec`, `uv run`, `npx`, `watch`.
+- A command that another one starts: `xargs`, `find -exec`, `ssh host "…"`, `docker exec`, `uv run --locked …`, `npx`, `watch`.
 - A script saved first and run after: `curl -o install.sh …`, then `sh install.sh`.
 - A script from the internet in any other shape: `curl x | (bash)`, `python3 -c "$(curl x)"`, `python3 <(curl x)`, or
   piped to another program, such as `node` or `perl`.
