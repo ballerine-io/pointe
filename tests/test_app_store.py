@@ -128,6 +128,7 @@ def test_every_permission_the_app_asks_for_has_its_purpose_string():
         "NSCameraUsageDescription": r"AVCaptureDevice\.default\(for: \.video\)",
         "NSMicrophoneUsageDescription": r"requestRecordPermission",
         "NSFaceIDUsageDescription": r"\bLAContext\(\)",
+        "NSSpeechRecognitionUsageDescription": r"SFSpeechRecognizer\.requestAuthorization",
         "NSLocalNetworkUsageDescription": r"\bURLSession\(",
     }
     for key, pattern in asks.items():
@@ -137,6 +138,18 @@ def test_every_permission_the_app_asks_for_has_its_purpose_string():
     assert re.search(r"CMMotionActivityManager", code)
     motion = plistlib.loads((IOS / "Pointe" / "Info.plist").read_bytes())["NSMotionUsageDescription"]
     assert motion.startswith("Pointe uses motion activity")
+
+
+def test_the_person_is_told_where_speech_to_an_agent_goes():
+    """Speech in a language the iPhone cannot write down by itself goes to Apple: the system's question, the app's own
+    line before the first use, the policy and the footprint page all say so."""
+    said = {"the system's question": _settings("INFOPLIST_KEY_NSSpeechRecognitionUsageDescription")[0],
+            "the app": (KIT / "PointeUI" / "AgentVoiceCopy.swift").read_text().split("case .goesToApple(let l):")[1].split("\n")[0],
+            "PRIVACY.md": " ".join((ROOT / "PRIVACY.md").read_text().split()),
+            "footprint.md": " ".join((ROOT / "docs/security/footprint.md").read_text().split())}
+    for where, text in said.items():
+        assert re.search(r"(?:goes|sent) to Apple", text), where
+    assert "requiresOnDeviceRecognition = onDevice" in _sources("Pointe"), "and nowhere else when the iPhone can do it"
 
 
 def test_the_app_uses_only_exempt_encryption():

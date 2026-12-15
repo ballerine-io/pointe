@@ -96,9 +96,10 @@ Answer **Data Not Collected**. "Collected" in Apple's sense means sent off the d
 party the app integrates, can read it. The app sends audio, text and the device name only to the user's own Mac, which
 the user runs and neither the developer nor Ballerine can reach; it embeds no third-party SDK; it has no analytics or
 crash reporting. The Mac's calls to model vendors use the Mac owner's own keys under the owner's own accounts, outside
-the app. `tests/test_app_store.py` holds this: every URL the iPhone app compiles is a link a person taps (About, the
-connection help), and every connection is built on the paired Mac's host (`Pairing.base`, `Pairing.callURL`,
-`PairingInvite.pairURL`) with the certificate pin.
+the app. Speech to an agent from the iPhone itself is written down by Apple's speech recognition, on the iPhone where it
+can, else by Apple, after the app says so; neither the developer nor Ballerine receives it. `tests/test_app_store.py`
+holds this: every URL the iPhone app compiles is a link a person taps (About, the connection help), and every connection
+is built on the paired Mac's host (`Pairing.base`, `Pairing.callURL`, `PairingInvite.pairURL`) with the certificate pin.
 
 The privacy manifests (`apps/ios/Pointe/PrivacyInfo.xcprivacy`, `apps/ios/PointeWidget/PrivacyInfo.xcprivacy`) say the
 same, and give the reasons for the required-reason APIs the code calls: user defaults (CA92.1, the app's own settings;
@@ -133,8 +134,9 @@ Sign-in required: **No**. Contact: the publishing account's name, phone and emai
 > data built into the app and makes no network request.
 >
 > Permissions: the camera only scans the pairing code; the microphone carries the voice to the paired Mac during a
-> call; local network reaches the Mac on the same Wi-Fi; Face ID confirms approvals; motion activity (asked for only
-> when the user turns on the Drive suggestion) suggests Drive mode. The audio background mode keeps a call up with the
+> call; speech recognition writes down what the user says to an agent, to read before sending it (the app says first
+> when a language goes to Apple); local network reaches the Mac on the same Wi-Fi; Face ID confirms approvals; motion
+> activity (asked for only when the user turns on the Drive suggestion) suggests Drive mode. The audio background mode keeps a call up with the
 > screen locked, like a phone call; background fetch checks the Mac for a waiting request when iOS allows. The "Talk
 > to Pointe" control, widget and Action button open the app on that call; with the call up, the Lock Screen shows it
 > in a Live Activity.

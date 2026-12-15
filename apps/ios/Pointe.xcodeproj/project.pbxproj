@@ -430,7 +430,8 @@
 				INFOPLIST_KEY_NSCameraUsageDescription = "Pointe uses the camera to scan the QR code your Mac shows when you pair this iPhone with it.";
 				INFOPLIST_KEY_NSFaceIDUsageDescription = "Pointe uses Face ID to confirm it is you before it approves a command or changes your paired machines.";
 				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "Pointe connects to your own Mac on your local network to carry your voice calls.";
-				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Pointe uses the microphone to send your voice to your own Mac, which runs your coding sessions.";
+				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Pointe uses the microphone to send your voice to your own Mac, which runs your coding sessions, and to write down what you say to an agent.";
+				INFOPLIST_KEY_NSSpeechRecognitionUsageDescription = "Pointe uses speech recognition to write down what you say to an agent, so you can read it before you send it. If this iPhone cannot do that by itself in your language, the sound goes to Apple.";
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait;
 				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
@@ -465,7 +466,8 @@
 				INFOPLIST_KEY_NSCameraUsageDescription = "Pointe uses the camera to scan the QR code your Mac shows when you pair this iPhone with it.";
 				INFOPLIST_KEY_NSFaceIDUsageDescription = "Pointe uses Face ID to confirm it is you before it approves a command or changes your paired machines.";
 				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "Pointe connects to your own Mac on your local network to carry your voice calls.";
-				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Pointe uses the microphone to send your voice to your own Mac, which runs your coding sessions.";
+				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Pointe uses the microphone to send your voice to your own Mac, which runs your coding sessions, and to write down what you say to an agent.";
+				INFOPLIST_KEY_NSSpeechRecognitionUsageDescription = "Pointe uses speech recognition to write down what you say to an agent, so you can read it before you send it. If this iPhone cannot do that by itself in your language, the sound goes to Apple.";
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait;
 				IPHONEOS_DEPLOYMENT_TARGET = 18.0;

@@ -11,7 +11,7 @@ developer who publishes the iPhone app runs a server for it, and nothing in Poin
 and no accounts. It contacts only the computers you paired it with (a Mac or a Linux machine), at the address in each
 pairing code, over TLS pinned to that computer's certificate. If you set up your own relay, the app reaches your
 computer through it; the relay passes the encrypted bytes and cannot read them. It contacts no server of Ballerine or of
-the app's publisher.
+the app's publisher. Speech to an agent can go to Apple, as the paragraph on it below says.
 
 What the app sends to your computer, and why:
 
@@ -26,6 +26,13 @@ the Keychain), and your settings. Face ID is checked by iOS; the app learns only
 the Drive mode suggestion) is read on the phone, is never sent anywhere, and only if you turn the suggestion on. The
 camera reads the pairing QR code and nothing else. Notifications are posted by the app itself; there is no push server.
 If you turn on the voice lock, your computer learns your voiceprint from the call's audio and keeps it there.
+
+**Speaking to an agent from the iPhone itself**, with no computer in between, uses Apple's speech recognition to write
+down your words while you hold to talk. You read them, and nothing goes to the agent until you tap Send. Where the iPhone
+can do this by itself in the language you speak, the sound stays on the iPhone. Where it cannot (Hebrew, for example, on
+iPhones whose recognition does not include it), the sound of what you say is sent to Apple: the app says so before the
+first use, and records nothing until you agree. The app keeps no recording. Replies are read aloud by the iPhone's own
+voice.
 
 "Try a demo" uses made-up sample data built into the app and contacts no server.
 

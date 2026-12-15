@@ -104,7 +104,9 @@ sockets (hf-xet's Rust downloader for a model), the processes the daemon starts 
 the newest release on github.com (not in the fully local setup, nor with `POINTE_SKIP_RELEASE_CHECK=1`), and the iPhone
 and Mac apps. Every host any of them can reach is in
 [`egress-allowlist.txt`](egress-allowlist.txt), which `tests/test_supply_chain.py` checks against every URL in the
-source.
+source. One thing is not in that list, because iOS sends it and Pointe names no host for it: on the iPhone, what you say
+to an agent with no computer in between, in a language the iPhone cannot write down by itself, is sent to Apple. The app
+says so first, and records nothing until you agree ([PRIVACY.md](../../PRIVACY.md)).
 
 ## What the hooks cost
 
