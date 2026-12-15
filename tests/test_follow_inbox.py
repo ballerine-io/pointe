@@ -210,29 +210,103 @@ def test_a_turn_that_ended_in_a_new_record_before_it_was_found_is_told(state, mo
     assert asyncio.run(go()) == [("cc-1", "finished")]
 
 
-@pytest.mark.parametrize("where", ["in the tail", "before it"])
-def test_background_work_the_read_can_see_holds_the_end(state, monkeypatch, where):  # noqa: F811
-    """A command still running in the background is not a finished turn; its own report starts the turn that is. Launched
-    before the part read at the start, only Claude Code's own count of background agents says so."""
+def background(tool, n=0) -> list[dict]:
+    """The agent starts a command or another agent in the background, and Claude Code says it runs."""
+    said = {"backgroundTaskId": f"b{n}"} if tool == "Bash" else {"isAsync": True, "agentId": f"b{n}", "status": "async_launched"}
+    return [{"type": "assistant", "uuid": f"bg{n}", "timestamp": stamp(time.time()), "message": {
+                "id": f"mbg{n}", "stop_reason": "tool_use", "content": [{"type": "tool_use", "id": f"toolu_bg{n}", "name": tool,
+                "input": {"command" if tool == "Bash" else "prompt": "work", "run_in_background": True}}]}},
+            {"type": "user", "uuid": f"bgr{n}", "toolUseResult": said, "message": {"content": [
+                {"type": "tool_result", "tool_use_id": f"toolu_bg{n}", "content": "started"}]}}]
+
+
+def report(n=0) -> dict:
+    return {"type": "user", "uuid": f"rep{n}", "origin": {"kind": "task-notification"}, "message": {
+        "content": f"<task-notification><task-id>b{n}</task-id><tool-use-id>toolu_bg{n}</tool-use-id>"
+                   "<status>completed</status></task-notification>"}}
+
+
+@pytest.mark.parametrize("durations", [True, False], ids=["turn_duration", "an older record"])
+@pytest.mark.parametrize("tool,want", [("Bash", ["finished"] * 2), ("Agent", [None, "finished"])])
+def test_a_background_agent_holds_its_turn_and_a_background_command_does_not(state, monkeypatch, tool, want, durations):  # noqa: F811
+    """A dev server never ends: a turn that left one on is over. An agent's report starts the turn that ends it. A
+    watch on the session hears "not done" for both, as before."""
+    monkeypatch.setattr(follow, "SETTLE_SECS", 0.05)
+    s = _cc_session(state)
+    agents = {"pendingBackgroundAgentCount": 1} if tool == "Agent" else {}
+    whole = lambda n, **more: turn(n, **more) if durations else turn(n)[:-1]  # noqa: E731
+    write(s.transcript, [*whole(90), *whole(91)])
+
+    async def go():
+        f, told = follower()
+        kinds = []
+        f.listen(lambda e: kinds.append(e["kind"]))
+        await inbox(f, s)
+        await asyncio.sleep(0.1)
+        first = whole(1, **agents)
+        write(s.transcript, [first[0], *background(tool), *first[1:]])
+        await asyncio.sleep(0.3)
+        assert [o for _, o in told] == want[:1] and kinds == ["partial"]
+        write(s.transcript, [report(), *whole(2)[1:]])
+        await asyncio.sleep(0.3)
+        await stop(f)
+        return [o for _, o in told], kinds
+
+    assert asyncio.run(go()) == (want, ["partial", "done_candidate"])
+
+
+def test_an_agent_started_before_the_part_read_holds_the_turn_by_claude_codes_own_count(state, monkeypatch):  # noqa: F811
     monkeypatch.setattr(follow, "TAIL_BYTES", 20_000)
     s = _cc_session(state)
-    launch = {"type": "assistant", "uuid": "a0", "timestamp": stamp(time.time()), "message": {
-        "id": "m0", "stop_reason": "tool_use", "content": [
-            {"type": "tool_use", "id": "toolu_bg", "name": "Bash", "input": {"command": "make", "run_in_background": True}}]}}
     filler = {"type": "user", "uuid": "f", "message": {"content": [{"type": "tool_result", "tool_use_id": "t", "content": "x" * 30_000}]}}
-    write(s.transcript, [launch, *([filler] if where == "before it" else []), *turn(0)])
+    write(s.transcript, [*background("Agent"), filler, *turn(0, pendingBackgroundAgentCount=1)])
 
     async def go():
         f, told = follower()
         await inbox(f, s)
         await asyncio.sleep(0.1)
-        write(s.transcript, turn(1))
-        write(s.transcript, turn(2, pendingBackgroundAgentCount=1))
+        write(s.transcript, [*turn(1, pendingBackgroundAgentCount=1), *turn(2)])
         await asyncio.sleep(0.2)
         await stop(f)
-        return [outcome for _, outcome in told]
+        return [o for _, o in told]
 
-    assert asyncio.run(go()) == ([None, None] if where == "in the tail" else ["finished", None])
+    assert asyncio.run(go()) == [None, "finished"]
+
+
+@pytest.mark.parametrize("then,want", [("nothing", [None, "finished"]), ("a new turn runs", [None]),
+                                       ("a new turn ended", [None, "finished"]), ("it was closed", [None])])
+def test_a_turn_held_by_an_agent_that_never_reports_is_told_once_in_the_end(state, then, want):  # noqa: F811
+    """An agent that died says nothing, and nothing else would: the session is not silent for good."""
+    s = _cc_session(state)
+
+    async def go():
+        f, told = follower()
+        now = [time.time()]
+        f.clock = lambda: now[0]
+        await inbox(f, s)
+        await asyncio.sleep(0.1)
+        first = turn(1, pendingBackgroundAgentCount=1)
+        write(s.transcript, [first[0], *background("Agent"), *first[1:]])
+        await asyncio.sleep(0.1)
+        now[0] += follow.HELD_SECS - 60
+        await inbox(f, s)
+        assert [o for _, o in told] == [None]
+        if then == "a new turn runs":
+            write(s.transcript, turn(2, "working"))
+        elif then == "a new turn ended":
+            write(s.transcript, turn(2))
+        elif then == "it was closed":
+            await stop(f)
+        await asyncio.sleep(0.1)
+        now[0] += 120
+        if then != "it was closed":
+            for _ in range(3):
+                await inbox(f, s)
+        got = [o for _, o in told]
+        await stop(f)
+        return got
+
+    assert asyncio.run(go()) == want
 
 
 def test_a_huge_record_is_read_only_at_its_end(state):  # noqa: F811
@@ -414,3 +488,34 @@ def test_opencode_turns_are_told_and_one_that_ended_while_following_began_is(sta
             await runner.cleanup()
 
     assert asyncio.run(go()) == ["finished", "finished", "failed", None]
+
+
+@pytest.mark.parametrize("jobs,want", [([{"kind": "shell"}], ["finished"]), ([{"kind": "shell"}, {"kind": "subagent"}], [None]),
+                                       (None, [None])], ids=["a dev server", "a subagent", "cannot be read"])
+def test_an_opencode_subagent_holds_its_turn_and_a_shell_does_not(state, monkeypatch, jobs, want):  # noqa: F811
+    """A held one is told in the end, as Claude Code's: also when OpenCode could not say what still runs."""
+    async def go():
+        fake = OpenCodeAgent()
+        fake.jobs = jobs
+        runner, oc, s = await _opencode(monkeypatch, fake)
+        f, told = follower()
+        now = [time.time()]
+        f.clock = lambda: now[0]
+        kinds = []
+        f.listen(lambda e: kinds.append(e["kind"]))
+        try:
+            await inbox(f, s)
+            assert await until(lambda: fake.streams == 1)
+            await fake.events.put({"id": "e1", "type": "session.execution.succeeded", "data": {"sessionID": s.id}})
+            assert await until(lambda: len(told) == 1)
+            first = [o for _, o in told]
+            now[0] += follow.HELD_SECS + 1
+            for _ in range(2):
+                await inbox(f, s)
+            return first, kinds, [o for _, o in told].count("finished")
+        finally:
+            await stop(f)
+            await oc.service.close()
+            await runner.cleanup()
+
+    assert asyncio.run(go()) == (want, ["partial"], 1)
