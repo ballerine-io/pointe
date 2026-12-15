@@ -1,5 +1,6 @@
 """Words that told a reader something untrue, found by the docs review: each is held to what the code does."""
 
+import json
 import re
 import sys
 from pathlib import Path
@@ -24,6 +25,33 @@ def test_setup_points_to_where_the_build_failures_table_is():
     doc, section = said.groups()
     text = (ROOT / doc).read_text()
     assert section in text and "| What you see | What it means | Fix |" in text[text.index(section):]
+
+
+def test_setup_gives_each_open_app_its_download():
+    """/pointe:setup said neither app had a download, after both were out. site/pointe/apps.json holds the links."""
+    apps = json.loads((ROOT / "site" / "pointe" / "apps.json").read_text())
+    setup = (ROOT / "plugin" / "commands" / "setup.md").read_text()
+    for app, link in (("mac", "download_url"), ("iphone", "app_store_url")):
+        assert apps[app]["status"] != "open" or apps[app][link] in setup, app
+
+
+def test_unpair_on_the_iphone_is_said_to_leave_the_macs_key():
+    """PairingFlow.unpair deletes the phone's own pairing and asks the Mac nothing, so the Mac still takes that key: each
+    place that names the iPhone's Unpair says that a lost phone is unpaired on the Mac."""
+    flow = (ROOT / "apps/PointeKit/Sources/PointeUI/PairingFlow.swift").read_text()
+    unpair = flow[flow.index("func unpair("):].split("\n    }\n", 1)[0]
+    assert "keeper.forget()" in unpair and "phone/unpair" not in flow, "the iPhone now tells the Mac: say so in the docs"
+    for doc in ("docs/phone.md", "SECURITY.md", "pointe/product_help.json"):
+        assert "Mac still takes its key until you unpair it there" in " ".join((ROOT / doc).read_text().split()), doc
+
+
+def test_the_docs_give_0_12_the_new_installer_and_the_plugins_own_commands():
+    """0.12's updater has no undo and does not know the Claude Code plugin. That plugin came from GitHub, which the new
+    installer leaves alone (test_a_marketplace_the_person_chose_is_never_moved): the docs give both steps."""
+    updating = " ".join((ROOT / "docs" / "install.md").read_text().split("## Updating", 1)[1].split("\n## ", 1)[0].split())
+    said = updating.split("**From 0.12", 1)[1].split("- **", 1)[0]
+    assert "curl -fsSLO https://eng.ballerine.com/pointe/install.sh && bash install.sh" in said
+    assert "claude plugin marketplace update pointe && claude plugin update pointe@pointe" in said
 
 
 def test_security_says_unpair_all_replaces_the_pairing_link():

@@ -1380,8 +1380,9 @@ connector sees agent traffic in the clear inside the cluster; the NetworkPolicy 
   Lock Screen if placed there.
 - **Deleting the app does not unpair.** The pairing is in the iPhone's Keychain, which outlives the app, and the Mac
   still takes its key: a reinstall is paired again without a scan. Unpair on the Mac to end it.
-- **Revoke:** Unpair in Settings → Phone. The phone paired from the terminal can also be revoked by deleting
-  `~/.claude-voice/phone_key`; it takes effect at the next request. Pairing again with the same name keeps the
+- **Revoke:** Unpair in Settings → Phone, on the page or in the Mac app. Unpair this phone, in the iPhone app, deletes
+  only the phone's own key: the Mac still takes its key until you unpair it there. The phone paired from the
+  terminal can also be revoked by deleting `~/.claude-voice/phone_key`; it takes effect at the next request. Pairing again with the same name keeps the
   certificate, so a browser that trusts it keeps working.
 - **Revoke everything at once** (a lost phone, a QR code, link or invite someone else saw): `pointe pair rotate` makes a
   new certificate and a new browser pairing secret, and signs out every phone (`phones.json`, `phone_key`), every

@@ -447,8 +447,8 @@ TOPICS = (
           mac_note="The Mac app shows the code: Connect your phone, then scan it with the iPhone.",
           iphone_note="Pairing starts on the Mac's page: Settings → Phone → Connect your phone."),
     Topic("unpair", "Unpair a phone", ("unpair", "remove the phone", "forget this phone", "לבטל צימוד", "להסיר את הטלפון"),
-          "On the iPhone, Unpair this phone forgets the pairing there; the page's Settings → Phone lists the paired phones "
-          "and removes them from the Mac. To pair again, show a new code there.",
+          "On the iPhone, Unpair this phone deletes only the phone's own key; the Mac still takes its key until you unpair it "
+          "there: Settings → Phone lists the paired phones. A lost phone: unpair it on the Mac. To pair again, show a new code.",
           iphone=(("menu", "Unpair this phone"),), page=(("settings", "Phone", "Unpair all"),), mac=(("menu", "Phone"),),
           mac_note="Each paired phone has its own Unpair there."),
     Topic("voice-lock", "Voice lock", ("voice lock", "only my voice", "voiceprint", "enrol my voice", "enroll my voice", "teach my voice",

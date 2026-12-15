@@ -105,7 +105,7 @@ to show the setups)." Ask them to report anything confusing as an issue at githu
 
 ## Optional extras
 
-**Your phone.** The page works in the phone's browser; nothing to build. The phone needs a private way to reach this
+**Your phone.** The page works in the phone's browser; nothing to install. The phone needs a private way to reach this
 Mac. Offer:
 - Tailscale (easiest, free for personal use): install it on the Mac (tailscale.com/download) and the phone, sign in to
   the same account on both, then run `${CLAUDE_PLUGIN_ROOT}/bin/pointe pair tailscale`.
@@ -113,15 +113,20 @@ Mac. Offer:
 - Same Wi-Fi only: `${CLAUDE_PLUGIN_ROOT}/bin/pointe pair wifi`.
 Then `${CLAUDE_PLUGIN_ROOT}/bin/pointe pair link` opens a QR code on the Mac: they scan it once with the phone's Camera, which opens it
 in the phone's browser. It holds a secret, so it never prints here; never open, read or describe the pictures yourself.
-The iPhone app is not in the App Store or on TestFlight yet; if they build it (below), the page's Settings → Phone
+The iPhone app is on the App Store: https://apps.apple.com/app/id6838678047. To pair it, the page's Settings → Phone
 shows a one-time QR code to scan inside the app (`${CLAUDE_PLUGIN_ROOT}/bin/pointe pair show` opens the lasting one again).
 
 **The Mac app and the iPhone app.** Pointe has a Mac app (the call in the menu bar, no browser tab) and an iPhone app.
-Neither has a download yet: each is built on this Mac with Xcode, by one command. Check Xcode first:
+Both are ready to download; give them the link and let them open it:
+- The Mac app, for macOS 15 or newer: https://github.com/ballerine-io/pointe/releases/latest/download/Pointe.dmg. They
+  open it, drag Pointe to Applications and open it there. It finds this Pointe and uses it, and from then on it starts
+  Pointe at login (its Settings, This Mac, Keep Pointe running turns that off).
+- The iPhone app, for iOS 18 or newer: https://apps.apple.com/app/id6838678047. Then pair it as above.
+
+**Building the apps from source** is an option for someone who asks for it; nobody needs it. Check Xcode first:
 `ls /Applications | grep -i xcode`. If Xcode is missing, say it is a free, large (about 12 GB) install from the App
-Store, that it is only for these two apps, and that they can come back to this later; do not push it on someone who is
-not a developer. With Xcode there, run `${CLAUDE_PLUGIN_ROOT}/bin/pointe apps doctor` and read them what it found in plain words. It
-never prints a Team ID.
+Store, that only building needs it, and that the downloads above do not. With Xcode there, run
+`${CLAUDE_PLUGIN_ROOT}/bin/pointe apps doctor` and read them what it found in plain words. It never prints a Team ID.
 - The Mac app needs no Apple Account: run `${CLAUDE_PLUGIN_ROOT}/bin/pointe apps mac --open` with a 15-minute timeout (the first build took
   under a minute in our clean run). It installs to ~/Applications and opens; its mark appears in the menu bar.
 - The iPhone app needs an Apple Account signed in to Xcode (a free one is enough) and the iPhone connected. When the

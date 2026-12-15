@@ -321,9 +321,16 @@ listener within a few seconds (otherwise at its next start).</p>
 <ul>
 <li>
 <p><strong>Unpair one phone:</strong> Settings → Phone on the page or in the Mac app, <strong>Unpair</strong> beside the phone, then click it again
-  to confirm. Or, on the iPhone, the menu's <strong>Unpair this phone</strong>, which asks first and then for Face ID or the passcode. That
-  phone's call ends, and it needs a new code to
-  come back.</p>
+  to confirm. That phone's call ends, its key stops working, and it needs a new code to come back.</p>
+</li>
+<li>
+<p><strong>Unpair this phone</strong>, in the iPhone app's menu, works on the phone only: it asks first, then for Face ID or the
+  passcode, ends the call and deletes the phone's own key. The Mac is not told: the Mac still takes its key until you
+  unpair it there.</p>
+</li>
+<li>
+<p><strong>A lost phone:</strong> unpair it on the Mac, as above. If someone may have its key, <code>pointe pair rotate</code> (below) signs
+  everything out.</p>
 </li>
 <li>
 <p><strong>Unpair all:</strong> signs out every phone, including a phone browser paired with <code>pointe pair link</code>. That link stops

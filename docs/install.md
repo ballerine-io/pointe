@@ -166,7 +166,8 @@ resolves the dependencies again instead of installing the hashes in `uv.lock`.
 
 - **The Mac app** has no updater: download the new `Pointe.dmg` and drag it to Applications again. When Pointe in your
   home folder is older than the app, the app shows Update Pointe to <version> at the top of its window: it installs the
-  app's version beside the old one, checked, restarts Pointe on it (a call in progress ends), and removes the old one.
+  app's version beside the old one, checked, restarts Pointe on it, and removes the old one. During a call it does not
+  restart: Pointe runs on from the old version, which stays, until you run `pointe restart`.
 - **The standalone install** (`install.sh`, or the one the Mac app made): `pointe update` finds the newest release,
   checks it against the SHA-256 published with it, installs it beside the old one, restarts Pointe on it if Pointe ran
   from the old one, and then removes the old one. It asks first; `--yes` for a script. A restart ends a call, so during
@@ -177,6 +178,12 @@ resolves the dependencies again instead of installing the hashes in `uv.lock`.
   stopped it, and the update ends with an error that says so. An update stopped half way (Ctrl-C, the terminal
   closed) is undone the same way, or, if it was cut off at once (power lost), set up again by the next `pointe update`. An
   update that installs during a call says the old version runs until the call is over and ends with exit 3, not 0.
+- **From 0.12** (installed with `install.sh` or the Mac app): run the new installer once, not 0.12's `pointe update`:
+  `curl -fsSLO https://eng.ballerine.com/pointe/install.sh && bash install.sh`. 0.12's `pointe update` runs the 0.12
+  updater, which does not put the old version back when the new one does not start, and does not update the Claude Code
+  plugin. If you added that plugin from GitHub, the new installer leaves it alone too, so update it through Claude Code:
+  `claude plugin marketplace update pointe && claude plugin update pointe@pointe`. Then restart your open Claude Code
+  sessions. If `pointe update` already took you to 0.13, only those plugin commands are left to run.
 - **The plugin added by the installer or the Mac app** follows the standalone install: `pointe update` moves
   `~/.pointe/.claude-marketplace` to the new version before the old one goes, and updates the Claude Code plugin added
   from it. The app never installs a second copy beside a plugin.
@@ -215,8 +222,10 @@ only for its keys; [Try it for free or cheap](#try-it-for-free-or-cheap) has the
   `PostToolUse` and `SessionStart`, in the table below. `SessionStart` joins every Claude Code session to Pointe by
   default; Settings, New sessions, **Join every Claude Code session** turns it off.
 - **Runs** one daemon on `127.0.0.1:7860`, started by `/pointe:voice` or `pointe open`, until `/pointe:stop` or a restart of the Mac.
-  Nothing starts at login unless you turn that on in the Mac app. During a call from your phone, on mains power, it
-  runs `caffeinate -i` so the Mac does not sleep under the call. After you pair a phone it also listens on port 7443.
+  The plugin and `install.sh` do not start it at login. The Mac app does: it turns on **Keep Pointe running** the first
+  time it finds Pointe installed, and says so at the top of its window, with Turn Off. Later, turn it off in the app's
+  Settings, This Mac, Keep Pointe running ([what it does](keep-running.md)).
+  During a call from your phone, on mains power, it runs `caffeinate -i` so the Mac does not sleep under the call. After you pair a phone it also listens on port 7443.
 - **Stores** your keys in the macOS Keychain only, as `pointe.<vendor>-api-key` (an agent's as `pointe.agent.<name>`;
   the Mac app's pairings with other machines as `io.ballerine.pointe.pairing`, each opening a microphone into that
   machine's sessions).

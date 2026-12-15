@@ -334,6 +334,12 @@ RETIRED = {
     "a timed first call": re.compile(r"\b(?:about|in|under) (?:5|five) minutes\b(?=[^.]{0,80}\b(?:key|setup|call|connection)\b)", re.I),
     "a trailer search over the old history": re.compile(r"git log --grep"),
     "a daemon that needs a key to start": re.compile(r"refuses? to start without", re.I),
+    "apps with no download": re.compile(r"not in the App Store|Neither has a download", re.I),
+    # KeepRunning.registersAtLaunch: the Mac app turns it on by itself, once
+    "nothing at login until you turn it on in the Mac app": re.compile(
+        r"at login unless you turn|login items, when you turn them on", re.I),
+    # Installer.swift runs install.sh with --yes, which leaves Pointe running on the old version during a call
+    "the Mac app's update ends a call": re.compile(r"restarts Pointe on it \(a call in progress ends\)", re.I),
 }
 
 
@@ -348,7 +354,14 @@ def test_the_retired_claims_are_the_old_words():
                        ("reads the exact command", "you hear the exact command"),
                        ("a timed first call", "About 5 minutes, with one free Google key."),
                        ("a trailer search over the old history", "git log --grep 'Co-Authored-By: Claude'"),
-                       ("a daemon that needs a key to start", "The daemon refuses to start without a model key")):
+                       ("a daemon that needs a key to start", "The daemon refuses to start without a model key"),
+                       ("apps with no download", "The iPhone app is not in the App Store or on TestFlight yet"),
+                       ("apps with no download", "Neither has a download yet: each is built on this Mac"),
+                       ("nothing at login until you turn it on in the Mac app",
+                        "Nothing starts at login unless you turn that on in the Mac app."),
+                       ("nothing at login until you turn it on in the Mac app",
+                        "The Mac app's login items, when you turn them on in it"),
+                       ("the Mac app's update ends a call", "restarts Pointe on it (a call in progress ends), and removes")):
         assert RETIRED[claim].search(old), old
 
 

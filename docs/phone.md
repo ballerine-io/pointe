@@ -111,9 +111,12 @@ listener within a few seconds (otherwise at its next start).
 ### Rotate and unpair
 
 - **Unpair one phone:** Settings → Phone on the page or in the Mac app, **Unpair** beside the phone, then click it again
-  to confirm. Or, on the iPhone, the menu's **Unpair this phone**, which asks first and then for Face ID or the passcode. That
-  phone's call ends, and it needs a new code to
-  come back.
+  to confirm. That phone's call ends, its key stops working, and it needs a new code to come back.
+- **Unpair this phone**, in the iPhone app's menu, works on the phone only: it asks first, then for Face ID or the
+  passcode, ends the call and deletes the phone's own key. The Mac is not told: the Mac still takes its key until you
+  unpair it there.
+- **A lost phone:** unpair it on the Mac, as above. If someone may have its key, `pointe pair rotate` (below) signs
+  everything out.
 - **Unpair all:** signs out every phone, including a phone browser paired with `pointe pair link`. That link stops
   working; `pointe pair link` prints the new one.
 - **A new certificate:** `pointe pair rotate`. It signs out every phone, phone browser, paired machine and invited person at once (a

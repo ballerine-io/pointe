@@ -35,6 +35,18 @@ breaks in [GitHub issues](https://github.com/ballerine-io/pointe/issues).
   command. A Claude Code session that Pointe starts skips permission prompts by default, now said wherever approving by
   voice is. Laptop speakers need Soniox ears. The list of tricks against a spoken yes has 44 entries. The comparison adds
   Happy and Happier. On a phone the site has a menu, and each command has a Copy button.
+- **Unreleased** (beta): Updating from 0.12: run the new installer once, not 0.12's `pointe update`
+
+  `curl -fsSLO https://eng.ballerine.com/pointe/install.sh && bash install.sh`. 0.12's own updater does not put the old
+  version back when the new one does not start, and it leaves the Claude Code plugin on 0.12. A plugin you added from
+  GitHub updates through Claude Code: `claude plugin marketplace update pointe && claude plugin update pointe@pointe`,
+  then restart your open Claude Code sessions ([docs/install.md](docs/install.md#updating)).
+- **Unreleased** (beta): A lost phone is unpaired on the Mac, and the docs now say so
+
+  Unpair this phone, in the iPhone app, deletes only the phone's own key: the Mac still takes that key until you unpair
+  the phone there, in Settings, Phone ([docs/phone.md](docs/phone.md#rotate-and-unpair)). The docs also say that the Mac
+  app turns on Keep Pointe running by itself, and `/pointe:setup` gives the downloads of the Mac and iPhone apps.
+  `pointe node --help` answers without installing anything, and the voice names the Tell me when done button by its label.
 - **0.13.1** (2026-12-14, beta): Side chats between two sessions on one spoken yes, focus on a few sessions with their own history, a Sessions manager, session labels, and safer approvals.
 - **0.13.0** (2026-12-14, beta): Side chats between two sessions on one spoken yes, focus on a few sessions with their own history, a Sessions manager, session labels, and safer approvals.
 

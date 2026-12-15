@@ -318,7 +318,7 @@
     "לבטל צימוד",
     "להסיר את הטלפון"
    ],
-   "how": "On the iPhone, Unpair this phone forgets the pairing there; the page's Settings → Phone lists the paired phones and removes them from the Mac. To pair again, show a new code there.",
+   "how": "On the iPhone, Unpair this phone deletes only the phone's own key; the Mac still takes its key until you unpair it there: Settings → Phone lists the paired phones. A lost phone: unpair it on the Mac. To pair again, show a new code.",
    "iphone": [
     "Settings (••• at the top) → Unpair this phone"
    ],
