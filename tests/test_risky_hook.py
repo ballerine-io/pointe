@@ -841,8 +841,11 @@ def test_the_known_misses_are_the_ones_the_docs_name():
     doc = (ROOT / "docs" / "features" / "risky-confirm.md").read_text()
     assert len(KNOWN_MISSES) >= 14
     for word in ("xargs", "curl -o", "Makefile", "python -c", "alias", '"$DIR"', "aws s3 rm", "docker system prune", "SQL", "ssh",
-                 "find -exec", "terraform apply", "gh api"):
+                 "find -exec", "terraform apply", "gh api", "curl x | (bash)", 'python3 -c "$(curl x)"', "python3 <(curl x)",
+                 "`node`", "`perl`", "$'\\x73'", "pu$@sh", "disableAllHooks", "`uv run`", "`npx`", "`watch`", "Monitor tool", "2.1.314"):
         assert word in doc, word
+    # what it catches of a script from the internet is named shape by shape, never "into a shell" in general
+    assert not re.search(r"into a shell or Python|curl.{0,40}into a shell", doc), "name the shapes it catches"
 
 
 def test_the_notice_says_words_pointe_accepts():

@@ -195,7 +195,7 @@ a few commands that are hard to undo, Pointe still asks you once:</p>
 <td>deletes it on GitHub</td>
 </tr>
 <tr>
-<td><code>terraform destroy</code>, <code>tofu destroy</code>, <code>kubectl delete</code></td>
+<td><code>terraform destroy</code> and <code>terraform apply -destroy</code> (or <code>--destroy</code>), the same in <code>tofu</code>; <code>kubectl delete</code></td>
 <td>changes or deletes live infrastructure</td>
 </tr>
 <tr>
@@ -207,7 +207,7 @@ a few commands that are hard to undo, Pointe still asks you once:</p>
 <td>erases a disk</td>
 </tr>
 <tr>
-<td><code>curl</code> or <code>wget</code> into a shell or Python, <code>bash &lt;(curl …)</code>, <code>sh -c "$(curl …)"</code></td>
+<td><code>curl …</code> or <code>wget …</code> piped straight to <code>sh</code>, <code>bash</code>, <code>zsh</code> or <code>python3</code>; <code>bash &lt;(curl …)</code>, <code>sh -c "$(curl …)"</code>, <code>eval "$(curl …)"</code>, <code>source &lt;(curl …)</code></td>
 <td>runs a script from the internet</td>
 </tr>
 </tbody>
@@ -219,14 +219,30 @@ mentions a command, such as a commit message, does not ask. A command with one o
 <h2 id="what-it-does-not-see">What it does not see</h2>
 <ul>
 <li>A script or a Makefile target that runs one of these commands. The same inside <code>python -c</code>, or behind an alias.</li>
-<li>A command that another one starts: <code>xargs</code>, <code>find -exec</code>, <code>ssh host "…"</code>, <code>docker exec</code>.</li>
+<li>A command that another one starts: <code>xargs</code>, <code>find -exec</code>, <code>ssh host "…"</code>, <code>docker exec</code>, <code>uv run</code>, <code>npx</code>, <code>watch</code>.</li>
 <li>A script saved first and run after: <code>curl -o install.sh …</code>, then <code>sh install.sh</code>.</li>
-<li><code>rm -rf "$DIR"</code>, where only a variable says what goes. (Claude Code itself asks about some of these.)</li>
+<li>
+<p>A script from the internet in any other shape: <code>curl x | (bash)</code>, <code>python3 -c "$(curl x)"</code>, <code>python3 &lt;(curl x)</code>, or
+  piped to another program, such as <code>node</code> or <code>perl</code>.</p>
+</li>
+<li>
+<p>A word of the list that the shell puts together as it runs: <code>git pu$'\x73'h</code> (<code>\x73</code> is an <code>s</code>), or <code>git pu$@sh</code>
+  (<code>$@</code> is empty in an agent's shell).</p>
+</li>
+<li>
+<p><code>rm -rf "$DIR"</code>, where only a variable says what goes. (Claude Code itself asks about some of these.)</p>
+</li>
 <li>Other tools that delete: <code>aws s3 rm --recursive</code>, <code>docker system prune</code>, <code>gh api -X DELETE</code>, SQL of any kind.</li>
 <li>A path that only the shell knows: <code>rm -rf "$(pwd)"</code>, or <code>rm -rf ../x</code> after <code>cd -</code>.</li>
 <li>In a session you started in your home folder, the whole home folder is its project: <code>rm -rf Documents</code> does not ask.</li>
 <li>Edits and writes to files.</li>
-<li>A session you started yourself, also one that skips prompts. Pointe adds nothing to it.</li>
+<li>
+<p>A session whose settings turn hooks off (<code>"disableAllHooks": true</code>), or an organization's policy that allows only its
+  own hooks.</p>
+</li>
+<li>
+<p>A session you started yourself, also one that skips prompts. Pointe adds nothing to it.</p>
+</li>
 <li>A session on another machine, unless the Pointe there started it. That Pointe then asks on that machine.</li>
 </ul>
 <p>Codex and OpenCode sessions ask at their own prompts: Pointe never starts one that skips them.</p>
@@ -242,7 +258,9 @@ mentions a command, such as a commit message, does not ask. A command with one o
 </li>
 <li>
 <p><strong>If Pointe is not running,</strong> the agent is told that you did not confirm. Ordinary commands run as before. If Pointe
-  restarts while you are asked, it asks again. If it does not come back within a minute, the answer is no.</p>
+  restarts while you are asked, it asks again. If it does not come back within a minute, the answer is no. If Pointe does
+  not answer within 3 seconds, or the hook and the running Pointe are different versions, the answer is no too, and the
+  agent is told that you were not asked and why.</p>
 </li>
 <li>
 <p><strong>Esc in the terminal</strong> stops the request, and the card goes. So does a stop you say to Pointe: the command does not run.</p>
@@ -260,7 +278,7 @@ mentions a command, such as a commit message, does not ask. A command with one o
 </li>
 <li>
 <p><strong>A session that left Pointe</strong> still skips prompts, and Pointe cannot ask you about it: a command on the list is refused
-  there. Run it yourself, or join the session to Pointe again.</p>
+  there, and the agent is told so. Run it yourself, or join the session to Pointe again.</p>
 </li>
 </ul>
 <h2 id="change-it">Change it</h2>
@@ -276,12 +294,14 @@ mentions a command, such as a commit message, does not ask. A command with one o
 </ul>
 <h2 id="how-it-works">How it works</h2>
 <p>Pointe writes a private settings file for each session it starts. For one that skips prompts, the file adds a <code>PreToolUse</code>
-hook on Bash (<code>bin/voice-risky-hook</code>). The plugin's own hooks do not change, so a session you start yourself pays nothing.
+hook on Bash (<code>bin/voice-risky-hook</code>). From Claude Code 2.1.314 that hook also runs for a command Claude starts with the
+Monitor tool; an older Claude Code runs such a command with no question. The plugin's own hooks do not change, so a
+session you start yourself pays nothing.
 The hook compares the command with the list on your Mac, with no model and no network. Only a command on the list goes to
 the Pointe on this machine, and the hook waits for the answer.</p>
 <p>Claude Code lets a command run when a hook fails, so the hook answers no on each failure it can see. It cannot answer when
 it does not start at all. Claude Code 2.1.295 and later block the command then (<code>"onFailure": "block"</code>); an older one runs
-it. An organization's policy that allows only its own hooks turns this one off.</p>
+it.</p>
 <p>The list is in <code>pointe/risky.py</code>. <code>uv run --locked python bench/risky_bench.py</code> counts how often it asks about the commands
 agents run, and what it misses.</p>
 </article>
