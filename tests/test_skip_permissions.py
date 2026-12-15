@@ -98,7 +98,7 @@ def test_a_skipping_start_carries_the_yes_and_accepts_the_voice_in_its_own_setti
     assert settings["crossSessionInbound"] == "accept"  # else Claude Code holds every request for approval there
     hooks = settings["hooks"]["SessionStart"][0]["hooks"]
     assert hooks[0]["command"].endswith("register-session --quiet --name shop-2 --start abc123")
-    assert hooks[1]["command"] == f"touch {tmp_path / 'state' / 'starts' / 'abc123.started'}"
+    assert hooks[1]["command"] == f"echo $PPID > {tmp_path / 'state' / 'starts' / 'abc123.started'}"
     text = script.read_text()
     assert "/opt/bin/claude --permission-mode bypassPermissions --name shop-2 --settings " in text
     assert "exec /opt/bin/claude --permission-mode default --name shop-2 --settings " in text  # the fall back

@@ -45,6 +45,8 @@ SCHEMA: dict[str, tuple] = {
     # How a new Claude Code session Pointe starts handles permission prompts (newsession.PERMISSIONS): "skip" starts it
     # with --permission-mode bypassPermissions, "ask" in its default mode. The owner's default (SECURITY.md).
     "sessions.permissions": ("skip", ("skip", "ask")),
+    # A session started with "skip" waits for the user's yes before a command on a short list (risky.py). Read at its start.
+    "sessions.risky_confirm": (True, bool),
     # Join every Claude Code session (auto_join.py): the plugin's SessionStart hook joins each one as it starts, and
     # again after a resume, /clear or compaction as the same session. On by default (the owner's lowest-friction rule).
     "sessions.auto_join": (True, bool),

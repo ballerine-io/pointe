@@ -15,7 +15,8 @@ if TYPE_CHECKING:
 #   state_dir: Path
 #   port: the port the daemon listens on (a session it starts registers there)
 #   known_homes() -> the Claude config dirs sessions registered from (discovery reads those accounts too)
-HOST = SimpleNamespace(hold_permission=None, post_channel=None, state_dir=None, port=None, known_homes=None)
+#   risky_confirm() -> whether a session it starts to skip prompts still waits for a yes on a short list (risky.py)
+HOST = SimpleNamespace(hold_permission=None, post_channel=None, state_dir=None, port=None, known_homes=None, risky_confirm=None)
 
 # The bracketed line that tells the voice a session ended its turn. Producers write it with finished_tag(); the daemon
 # reads it with FINISHED_MARK. One place, so a new label cannot silently stop reports.
