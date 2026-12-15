@@ -72,7 +72,7 @@ def install(app, deps) -> None:
         digest = risky_hook.digest(command, cwd)  # of what is shown here, not what the hook says it sent
         session = deps.find(p.get("session_id"))
         if session is None:  # it left the voice: no screen shows it
-            return {"id": asked, "digest": digest, "verdict": None}
+            return {"id": asked, "digest": digest, "verdict": None, "left": True}
 
         async with presence.connection(request) as left:
             async def gone() -> str | bool:

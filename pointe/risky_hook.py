@@ -20,6 +20,7 @@ import json
 import os
 import secrets
 import select
+import socket
 import subprocess
 import sys
 import time
@@ -35,12 +36,18 @@ SKIPS = "bypassPermissions"
 # input holds the command in the same field. A deny stops it; an allow changes nothing there.
 TOOLS = ("Bash", "Monitor")
 SAID_NO = "The user said no to this."
-NOT_CONFIRMED = ("The user has not confirmed this command. Do not run it or an equivalent. Go on with other work, or stop "
-                 "and say what you need.")
+_DONT = "Do not run it or an equivalent. Go on with other work, or stop and say what you need."
+NOT_CONFIRMED = f"The user has not confirmed this command. {_DONT}"
+# A no the user did not say: why nobody was asked, so that the agent can tell the user.
+SLOW = f"Pointe did not answer within 3 seconds, so the user was not asked about this command. {_DONT}"
+LEFT = ("Pointe could not ask the user about this command: this session is no longer joined to Pointe. Do not run it or an "
+        "equivalent. Ask the user to run it, or to join this session to Pointe again.")
+OLD = ("Pointe could not ask the user about this command: this hook and the running Pointe are different versions "
+       f"(`pointe restart` after an update fixes it). {_DONT}")
 
 
 class Refused(Exception):
-    """Pointe answered, and not with a yes or a no: asking again changes nothing."""
+    """Pointe answered, and not with a yes or a no: asking again changes nothing. Its one argument: what the agent is told."""
 
 
 class Gone(ConnectionError):
@@ -96,8 +103,12 @@ def ask(event: dict, deadline: float, readers: list[int], port: int, state: Path
         got = json.loads(body)
     except ValueError:
         got = None
+    if reply.status == skew.STATUS:
+        raise Refused(OLD)
     if reply.status != 200 or not isinstance(got, dict) or (got.get("id"), got.get("digest")) != (event["id"], event["digest"]):
-        raise Refused(reply.status)
+        raise Refused(NOT_CONFIRMED)
+    if got.get("left") is True:
+        raise Refused(LEFT)
     return got.get("verdict") if got.get("verdict") in ("allow", "deny") else None
 
 
@@ -125,12 +136,12 @@ def decide(event: dict, readers: list[int]) -> tuple[str, str] | None:
              "risk": risk, "id": secrets.token_hex(8), "digest": digest(command, cwd)}
     state = Path(os.environ.get("CLAUDE_VOICE_STATE") or Path.home() / ".claude-voice")
     port = int(os.environ.get("CLAUDE_VOICE_DAEMON_PORT") or 7860)
-    deadline, again = time.time() + WAIT_SECS, 0.0
+    deadline, again, why = time.time() + WAIT_SECS, 0.0, NOT_CONFIRMED
     while True:
         try:
             verdict = ask(asked, deadline, readers, port, state)
-        except Refused:
-            verdict = None
+        except Refused as e:
+            verdict, why = None, e.args[0]
         except OSError as e:
             if isinstance(e, Gone):
                 again = time.time() + AGAIN_SECS
@@ -138,8 +149,9 @@ def decide(event: dict, readers: list[int]) -> tuple[str, str] | None:
                 time.sleep(1)
                 continue
             verdict = None
+            why = SLOW if isinstance(e, socket.timeout) else NOT_CONFIRMED  # only the health check has a timeout of its own
         return ("allow", "The user confirmed this in Pointe.") if verdict == "allow" else \
-            ("deny", SAID_NO if verdict == "deny" else NOT_CONFIRMED)
+            ("deny", SAID_NO if verdict == "deny" else why)
 
 
 def main() -> None:

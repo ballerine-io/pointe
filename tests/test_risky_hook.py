@@ -366,10 +366,33 @@ def test_a_reply_that_is_not_a_yes_to_this_command_is_a_no(monkeypatch, tmp_path
         return (reply, YES) if isinstance(reply, int) and not isinstance(reply, bool) else (200, reply)
 
     fake_pointe(monkeypatch, tmp_path, answer)
-    assert risky_hook.decide(event(PUSH), [os.getpid()] * 2) == ("deny", risky_hook.NOT_CONFIRMED)
+    why = risky_hook.OLD if reply == 426 else risky_hook.NOT_CONFIRMED  # 426: the versions differ (skew.py)
+    assert risky_hook.decide(event(PUSH), [os.getpid()] * 2) == ("deny", why)
     if reply == {}:  # and the one that does, so that this test can tell
         reply = YES
         assert risky_hook.decide(event(PUSH), [os.getpid()] * 2)[0] == "allow"
+
+
+def test_a_no_that_nobody_said_tells_the_agent_what_happened(monkeypatch, tmp_path):
+    """A no the user did not give says why the user was not asked, so the agent can say so; each still says not to run it."""
+    def slow():
+        raise socket.timeout("timed out")
+
+    fake_pointe(monkeypatch, tmp_path, lambda: (200, YES), health=slow)
+    assert risky_hook.decide(event(PUSH), [os.getpid()] * 2) == ("deny", risky_hook.SLOW)
+    fake_pointe(monkeypatch, tmp_path, lambda: (200, {**YES, "verdict": None, "left": True}))
+    assert risky_hook.decide(event(PUSH), [os.getpid()] * 2) == ("deny", risky_hook.LEFT)
+    reasons = (risky_hook.NOT_CONFIRMED, risky_hook.SLOW, risky_hook.LEFT, risky_hook.OLD)
+    assert len(set(reasons)) == len(reasons)
+    assert all("Do not run it or an equivalent." in r and "\u2014" not in r for r in reasons)
+
+
+def test_a_session_that_left_pointe_is_told_so(box, tmp_path):
+    async def go():
+        async with listening(box, tmp_path) as port:  # no session s1 here
+            assert await Claude(box, port, tmp_path).runs(PUSH) == (False, risky_hook.LEFT)
+
+    asyncio.run(go())
 
 
 def test_the_hooks_own_deadline_is_a_no_whatever_comes_after_it(monkeypatch, tmp_path):
