@@ -238,7 +238,8 @@ def install(app, host) -> Agents:
         if not agents.enabled():
             return off
         status, answer = await hub.add(await body_of(request))
-        if status == 200 and not answer.get("token_replaced") and (agent := hub.store.get(str(answer.get("name") or ""))) is not None:
+        new = status == 200 and not answer.get("token_replaced")
+        if new and (agent := hub.store.get(str(answer.get("name") or ""))) is not None:
             host.added(request, hub.session(agent))  # named on a screen: the owner's name for it (handoffs.py)
         return answer if status == 200 else PlainTextResponse(answer, status_code=status)
 

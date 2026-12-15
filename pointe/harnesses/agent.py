@@ -32,8 +32,9 @@ SECRET: Callable[[object], str | None] = lambda agent: None  # noqa: E731
 # connect (OpenClaw); None, the default, connects without one.
 DEVICE: Callable[[object], str | None] = lambda agent: None  # noqa: E731
 # The device token the agent's gateway issued to that key (agents.device_token: kept in the Keychain), as a record
-# {token, role, scopes, url, device}; None when there is none, and it raises when the Keychain did not say. KEEP_DEVICE_TOKEN(agent, record) saves one, or deletes it
-# for None, and returns why it could not (words with no part of the token), or None.
+# {token, role, scopes, url, device}; None when there is none, and it raises when the Keychain did not say.
+# KEEP_DEVICE_TOKEN(agent, record) saves one, or deletes it for None, and returns why it could not (words with no part
+# of the token), or None.
 DEVICE_TOKEN: Callable[[object], dict | None] = lambda agent: None  # noqa: E731
 KEEP_DEVICE_TOKEN: Callable[[object, dict | None], str | None] = lambda agent, record: None  # noqa: E731
 # Set by the daemon. STREAM(session, turn, event): a turn's reply as it is written ({"text": all of it so far}) and what
