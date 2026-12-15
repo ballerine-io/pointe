@@ -230,14 +230,36 @@ def test_the_first_real_turn_is_listed(pointe, alive, stopped):
     assert run(pointe, go) == ([("billing", 1)], [])
 
 
+@pytest.mark.parametrize("resumed", ["killed in a turn", "left with /exit"])
+def test_the_first_turn_of_a_resumed_session_is_listed(pointe, alive, resumed):
+    """Its record ends as if a turn ran, but its start hook joined it, not /pointe:voice in a turn."""
+    old = time.time() - 3600
+    past = turn(1, "working", at=old) if resumed == "killed in a turn" else [
+        *turn(1, at=old), {"type": "user", "uuid": "c1", "message": {"content": "<command-name>/exit</command-name>"}},
+        {"type": "user", "uuid": "c2", "message": {"content": "<local-command-stdout>Goodbye!</local-command-stdout>"}}]
+
+    async def go():
+        await join(pointe, alive.pid, *past, auto=True)
+        await asyncio.sleep(0.2)
+        write(pointe.record, turn(2))
+        await asyncio.sleep(0.3)
+        return rows(await shown(pointe))
+
+    assert run(pointe, go) == ([("billing", 1)], [])
+
+
 @pytest.mark.parametrize("last,want", [(turn(1, "working"), ([], [])), (turn(1), ([("billing", 1)], [])),
-                                       (turn(1, "failed"), ([], [("billing", 1)]))], ids=["working", "finished", "failed"])
-def test_closing_the_terminal_is_no_failure_and_loses_no_ended_turn(pointe, alive, last, want):
+                                       (turn(1)[:2], ([("billing", 1)], [])),
+                                       (turn(1, "failed"), ([], [("billing", 1)]))],
+                         ids=["working", "finished", "answered, its end not written", "failed"])
+def test_closing_the_terminal_is_no_failure_and_loses_no_ended_turn(pointe, alive, monkeypatch, last, want):
     """The session is taken off in the same round its exit is seen. It keeps its name, and "Since you were last here"
     says the same."""
     async def go():
         await join(pointe, alive.pid)
         await pointe._liveness_round()
+        await asyncio.sleep(0.2)
+        monkeypatch.setattr(follow, "INBOX_POLL_SECS", 1.5)  # as shipped: the round comes before the watcher looks again
         await asyncio.sleep(0.2)
         write(pointe.record, last)
         alive.kill()
