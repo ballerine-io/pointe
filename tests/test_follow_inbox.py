@@ -30,6 +30,13 @@ from test_hold_agents import Everyone  # noqa: E402
 def quick(monkeypatch):
     monkeypatch.setattr(follow, "INBOX_POLL_SECS", 0.02)
     monkeypatch.setattr(follow, "ALIVE_EVERY_SECS", 0.05)
+    entry = follow.ClaudeEnds.entry
+
+    def counted(self, *a, **kw):
+        self.read = getattr(self, "read", 0) + 1
+        return entry(self, *a, **kw)
+
+    monkeypatch.setattr(follow.ClaudeEnds, "entry", counted)
 
 
 def stamp(at: float) -> str:
@@ -64,6 +71,13 @@ def follower():
 
 async def inbox(f, s, *more):
     await f.update({s.id: s}, {s.id: {"inbox", *more}}, feed=None)
+
+
+async def caught_up(f, s) -> None:
+    """Each line of the record was read, however long that took."""
+    lines = len(Path(s.transcript).read_text().splitlines())
+    assert lines, "an empty record does not show that it was opened"
+    assert await until(lambda: getattr(getattr(f._tracks.get(s.id), "ends", None), "read", 0) >= lines)
 
 
 async def stop(f):
@@ -119,16 +133,16 @@ def test_an_exit_in_the_middle_of_a_turn_is_no_outcome_and_one_after_its_answer_
     def exits_after(entries):
         child = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)"])
         s = _cc_session(state, pid=child.pid)
-        Path(s.transcript).write_text("")
+        write(s.transcript, turn(90), "w")
 
         async def go():
             f, told = follower()
             await inbox(f, s)
-            await asyncio.sleep(0.15)
+            await caught_up(f, s)
             write(s.transcript, entries)
             child.kill()
             child.wait()
-            await asyncio.sleep(0.3)
+            assert await until(lambda: told)
             await stop(f)
             return told
 
@@ -167,11 +181,12 @@ def test_a_session_that_went_and_is_still_listed_is_told_once(state):  # noqa: F
 def test_a_session_taken_off_before_its_last_lines_were_read_still_tells_them(state, monkeypatch):  # noqa: F811
     monkeypatch.setattr(follow, "INBOX_POLL_SECS", 5.0)
     s = _cc_session(state)
+    write(s.transcript, turn(90))
 
     async def go():
         f, told = follower()
         await inbox(f, s)
-        await asyncio.sleep(0.2)
+        await caught_up(f, s)
         write(s.transcript, turn(1))
         await stop(f)
         return told
@@ -312,10 +327,9 @@ def test_a_turn_held_by_an_agent_that_never_reports_is_told_once_in_the_end(stat
         now = [time.time()]
         f.clock = lambda: now[0]
         await inbox(f, s)
-        await asyncio.sleep(0.1)
         first = turn(1, pendingBackgroundAgentCount=1)
         write(s.transcript, [first[0], *background("Agent"), *first[1:]])
-        await asyncio.sleep(0.1)
+        await caught_up(f, s)
         now[0] += follow.HELD_SECS - 60
         await inbox(f, s)
         assert [o for _, o in told] == [None]
@@ -330,7 +344,8 @@ def test_a_turn_held_by_an_agent_that_never_reports_is_told_once_in_the_end(stat
             write(s.transcript, turn(2, "failed"))
         elif then == "it was closed":
             await stop(f)
-        await asyncio.sleep(0.1)
+        if then != "it was closed":
+            await caught_up(f, s)
         now[0] += 120
         if then != "it was closed":
             for _ in range(3):
@@ -359,14 +374,14 @@ def test_a_dead_agent_holds_turns_back_for_an_hour_in_all_not_an_hour_each(state
 
         async def ends(n, *before):
             write(s.transcript, [whole(n)[0], *before, whole(n)[1]])
-            await asyncio.sleep(0.1)
+            await caught_up(f, s)
             now[0] += 1  # it settles
-            await asyncio.sleep(0.1)
+            assert await until(lambda: len(kinds) == n)
             await inbox(f, s)
             return [o for _, o in told]
 
         await inbox(f, s)
-        await asyncio.sleep(0.1)
+        await caught_up(f, s)
         assert await ends(1, *background("Agent", 1)) == [None]
         now[0] += follow.HELD_SECS / 2
         assert await ends(2) == [None] * 2
