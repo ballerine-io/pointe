@@ -36,8 +36,8 @@ final class AgentPhoneUITests: XCTestCase {
         type("mika", into: app.textFields["agentName"])
         type("https://agent.example.com", into: app.textFields["agentUrl"])
         type(token, into: app.secureTextFields["agentToken"])
-        if !app.buttons["agentConnect"].isHittable { app.swipeUp() }
-        app.buttons["agentConnect"].tap()
+        if !app.buttons["phoneAgentConnect"].isHittable { app.swipeUp() }
+        app.buttons["phoneAgentConnect"].tap()
     }
 
     func testAPhoneWithNothingOffersAComputerAnAgentAndTheDemo() {
@@ -62,6 +62,7 @@ final class AgentPhoneUITests: XCTestCase {
         XCTAssertTrue(app.buttons["agentShare"].exists && app.buttons["agentCheck"].exists)
         shot("agents-waiting")
         XCTAssertTrue(request.waitForNonExistence(timeout: 60), "approved: it goes on by itself")
+        XCTAssertTrue(any("typeField").waitForExistence(timeout: 15), "into the conversation")
         shot("agents-approved")
 
         launch("kept")
@@ -70,9 +71,82 @@ final class AgentPhoneUITests: XCTestCase {
         XCTAssertTrue(online.wait(for: app.staticTexts["agentState.mika"], timeout: 15), "and let in with no new approval")
         XCTAssertTrue(app.buttons["connectComputer"].exists, "a computer can still be connected")
         shot("agents-list")
-        app.buttons["agentRemove.mika"].tap()
-        app.buttons["agentRemoveConfirm"].firstMatch.tap()
+        app.buttons["phoneAgentRemove.mika"].tap()
+        app.buttons["phoneAgentRemoveConfirm"].firstMatch.tap()
         XCTAssertTrue(app.buttons["tryDemo"].waitForExistence(timeout: 10), "the last one gone: the first screen")
+    }
+
+    private func say(_ words: String) {
+        type(words, into: any("typeField"))
+        any("typeField").typeText("\n")
+    }
+
+    private func reply(_ words: String) -> XCUIElement {
+        app.descendants(matching: .any).matching(NSPredicate(format: "identifier == 'agentReply' AND label CONTAINS %@", words)).firstMatch
+    }
+
+    private func replies(with words: String) -> Int {
+        app.descendants(matching: .any).matching(NSPredicate(format: "identifier == 'agentReply' AND label CONTAINS %@", words)).count
+    }
+
+    /// Connected and approved: the conversation.
+    private func open() {
+        launch("approved")
+        XCTAssertTrue(app.buttons["connectAgent"].waitForExistence(timeout: 15))
+        connect()
+        XCTAssertTrue(any("typeField").waitForExistence(timeout: 20), "approved before: no wait")
+    }
+
+    func testAMessageItsReplyAndTheConversationAfterARelaunch() {
+        open()
+        say("book a table")
+        let answer = reply("two people")
+        XCTAssertTrue(answer.waitForExistence(timeout: 20), "the whole reply")
+        XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "book a table")).firstMatch.exists)
+        XCTAssertFalse(app.buttons["agentStop"].exists, "nothing to stop any more")
+        shot("agents-conversation")
+        launch("kept")
+        XCTAssertTrue(app.buttons["agentOpen.mika"].waitForExistence(timeout: 15))
+        app.buttons["agentOpen.mika"].tap()
+        XCTAssertTrue(answer.waitForExistence(timeout: 15), "the gateway's record brings it back")
+        XCTAssertEqual(replies(with: "two people"), 1)
+    }
+
+    func testStopEndsALongReply() {
+        open()
+        say("count slowly")
+        let stop = app.buttons["agentStop"]
+        XCTAssertTrue(stop.waitForExistence(timeout: 10))
+        shot("agents-working")
+        stop.tap()
+        XCTAssertTrue(any("agentNote").waitForExistence(timeout: 10))
+        XCTAssertEqual(any("agentNote").label, "Stopped.")
+        XCTAssertFalse(stop.exists)
+    }
+
+    /// The connection goes in the middle of a reply, which ends while this phone is away.
+    func testAReplyThatEndedWhileTheConnectionWasGoneIsThereOnce() {
+        open()
+        say("drop the line")
+        let answer = reply("two people")
+        XCTAssertTrue(answer.waitForExistence(timeout: 30), "nothing is lost")
+        XCTAssertEqual(replies(with: "Booked"), 1, "and nothing is said twice")
+    }
+
+    /// What App Review can try with no agent: it answers inside the app.
+    func testTheSampleAgentAnswersWithNothingConnected() {
+        app = XCUIApplication()  // no stand-in: as in a Release build
+        app.launchEnvironment["POINTE_FORGET"] = "1"
+        app.launch()
+        XCTAssertTrue(app.buttons["connectAgent"].waitForExistence(timeout: 15))
+        app.buttons["connectAgent"].tap()
+        let sample = app.buttons["agentSample"]
+        XCTAssertTrue(sample.waitForExistence(timeout: 10))
+        for _ in 0..<4 { guard !sample.isHittable else { break }; app.swipeUp() }
+        sample.tap()
+        say("hello")
+        XCTAssertTrue(reply("your next visit").waitForExistence(timeout: 20))
+        shot("agents-sample")
     }
 
     func testARefusedTokenIsSaidOnTheFormAndNothingIsKept() {

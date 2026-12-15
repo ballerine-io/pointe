@@ -1907,6 +1907,17 @@
    ]
   },
   {
+   "id": "iphone-menu-agents-on-this-iphone",
+   "title": "Agents on this iPhone",
+   "ask": [
+    "agents on this iphone"
+   ],
+   "how": "",
+   "iphone": [
+    "Settings (••• at the top) → Agents on this iPhone"
+   ]
+  },
+  {
    "id": "iphone-menu-pair-a-machine",
    "title": "Pair a machine",
    "ask": [
@@ -2167,6 +2178,7 @@
     "Agents in your call": [],
     "Connect an agent": [],
     "Agents": [],
+    "Agents on this iPhone": [],
     "Briefing settings": [],
     "Meeting settings": [],
     "Alerts": [],

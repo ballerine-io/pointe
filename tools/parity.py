@@ -142,6 +142,7 @@ DRIVE_IS_THE_PHONES = "drive mode is for a phone in a car: it starts there or by
 PHONE_ONLY_HARDWARE = "needs the phone's own hardware or system service"
 LINUX_POWER = ("holding off sleep for a call, and the idle and power checks, are macOS only (pointe/mac.py: caffeinate, "
                "ioreg, pmset); on a Linux hub they are off (docs/linux.md, Limits on Linux)")
+OWN_AGENTS = "this computer runs Pointe, which connects the agent itself (agents.add)"
 IPHONE_SYSTEM = "an iPhone system surface (Controls, Live Activities, Home Screen widgets: WidgetKit and App Intents on iOS 18)"
 
 GROUPS: list[tuple[str, list[Feature]]] = [
@@ -693,6 +694,9 @@ GROUPS: list[tuple[str, list[Feature]]] = [
           web=IPHONE_SYSTEM, mac=IPHONE_SYSTEM + "; the Mac app's menu bar item shows the same (mac.menubar)"),
         F("ios.outside-setting", "Turn Talk from outside the app on or off",
           ios=[ident("talkOutsideSetting")], web=IPHONE_SYSTEM, mac=IPHONE_SYSTEM),
+        F("ios.agents", "Connect an OpenClaw agent with no computer, wait for its owner's approval, and hold a text conversation with it",
+          ios=[r"AgentsHome\(book: \.shared, computer:", r"struct ConnectAgentSheet\b", r"struct AgentWaitView\b", r"struct AgentTalkView\b", ident("connectAgent"), ident("agentStop")],
+          web=OWN_AGENTS, mac=OWN_AGENTS),
     ]),
 ]
 

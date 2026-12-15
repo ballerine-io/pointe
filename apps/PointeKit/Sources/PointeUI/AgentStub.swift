@@ -43,6 +43,11 @@ final class StubGateway: @unchecked Sendable {
     var holds = false
     /// The connection drops after the first piece, and the turn ends while nobody is connected.
     var drops = false
+    /// The next messages are lost: the connection goes before the gateway reads them.
+    var loses = 0
+    var refusesSend = false
+    /// Runs before a history is answered, after it was read.
+    var beforeHistory: ((String) -> Void)?
 
     init(_ state: State = State(), saved: @escaping (State) -> Void = { _ in }) {
         held = state
@@ -111,6 +116,10 @@ final class StubGateway: @unchecked Sendable {
         guard socket.admitted else { return }
         let key = params["sessionKey"]?.string ?? ""
         switch method {
+        case "chat.send" where lock.withLock({ loses > 0 }):
+            lock.withLock { loses -= 1 }
+            dropAll()
+        case "chat.send" where refusesSend: refuse("INVALID_REQUEST")
         case "chat.send":
             let run = params["idempotencyKey"]?.string ?? "", message = params["message"]?.string ?? ""
             let new = lock.withLock { () -> Bool in
@@ -131,6 +140,8 @@ final class StubGateway: @unchecked Sendable {
             var out: [String: JSONValue] = ["messages": .array(messages.map { m in
                 .object(["role": .string(m.role), "content": .array([.object(["type": "text", "text": .string(m.text)])]), "timestamp": .int(m.at)])
             }), "sessionInfo": .object(["hasActiveRun": .bool(live != nil)])]
+            beforeHistory?(key)
+            beforeHistory = nil
             if let live { out["inFlightRun"] = .object(["runId": .string(live.key), "text": .string(live.value.text)]) }
             answer(out)
         default: refuse("UNKNOWN_METHOD")
@@ -208,16 +219,16 @@ extension StubGateway {
     private static let key = "pointe.stub.gateway"
 
     /// POINTE_STUB_GATEWAY=fresh starts with nothing, =kept goes on from the launch before. It approves a request by
-    /// itself at the twelfth time of asking, about ten seconds on.
+    /// itself at the twelfth time of asking, about ten seconds on; =approved is fresh, and approves at the first.
     static func fromLaunch() -> StubGateway? {
         guard let how = ProcessInfo.processInfo.environment["POINTE_STUB_GATEWAY"] else { return nil }
-        if how == "fresh" {
+        if how != "kept" {
             UserDefaults.standard.removeObject(forKey: key)
             StubVault.clear()
         }
         let kept = UserDefaults.standard.data(forKey: key).flatMap { try? JSONDecoder().decode(State.self, from: $0) }
         let stub = StubGateway(kept ?? State()) { UserDefaults.standard.set(try? JSONEncoder().encode($0), forKey: key) }
-        stub.approvesAfter = 12
+        stub.approvesAfter = how == "approved" ? 1 : 12
         stub.gap = .milliseconds(200)
         return stub
     }

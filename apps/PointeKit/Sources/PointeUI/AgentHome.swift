@@ -121,7 +121,7 @@ struct AgentsHome: View {
         .confirmationDialog(removing.map { AgentCopy.removeAsk($0.name) } ?? "", isPresented: Binding(
             get: { removing != nil }, set: { if !$0 { removing = nil } }), titleVisibility: .visible, presenting: removing) { agent in
             Button("\(AgentCopy.remove) \(agent.name)", role: .destructive) { Task { await book.remove(agent) } }
-                .accessibilityIdentifier("agentRemoveConfirm")
+                .accessibilityIdentifier("phoneAgentRemoveConfirm")
             Button("Cancel", role: .cancel) {}
         }
     }
@@ -149,7 +149,7 @@ struct AgentsHome: View {
             Button(AgentCopy.remove, role: .destructive) { removing = agent }
                 .buttonStyle(.brandQuiet).controlSize(.small)
                 .accessibilityLabel("\(AgentCopy.remove) \(agent.name)")
-                .accessibilityIdentifier("agentRemove.\(agent.name)")
+                .accessibilityIdentifier("phoneAgentRemove.\(agent.name)")
         }
     }
 }
@@ -167,21 +167,15 @@ struct AgentRoom: View {
             case .needsToken:
                 AgentTokenView(agent: agent) { token in book.link(agent)?.enter(token: token) ?? false }
             case .readOnly:
-                note(AgentCopy.readOnlyNote, "agentReadOnly")
-            case .offline(let why):
-                note(why, "agentOffline")
+                Text(AgentCopy.readOnlyNote).font(.brand(.callout)).foregroundStyle(Brand.muted).multilineTextAlignment(.center)
+                    .padding(24).frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .accessibilityIdentifier("agentReadOnly")
             default:
-                note(AgentCopy.state(book.state(of: agent)), "agentConnected")
+                if let talk = book.talk(agent) { AgentTalkView(talk: talk) }
             }
         }
         .background(Brand.background)
         .sheetTitle(agent.name)
-    }
-
-    private func note(_ words: String, _ id: String) -> some View {
-        Text(words).font(.brand(.callout)).foregroundStyle(Brand.muted).multilineTextAlignment(.center)
-            .padding(24).frame(maxWidth: .infinity, maxHeight: .infinity)
-            .accessibilityIdentifier(id)
     }
 }
 
@@ -297,6 +291,7 @@ final class ConnectAgentModel {
 struct ConnectAgentSheet: View {
     @State var model: ConnectAgentModel
     let connected: (String) -> Void
+    @State private var sample = AgentSample.talk()
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
@@ -333,7 +328,11 @@ struct ConnectAgentSheet: View {
                         }
                     }
                     .disabled(!model.canConnect)
-                    .accessibilityIdentifier("agentConnect")
+                    .accessibilityIdentifier("phoneAgentConnect")
+                }
+                Section {
+                    NavigationLink(AgentCopy.sample) { AgentTalkView(talk: sample).background(Brand.background).sheetTitle(AgentSample.name) }
+                        .accessibilityIdentifier("agentSample")
                 }
             }
             .sheetTitle(AgentCopy.formTitle)

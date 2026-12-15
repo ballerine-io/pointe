@@ -5,7 +5,7 @@ import XCTest
 final class DemoUITests: XCTestCase {
     override func setUp() { continueAfterFailure = false }
 
-    func testTryADemoFromTheFirstScreenAndLeaveIt() {
+    func testTryADemoFromThePairingScreenAndLeaveIt() {
         let app = XCUIApplication()
         app.launchEnvironment["POINTE_FORGET"] = "1"
         app.launch()

@@ -45,6 +45,8 @@ final class ViewStackTests: XCTestCase {
         let mika = PhoneAgent(name: "mika", url: "https://agent.example.com", agent: "", person: AgentConversationKey.newPerson())
         screens.append(("the first screen", AnyView(AgentsHome(book: none, computer: {}, tryDemo: {}))))
         screens.append(("connecting an agent", AnyView(ConnectAgentSheet(model: ConnectAgentModel(book: none), connected: { _ in }))))
+        screens.append(("a conversation with an agent", AnyView(AgentTalkView(talk: AgentSample.talk()))))
+        screens.append(("an agent's reply with a link", AnyView(AgentReplyCard(name: "mika", text: "Both are up:\nhttps://docs.example.org/s"))))
         screens.append(("waiting for an approval", AnyView(AgentWaitView(agent: mika, request: "req-1", device: "0011", check: {}))))
         XCTAssertGreaterThan(screens.count, 60)
 

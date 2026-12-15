@@ -54,7 +54,13 @@ enum AgentCopy {
     static let readOnlyNote = "This iPhone is approved to read and not to send. Ask whoever runs the agent to approve it for operator.write."
     static let save = "Save"
 
-    static let talk = "Open"
+    static let sample = "No agent yet? Try a sample one"
+    static func empty(_ name: String) -> String { "Write to \(name). The conversation stays with the agent, so it goes on from here next time." }
+    static func prompt(_ name: String) -> String { "Message \(name)" }
+    static func working(_ name: String) -> String { "\(name) is working…" }
+    static let stop = "Stop"
+    static let again = "Try again"
+    static let reconnecting = "Reconnecting. Your message stays in the field."
     static let remove = "Remove"
     static let none = "No agents yet."
     static func removeAsk(_ name: String) -> String {
@@ -106,6 +112,7 @@ final class AgentBook {
     @ObservationIgnored private let refused = RefusedTokens()
     @ObservationIgnored private var record: AgentBookRecord?
     private var links: [String: AgentLink] = [:]
+    @ObservationIgnored private var talks: [String: AgentTalk] = [:]
     @ObservationIgnored private var running = false
 
     init(vault: any AgentVault, client: AgentClient, pace: AgentPace = AgentPace(), dial: @escaping AgentDial,
@@ -157,10 +164,23 @@ final class AgentBook {
             link.stop()
             links[key] = nil
         }
+        for (id, talk) in talks where !next.agents.contains(where: { $0.id == id }) {
+            talk.close()
+            talks[id] = nil
+        }
         for (key, url) in addresses where links[key] == nil {
             links[key] = AgentLink(url: url, store: store, client: client, refused: refused, pace: pace, dial: dial)
         }
         if running { links.values.forEach { $0.start() } }
+    }
+
+    /// The conversation with an agent, made once and kept while it is in the list.
+    func talk(_ agent: PhoneAgent) -> AgentTalk? {
+        if let talk = talks[agent.id] { return talk }
+        guard let link = link(agent) else { return nil }
+        let talk = AgentTalk(name: agent.name, key: agent.sessionKey, channel: link)
+        talks[agent.id] = talk
+        return talk
     }
 
     func link(_ agent: PhoneAgent) -> AgentLink? { links[AgentAddress.key(agent.url)] }
