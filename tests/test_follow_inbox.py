@@ -211,6 +211,30 @@ def test_a_turn_that_ended_in_a_new_record_before_it_was_found_is_told(state, mo
     assert asyncio.run(go()) == [("cc-1", "finished")]
 
 
+@pytest.mark.parametrize("to", ["/clear", "/resume"])
+def test_the_last_lines_of_a_record_the_session_left_are_still_told(state, monkeypatch, to):  # noqa: F811
+    """/clear and /resume move the session to another record: what the old one got since the last look is read first."""
+    monkeypatch.setattr(follow, "INBOX_POLL_SECS", 0.4)
+    monkeypatch.setattr(follow, "REPOINT_SECS", 0.0)
+    s = _cc_session(state)
+    new = Path(s.transcript).with_name("cc-2.jsonl")
+
+    async def go():
+        f, told = follower()
+        await inbox(f, s)
+        await asyncio.sleep(0.2)
+        write(s.transcript, [*turn(1, "failed"), *turn(2)])
+        write(new, turn(9, at=time.time() - 3600) if to == "/resume" else [])
+        s.transcript = str(new)
+        assert await until(lambda: len(told) == 2)
+        write(new, turn(3))
+        assert await until(lambda: len(told) == 3)
+        await stop(f)
+        return [o for _, o in told]
+
+    assert asyncio.run(go()) == ["failed", "finished", "finished"]
+
+
 def background(tool, n=0) -> list[dict]:
     """The agent starts a command or another agent in the background, and Claude Code says it runs."""
     said = {"backgroundTaskId": f"b{n}"} if tool == "Bash" else {"isAsync": True, "agentId": f"b{n}", "status": "async_launched"}
@@ -314,6 +338,47 @@ def test_a_turn_held_by_an_agent_that_never_reports_is_told_once_in_the_end(stat
         return got
 
     assert asyncio.run(go()) == want
+
+
+def test_a_dead_agent_holds_turns_back_for_an_hour_in_all_not_an_hour_each(state, monkeypatch):  # noqa: F811
+    """A record with no turn_duration says nothing of an agent that died: an hour after it first held a turn back it is
+    given up on, also when each later turn ends sooner than that. Another agent has an hour of its own."""
+    monkeypatch.setattr(follow, "SETTLE_SECS", 0.05)
+    s = _cc_session(state)
+    whole = lambda n: turn(n)[:-1]  # noqa: E731
+    write(s.transcript, [*whole(90), *whole(91)])
+
+    async def go():
+        f, told = follower()
+        now = [time.time()]
+        f.clock = lambda: now[0]
+        kinds = []
+        f.listen(lambda e: kinds.append(e["kind"]))
+
+        async def ends(n, *before):
+            write(s.transcript, [whole(n)[0], *before, whole(n)[1]])
+            await asyncio.sleep(0.1)
+            now[0] += 1  # it settles
+            await asyncio.sleep(0.1)
+            await inbox(f, s)
+            return [o for _, o in told]
+
+        await inbox(f, s)
+        await asyncio.sleep(0.1)
+        assert await ends(1, *background("Agent", 1)) == [None]
+        now[0] += follow.HELD_SECS / 2
+        assert await ends(2) == [None] * 2
+        now[0] += follow.HELD_SECS / 2
+        assert await ends(3) == [None] * 3 + ["finished"], "the hour is over: the last of them is told"
+        assert (await ends(4))[4:] == ["finished"], "and it holds no other"
+        assert (await ends(5, *background("Agent", 2)))[5:] == [None]
+        now[0] += follow.HELD_SECS / 2
+        await inbox(f, s)
+        assert (await ends(6))[6:] == [None]
+        await stop(f)
+        return kinds
+
+    assert asyncio.run(go()) == ["partial"] * 6, "a watch on the session still hears that it is not done"
 
 
 @pytest.mark.parametrize("durations", [True, False], ids=["turn_duration", "an older record"])
@@ -595,6 +660,43 @@ def test_an_opencode_turn_that_ran_whole_while_the_stream_was_down_is_told(state
             await runner.cleanup()
 
     assert asyncio.run(go()) == ["finished"]
+
+
+@pytest.mark.parametrize("stamped", [True, False], ids=["its event says when", "it does not"])
+@pytest.mark.parametrize("next_turn,want", [(False, ["finished"]), (True, ["finished", "finished"])],
+                         ids=["no other turn", "a turn while it was down"])
+def test_an_end_the_stream_gave_is_not_told_again_from_the_session_after_a_drop(state, monkeypatch, stamped, next_turn, want):  # noqa: F811
+    """The session's own time.idle may still be the turn's before when the end arrives. The newer time read after a drop
+    is a missed end only when a turn began (time.busy) after the last end told."""
+    async def go():
+        fake = Broadcasting()
+        fake.get_session = types.MethodType(OpenCodeAgent.get_session, fake)
+        now = time.time() * 1000
+        fake.idle, fake.busy = (now - 60_000, "succeeded"), now - 1000  # the turn runs
+        runner, oc, s = await _opencode(monkeypatch, fake)
+        f, told = follower()
+        try:
+            f.follow(s)
+            assert await until(lambda: fake.streams == 1)
+            ended = time.time() * 1000
+            await fake.events.put({"id": "e1", "type": "session.execution.succeeded", "data": {"sessionID": s.id},
+                                   **({"created": ended} if stamped else {})})
+            assert await until(lambda: told)
+            await asyncio.sleep(0.2)
+            fake.idle = (time.time() * 1000, "succeeded") if not stamped else (ended + 1, "succeeded")
+            if next_turn:
+                fake.busy = time.time() * 1000 + 1
+                fake.idle = (fake.busy + 5, "succeeded")
+            await fake.events.put({"type": "test.close"})
+            assert await until(lambda: fake.streams == 0) and await until(lambda: fake.streams == 1, 5)
+            await asyncio.sleep(0.2)
+            return [o for _, o in told]
+        finally:
+            await stop(f)
+            await oc.service.close()
+            await runner.cleanup()
+
+    assert asyncio.run(go()) == want
 
 
 @pytest.mark.parametrize("jobs,want", [([{"kind": "shell"}], ["finished"]), ([{"kind": "shell"}, {"kind": "subagent"}], [None]),

@@ -228,6 +228,7 @@ class ClaudeEnds:
         self.at: dict[str, float] = {}  # an end's id -> when its own entry says it was, until it is told (`when`)
         self._launched: dict[str, float] = {}  # launching tool_use id -> when, from its entry's timestamp
         self._stopping: dict[str, str] = {}  # a stop tool's tool_use id -> the task it stops
+        self.given_up: set[str] = set()  # agents that held a turn back for HELD_SECS: they hold no other
         self._unconfirmed = False  # an end was given with no turn_duration after it, in a record not known yet
         self._command = False  # a slash command opened a turn that its output may show was Claude Code's own
         self.open: bool | None = None  # a turn runs (None: not known)
@@ -254,10 +255,11 @@ class ClaudeEnds:
     @property
     def answered(self) -> bool:
         """The open turn has its final answer, and no agent it started still runs."""
-        return self._final and not self._agent_runs()
+        return self._final and not self.agents()
 
-    def _agent_runs(self) -> bool:
-        return any(use in self._agents for use in self.running)
+    def agents(self) -> set[str]:
+        """The background agents that still run, as far as the record says, and not given up on."""
+        return (self._agents & set(self.running)) - self.given_up
 
     def held(self, turn_id: str) -> bool | None:
         """Of a `partial` end: whether a background agent still runs, else only commands do. None: it had no answer."""
@@ -316,7 +318,7 @@ class ClaudeEnds:
         pending, self._pending = self._pending, None
         if pending and self.seen.add(pending[0]):
             if pending[2] == "partial":
-                self.partial[pending[0]] = self._agent_runs()
+                self.partial[pending[0]] = bool(self.agents())
             self._unconfirmed = self.durations is None
             return [self._end(pending[0], pending[2], min(pending[1], pending[3]))]
         return []
@@ -506,12 +508,16 @@ class OpenCodeEnds:
     def __init__(self, session_id: str):
         self.session = session_id
         self.partial: dict[str, bool] = {}  # a `partial` end's id -> a subagent still runs, or it cannot be told
+        self.given_up: set[str] = set()  # as ClaudeEnds; none: each end asks OpenCode what runs
         self.seen = _Seen()
         self.open: bool | None = None
         self.closed = False
 
     def held(self, turn_id: str) -> bool | None:
         return self.partial.pop(turn_id, None)
+
+    def agents(self) -> set[str]:
+        return set()
 
     def event(self, event) -> list[tuple[str, str]]:
         data = event.get("data") if isinstance(event, dict) and isinstance(event.get("data"), dict) else {}
@@ -563,7 +569,8 @@ class Follower:
         self.turn_over: Callable[[object, str | None, dict], None] = lambda session, outcome, event: None
         self._heard: dict[str, float] = {}  # session id -> up to when its turn ends were heard; a key: the inbox's
         self._last: dict[str, str] = {}  # session id -> the last turn end told, for a watcher that begins again
-        self._held: dict[str, tuple] = {}  # session id -> (until, its ends, the turn_end event) of a turn an agent holds
+        # session id -> (until, its ends, the turn_end event, the agents known to hold it) of a turn an agent holds
+        self._held: dict[str, tuple[float, object, dict, set[str]]] = {}
         self._locked: dict[str, float] = {}  # Codex thread a plain `codex` holds -> when to ask for it again
         self._streams: dict[int, _Stream] = {}  # an OpenCode service (its id()) -> its one event stream here
 
@@ -653,8 +660,9 @@ class Follower:
             del self._heard[sid]
             self._held.pop(sid, None)
             self._last.pop(sid, None)
-        for sid in [s for s, (until, _, _) in self._held.items() if self.clock() >= until]:
-            _, ends, event = self._held.pop(sid)
+        for sid in [s for s, held in self._held.items() if self.clock() >= held[0]]:
+            _, ends, event, agents = self._held.pop(sid)
+            ends.given_up |= agents
             if not ends.open and sid in sessions:  # else a new turn runs, and its own end is told
                 self._tell(sessions[sid], "finished", event)
         for sid in inbox & set(sessions):  # one may have left meanwhile
@@ -683,7 +691,10 @@ class Follower:
                 outcome = "finished" if exited else None
             elif kind == "partial" and ends is not None and (held := ends.held(turn_id)) is not None:
                 if held:
-                    self._held[session.id] = (self.clock() + HELD_SECS, ends, event)
+                    until, agents, before = self.clock() + HELD_SECS, ends.agents(), self._held.get(session.id)
+                    if before is not None and agents & before[3]:  # the same agent: its hour began with the first turn
+                        until, agents = before[0], agents & before[3]
+                    self._held[session.id] = (until, ends, event, agents)
                 else:
                     outcome = "finished"
             if outcome == "finished":  # a turn that failed or was stopped leaves the one before it held
@@ -893,21 +904,21 @@ class Follower:
         service = adapter.service
         jobs = adapter.version is not None and adapter.version >= OPENCODE_JOBS_FROM
         heard = self._heard.get(session.id)
-        last_idle = await _opencode_idle(service, session.id)
-        if heard is not None and last_idle and last_idle[0] / 1000 > heard:  # over before the stream was read
-            for turn_id, kind in ends.idle(last_idle[0], last_idle[1]):
+        idle = await _opencode_idle(service, session.id)
+        last = idle[0] if idle else None  # when the last end known here was, in OpenCode's own ms
+        if heard is not None and idle and idle[0] / 1000 > heard:  # over before the stream was read
+            for turn_id, kind in ends.idle(idle[0], idle[1]):
                 await self._opencode_end(session, adapter, ends, jobs, turn_id, kind)
         stream = self._streams.setdefault(id(service), _Stream(service))
         backoff, first = 1.0, True
         while True:
             if not first:
                 idle = await _opencode_idle(service, session.id)
-                busy = idle is not None and idle[2] is not None and idle[2] > idle[0]  # a run is on: nothing ended
-                # With an idle known from before, a later one is an end even when the start was lost with the stream too
-                if idle and not busy and (idle[0] > last_idle[0] if last_idle else ends.open):
+                if idle and _missed(idle, last, ends.open):
                     for turn_id, kind in ends.idle(idle[0], idle[1]):
                         await self._opencode_end(session, adapter, ends, jobs, turn_id, kind)
-                last_idle = idle or last_idle
+                if idle:
+                    last = max(idle[0], last or 0.0)
             first = False
             try:
                 async for event in stream.events():
@@ -915,8 +926,9 @@ class Follower:
                     given = ends.event(event)
                     for turn_id, kind in given:
                         await self._opencode_end(session, adapter, ends, jobs, turn_id, kind)
-                    if given:  # the session's idle is this end now: after a drop it is not a missed one
-                        last_idle = await _opencode_idle(service, session.id) or (self.clock() * 1000, "", None)
+                    if given:  # after a drop, the session's idle time is this end's: not a missed one
+                        at = event.get("created")
+                        last = float(at) if isinstance(at, (int, float)) else self.clock() * 1000
             except (aiohttp.ClientError, ConnectionError, OSError, asyncio.TimeoutError) as e:
                 logger.info(f"{session.name}: OpenCode's event stream dropped ({type(e).__name__}); reconnecting")
                 service.forget_url()
@@ -1066,6 +1078,17 @@ async def _opencode_idle(service, session_id: str) -> tuple[float, str, float | 
     if not isinstance(at, (int, float)) or not outcome:
         return None
     return float(at), str(outcome), float(busy) if isinstance(busy, (int, float)) else None
+
+
+def _missed(idle: tuple[float, str, float | None], last: float | None, was_open: bool | None) -> bool:
+    """The session's last end is one the stream did not give. `last`: when the last end known was. A later idle time
+    counts only when a run also began since: the time of an end already given can be written a little later."""
+    at, _, busy = idle
+    if busy is not None and busy > at:
+        return False  # a run is on: nothing ended
+    if last is None:
+        return bool(was_open)
+    return at > last and (busy is None or busy >= last)
 
 
 async def _opencode_jobs(service, session_id: str) -> list[dict] | None:
