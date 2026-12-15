@@ -33,6 +33,7 @@ def world(tmp_path, monkeypatch):
     monkeypatch.setattr(HOST, "save_sessions", lambda: None, raising=False)
     monkeypatch.setattr(HOST, "refresh_notes", None, raising=False)
     monkeypatch.setattr(openclaw.Link, "BACKOFF", (0.05, 0.2))
+    monkeypatch.setattr(openclaw, "_refused", set())
     box = {"agent": None, "keychain": {}, "writes": [], "secret": TOKEN}
 
     def device(agent):
@@ -147,18 +148,21 @@ def test_the_device_token_is_kept_and_later_connects_send_it_alone(world):
     _run(scenario)
 
 
-def test_a_token_kept_for_another_address_or_device_is_not_sent(world):
+@pytest.mark.parametrize("wrong", [{"url": "http://10.0.0.9:18789"}, {"device": "another-device-id"}, {"role": "node"}],
+                         ids=lambda wrong: next(iter(wrong)))
+def test_a_token_kept_for_another_address_device_or_role_is_not_sent(world, wrong):
     async def scenario(fake, url):
         agent, session, harness, device = _paired_world(world, fake, url)
         stale = {"token": "device-token-elsewhere", "role": "operator", "scopes": openclaw.SCOPES,
-                 "url": "http://10.0.0.9:18789", "device": device}
+                 "url": url, "device": device, **wrong}
         world["keychain"][agent.token_item] = json.dumps(stale)
         try:
             assert await _checked(harness, session) == ("online", "")
         finally:
             await harness.leave(session)
         assert _sends_shared(fake.connects[0]) and "device-token-elsewhere" not in json.dumps(fake.connects)
-        assert _record(world, agent)["url"] == url, "replaced by the one this gateway issued"
+        kept = _record(world, agent)
+        assert (kept["url"], kept["device"], kept["role"]) == (url, device, "operator"), "replaced by the one it issued"
 
     _run(scenario)
 
@@ -180,6 +184,53 @@ def test_a_refused_device_token_is_deleted_and_the_shared_token_asks_once(world)
         after = tried[[i for i, t in enumerate(tried) if old in t][-1] + 1]
         assert TOKEN in after, "straight to the saved shared token"
         assert None in world["writes"], "the refused token deleted"
+
+    _run(scenario)
+
+
+@pytest.mark.parametrize("code, details", [("INVALID_REQUEST", {"code": "AUTH_DEVICE_TOKEN_MISMATCH"}),
+                                           ("INVALID_REQUEST", {"code": "AUTH_TOKEN_MISMATCH"}),
+                                           ("NOT_PAIRED", {"code": "PAIRING_REQUIRED", "requestId": "req-9"}),
+                                           ("NOT_PAIRED", {})],
+                         ids=["device token", "token", "pairing", "no details"])
+def test_every_way_a_gateway_refuses_a_device_token_goes_back_to_the_shared_one(world, code, details):
+    async def scenario(fake, url):
+        agent, session, harness, device = _paired_world(world, fake, url)
+        admit = fake._admit
+
+        def refuses(params, nonce, ts):
+            if params["auth"].get("deviceToken"):
+                return None, {"code": code, "message": "unauthorized", "details": details}, None
+            return admit(params, nonce, ts)
+
+        try:
+            assert await _checked(harness, session) == ("online", "")
+            old = _record(world, agent)["token"]
+            fake._admit, new = refuses, fake.rotate(device)
+            before = len(fake.connects)
+            await _dropped(fake, harness, session)
+            await _until(lambda: (_record(world, agent) or {}).get("token") == new)
+            assert await _checked(harness, session) == ("online", "")
+            assert [_sends_shared(c) for c in fake.connects[before:]] == [False, True]
+            assert old in json.dumps(fake.connects[before]["auth"]) and None in world["writes"]
+        finally:
+            await harness.leave(session)
+
+    _run(scenario)
+
+
+def test_trying_a_shared_token_neither_sends_nor_keeps_a_device_token(world, monkeypatch):
+    """check() asks whether the token the person just entered works: the device token would answer for it."""
+    async def scenario(fake, url):
+        agent, session, harness, device = _paired_world(world, fake, url)
+        reads = []
+        monkeypatch.setattr(base, "DEVICE_TOKEN", lambda agent: reads.append(agent))
+        assert await harness.check(agent, TOKEN) is None
+        with pytest.raises(base.AgentError, match="refused that token"):
+            await harness.check(agent, "a-wrong-made-up-token")
+        assert reads == [] and world["writes"] == [], "the store is not touched"
+        assert len(fake.device_tokens) == 1, "the gateway did issue one"
+        assert not any("deviceToken" in c["auth"] for c in fake.connects)
 
     _run(scenario)
 
