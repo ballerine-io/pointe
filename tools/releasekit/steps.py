@@ -6,6 +6,7 @@ from __future__ import annotations
 import json
 import re
 import shutil
+import subprocess
 import time
 from pathlib import Path
 
@@ -710,9 +711,14 @@ def site_changes(ctx: Ctx, since: str | None) -> list[str]:
     for f in changed:
         if f.startswith(GENERATED_SITE):
             continue
-        old = sh(["git", "show", f"{since}:{f}"], cwd=ctx.tree, check=False).stdout
-        new = (ctx.tree / f).read_text(errors="replace") if (ctx.tree / f).exists() else ""
-        if strip.sub("", old) != strip.sub("", new):
+        # As bytes: a site file can be an image, which is no text to decode and holds nothing a tool writes.
+        old = subprocess.run(["git", "show", f"{since}:{f}"], cwd=ctx.tree, capture_output=True).stdout
+        new = (ctx.tree / f).read_bytes() if (ctx.tree / f).exists() else b""
+        try:
+            same = strip.sub("", old.decode()) == strip.sub("", new.decode())
+        except UnicodeDecodeError:
+            same = old == new
+        if not same:
             hand.append(f)
     return hand
 

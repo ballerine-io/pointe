@@ -256,6 +256,31 @@ def test_the_site_waits_for_the_owner_when_hand_written_pages_changed_since_its_
     assert ctx.state.fact("site_deployed_from") == git("rev-parse", "HEAD")
 
 
+def test_a_changed_image_on_the_site_counts_as_hand_written_and_does_not_stop_the_release(tmp_path):
+    """0.13.1's site step stopped on UnicodeDecodeError: an image had changed since the last deploy, and its old bytes
+    were read as text. A maintainer looks at a changed image as at any hand-written page; a version span is no change."""
+    ctx = ctx_for(tmp_path)
+    ctx.tree = repo = tmp_path / "tree"
+    (repo / "site/pointe").mkdir(parents=True)
+    env = {**os.environ, "GIT_AUTHOR_NAME": "T", "GIT_AUTHOR_EMAIL": "t@example.com", "GIT_COMMITTER_NAME": "T", "GIT_COMMITTER_EMAIL": "t@example.com"}
+
+    def commit(files: dict[str, bytes | None]) -> None:
+        for name, data in files.items():
+            (repo / "site/pointe" / name).unlink() if data is None else (repo / "site/pointe" / name).write_bytes(data)
+        for args in (["add", "-A"], ["commit", "-q", "-m", "site"]):
+            subprocess.run(["git", *args], cwd=repo, check=True, capture_output=True, env=env)
+
+    png = b"\x89PNG\r\n\x1a\n\x00"
+    subprocess.run(["git", "init", "-q"], cwd=repo, check=True, capture_output=True, env=env)
+    commit({"hero.png": png + b"\xff\x01", "gone.png": png, "same.png": png, "latin.txt": b"caf\xe9",
+            "index.html": b"<p>Pointe <span data-version>0.13.0</span></p>"})
+    since = subprocess.run(["git", "rev-parse", "HEAD"], cwd=repo, check=True, capture_output=True, text=True).stdout.strip()
+    # hero.png differs only in a byte that is no UTF-8 in either: read with replacement characters, it looked the same
+    commit({"hero.png": png + b"\xfe\x01", "gone.png": None, "new.png": png + b"another picture", "latin.txt": b"caf\xe8",
+            "index.html": b"<p>Pointe <span data-version>0.13.1</span></p>"})
+    assert steps.site_changes(ctx, since) == [f"site/pointe/{name}" for name in ("gone.png", "hero.png", "latin.txt", "new.png")]
+
+
 def test_hold_site_and_suite_from_ci_are_kept_for_resume_and_a_held_site_waits_with_nothing_hand_written(tmp_path, monkeypatch):
     """0.12.1: a resume without --suite-from-ci ran the full suite on the owner's Mac. 0.12.2: the owner had not yet seen
     the live site, and only generated pages had changed since it was deployed, so only --hold-site keeps production for
