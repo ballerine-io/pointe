@@ -132,11 +132,12 @@ words for this, and asks no model. It looks about every 1.5 seconds.
 | Ended, and a command it started still runs in the background | Yes. A dev server runs until you stop it. A long build can still be running when its session shows as finished |
 | Ended, and an agent it started still runs in the background | When that agent has reported and the turn its report starts has ended. If no new turn comes for an hour (the agent died), the held turn is listed then, with that later time. An agent that works longer than an hour is listed early for the same reason |
 | Was interrupted, or its terminal was closed in the middle of it | No |
-| Is the one that ran `/pointe:voice` | No |
+| Is the one that ran `/pointe:voice` | No, for a session on this machine. On another machine that turn is listed too |
 
 Not listed:
 
 - A turn that ended while Pointe was not running, or in the first seconds after it started.
+- A turn still held for a background agent when its session closes or Pointe restarts.
 - A turn of a Codex session started with a plain `codex`, which keeps its thread to itself.
 - With no call up: a turn of an agent from a framework ([harnesses.md](../harnesses.md)), or of Codex or OpenCode on
   another machine. On a call these are listed.

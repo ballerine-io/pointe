@@ -462,13 +462,14 @@ words for this, and asks no model. It looks about every 1.5 seconds.</p>
 </tr>
 <tr>
 <td>Is the one that ran <code>/pointe:voice</code></td>
-<td>No</td>
+<td>No, for a session on this machine. On another machine that turn is listed too</td>
 </tr>
 </tbody>
 </table></div>
 <p>Not listed:</p>
 <ul>
 <li>A turn that ended while Pointe was not running, or in the first seconds after it started.</li>
+<li>A turn still held for a background agent when its session closes or Pointe restarts.</li>
 <li>A turn of a Codex session started with a plain <code>codex</code>, which keeps its thread to itself.</li>
 <li>With no call up: a turn of an agent from a framework (<a href="../../harnesses/">harnesses.md</a>), or of Codex or OpenCode on
   another machine. On a call these are listed.</li>

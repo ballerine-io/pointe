@@ -225,6 +225,7 @@ class ClaudeEnds:
         self.running: dict[str, set[str]] = {}  # launching tool_use id -> its task ids: background work not over
         self._agents: set[str] = set()  # the launches of those that are agents, not commands
         self.partial: dict[str, bool] = {}  # an answered `partial` end's id -> an agent still runs (`held` takes it)
+        self.at: dict[str, float] = {}  # an end's id -> when its own entry says it was, until it is told (`when`)
         self._launched: dict[str, float] = {}  # launching tool_use id -> when, from its entry's timestamp
         self._stopping: dict[str, str] = {}  # a stop tool's tool_use id -> the task it stops
         self._unconfirmed = False  # an end was given with no turn_duration after it, in a record not known yet
@@ -234,7 +235,7 @@ class ClaudeEnds:
         self.seen = _Seen()
         self._ended = False  # the turn's end was given and nothing came since
         self._final = False  # the turn has the agent's final answer (an end_turn)
-        self._pending: tuple[str, float, str] | None = None  # (end id, when, kind): settling, no turn_duration here
+        self._pending: tuple[str, float, str, float] | None = None  # (end id, when read, kind, when written): settling
 
     def history(self, entries, alive_since: float | None = None) -> None:
         """What the record held before following began: it builds the state (background work, the record's kind) and
@@ -245,6 +246,7 @@ class ClaudeEnds:
         if self._pending:  # a settled end_turn of the past: that turn is over
             self._pending, self.open = None, False
         self.partial.clear()
+        self.at.clear()
         if alive_since is not None:
             for use in [u for u, at in self._launched.items() if at < alive_since]:
                 self.running.pop(use, None)
@@ -260,6 +262,10 @@ class ClaudeEnds:
     def held(self, turn_id: str) -> bool | None:
         """Of a `partial` end: whether a background agent still runs, else only commands do. None: it had no answer."""
         return self.partial.pop(turn_id, None)
+
+    def when(self, turn_id: str) -> float:
+        """When a turn ended, which may be long before its end was read or settled; infinitely late when not known."""
+        return self.at.pop(turn_id, float("inf"))
 
     def moved(self) -> list[tuple[str, str]]:
         """The session writes another record from now on: a settling end_turn is the end."""
@@ -293,7 +299,8 @@ class ClaudeEnds:
             return out + self._user(e, content, key)
         return out + self._assistant(e, message, content, now, key)
 
-    def _end(self, turn_id: str, kind: str) -> tuple[str, str]:
+    def _end(self, turn_id: str, kind: str, at: float) -> tuple[str, str]:
+        self.at[turn_id] = at
         self._ended, self._final, self._pending, self.open = True, False, None, False
         return turn_id, kind
 
@@ -311,7 +318,7 @@ class ClaudeEnds:
             if pending[2] == "partial":
                 self.partial[pending[0]] = self._agent_runs()
             self._unconfirmed = self.durations is None
-            return [self._end(pending[0], pending[2])]
+            return [self._end(pending[0], pending[2], min(pending[1], pending[3]))]
         return []
 
     def _own_command(self) -> None:
@@ -333,7 +340,7 @@ class ClaudeEnds:
         busy = agents or bool(self.running)
         if busy and self._final:
             self.partial[turn_id] = agents
-        return [self._end(turn_id, "partial" if busy or not self._final else "done_candidate")]
+        return [self._end(turn_id, "partial" if busy or not self._final else "done_candidate", _when(e))]
 
     def _user(self, e: dict, content, key: str) -> list[tuple[str, str]]:
         result = e.get("toolUseResult") if isinstance(e.get("toolUseResult"), dict) else {}
@@ -372,7 +379,7 @@ class ClaudeEnds:
             turn_id = str(e.get("uuid") or key)
             if self._ended or not self.seen.add(turn_id):
                 return []
-            return [self._end(turn_id, "interrupted")]
+            return [self._end(turn_id, "interrupted", _when(e))]
         if e.get("isMeta") or tool_results:  # a Stop hook's feedback, a tool's output: the same turn goes on
             self._pending = None
             return self._activity()
@@ -406,7 +413,7 @@ class ClaudeEnds:
             turn_id = str(e.get("uuid") or message.get("id") or key)
             if self._ended or not self.seen.add(turn_id):
                 return []
-            return [self._end(turn_id, "failed")]
+            return [self._end(turn_id, "failed", _when(e))]
         for block in _blocks(content):
             stops = _STOPS.get(block.get("name")) if block.get("type") == "tool_use" else None
             if stops and isinstance(block.get("input"), dict) and block["input"].get(stops):
@@ -423,7 +430,7 @@ class ClaudeEnds:
         message_id = str(message.get("id") or e.get("uuid") or key)  # one message, several entries: _flush gives it once
         self._ended, self._final = False, True  # still open: an exit before its end is given is `failed`
         if not self.durations:
-            self._pending = (message_id, now, "partial" if self.running else "done_candidate")
+            self._pending = (message_id, now, "partial" if self.running else "done_candidate", _when(e))
         return []
 
 
@@ -555,6 +562,7 @@ class Follower:
         # The inbox's: `(session, outcome, turn_end event)` for each turn's end, outcome "finished", "failed" or None.
         self.turn_over: Callable[[object, str | None, dict], None] = lambda session, outcome, event: None
         self._heard: dict[str, float] = {}  # session id -> up to when its turn ends were heard; a key: the inbox's
+        self._last: dict[str, str] = {}  # session id -> the last turn end told, for a watcher that begins again
         self._held: dict[str, tuple] = {}  # session id -> (until, its ends, the turn_end event) of a turn an agent holds
         self._locked: dict[str, float] = {}  # Codex thread a plain `codex` holds -> when to ask for it again
         self._streams: dict[int, _Stream] = {}  # an OpenCode service (its id()) -> its one event stream here
@@ -644,22 +652,23 @@ class Follower:
         for sid in [s for s in self._heard if s not in inbox]:
             del self._heard[sid]
             self._held.pop(sid, None)
+            self._last.pop(sid, None)
         for sid in [s for s, (until, _, _) in self._held.items() if self.clock() >= until]:
             _, ends, event = self._held.pop(sid)
-            if not ends.open:  # else a new turn runs, and its own end is told
+            if not ends.open and sid in sessions:  # else a new turn runs, and its own end is told
                 self._tell(sessions[sid], "finished", event)
-        for sid in inbox:
+        for sid in inbox & set(sessions):  # one may have left meanwhile
             self.follow(sessions[sid])
         for sid in [s for s in self._armed if s in sessions and not self.following(s)]:
             if followable(sessions[sid]) is None:
                 self._ends[sid] = [asyncio.create_task(self._follow_ends(sessions[sid]))]
 
     def _emit(self, session, harness: str, turn_id: str, kind: str, certain: bool = False,
-              exited: bool | None = None, ends=None) -> None:
+              exited: bool | None = None, ends=None, at: float = float("inf")) -> None:
         """`certain`: the harness itself said the turn ended (not an end_turn and a wait). `exited`: the session went
         with the turn open, and whether its final answer was there. A handoff is told `failed`; for the inbox a closed
-        terminal is no failure, and an answered turn is a finished one."""
-        event = turn_end(session.id, turn_id, harness, kind, self.clock(),
+        terminal is no failure, and an answered turn is a finished one. `at`: when it ended, if known."""
+        event = turn_end(session.id, turn_id, harness, kind, min(self.clock(), at),
                          "send" if certain and kind == "done_candidate" else "tell_only")
         logger.info(f"{session.name}: turn {kind}")
         for listener in list(self._listeners):
@@ -669,7 +678,7 @@ class Follower:
                 logger.exception("a turn_end listener failed")
         if session.id in self._heard:
             outcome = {"done_candidate": "finished", "failed": "failed"}.get(kind)
-            self._held.pop(session.id, None)
+            self._heard[session.id], self._last[session.id] = self.clock(), turn_id
             if exited is not None:
                 outcome = "finished" if exited else None
             elif kind == "partial" and ends is not None and (held := ends.held(turn_id)) is not None:
@@ -677,6 +686,8 @@ class Follower:
                     self._held[session.id] = (self.clock() + HELD_SECS, ends, event)
                 else:
                     outcome = "finished"
+            if outcome == "finished":  # a turn that failed or was stopped leaves the one before it held
+                self._held.pop(session.id, None)
             self._tell(session, outcome, event)
 
     def _tell(self, session, outcome: str | None, event: dict) -> None:
@@ -693,7 +704,7 @@ class Follower:
         watch = {"claude-code": self._claude, "codex": self._codex, "opencode": self._opencode}.get(adapter.name)
         if watch is None:
             return
-        track = _Track()
+        track, told = _Track(), False
         body = asyncio.create_task(watch(session, adapter, track))
         try:
             while not body.done():
@@ -706,6 +717,7 @@ class Follower:
                         continue  # a node offline: nothing is known of its turn until the link is back
                     body.cancel()  # it reads what the record still holds
                     await asyncio.gather(body, return_exceptions=True)
+                    told = True
                     if ends.open is not False:
                         turn = getattr(ends, "turn", None) or f"exit-{int(self.clock() * 1000)}"
                         self._emit(session, adapter.name, turn, "failed", exited=getattr(ends, "answered", False))
@@ -715,6 +727,12 @@ class Follower:
         finally:
             body.cancel()
             await asyncio.gather(body, return_exceptions=True)
+            # Taken off as it exited, before the check above saw it: an answered turn is a finished one. The watch on
+            # it was already told that the session left.
+            if not told and session.id in self._heard and getattr(track.ends, "answered", False) \
+                    and not adapter.alive(session) and not _link_down(session):
+                self._tell(session, "finished", turn_end(session.id, f"exit-{int(self.clock() * 1000)}", adapter.name,
+                                                         "done_candidate", self.clock(), "tell_only"))
 
     async def _claude(self, session, adapter, track: _Track) -> None:
         ends = track.ends = ClaudeEnds()
@@ -725,7 +743,9 @@ class Follower:
 
         def given(some: list[tuple[str, str]]) -> None:
             for turn_id, kind in some:
-                self._emit(session, adapter.name, turn_id, kind, ends.durations is True, ends=ends)
+                at = ends.when(turn_id)
+                self._emit(session, adapter.name, turn_id, kind, ends.durations is True, ends=ends,
+                           at=at if local else float("inf"))
 
         def read() -> bool:
             """Takes the record's next line. False: nothing new, or a line still being written."""
@@ -818,8 +838,9 @@ class Follower:
                     await self._codex_resume(session, link, ends, got)
                     if heard is not None:  # a turn can be over before the thread was subscribed to
                         listed = await link.request("thread/turns/list", {"threadId": session.id, "limit": 5})
+                        last = self._last.get(session.id, "").split("@")[0]  # `heard` is cut to Codex's whole seconds
                         for turn in reversed([t for t in listed.get("data") or [] if isinstance(t, dict)
-                                              and (t.get("completedAt") or 0) >= heard]):
+                                              and (t.get("completedAt") or 0) >= int(heard) and t.get("id") != last]):
                             for end in ends.turn_over(turn):
                                 got.put_nowait(end)
                     break
@@ -882,7 +903,8 @@ class Follower:
             if not first:
                 idle = await _opencode_idle(service, session.id)
                 busy = idle is not None and idle[2] is not None and idle[2] > idle[0]  # a run is on: nothing ended
-                if idle and ends.open and not busy and (last_idle is None or idle[0] > last_idle[0]):
+                # With an idle known from before, a later one is an end even when the start was lost with the stream too
+                if idle and not busy and (idle[0] > last_idle[0] if last_idle else ends.open):
                     for turn_id, kind in ends.idle(idle[0], idle[1]):
                         await self._opencode_end(session, adapter, ends, jobs, turn_id, kind)
                 last_idle = idle or last_idle
@@ -894,7 +916,7 @@ class Follower:
                     for turn_id, kind in given:
                         await self._opencode_end(session, adapter, ends, jobs, turn_id, kind)
                     if given:  # the session's idle is this end now: after a drop it is not a missed one
-                        last_idle = await _opencode_idle(service, session.id) or last_idle
+                        last_idle = await _opencode_idle(service, session.id) or (self.clock() * 1000, "", None)
             except (aiohttp.ClientError, ConnectionError, OSError, asyncio.TimeoutError) as e:
                 logger.info(f"{session.name}: OpenCode's event stream dropped ({type(e).__name__}); reconnecting")
                 service.forget_url()

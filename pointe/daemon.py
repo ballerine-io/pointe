@@ -13537,7 +13537,7 @@ async def _join(body: dict) -> dict:
     session.joining = not session.channel_url and adapter.joins_mid_turn and not started and not body.get("attached")
     REGISTRY.add(session)
     SINCE_NAMES.joined_now(session.id, time.time(), session.cwd)  # when it joined: tell's and continuity's one store
-    if session.joining and claude_code.turn_open(session.transcript):
+    if session.joining and not auto and claude_code.turn_open(session.transcript):
         _JOIN_TURN[session.id] = time.time()
     FOLLOW.follow(session)  # now, not at the next round: the turn it joined in may be over by then
     _agent_tools(grow_only=True)
