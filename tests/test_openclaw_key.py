@@ -66,16 +66,16 @@ def test_two_people_who_name_an_agent_alike_get_their_own_conversation(tmp_path,
         nonlocal url
         runner, url = await serve(fake.app())
         try:
-            for person in ("anna", "ben"):
+            for person in ("first", "second"):
                 await add(tmp_path / person)
-            await _hub(tmp_path / "anna").remove("mika")  # a new device key, the same person
-            await add(tmp_path / "anna")
+            await _hub(tmp_path / "first").remove("mika")  # a new device key, the same person
+            await add(tmp_path / "first")
         finally:
             await runner.cleanup()
 
     url = ""
     asyncio.run(scenario())
-    people = [json.loads((tmp_path / p / "config.json").read_text())["person"] for p in ("anna", "ben")]
+    people = [json.loads((tmp_path / p / "config.json").read_text())["person"] for p in ("first", "second")]
     keys = [sent["sessionKey"] for sent in fake.sent]
     assert keys == [f"agent:main:pointe-{people[0][:12]}", f"agent:main:pointe-{people[1][:12]}",
                     f"agent:main:pointe-{people[0][:12]}"], keys
@@ -87,9 +87,9 @@ def test_the_person_id_is_made_once_kept_in_the_config_and_survives_other_settin
     person = agents.person_id(tmp_path)
     assert len(person) == 32 and int(person, 16) >= 0
     assert agents.person_id(tmp_path) == person
-    agents.save_owner(tmp_path, "Dana")
+    agents.save_owner(tmp_path, "The Owner")
     saved = json.loads((tmp_path / "config.json").read_text())
-    assert saved == {"brain": "gemini", "person": person, "owner": "Dana"}
+    assert saved == {"brain": "gemini", "person": person, "owner": "The Owner"}
     (tmp_path / "config.json").write_text(json.dumps({"person": "not hex"}))
     assert agents.person_id(tmp_path) != "not hex", "a damaged one is made again"
 
