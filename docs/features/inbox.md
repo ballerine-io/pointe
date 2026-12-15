@@ -87,8 +87,9 @@ watches ([Watch a session](handoffs.md)). Pointe builds it in code from its own 
 
 ## When your agents rarely ask
 
-In Claude Code's `auto` and `bypassPermissions` modes a session asks for permission less often. This is what still
-reaches the inbox, and what does not. The two modes give the same result: Pointe does not read the mode here. The table
+Claude Code 2.1.283 and later starts a terminal session in `auto` mode, where a second model reviews most actions
+instead of asking you ([Claude Code's permission modes](https://code.claude.com/docs/en/permission-modes)). In that mode,
+and in `bypassPermissions`, a session asks less often. This is what still reaches the inbox, and what does not. The two modes give the same result: Pointe does not read the mode here. The table
 says what `tests/test_inbox_auto_mode.py` shows with made-up sessions, not with a live agent. "Screen" is a screen that
 is live ([Hold without a call](#hold-without-a-call)).
 
