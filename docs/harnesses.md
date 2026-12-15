@@ -45,8 +45,9 @@ it. What you see for each: [When your agents rarely ask](features/inbox.md#when-
 | A question with choices | Yes: the same hook, for `AskUserQuestion` | No: `item/tool/requestUserInput` is not read | No: `form.created` is not read |
 | A plan to accept | Yes: the same hook, for `ExitPlanMode` | Not covered | Not covered |
 | A prompt at its terminal | Yes: `waitingFor` in `claude agents --json` | Yes: a request Pointe does not hold | Yes: a request Pointe does not hold |
-| A finished turn | Only on a call or in a watched session: the transcript | Only on a call or in a watched session: `turn/completed` | Only on a call or in a watched session: `session.execution.succeeded` |
-| A turn that ended on an error | Only in a watched session: `isApiErrorMessage` | Only in a watched session: `turn/completed`, status `failed` | Only in a watched session: `session.execution.failed` |
+| A finished turn | Yes: `turn_duration` in the transcript | Yes: `turn/completed` | Yes: `session.execution.succeeded` |
+| A turn that ended on an error | Yes: `isApiErrorMessage` | Yes: `turn/completed`, status `failed` | Yes: `session.execution.failed` |
+| An agent left running in the background | Yes: `pendingBackgroundAgentCount` | Not read | Yes: a job of kind `subagent`, from v2.3.0 |
 | A command auto mode refused | No: Pointe has no `PermissionDenied` hook | Does not apply | Does not apply |
 
 ## One call, several harnesses and accounts
@@ -95,7 +96,7 @@ dialog) can only be answered in the terminal. The transcript cannot tell it from
 to count as working. Now `/voice/status` gives it `working: false`, `needs` ("A permission prompt in its terminal.") and
 `blocked_on`; the voice is told it stopped there and that a yes does not reach it. The words are fixed ones, never the
 string Claude Code sent. At most one read per account every 15 seconds, and none while every session is idle or its
-record is moving. With no call up the hub follows no transcript, so the adapter reads the end of it when the file
+record is moving. With no call up the hub follows only where each turn ends, so the adapter reads the end of it when the file
 changes to tell whether a turn is open. A node reads it for its own sessions and ships it in its `sessions`
 snapshot (since a pre-release build), so a session on another machine shows the same way.
 

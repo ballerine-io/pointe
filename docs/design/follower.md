@@ -98,6 +98,13 @@ both read: 2,574 and 4,395, and 747. Those 747 are launches the record never end
 gone (the live watcher drops a launch from before the running Claude Code process began; a replay has no process).
 3,610 `partial` ends come from Claude Code's own `pendingBackgroundAgentCount`, which the follower trusts.
 
+For the inbox ("Done since") the rule is different: only a background agent holds a turn back, because a dev server
+would keep its session out of the list for good. In a record that writes `turn_duration` the count in it decides, not
+the launches. In 389 local records (4,633 turn ends, counts only) it was never zero while a launched agent was open. Of
+1,327 turns it held, the agent's report came next after 1,087, something else after 237, and nothing after 3. 20 of the
+1,324 waits were longer than an hour, the time after which a held turn is listed (`HELD_SECS`). In an older record the
+launches decide, so an agent that died there holds each later turn for up to an hour.
+
 ## A forged end
 
 Claude Code's end is a line in a file your user account can write, so another process can append one. Where
