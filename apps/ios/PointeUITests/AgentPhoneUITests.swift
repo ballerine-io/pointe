@@ -57,7 +57,7 @@ final class AgentPhoneUITests: XCTestCase {
         connect()
         let request = app.staticTexts["agentRequest"]
         XCTAssertTrue(request.waitForExistence(timeout: 15), "the request to send to whoever runs it")
-        XCTAssertTrue(request.label.contains("openclaw devices approve req-1."), request.label)
+        XCTAssertTrue(request.label.contains("\nopenclaw devices approve req-1\n"), request.label)
         XCTAssertFalse(request.label.contains("made-up"), "no token in it")
         XCTAssertTrue(app.buttons["agentShare"].exists && app.buttons["agentCheck"].exists)
         shot("agents-waiting")

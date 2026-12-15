@@ -400,13 +400,13 @@
    "agent": "mika",
    "request": "6f1c2b9e-0d7a-4a53-9d55-1f2e3d4c5b6a",
    "device": "21fe31dfa154a261626bf854046fd2271b7bed4b6abe45aa58877ef47f9721b9",
-   "text": "Please approve my Pointe app on mika. Run: openclaw devices approve 6f1c2b9e-0d7a-4a53-9d55-1f2e3d4c5b6a. Check that the device id starts with 21fe31dfa154. It asks for read and write only."
+   "text": "Please approve my Pointe app on mika. Run:\nopenclaw devices approve 6f1c2b9e-0d7a-4a53-9d55-1f2e3d4c5b6a\nCheck that the device id starts with 21fe31dfa154. It asks for read and write only."
   },
   {
    "agent": "mika",
    "request": "r1; rm -rf ~",
    "device": "21fe31dfa154a261626bf854046fd2271b7bed4b6abe45aa58877ef47f9721b9",
-   "text": "Please approve my Pointe app on mika. Run: openclaw devices list, then approve this device's request. Check that the device id starts with 21fe31dfa154. It asks for read and write only."
+   "text": "Please approve my Pointe app on mika. Run:\nopenclaw devices list\nThen approve this device's request. Check that the device id starts with 21fe31dfa154. It asks for read and write only."
   }
  ],
  "lines": [

@@ -349,8 +349,9 @@ public enum AgentRefusal: Error, Equatable, Sendable {
 public enum AgentApproval {
     public static func text(agent: String, request: String, device: String) -> String {
         // The gateway's id goes into a command somebody pastes in a terminal: nothing but an id gets there.
-        let run = isRequest(request) ? "openclaw devices approve \(request)." : "openclaw devices list, then approve this device's request."
-        return "Please approve my Pointe app on \(agent). Run: \(run) Check that the device id starts with \(device.prefix(12)). It asks for read and write only."
+        // The command is a line of its own: a full stop after the id would be copied along with it.
+        let run = isRequest(request) ? "openclaw devices approve \(request)\n" : "openclaw devices list\nThen approve this device's request. "
+        return "Please approve my Pointe app on \(agent). Run:\n\(run)Check that the device id starts with \(device.prefix(12)). It asks for read and write only."
     }
 
     public static func isRequest(_ id: String) -> Bool { id.wholeMatch(of: /[A-Za-z0-9\-]{1,64}/) != nil }

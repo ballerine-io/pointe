@@ -67,7 +67,7 @@ def test_the_phone_is_one_of_openclaws_third_party_clients_and_asks_for_read_and
 def test_the_words_that_ask_for_the_approval_hold_no_secret_and_only_a_request_id_in_the_command():
     for case in CONTRACT["approvals"]:
         assert case["device"][:12] in case["text"] and case["device"] not in case["text"]
-        command = re.search(r"openclaw devices approve (\S+)\.", case["text"])
+        command = re.search(r"^openclaw devices approve (\S+)$", case["text"], flags=re.M)  # a line to copy whole
         if re.fullmatch(r"[A-Za-z0-9-]{1,64}", case["request"]):
             assert command and command.group(1) == case["request"]
         else:
