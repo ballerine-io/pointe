@@ -281,6 +281,12 @@ public enum AgentConnect {
     }
 }
 
+extension AgentConnect.Proof: CustomStringConvertible, CustomDebugStringConvertible, CustomReflectable {
+    public var description: String { switch self { case .shared: "the shared token"; case .device: "the device token" } }
+    public var debugDescription: String { description }
+    public var customMirror: Mirror { Mirror(reflecting: description) }
+}
+
 /// What hello-ok gave this device.
 public struct AgentGrant: Equatable, Sendable {
     /// The token the gateway issued to this device; nil where it issues none (an agent on this same device).
@@ -300,13 +306,19 @@ public struct AgentGrant: Equatable, Sendable {
     public var maySend: Bool { scopes?.contains(AgentConnect.sendScope) ?? true }
 }
 
+extension AgentGrant: CustomStringConvertible, CustomDebugStringConvertible, CustomReflectable {
+    public var description: String { "a grant of \(scopes?.joined(separator: ", ") ?? "scopes it does not name")" }
+    public var debugDescription: String { description }
+    public var customMirror: Mirror { Mirror(reflecting: description) }
+}
+
 /// Why the gateway refused a connect, as what this app does about it (openclaw.py `hello`).
 public enum AgentRefusal: Error, Equatable, Sendable {
     /// The token is right, and the agent's owner has to approve this device.
     case pairing(request: String, device: String)
-    /// The device token was rotated, revoked, or the device removed: dropped, and the shared token sent once more.
+    /// The device token was rotated, revoked, or the device removed: never sent again, and the shared token is, after a wait.
     case deviceTokenGone
-    /// The shared token was changed: asked for again, never sent again.
+    /// The shared token was changed: the person is asked for the new one, and this one is tried only now and then.
     case tokenRefused
     /// The device token is good and covers less than this app asks for: the shared token from then on until a connect is
     /// accepted, which gets a new device token or makes a request.
