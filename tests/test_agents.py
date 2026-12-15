@@ -694,7 +694,9 @@ def test_a_hebrew_relay_names_its_source_and_target_in_hebrew_letters():
     ("http://kite:18789", True),  # a MagicDNS or LAN short name: never routed on the internet
     ("http://100.88.12.4:8642", True), ("http://[fd7a:115c:a1e0::12]:8642", True),  # Tailscale's v4 and v6 ranges
     ("http://kite.acme.internal:18789", True),  # a Twingate alias, as docs/phone/twingate.md names them
-    ("http://10.0.3.7:8642", True), ("http://91.99.24.44:18789", False), ("http://kite.example.com:18789", False)])
+    ("http://10.0.3.7:8642", True), ("http://91.99.24.44:18789", False), ("http://kite.example.com:18789", False),
+    ("http://134744072", False), ("http://0x08080808", False), ("http://studio2", True),  # one number is an address: 8.8.8.8
+])
 def test_a_remote_agent_address_is_https_or_a_private_network(url, ok):
     assert (agents.url_problem(url) is None) is ok, url
 

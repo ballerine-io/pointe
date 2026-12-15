@@ -180,6 +180,8 @@ def name_problem(name) -> str | None:
 def _private(host: str) -> bool:
     """A name or address no one on the internet can reach: this machine, the LAN, a Twingate alias (`.internal`), a
     Tailscale MagicDNS name (`.ts.net`, a short name) or address (100.64.0.0/10, fd7a:115c:a1e0::/48)."""
+    if re.fullmatch(r"[0-9]+|0x[0-9a-f]+", host):  # an address written as one number: 134744072 is dialled as 8.8.8.8
+        return False
     if host in ("localhost",) or host.endswith((".local", ".internal", ".ts.net")) or re.fullmatch(r"[a-z0-9-]+", host):
         return True
     try:
