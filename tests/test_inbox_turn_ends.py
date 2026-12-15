@@ -19,7 +19,7 @@ sys.path[0:0] = [str(Path(__file__).resolve().parents[1])]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from pointe import follow, since  # noqa: E402
 from pointe.harnesses.claude_code import ClaudeCode  # noqa: E402
-from test_follow_inbox import turn, write  # noqa: E402
+from test_follow_inbox import background, report, turn, write  # noqa: E402
 from test_hold_agents import _close_codex, _codex, cx_fake, h  # noqa: E402,F401  (fixtures)
 from test_hold_without_call import client, until  # noqa: E402
 from test_inbox_auto_mode import codex_ends, shown  # noqa: E402
@@ -250,23 +250,56 @@ def test_closing_the_terminal_is_no_failure_and_loses_no_ended_turn(pointe, aliv
     assert run(pointe, go) == want
 
 
-def test_a_session_with_a_command_left_running_is_not_listed_until_it_ends(pointe, alive):
-    """Work it started still runs, so its turn is not called finished (docs/features/inbox.md): a dev server left on
-    keeps each of its turns out."""
-    left_on = [{"type": "assistant", "uuid": "b", "message": {"id": "b", "stop_reason": "tool_use", "content": [
-                   {"type": "tool_use", "id": "srv", "name": "Bash", "input": {"command": "npm run dev", "run_in_background": True}}]}},
-               {"type": "user", "uuid": "br", "toolUseResult": {"backgroundTaskId": "bg1"}, "message": {"content": [
-                   {"type": "tool_result", "tool_use_id": "srv", "content": "Command running in background with ID: bg1"}]}}]
+@pytest.mark.parametrize("on", ["no call", "a call"])
+def test_a_session_with_a_dev_server_left_running_is_listed(pointe, alive, on):
+    async def go():
+        s = await join(pointe, alive.pid)
+        await pointe._liveness_round()
+        one = turn(1)
+        entries = [one[0], *background("Bash"), *one[1:], *turn(2)]
+        if on == "a call":
+            async with call(pointe, s):
+                write(pointe.record, entries)
+                await asyncio.sleep(0.5)
+        else:
+            write(pointe.record, entries)
+            await asyncio.sleep(0.4)
+        return rows(await shown(pointe))
+
+    assert run(pointe, go) == ([("billing", 2)], [])
+
+
+def test_a_session_whose_background_agent_runs_is_listed_once_it_reported(pointe, alive):
+    async def go():
+        await join(pointe, alive.pid)
+        await pointe._liveness_round()
+        one = turn(1, pendingBackgroundAgentCount=1)
+        write(pointe.record, [one[0], *background("Agent"), *one[1:]])
+        await asyncio.sleep(0.4)
+        held = rows(await shown(pointe))
+        write(pointe.record, [report(), *turn(2)[1:]])
+        await asyncio.sleep(0.4)
+        return held, rows(await shown(pointe))
+
+    assert run(pointe, go) == (([], []), ([("billing", 1)], []))
+
+
+def test_a_session_whose_background_agent_died_is_listed_in_the_end(pointe, alive, monkeypatch):
+    monkeypatch.setattr(follow, "HELD_SECS", 0.6)
 
     async def go():
         await join(pointe, alive.pid)
         await pointe._liveness_round()
-        one = turn(1)
-        write(pointe.record, [one[0], *left_on, *one[1:], *turn(2)])
-        await asyncio.sleep(0.4)
-        return rows(await shown(pointe))
+        one = turn(1, pendingBackgroundAgentCount=1)
+        write(pointe.record, [one[0], *background("Agent"), *one[1:]])
+        await asyncio.sleep(0.2)
+        held = rows(await shown(pointe))
+        await asyncio.sleep(0.8)
+        for _ in range(2):
+            await pointe._liveness_round()
+        return held, rows(await shown(pointe))
 
-    assert run(pointe, go) == ([], [])
+    assert run(pointe, go) == (([], []), ([("billing", 1)], []))
 
 
 # ---------- what the inbox says of a failed turn ----------
