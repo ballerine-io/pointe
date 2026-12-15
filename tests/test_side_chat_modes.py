@@ -115,7 +115,7 @@ def test_codexs_sandbox_words(raw, kind):
 
 def test_codex_keeps_the_policy_its_daemon_reports_when_it_resumes_a_thread():
     adapter = harnesses.get("codex")
-    session = SimpleNamespace(id="t-1", name="shop", harness="codex", harness_data={}, machine="")
+    session = SimpleNamespace(id="t-1", name="shop", harness="codex", harness_data={}, machine="", blocked_on="")
 
     class Link:
         async def request(self, method, params, timeout=None):

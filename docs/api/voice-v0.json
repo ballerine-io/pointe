@@ -577,7 +577,13 @@
     "id": {
      "required": false
     },
+    "inbox_socket": {
+     "required": false
+    },
     "name": {
+     "required": false
+    },
+    "pid": {
      "required": false
     }
    }
