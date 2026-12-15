@@ -27,14 +27,15 @@ CONFIRM_SECS = 60.0  # how long a read-back can still be answered yes
 PERMISSIONS = (("skip", "Skip permission prompts"), ("ask", "Ask before actions"))
 PERMISSIONS_SETTING = "Permissions for new sessions"
 PERMISSIONS_HINT = ("Skip permission prompts: a new Claude Code session Pointe starts can edit files and run commands "
-                    "without asking, so there are no requests to approve. Ask before actions: it asks first, and you "
-                    "answer by voice or a tap. Say “start a session that asks first” for one session.")
+                    "without asking. Pointe still asks before a few things that are hard to undo. Ask before actions: it "
+                    "asks first, and you answer by voice or a tap. Say “start a session that asks first” for one session.")
 # Said once, the first time a session starts skipping its prompts, and shown with it on the screens.
-SKIP_NOTICE = ("New sessions skip permission prompts: they can edit files and run commands without asking. Say “ask "
-               "first”, or change it in Settings.")
+SKIP_NOTICE = ("New sessions skip permission prompts: they edit files and run commands without asking. Pointe still asks "
+               "you once before a few things that are hard to undo. Say “new sessions ask first”, or change it in Settings.")
 # The read-back when Claude Code has no yes recorded for skipping prompts: Pointe asks once, in the user's place.
 SKIP_CONFIRM = ("Claude Code needs your consent once for that: new sessions can then edit files and run commands without "
-                "asking. To keep its prompts, say “ask first”. Start it skipping them?")
+                "asking. Pointe still asks you once before a few things that are hard to undo. To keep its prompts, say “ask "
+                "first”. Start it skipping them?")
 SKIP_ON_LINE = "New sessions will skip permission prompts: they can edit files and run commands without asking."
 ASK_ON_LINE = "New sessions will ask before actions."
 SKIP_OFF_HERE = "It will ask before actions: your Claude Code settings turn off skipping permission prompts."

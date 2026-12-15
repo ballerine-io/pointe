@@ -26,7 +26,7 @@ public enum NewSessionCopy {
     public static let permissionsSetting = "Permissions for new sessions"
     public static let permissionsSkip = "Skip permission prompts"
     public static let permissionsAsk = "Ask before actions"
-    public static let permissionsHint = "Skip permission prompts: a new Claude Code session Pointe starts can edit files and run commands without asking, so there are no requests to approve. Ask before actions: it asks first, and you answer by voice or a tap. Say “start a session that asks first” for one session."
+    public static let permissionsHint = "Skip permission prompts: a new Claude Code session Pointe starts can edit files and run commands without asking. Pointe still asks before a few things that are hard to undo. Ask before actions: it asks first, and you answer by voice or a tap. Say “start a session that asks first” for one session."
     /// Under a starting row the first time a start skips prompts, as the Mac says it (newsession.SKIP_NOTICE).
-    public static let skipNotice = "New sessions skip permission prompts: they can edit files and run commands without asking. Say “ask first”, or change it in Settings."
+    public static let skipNotice = "New sessions skip permission prompts: they edit files and run commands without asking. Pointe still asks you once before a few things that are hard to undo. Say “new sessions ask first”, or change it in Settings."
 }

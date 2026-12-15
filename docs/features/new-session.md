@@ -26,13 +26,13 @@ gone).
 ## Permissions for new sessions
 
 **A new Claude Code session that Pointe starts skips permission prompts by default.** It can edit files and run
-commands without asking you first, so there are no requests to approve, by voice or otherwise. This is Pointe's
-default ([SECURITY.md](../../SECURITY.md#starting-a-session)). If you want to approve each action, choose Ask
-before actions.
+commands without asking you first. Pointe still asks you once before a few commands that are hard to undo
+([Are you sure?](risky-confirm.md)). This is Pointe's default ([SECURITY.md](../../SECURITY.md#starting-a-session)). If
+you want to approve each action, choose Ask before actions.
 
 | Setting | What Claude Code starts with | Requests to approve |
 |---|---|---|
-| **Skip permission prompts** (default) | `--permission-mode bypassPermissions` | None. Claude Code still prompts for the few actions no mode approves by itself (an explicit `ask` rule, removing a critical path such as your home folder). |
+| **Skip permission prompts** (default) | `--permission-mode bypassPermissions` | A few commands that are hard to undo ([the list](risky-confirm.md)). Claude Code still prompts for the few actions no mode approves by itself (an explicit `ask` rule, removing a critical path such as your home folder). |
 | **Ask before actions** | `--permission-mode default`, as before | Each one, read out and answered by voice or a tap. |
 
 - **Change it:** Settings → Permissions for new sessions, on the page, the iPhone app and the Mac app. By voice: "new
@@ -42,7 +42,8 @@ before actions.
   "asking before actions". When Pointe reads back a session that would skip prompts, you can also answer "ask first".
   ("Safe mode" here means Pointe's Ask before actions, not Claude Code's own `--safe-mode`.)
 - **The risk is said once.** The first time a session starts skipping prompts, Pointe says: "New sessions skip
-  permission prompts: they can edit files and run commands without asking. Say “ask first”, or change it in Settings."
+  permission prompts: they edit files and run commands without asking. Pointe still asks you once before a few things
+  that are hard to undo. Say “new sessions ask first”, or change it in Settings."
   The line shows in the read-back and under the starting session, then never again.
 
 ### The first time on a Mac
