@@ -31,6 +31,11 @@ SECRET: Callable[[object], str | None] = lambda agent: None  # noqa: E731
 # The agent's device key (agents.device_key: made and kept in the Keychain on first use), for a kind that signs its
 # connect (OpenClaw); None, the default, connects without one.
 DEVICE: Callable[[object], str | None] = lambda agent: None  # noqa: E731
+# The device token the agent's gateway issued to that key (agents.device_token: kept in the Keychain), as a record
+# {token, role, scopes, url, device}; None when there is none. KEEP_DEVICE_TOKEN(agent, record) saves one, or deletes it
+# for None, and returns why it could not (words with no part of the token), or None.
+DEVICE_TOKEN: Callable[[object], dict | None] = lambda agent: None  # noqa: E731
+KEEP_DEVICE_TOKEN: Callable[[object, dict | None], str | None] = lambda agent, record: None  # noqa: E731
 # Set by the daemon. STREAM(session, turn, event): a turn's reply as it is written ({"text": all of it so far}) and what
 # the agent is doing ({"activity": a few fixed words}); a kind that cannot stream never calls it, and the finished
 # reply is then all there is. OWNER(): the name the owner gave, "" for none.

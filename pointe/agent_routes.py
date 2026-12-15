@@ -178,6 +178,8 @@ def install(app, host) -> Agents:
     agent_harness.CONFIG = hub.store.by_session if agents.enabled() else (lambda _sid: None)
     agent_harness.SECRET = agents.read_secret
     agent_harness.DEVICE = agents.device_key
+    agent_harness.DEVICE_TOKEN = agents.device_token
+    agent_harness.KEEP_DEVICE_TOKEN = agents.keep_device_token
 
     def owner(request: Request) -> bool:
         """The page on this machine, a script with its token, or the owner's phone; never a person's key."""

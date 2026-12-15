@@ -435,18 +435,20 @@ def test_every_keychain_item_of_pointes_is_listed_and_deleted_while_the_state_fo
     from pointe import uninstall
 
     (box.state / "agents.json").write_text(json.dumps({"agents": [{"name": "Claw", "kind": "openclaw", "url": "http://x"}]}))
-    held = {"pointe.gemini-api-key", "pointe.agent.Claw", "pointe.agent.Claw.device"}
+    held = {"pointe.gemini-api-key", "pointe.agent.Claw", "pointe.agent.Claw.device", "pointe.agent.Claw.token"}
     box.monkeypatch.setattr(footprint, "_in_keychain", lambda name: name in held)
     box.monkeypatch.setattr(footprint, "keychain_entries", lambda: [("pointe.0123456789ab.agent.Old", "a"), ("pointe.agent.Claw", "a")])
     keys = [i.keychain for i in footprint.plan()["keys"]]
-    assert keys == ["pointe.gemini-api-key", "pointe.agent.Claw", "pointe.agent.Claw.device", "pointe.0123456789ab.agent.Old"]
+    assert keys == ["pointe.gemini-api-key", "pointe.agent.Claw", "pointe.agent.Claw.device", "pointe.agent.Claw.token",
+                    "pointe.0123456789ab.agent.Old"]
     shown = "\n".join(footprint.report())
     assert "pointe.agent.Claw.device (the device key of the agent Claw)" in shown
+    assert "pointe.agent.Claw.token (the device token of the agent Claw)" in shown
     assert "pointe.0123456789ab.agent.Old (the credential of the agent Old (saved by a Pointe with another state folder))" in shown
     log = _logging(box, "security", "secret-tool")
     assert uninstall.main(["--yes", "--delete-keys"]) == 0, capsys.readouterr().out
     calls = log.read_text().splitlines()
-    assert len(calls) == 4 and all(c.endswith("with-state") for c in calls), calls
+    assert len(calls) == 5 and all(c.endswith("with-state") for c in calls), calls
     assert [c.split()[-2] for c in calls] == keys and not box.state.exists()
 
 
@@ -584,10 +586,17 @@ def test_a_key_saved_on_linux_carries_pointes_application_attribute(monkeypatch)
     assert stored[0][-2:] == ["application", "pointe"] and stored[0][3:5] == ["service", "pointe.gemini-api-key"], stored
 
 
+def test_an_agents_device_token_item_is_named_for_what_it_holds():
+    assert footprint._key_label("pointe.agent.Claw.token") == "the device token of the agent Claw"
+    assert footprint._key_label("pointe.agent.Claw.device") == "the device key of the agent Claw"
+    assert footprint._key_label("pointe.agent.Claw") == "the credential of the agent Claw"
+
+
 def test_the_agent_item_names_follow_agents_py(box):
     from pointe import agents
 
-    assert (footprint.AGENT_ITEM, footprint.DEVICE_SUFFIX) == (agents.ITEM_PREFIX, agents.DEVICE_SUFFIX)
+    assert (footprint.AGENT_ITEM, footprint.DEVICE_SUFFIX, footprint.TOKEN_SUFFIX) == (
+        agents.ITEM_PREFIX, agents.DEVICE_SUFFIX, agents.TOKEN_SUFFIX)
     assert footprint.agent_prefix() == agents.item_prefix() == "pointe.agent."
     box.monkeypatch.setenv("CLAUDE_VOICE_STATE", str(box.home / "demo"))
     assert footprint.agent_prefix() == agents.item_prefix() != "pointe.agent."

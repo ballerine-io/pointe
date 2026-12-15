@@ -1,0 +1,293 @@
+"""OpenClaw device tokens on the Mac side (pointe/harnesses/openclaw.py, docs/design/agents.md): the token a gateway
+issues in hello-ok is kept with its role, scopes, address and device id, and later connects send it alone; each failure
+of the token has its own answer. The store is a dict here, never a Keychain."""
+
+import asyncio
+import json
+import subprocess
+import sys
+from pathlib import Path
+
+import aiohttp
+import pytest
+
+sys.path[0:0] = [str(Path(__file__).resolve().parents[1])]
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from agent_fakes import TOKEN, FakeOpenClaw, serve  # noqa: E402
+from pointe import agents  # noqa: E402
+from pointe.harnesses import agent as base  # noqa: E402
+from pointe.harnesses import openclaw  # noqa: E402
+from pointe.harnesses.base import HOST  # noqa: E402
+from pointe.harnesses.openclaw import MACHINE, OpenClaw  # noqa: E402
+from pointe.harnesses.openclaw_device import Identity, new_key  # noqa: E402
+from pointe.sessions import Session  # noqa: E402
+
+
+@pytest.fixture
+def world(tmp_path, monkeypatch):
+    """One OpenClaw agent. `keychain` stands for the Keychain: the device key by its item, the device token record by
+    its item; `writes` counts device token saves and deletions."""
+    monkeypatch.setattr(HOST, "state_dir", tmp_path)
+    monkeypatch.setattr(HOST, "hold_permission", None)
+    monkeypatch.setattr(HOST, "save_sessions", lambda: None, raising=False)
+    monkeypatch.setattr(HOST, "refresh_notes", None, raising=False)
+    monkeypatch.setattr(openclaw.Link, "BACKOFF", (0.05, 0.2))
+    box = {"agent": None, "keychain": {}, "writes": [], "secret": TOKEN}
+
+    def device(agent):
+        return box["keychain"].setdefault(agent.device_item, new_key())
+
+    def keep(agent, record):
+        box["writes"].append(record)
+        if record is None:
+            box["keychain"].pop(agent.token_item, None)
+        else:
+            box["keychain"][agent.token_item] = json.dumps(record)
+        return None
+
+    monkeypatch.setattr(base, "CONFIG", lambda sid: box["agent"] if box["agent"] and box["agent"].session_id == sid else None)
+    monkeypatch.setattr(base, "SECRET", lambda agent: box["secret"])
+    monkeypatch.setattr(base, "DEVICE", device)
+    monkeypatch.setattr(base, "DEVICE_TOKEN", lambda agent: json.loads(box["keychain"].get(agent.token_item, "null")))
+    monkeypatch.setattr(base, "KEEP_DEVICE_TOKEN", keep)
+    return box
+
+
+def _session(agent) -> Session:
+    return Session(id=agent.session_id, name=agent.name, cwd="/nonexistent", pid=0, harness="openclaw",
+                   transcript=str(base.AgentHarness.mirror_path(agent.session_id)), harness_data={"agent": agent.name})
+
+
+async def _until(probe, secs=5.0):
+    end = asyncio.get_running_loop().time() + secs
+    while asyncio.get_running_loop().time() < end:
+        if probe():
+            return
+        await asyncio.sleep(0.02)
+    raise AssertionError("timed out")
+
+
+async def _checked(harness, session):
+    harness._health.pop(session.id, None)
+    await harness.probe(session)
+    return harness.state(session)
+
+
+async def _dropped(fake: FakeOpenClaw, harness, session) -> None:
+    """The gateway closes the socket; the link connects again."""
+    link, before = harness.links[session.id], len(fake.connects)
+    for ws in list(fake.sockets):
+        await ws.close()
+    fake.sockets.clear()
+    await _until(lambda: len(fake.connects) > before and (link.ready.is_set() or bool(link.why)))
+
+
+def _sends_shared(connect: dict) -> bool:
+    return TOKEN in json.dumps(connect.get("auth"))
+
+
+def _record(world, agent) -> dict | None:
+    saved = world["keychain"].get(agent.token_item)
+    return json.loads(saved) if saved else None
+
+
+def _paired_world(world, fake, url) -> tuple:
+    """An agent whose device the gateway approved before Pointe's link starts: (agent, session, harness, device id)."""
+    world["agent"] = agent = agents.Agent(name="mika", kind="openclaw", url=url)
+    device = Identity(world["keychain"].setdefault(agent.device_item, new_key())).device_id
+    fake.pending[device] = {"requestId": "req-1", "scopes": openclaw.SCOPES}
+    fake.approve("req-1")
+    return agent, _session(agent), OpenClaw(), device
+
+
+def _run(scenario, remote=True):
+    fake = FakeOpenClaw(remote=remote)
+
+    async def main():
+        runner, url = await serve(fake.app())
+        try:
+            await scenario(fake, url)
+        finally:
+            await runner.cleanup()
+
+    asyncio.run(main())
+    return fake
+
+
+def test_the_device_token_is_kept_and_later_connects_send_it_alone(world):
+    async def scenario(fake, url):
+        agent, session, harness, device = _paired_world(world, fake, url)
+        try:
+            assert await _checked(harness, session) == ("online", "")
+            record = _record(world, agent)
+            assert record == {"token": fake.device_tokens[device]["token"], "role": "operator",
+                              "scopes": openclaw.SCOPES, "url": url, "device": device}
+            await _dropped(fake, harness, session)
+            await _dropped(fake, harness, session)
+            assert await _checked(harness, session) == ("online", "")
+            assert await harness.send(session, "book a table")
+            await _until(lambda: fake.sent)
+        finally:
+            await harness.leave(session)
+        assert [_sends_shared(c) for c in fake.connects] == [True, False, False], "the shared token once"
+        for later in fake.connects[1:]:
+            assert later["auth"] == {"token": record["token"], "deviceToken": record["token"]}, "no password copy"
+            assert later["device"]["id"] == device
+        assert world["writes"] == [record], "kept once: the same token again is not saved again"
+        assert world["keychain"].get(agent.item) is None and world["secret"] == TOKEN, "the shared token stays saved"
+
+        harness = OpenClaw()  # a restart: the first connect already uses the saved token
+        try:
+            assert await _checked(harness, session) == ("online", "")
+        finally:
+            await harness.leave(session)
+        assert not _sends_shared(fake.connects[-1])
+
+    _run(scenario)
+
+
+def test_a_token_kept_for_another_address_or_device_is_not_sent(world):
+    async def scenario(fake, url):
+        agent, session, harness, device = _paired_world(world, fake, url)
+        stale = {"token": "device-token-elsewhere", "role": "operator", "scopes": openclaw.SCOPES,
+                 "url": "http://10.0.0.9:18789", "device": device}
+        world["keychain"][agent.token_item] = json.dumps(stale)
+        try:
+            assert await _checked(harness, session) == ("online", "")
+        finally:
+            await harness.leave(session)
+        assert _sends_shared(fake.connects[0]) and "device-token-elsewhere" not in json.dumps(fake.connects)
+        assert _record(world, agent)["url"] == url, "replaced by the one this gateway issued"
+
+    _run(scenario)
+
+
+def test_a_refused_device_token_is_deleted_and_the_shared_token_asks_once(world):
+    async def scenario(fake, url):
+        agent, session, harness, device = _paired_world(world, fake, url)
+        try:
+            assert await _checked(harness, session) == ("online", "")
+            old = _record(world, agent)["token"]
+            new = fake.rotate(device)
+            await _dropped(fake, harness, session)
+            await _until(lambda: (_record(world, agent) or {}).get("token") == new)
+            assert await _checked(harness, session) == ("online", "")
+        finally:
+            await harness.leave(session)
+        tried = [json.dumps(c["auth"]) for c in fake.connects]
+        assert sum(old in t for t in tried) == 1, "sent once, refused once: no retry loop"
+        after = tried[[i for i, t in enumerate(tried) if old in t][-1] + 1]
+        assert TOKEN in after, "straight to the saved shared token"
+        assert None in world["writes"], "the refused token deleted"
+
+    _run(scenario)
+
+
+def test_a_removed_device_waits_for_approval_again_with_the_same_key(world):
+    async def scenario(fake, url):
+        agent, session, harness, device = _paired_world(world, fake, url)
+        key = world["keychain"][agent.device_item]
+        try:
+            assert await _checked(harness, session) == ("online", "")
+            fake.remove(device)
+            await _dropped(fake, harness, session)
+            await _until(lambda: fake.pending)
+            await _until(lambda: harness.links[session.id].refusal is not None)
+            state, why = await _checked(harness, session)
+            request = fake.pending[device]["requestId"]
+            assert state == "blocked" and f"openclaw devices approve {request}" in why, (state, why)
+            assert _record(world, agent) is None, "the device token is deleted"
+            assert world["keychain"][agent.device_item] == key, "the device key is kept"
+            fake.approve(request)
+            await _until(lambda: _record(world, agent) is not None)
+            assert await _checked(harness, session) == ("online", "")
+        finally:
+            await harness.leave(session)
+
+    _run(scenario)
+
+
+def test_a_changed_shared_token_leaves_a_paired_device_online(world):
+    async def scenario(fake, url):
+        agent, session, harness, device = _paired_world(world, fake, url)
+        try:
+            assert await _checked(harness, session) == ("online", "")
+            fake.change_token("a-new-made-up-token")
+            await _dropped(fake, harness, session)
+            assert await _checked(harness, session) == ("online", "")
+        finally:
+            await harness.leave(session)
+
+    _run(scenario)
+
+
+def test_a_changed_shared_token_stops_the_retries_and_asks_once(world):
+    """An agent on the gateway's own machine has no device token: the shared token is all it has."""
+    async def scenario(fake, url):
+        world["agent"] = agent = agents.Agent(name="juniper", kind="openclaw", url=url)
+        session, harness = _session(agent), OpenClaw()
+        try:
+            assert await _checked(harness, session) == ("online", "")
+            assert _record(world, agent) is None, "loopback: no device token"
+            fake.change_token("a-new-made-up-token")
+            await _dropped(fake, harness, session)
+            await _until(lambda: harness.links[session.id].why)
+            refused = len(fake.connects)
+            for _ in range(3):
+                state, why = await _checked(harness, session)
+                await asyncio.sleep(0.25)  # several backoffs
+            assert state == "offline" and why == "juniper refused Pointe's credential: connect it again with a current one"
+            assert len(fake.connects) == refused, "no retry loop against a changed token"
+            assert await harness.send(session, "hello") is False
+        finally:
+            await harness.leave(session)
+
+    _run(scenario, remote=False)
+
+
+def test_fewer_scopes_says_permissions_changed_never_a_bad_token(world):
+    async def scenario(fake, url):
+        agent, session, harness, device = _paired_world(world, fake, url)
+        try:
+            assert await _checked(harness, session) == ("online", "")
+            narrow = fake.rotate(device, scopes=["operator.read", "operator.write"])
+            world["keychain"][agent.token_item] = json.dumps({**_record(world, agent), "token": narrow})
+            async with aiohttp.ClientSession() as http:
+                async with http.ws_connect(url.replace("http", "ws", 1)) as ws:
+                    with pytest.raises(base.NotAllowed) as refused:
+                        await openclaw.hello(ws, agent, TOKEN, [], "not a gateway", keep=True)
+            assert str(refused.value) == f"mika's permissions for {MACHINE} changed: ask for approval again."
+            assert device in refused.value.fix and "openclaw devices" in refused.value.fix
+            assert "credential" not in refused.value.fix and "token" not in str(refused.value)
+            assert _record(world, agent)["token"] == narrow, "kept: the token itself is good"
+        finally:
+            await harness.leave(session)
+
+    _run(scenario)
+
+
+@pytest.mark.keychain  # it calls keep_device_token and delete_secret, with every store and child process faked
+def test_the_saved_record_lives_in_its_own_keychain_item(monkeypatch):
+    """agents.py: pointe.agent.<name>.token, JSON; a damaged one reads as none; removing the agent deletes it too."""
+    agent = agents.Agent(name="mika", kind="openclaw", url="http://10.0.0.2:18789")
+    assert agent.token_item == agent.item + ".token"
+    store: dict[str, str] = {}
+    from pointe import keys
+    from pointe import vendors
+
+    monkeypatch.setattr(keys, "save", lambda item, value, keychain=None: store.__setitem__(item, value))
+    monkeypatch.setattr(vendors, "from_store", lambda item, timeout=5: store.get(item))
+    ran: list = []
+    monkeypatch.setattr(subprocess, "run", lambda argv, *a, **k: ran.append(argv))
+    record = {"token": "t", "role": "operator", "scopes": ["operator.read"], "url": agent.url, "device": "ab" * 32}
+    assert agents.keep_device_token(agent, record) is None
+    assert agents.device_token(agent) == record
+    store[agent.token_item] = "not json"
+    assert agents.device_token(agent) is None
+    store[agent.token_item] = json.dumps({"role": "operator"})
+    assert agents.device_token(agent) is None, "no token in it"
+    agents.keep_device_token(agent, None)
+    assert any(agent.token_item in argv for argv in ran)
+    ran.clear()
+    agents.delete_secret(agent)
+    assert {argv[-1] for argv in ran} >= {agent.item, agent.device_item, agent.token_item}

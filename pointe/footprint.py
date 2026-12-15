@@ -45,8 +45,9 @@ MAC_APP_ID = "io.ballerine.pointe.mac"  # apps/macos/tools/make_project.py, PROD
 # What macOS itself makes for an app the first time it runs, under ~/Library, named by its bundle ID.
 MAC_APP_FOLDERS = ("Caches/{id}", "HTTPStorages/{id}", "HTTPStorages/{id}.binarycookies", "WebKit/{id}",
                    "Saved Application State/{id}.savedState", "Application Support/{id}", "Containers/{id}", "Logs/{id}")
-AGENT_ITEM = "pointe.agent."  # agents.ITEM_PREFIX: an agent's credential; its device key adds DEVICE_SUFFIX
-DEVICE_SUFFIX = ".device"  # agents.DEVICE_SUFFIX (tests/test_footprint.py checks both)
+AGENT_ITEM = "pointe.agent."  # agents.ITEM_PREFIX: an agent's credential; its device key and token add a suffix
+DEVICE_SUFFIX = ".device"  # agents.DEVICE_SUFFIX (tests/test_footprint.py checks these three)
+TOKEN_SUFFIX = ".token"  # agents.TOKEN_SUFFIX: the device token its gateway issued
 CONNECTOR_IMAGE = "twingate/connector:1"  # bin/voice-connector runs it; the container's name is in $STATE/twingate-connector.name
 PLUGIN_STEP = "In Claude Code: /plugin uninstall pointe@pointe, then /plugin marketplace remove pointe."
 LAUNCH_AGENT = "io.ballerine.pointe.daemon"  # KeepRunning.label: the Mac app's Keep Pointe running
@@ -188,9 +189,9 @@ def _key_label(name: str, account: str | None = None) -> str:
     vendor = re.fullmatch(r"pointe\.([a-z]+)-api-key", name)
     if vendor:
         return f"the {vendor.group(1)} API key"
-    agent = re.fullmatch(r"pointe\.(?:([0-9a-f]{12})\.)?agent\.(.+?)(\.device)?", name)
+    agent = re.fullmatch(r"pointe\.(?:([0-9a-f]{12})\.)?agent\.(.+?)(\.device|\.token)?", name)
     if agent:
-        what = "device key" if agent.group(3) else "credential"
+        what = {".device": "device key", ".token": "device token"}.get(agent.group(3) or "", "credential")
         other = agent.group(1) and not name.startswith(agent_prefix())
         return f"the {what} of the agent {agent.group(2)}" + (" (saved by a Pointe with another state folder)" if other else "")
     return "saved by Pointe"
@@ -198,14 +199,14 @@ def _key_label(name: str, account: str | None = None) -> str:
 
 def key_items(in_keychain) -> tuple[list[Item], list[Item]]:
     """Pointe's items in the Keychain, and the other names starting with "pointe." found there. Pointe's: the vendor
-    keys, this folder's agents' credentials and device keys (agents.json names them), and every item whose name has one
+    keys, this folder's agents' credentials, device keys and device tokens (agents.json names them), and every item whose name has one
     of OWN_ITEMS' shapes (an agent removed by hand, a second state folder's agents, the Mac app's pairings with other machines), found
     by name, so none is left once agents.json has gone with the state folder. The others may be another tool's: listed,
     with how to remove one, and never deleted here."""
     store = "Keychain item" if sys.platform == "darwin" else "Keyring item"
     names = [f"pointe.{v}-api-key" for v in KEY_VENDORS]
     names += list(SINK_ITEMS)
-    names += [agent_prefix() + a + suffix for a in saved_agents() for suffix in ("", DEVICE_SUFFIX)]
+    names += [agent_prefix() + a + suffix for a in saved_agents() for suffix in ("", DEVICE_SUFFIX, TOKEN_SUFFIX)]
     found = [(n, None) for n in dict.fromkeys(names) if in_keychain(n)]
     scanned = keychain_entries()
     accounts: dict[str, set] = {}

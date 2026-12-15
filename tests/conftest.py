@@ -56,12 +56,14 @@ vendors.PRECONNECT = False  # nor a HEAD to a vendor's host when a test's voice 
 def pytest_runtest_setup(item):
     """A conversational benchmark's tests run with its own harness importable (tests/conv_suite.py).
 
-    And no test makes a device key in this machine's Keychain: importing the daemon points the agent harnesses at it
-    (agent_routes.install), so each test starts without one; a test that wants one gives its own
-    (tests/test_openclaw_device.py)."""
+    And no test makes a device key or keeps a device token in this machine's Keychain: importing the daemon points the
+    agent harnesses at it (agent_routes.install), so each test starts without them; a test that wants them gives its own
+    (tests/test_openclaw_device.py, tests/test_openclaw_token.py)."""
     agent = sys.modules.get("pointe.harnesses.agent")
     if agent is not None:
         agent.DEVICE = lambda _agent: None
+        agent.DEVICE_TOKEN = lambda _agent: None
+        agent.KEEP_DEVICE_TOKEN = lambda _agent, _record: None
     key = getattr(getattr(item, "module", None), "CONV_SUITE", None)
     if key:
         import conv_suite

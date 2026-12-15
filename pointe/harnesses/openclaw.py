@@ -74,6 +74,51 @@ def pairing_needed(name: str, request: str, device: str) -> NotAllowed:
     return NotAllowed(f"{name} needs {MACHINE} approved on its server.", approve_words(name, request, device))
 
 
+class DeviceTokenRefused(AgentError):
+    """The gateway refused the kept device token (rotated, revoked, the device removed): it is deleted, and the next
+    connect, at once, sends the saved shared token."""
+
+
+class TokenRefused(AgentError):
+    """The gateway refused the shared token: it was changed. Asked for once; not tried again until it is given again."""
+
+
+class ScopesChanged(NotAllowed):
+    """The device token is good but no longer covers the scopes Pointe asks for: the next connect sends the shared
+    token, so the gateway makes a request its owner can approve."""
+
+
+def scopes_changed(name: str, identity: Identity | None) -> ScopesChanged:
+    device = f" (device {identity.device_id})" if identity is not None else ""
+    return ScopesChanged(f"{name}'s permissions for {MACHINE} changed: ask for approval again.",
+                         f"{name}'s gateway no longer gives {MACHINE} the permissions Pointe asks for. On the server "
+                         f"{name} runs on, run openclaw devices list and approve {MACHINE}'s request{device}.")
+
+
+def _held(agent, identity: Identity) -> dict | None:
+    """The kept device token when it was issued to this device at this address for the operator role, else None."""
+    record = base.DEVICE_TOKEN(agent)
+    if not isinstance(record, dict) or not isinstance(record.get("token"), str) or not record["token"]:
+        return None
+    if (record.get("device"), record.get("url"), record.get("role")) != (identity.device_id, agent.url, "operator"):
+        return None
+    return record
+
+
+def _keep(agent, identity: Identity, payload: dict, held: dict | None) -> None:
+    """hello-ok.auth.deviceToken, kept with its role, scopes, address and device id when it is new or different. The
+    same token again keeps the record it has (protocol.md: its scopes are the approved grant)."""
+    auth = payload.get("auth") if isinstance(payload.get("auth"), dict) else {}
+    token = auth.get("deviceToken")
+    if not isinstance(token, str) or not token or (held is not None and held["token"] == token):
+        return
+    scopes = [s for s in auth.get("scopes") or [] if isinstance(s, str)] if isinstance(auth.get("scopes"), list) else []
+    why = base.KEEP_DEVICE_TOKEN(agent, {"token": token, "role": str(auth.get("role") or "operator"), "scopes": scopes,
+                                         "url": agent.url, "device": identity.device_id})
+    if why:
+        logger.warning(f"agent {agent.name}: its device token was not kept ({why}); the shared token is sent again")
+
+
 def no_send_scope(name: str, identity: Identity | None) -> NotAllowed:
     if identity is None:
         fix = (f"{name}'s gateway gives a connection without a device key no permissions unless it comes from its own "
@@ -85,9 +130,15 @@ def no_send_scope(name: str, identity: Identity | None) -> NotAllowed:
     return NotAllowed(f"{name}'s gateway gives Pointe no permission to send.", fix)
 
 
-async def hello(ws, agent, secret: str, caps: list[str], not_a_gateway: str) -> tuple[dict, Identity | None]:
+async def hello(ws, agent, secret: str | None, caps: list[str], not_a_gateway: str, keep: bool = False,
+                use_kept: bool = True) -> tuple[dict, Identity | None]:
     """The handshake on an open socket: (hello-ok's payload, the identity it was signed with). Raises AgentError with
-    fixed words, NotAllowed when the credential was accepted but this machine is not approved yet."""
+    fixed words, NotAllowed when the credential was accepted but this machine is not approved yet.
+
+    `keep`: the agent's own link. The device token its gateway issued is kept (KEEP_DEVICE_TOKEN), and while one is
+    kept for this device and address (and `use_kept`) it is sent alone, in auth.token and auth.deviceToken as
+    OpenClaw's reference client sends a stored one: no shared token, no password. A refused one is deleted
+    (DeviceTokenRefused); one that no longer covers the scopes is kept (ScopesChanged)."""
     challenge = await asyncio.wait_for(ws.receive_json(), CONNECT_SECS)
     if challenge.get("event") != "connect.challenge":
         raise AgentError(not_a_gateway)
@@ -95,25 +146,42 @@ async def hello(ws, agent, secret: str, caps: list[str], not_a_gateway: str) -> 
     identity = await asyncio.to_thread(_identity, agent)
     if not (isinstance(nonce, str) and nonce and isinstance(ts, int) and not isinstance(ts, bool) and ts >= 0):
         identity = None  # nothing to sign: a gateway from before the challenge carried them
+    held = await asyncio.to_thread(_held, agent, identity) if keep and identity is not None else None
+    sent = held if use_kept else None
+    token = sent["token"] if sent is not None else secret
+    if not token:
+        raise AgentError(f"Pointe could not read {agent.name}'s credential from the Keychain")
     params = {"minProtocol": PROTOCOL, "maxProtocol": PROTOCOL, "client": dict(CLIENT), "role": "operator",
               "scopes": SCOPES, "caps": caps, "commands": [], "permissions": {},
-              "auth": {"token": secret, "password": secret}, "locale": "en-US", "userAgent": "pointe"}
+              "auth": {"token": token, "deviceToken": token} if sent is not None else {"token": token, "password": token},
+              "locale": "en-US", "userAgent": "pointe"}
     if identity is not None:
-        params["device"] = identity.block(client=CLIENT, role="operator", scopes=SCOPES, token=secret, nonce=nonce,
+        params["device"] = identity.block(client=CLIENT, role="operator", scopes=SCOPES, token=token, nonce=nonce,
                                           signed_at=ts)
     hello_id = uuid.uuid4().hex
     await ws.send_json({"type": "req", "id": hello_id, "method": "connect", "params": params})
-    params = secret = None
+    params = secret = token = None
     deadline = time.time() + CONNECT_SECS
     while True:
         frame = await asyncio.wait_for(ws.receive_json(), max(0.1, deadline - time.time()))
         if frame.get("id") == hello_id:
             break
     if frame.get("ok"):
-        return frame.get("payload") or {}, identity
+        payload = frame.get("payload") or {}
+        if keep and identity is not None:
+            await asyncio.to_thread(_keep, agent, identity, payload, held)
+        return payload, identity
     error = frame.get("error") or {}
     details = error.get("details") if isinstance(error.get("details"), dict) else {}
     code = str(details.get("code") or error.get("code") or "")
+    if code == "AUTH_SCOPE_MISMATCH":
+        raise scopes_changed(agent.name, identity)
+    if sent is not None and code in ("AUTH_DEVICE_TOKEN_MISMATCH", "AUTH_TOKEN_MISMATCH", "PAIRING_REQUIRED", "NOT_PAIRED"):
+        # Rotated, revoked, or the device removed: never tried again. The shared token gets a new one, or a new request.
+        await asyncio.to_thread(base.KEEP_DEVICE_TOKEN, agent, None)
+        raise DeviceTokenRefused(f"{agent.name}'s gateway no longer takes {MACHINE}'s device token ({code})")
+    if code in ("AUTH_TOKEN_MISMATCH", "AUTH_PASSWORD_MISMATCH"):
+        raise TokenRefused(f"{agent.name} refused Pointe's credential: connect it again with a current one")
     if code == "PAIRING_REQUIRED" or (error.get("code") == "NOT_PAIRED" and identity is not None):
         raise pairing_needed(agent.name, str(details.get("requestId") or ""),
                              str(details.get("deviceId") or (identity.device_id if identity else "")))
@@ -150,9 +218,11 @@ class Link:
         self.why = ""  # the last connect failure, fixed words
         self.refusal: NotAllowed | None = None  # the gateway answers but lets Pointe send nothing (no approval, no scope)
         self.connects = 0
+        self.shared_next = False  # the next connect sends the shared token, not the kept device token (ScopesChanged)
+        self.halted = False  # the shared token was refused: no connect until the agent is connected again (TokenRefused)
 
     def start(self) -> None:
-        if self.task is None or self.task.done():
+        if not self.halted and (self.task is None or self.task.done()):
             self.task = asyncio.get_running_loop().create_task(self._run())
 
     async def close(self) -> None:
@@ -166,6 +236,7 @@ class Link:
     async def _run(self) -> None:
         backoff = self.BACKOFF[0]
         while True:
+            again = False
             try:
                 await self._connect_and_read()
                 backoff = self.BACKOFF[0]
@@ -173,6 +244,11 @@ class Link:
                 raise
             except NotAllowed as e:
                 self.why, self.refusal = e.fix, e
+                self.shared_next = isinstance(e, ScopesChanged)
+            except DeviceTokenRefused as e:
+                self.why, self.refusal, again = str(e), None, True
+            except TokenRefused as e:
+                self.why, self.refusal, self.halted = str(e), None, True
             except AgentError as e:
                 self.why, self.refusal = str(e), None
             except Exception as e:
@@ -184,20 +260,23 @@ class Link:
                 if not future.done():
                     future.set_exception(ConnectionError("the gateway connection dropped"))
             self.pending.clear()
+            if self.halted:
+                return
+            if again:
+                continue
             await asyncio.sleep(backoff)
             backoff = min(backoff * 2, self.BACKOFF[1])
 
     async def _connect_and_read(self) -> None:
         secret = await asyncio.to_thread(self.secret_fn, self.agent)
-        if not secret:
-            raise AgentError(f"Pointe could not read {self.agent.name}'s credential from the Keychain")
         if self.http is None or self.http.closed:
             self.http = aiohttp.ClientSession()
         async with self.http.ws_connect(ws_url(dial_url(self.agent.url)), max_msg_size=0, heartbeat=30,
                                         timeout=aiohttp.ClientWSTimeout(ws_close=5)) as ws:
-            payload, identity = await hello(ws, self.agent, secret, CAPS, f"{self.agent.name} is not an OpenClaw gateway")
+            payload, identity = await hello(ws, self.agent, secret, CAPS, f"{self.agent.name} is not an OpenClaw gateway",
+                                            keep=True, use_kept=not self.shared_next)
             secret = None
-            self.ws, self.why = ws, ""
+            self.ws, self.why, self.shared_next = ws, "", False
             self.refusal = None if may_send(payload) else no_send_scope(self.agent.name, identity)
             self.connects += 1
             self.ready.set()
@@ -226,7 +305,7 @@ class Link:
         self.start()
         end = asyncio.get_running_loop().time() + secs
         while not self.ready.is_set():
-            if self.refusal is not None or asyncio.get_running_loop().time() >= end:
+            if self.refusal is not None or self.halted or asyncio.get_running_loop().time() >= end:
                 return False
             await asyncio.sleep(0.05)
         return True

@@ -41,6 +41,7 @@ KINDS = {  # kind -> (what the screens call it, what the voice calls the agent)
 }
 ITEM_PREFIX = "pointe.agent."  # the Keychain item of an agent's credential: pointe.agent.<name> (item_prefix)
 DEVICE_SUFFIX = ".device"  # its device key (OpenClaw): pointe.agent.<name>.device
+TOKEN_SUFFIX = ".token"  # the device token its gateway issued to that key (OpenClaw): pointe.agent.<name>.token
 STATES = {"online": "online", "blocked": "connected, not allowed to send", "offline": "offline",
           "unknown": "not checked yet"}  # what `pointe agents` says for each state
 NOT_FOUND = 44  # `security find-generic-password`: errSecItemNotFound
@@ -99,6 +100,10 @@ class Agent:
     @property
     def device_item(self) -> str:
         return self.item + DEVICE_SUFFIX
+
+    @property
+    def token_item(self) -> str:
+        return self.item + TOKEN_SUFFIX
 
     @property
     def session_id(self) -> str:
@@ -271,17 +276,44 @@ def _absent(item: str) -> bool:
     return got.returncode == NOT_FOUND
 
 
-def delete_secret(agent: Agent) -> None:
-    """Its credential and its device key."""
+def device_token(agent: Agent) -> dict | None:
+    """The device token its OpenClaw gateway issued (hello-ok.auth.deviceToken), as kept by keep_device_token: {token,
+    role, scopes, url, device}. None when there is none, or it cannot be read or is damaged (the shared one is sent)."""
+    from pointe import vendors
+
+    try:
+        record = json.loads(vendors.from_store(agent.token_item) or "null")
+    except Exception:
+        return None
+    return record if isinstance(record, dict) and isinstance(record.get("token"), str) and record["token"] else None
+
+
+def keep_device_token(agent: Agent, record: dict | None) -> str | None:
+    """Into the Keychain as pointe.agent.<name>.token, next to its credential, then read back; None deletes it. None
+    when done, else why not (no part of the token)."""
+    from pointe import keys
+
+    if record is None:
+        _delete(agent.token_item)
+        return None
+    return keys.save(agent.token_item, json.dumps(record, separators=(",", ":"), sort_keys=True))
+
+
+def _delete(item: str) -> None:
     from pointe import childenv
 
-    for item in (agent.item, agent.device_item):
-        command = (["/usr/bin/security", "delete-generic-password", "-s", item] if sys.platform == "darwin"
-                   else ["secret-tool", "clear", "service", item])
-        try:
-            subprocess.run(command, capture_output=True, timeout=10, env=childenv.child_env())
-        except (OSError, subprocess.TimeoutExpired):
-            pass
+    command = (["/usr/bin/security", "delete-generic-password", "-s", item] if sys.platform == "darwin"
+               else ["secret-tool", "clear", "service", item])
+    try:
+        subprocess.run(command, capture_output=True, timeout=10, env=childenv.child_env())
+    except (OSError, subprocess.TimeoutExpired):
+        pass
+
+
+def delete_secret(agent: Agent) -> None:
+    """Its credential, its device key and its device token."""
+    for item in (agent.item, agent.device_item, agent.token_item):
+        _delete(item)
 
 
 def _config(state_dir: Path) -> dict:
