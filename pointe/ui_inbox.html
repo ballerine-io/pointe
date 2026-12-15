@@ -93,7 +93,6 @@
   .ib-rows .nm { font-weight: 500; overflow-wrap: anywhere; min-width: 0; }
   .ib-rows .what { margin-left: auto; color: var(--muted); font-size: 13px; white-space: nowrap; }
   .ib-rows li.working .what { color: var(--success-text); }
-  .ib-rows li.failed .what { color: var(--danger-text); }
   #inbox .ib-idle { color: var(--dim); font-size: 12.5px; margin-top: 8px; overflow-wrap: anywhere; }
   @media (max-width: 600px) {
     #inbox { padding-top: 16px; }
@@ -119,6 +118,7 @@
     needsApproval: 'Needs approval',
     asks: 'Asks you',
     atTerminal: 'Waiting at its terminal',
+    failed: 'Its last turn failed',
     replied: 'Replied',
     tells: 'Tells you',
     approve: 'Approve',
@@ -148,7 +148,7 @@
   // An agent's reply, on the page: the Mac's body is fixed words for a notification and the disk ("Open Pointe to read
   // it.", attention.BODIES), never the agent's own; here, inside Pointe, the card says how to hear or read it instead.
   const INBOX_REPLY_WAITING = name => `A reply is waiting: Hear it, or focus ${name} to read it.`;
-  const INBOX_REPORTED = {question: INBOX_COPY.asks, terminal: INBOX_COPY.atTerminal, agent_reply: INBOX_COPY.replied};
+  const INBOX_REPORTED = {question: INBOX_COPY.asks, terminal: INBOX_COPY.atTerminal, failed: INBOX_COPY.failed, agent_reply: INBOX_COPY.replied};
   const INBOX_MAC = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
   const INBOX_SEEN = 'pointe.inbox.seen';
   const INBOX_FIRST_LOOK = 12 * 3600;  // a first visit shows the last twelve hours
@@ -367,6 +367,7 @@
     card.append(head);
     const said = a.body || a.text || '';
     if (a.kind === 'terminal') card.append(el('div', 'ib-line', said));  // Pointe's own fixed words, never the session's
+    else if (a.kind === 'failed') card.append(el('div', 'ib-line', `${INBOX_COPY.stoppedAt} ${hhmm(a.at)}`));
     else if (a.kind === 'agent_reply') card.append(phrase('div', 'ib-line', INBOX_REPLY_WAITING(x.name), x.name));
     else if (said) {
       const q = el('blockquote', 'ib-words', ''); q.append(...linked(said)); q.setAttribute('aria-label', `${INBOX_COPY.itsWords}: ${said}`);
@@ -375,7 +376,7 @@
     if (/\bapprov/i.test(said)) card.append(el('div', 'ib-line', INBOX_COPY.notHeld));  // its words ask; Pointe holds nothing
     inboxNote(card, x.name);
     const row = el('div', 'ib-actions'), busy = inboxBusy.has(a.id);
-    const talk = a.kind === 'question' ? INBOX_COPY.reply : a.kind === 'agent_reply' ? INBOX_COPY.hearIt : '';
+    const talk = a.kind === 'question' || a.kind === 'failed' ? INBOX_COPY.reply : a.kind === 'agent_reply' ? INBOX_COPY.hearIt : '';
     if (talk && x.online !== false) {  // by voice: the session in focus, and the call started
       const b = el('button', '', talk); b.type = 'button'; b.disabled = busy; b.id = inboxId(item, 'talk');
       b.title = `Talk to ${x.name}: starts a call with it in focus`;
@@ -500,16 +501,15 @@
     const watchSec = hoWatchingSection(new Set(working.filter(x => !x.machine).map(x => x.id)));
     if (watchSec) parts.push(watchSec);
 
-    const failed = (inboxDone && inboxDone.failed) || [];  // an older Pointe sends none
-    const done = [...failed, ...((inboxDone && inboxDone.done) || [])];
+    const done = (inboxDone && inboxDone.done) || [];
     const clear = el('button', '', INBOX_COPY.clear); clear.type = 'button'; clear.id = 'ib-clear';
     clear.title = 'Count from now';
     clear.onclick = () => { inboxSince = Date.now() / 1000; inboxFirst = false; inboxLeft(); inboxDone = {done: []}; inboxDoneAt = -Infinity; inboxShown = ''; render(); };
     const doneList = el('ul', 'ib-rows');
     doneList.append(...done.map(g => {
-      const li = el('li', failed.includes(g) ? 'failed' : 'done'), name = g.machine ? `${short(g.session)} · ${g.machine}` : short(g.session);
+      const li = el('li', 'done'), name = g.machine ? `${short(g.session)} · ${g.machine}` : short(g.session);
       li.append(el('span', 'nm', name),
-                el('span', 'what', failed.includes(g) ? `${INBOX_COPY.stoppedAt} ${hhmm(g.last_at)}` : g.turns > 1 ? `${g.turns} ${INBOX_COPY.turnsLast} ${hhmm(g.last_at)}` : `${INBOX_COPY.finishedAt} ${hhmm(g.last_at)}`));
+                el('span', 'what', g.turns > 1 ? `${g.turns} ${INBOX_COPY.turnsLast} ${hhmm(g.last_at)}` : `${INBOX_COPY.finishedAt} ${hhmm(g.last_at)}`));
       return li;
     }));
     // Not drawn before the list's first answer ("Nothing has finished" was said before anything was read); a read that

@@ -50,7 +50,7 @@ LOCK_FILE = "attention.lock"
 MAX_BYTES = 4_000_000  # with the older file, about 2,000 answered requests: ten times what the approvals record lists
 MAX_TEXT = 200  # a title or a body: fixed words and names, never more
 SYNC_SECS = 5.0  # how often the daemon brings the store in line with its sessions when no client asks
-KINDS = ("permission", "question", "terminal", "agent_reply", "conflict", "hand", "briefing")
+KINDS = ("permission", "question", "terminal", "failed", "agent_reply", "conflict", "hand", "briefing")
 SOURCES = ("session", "agent", "machine")
 TRUSTS = ("held", "reported")
 STATES = ("open", "answered", "expired", "handed_back", "snoozed")
@@ -63,6 +63,7 @@ _NAME_KEY = re.compile(r"alert:(?P<sid>[^:]+):(?P<kind>question|terminal|agent_r
 # What the file keeps as a reported item's body: fixed words. The live entry on /voice/status keeps its own words (an
 # agent's question, a meeting line), which can hold anything and must not sit on disk for months.
 BODIES = {"question": "Open Pointe to see what it needs.", "terminal": "It waits at its terminal. Answer it there.",
+          "failed": "It stopped on an error. Open Pointe to reply.",
           "agent_reply": "Open Pointe to read it.", "conflict": "Open Pointe to see both claims.",
           "hand": "Open Pointe to hear it.", "briefing": "Your briefing is ready."}
 

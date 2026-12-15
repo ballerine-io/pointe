@@ -607,6 +607,10 @@ class Handoffs:
                         "quiet": True})
         return out
 
+    def told_failed(self, source_id: str, at: float) -> bool:
+        """A watch on this session told of the turn that failed then."""
+        return any(o.get("source") == source_id and o.get("end") == "failed" and o.get("at") == at for o in self.outcomes)
+
     def sendable(self, source_id: str) -> bool:
         """Its reply may be sent on (Send this to): the source's latest outcome not dismissed is a done whose end was
         certain (follow's gate "send"). A Claude Code turn ended by end_turn and a wait is told, never sent on."""

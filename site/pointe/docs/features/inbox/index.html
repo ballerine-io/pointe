@@ -204,7 +204,7 @@ call, a Claude Code, Codex or OpenCode request waits in the inbox while one of y
 </tr>
 <tr>
 <td>Done since</td>
-<td>Each session Pointe heard finish a turn since you last looked: "Finished at 10:42", or "3 turns, last at 10:42". Before them, each session whose turn stopped on an error: "Stopped on an error at 10:42", the last time. Names and times only. With or without a call (<a href="#which-turns-are-listed">which turns</a>)</td>
+<td>Each session Pointe heard finish a turn since you last looked: "Finished at 10:42", or "3 turns, last at 10:42". Names and times only. With or without a call (<a href="#which-turns-are-listed">which turns</a>)</td>
 </tr>
 </tbody>
 </table></div>
@@ -271,9 +271,9 @@ watches (<a href="../handoffs/">Watch a session</a>). Pointe builds it in code f
 </tr>
 <tr>
 <td>Reported</td>
-<td>Something an agent told us: a question, a prompt waiting in its own terminal, a reply</td>
-<td>Asks you · Waiting at its terminal · Replied</td>
-<td><strong>Reply</strong> (a question) or <strong>Hear it</strong> (a reply), and <strong>Dismiss</strong></td>
+<td>Something an agent told us: a question, a prompt waiting in its own terminal, a turn that failed, a reply</td>
+<td>Asks you · Waiting at its terminal · Its last turn failed · Replied</td>
+<td><strong>Reply</strong> (a question, a failed turn) or <strong>Hear it</strong> (a reply), and <strong>Dismiss</strong></td>
 </tr>
 </tbody>
 </table></div>
@@ -310,6 +310,9 @@ watches (<a href="../handoffs/">Watch a session</a>). Pointe builds it in code f
 <li>
 <p>A prompt waiting in its own terminal has no answer here: answer it there.</p>
 </li>
+<li>A session whose turn failed shows "Its last turn failed" and "Stopped on an error at 10:42". It is no request: no tap,
+  key or spoken yes approves anything there. The card goes when a new turn begins, when you dismiss it, or when the
+  session closes; the next failure is a new card.</li>
 </ul>
 <h2 id="when-your-agents-rarely-ask">When your agents rarely ask</h2>
 <p>Claude Code 2.1.283 and later starts a terminal session in <code>auto</code> mode, where a second model reviews most actions
@@ -394,9 +397,9 @@ is live (<a href="#hold-without-a-call">Hold without a call</a>).</p>
 <tr>
 <td>A turn that ended on an error</td>
 <td>All three</td>
-<td>Done since: "Stopped on an error at 10:42"</td>
-<td>The same</td>
-<td>The same</td>
+<td>Its last turn failed</td>
+<td>Its last turn failed</td>
+<td>Its last turn failed</td>
 </tr>
 <tr>
 <td>A command auto mode refused</td>
@@ -409,7 +412,7 @@ is live (<a href="#hold-without-a-call">Hold without a call</a>).</p>
 </table></div>
 <ul>
 <li>
-<p>"Waiting at its terminal" and "Needs approval" are under Needs you. A Claude Code prompt that goes back to its terminal
+<p>"Waiting at its terminal", "Needs approval" and "Its last turn failed" are under Needs you. A Claude Code prompt that goes back to its terminal
   is listed only once Claude Code says the session waits there and has waited 15 seconds. A session idle at its own empty
   prompt is not listed.</p>
 </li>
@@ -422,12 +425,12 @@ is live (<a href="#hold-without-a-call">Hold without a call</a>).</p>
   timers in the code: the 15 seconds above, and how often Pointe asks Claude Code. Not timed with a live agent.</p>
 </li>
 <li>
-<p>A session whose turn ended on an error is no longer under Working. An app older than this list does not show the
-  error. Closing a terminal in the middle of a turn is not an error, and nothing is listed for it.</p>
+<p>A session whose turn ended on an error is no longer under Working. An app older than this card does not list it, and
+  alerts you to it all the same. Closing a terminal in the middle of a turn is not an error, and nothing is listed.</p>
 </li>
 <li>
 <p><a href="../handoffs/">Watch a session</a> to be told when its turn ends: Needs you then says "billing finished" or "billing
-  stopped with an error", for all three agents.</p>
+  stopped with an error", for all three agents. That card then stands for "Its last turn failed": one failure, one card.</p>
 </li>
 <li>
 <p>A plan in Codex or OpenCode is not covered by the tests.</p>
@@ -441,7 +444,7 @@ words for this, and asks no model. It looks about every 1.5 seconds.</p>
 <thead>
 <tr>
 <th>The turn</th>
-<th>Done since</th>
+<th>Under Done since</th>
 </tr>
 </thead>
 <tbody>
@@ -455,11 +458,11 @@ words for this, and asks no model. It looks about every 1.5 seconds.</p>
 </tr>
 <tr>
 <td>Ended, and an agent it started still runs in the background</td>
-<td>When that agent has reported and the turn its report starts has ended. If no new turn comes for an hour (the agent died), the held turn is listed then, with that later time. An agent that works longer than an hour is listed early for the same reason</td>
+<td>When that agent has reported and the turn its report starts has ended. If no such turn came in the hour after that agent first held one back (it died), the last held turn is listed then, with that later time. An agent that works longer than an hour is listed early for the same reason</td>
 </tr>
 <tr>
 <td>Stopped on an error</td>
-<td>Yes, as "Stopped on an error at 10:42"</td>
+<td>No: under Needs you, as "Its last turn failed"</td>
 </tr>
 <tr>
 <td>Was interrupted, or its terminal was closed in the middle of it</td>
@@ -475,6 +478,7 @@ words for this, and asks no model. It looks about every 1.5 seconds.</p>
 <ul>
 <li>A turn that ended while Pointe was not running, or in the first seconds after it started.</li>
 <li>A turn still held for a background agent when its session closes or Pointe restarts.</li>
+<li>A failed turn after Pointe restarts. "Since you were last here" still says it.</li>
 <li>A turn of a Codex session started with a plain <code>codex</code>, which keeps its thread to itself.</li>
 <li>With no call up: a turn of an agent from a framework (<a href="../../harnesses/">harnesses.md</a>), or of Codex or OpenCode on
   another machine. On a call these are listed.</li>
@@ -615,12 +619,12 @@ Done since 09:40
 <li>
 <p><strong>Needs you</strong>: oldest first. A request Pointe holds shows the exact request, as the card on the page does (hidden and
   control characters written as escapes), and how to answer it. Anything an agent only told Pointe about (a question,
-  a prompt in its own terminal, a reply) says where it is answered, and never offers approve.</p>
+  a prompt in its own terminal, a failed turn, a reply) says where it is answered, and never offers approve.</p>
 </li>
 <li>
 <p><strong>Working</strong>: sessions running a turn that wait for nothing.</p>
 </li>
-<li><strong>Done since</strong>: each session whose turn stopped on an error, then each that finished one, since the time. Without <code>--since</code>, the last 8 hours.</li>
+<li><strong>Done since</strong>: each session that finished a turn since the time. Without <code>--since</code>, the last 8 hours.</li>
 </ul>
 <p><code>pointe approve &lt;n&gt;</code> and <code>pointe deny &lt;n&gt;</code> answer item <code>n</code> of the list <code>pointe inbox</code> printed last. <code>pointe approve</code> is
 refused when its input is not a terminal (an agent's shell tool has none): type it in a terminal yourself, or approve
@@ -802,7 +806,7 @@ Code names such a request in its hook (<code>agent_id</code>) from 2.1.69; an ol
 </tr>
 <tr>
 <td><code>GET /voice/inbox?since=&lt;epoch seconds&gt;</code></td>
-<td><code>since</code>, <code>done</code> (<code>[{session, machine, source, turns, first_at, last_at}]</code>), <code>failed</code> (whose turn stopped on an error: <code>[{session, session_id, machine, turns, last_at}]</code>), <code>epoch</code>, <code>seq</code>; and, for <code>pointe inbox</code>, <code>needs_you</code> (each with <code>n</code>, <code>kind</code>, <code>trust</code>, <code>item</code>, <code>action_digest</code>, <code>session</code>, <code>title</code>, <code>at</code>; a held one adds <code>request_id</code>, <code>request</code>, <code>note</code>, <code>can_approve</code>, <code>can_deny</code>, <code>why</code>; a reported one <code>words</code>, and an agent's question through <code>pointe mcp</code> also <code>question</code> and <code>notice</code>), <code>working</code> (<code>[{session}]</code>) and <code>presence</code></td>
+<td><code>since</code>, <code>done</code> (<code>[{session, machine, source, turns, first_at, last_at}]</code>), <code>epoch</code>, <code>seq</code>; and, for <code>pointe inbox</code>, <code>needs_you</code> (each with <code>n</code>, <code>kind</code>, <code>trust</code>, <code>item</code>, <code>action_digest</code>, <code>session</code>, <code>title</code>, <code>at</code>; a held one adds <code>request_id</code>, <code>request</code>, <code>note</code>, <code>can_approve</code>, <code>can_deny</code>, <code>why</code>; a reported one <code>words</code>, and an agent's question through <code>pointe mcp</code> also <code>question</code> and <code>notice</code>), <code>working</code> (<code>[{session}]</code>) and <code>presence</code></td>
 </tr>
 <tr>
 <td><code>GET /voice/status</code></td>

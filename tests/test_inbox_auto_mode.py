@@ -186,12 +186,18 @@ def own_ends(h, monkeypatch, tmp_path):  # noqa: F811
 
 
 def ended(got: dict) -> dict:
-    """Whose turn ended, and how, with how many times."""
-    return {how: [(g["session"], g["turns"]) for g in got[how]] for how in ("done", "failed") if got[how]}
+    """Whose turn ended: "done" with how many times, under Done since; "failed", a card of its own under Needs you."""
+    failed = [(r["session"], 1) for r in got["needs_you"] if r["kind"] == "failed" and r["trust"] == "reported"]
+    return {how: rows for how, rows in (("done", [(g["session"], g["turns"]) for g in got["done"]]), ("failed", failed)) if rows}
+
+
+def asks(got: dict) -> list:
+    """What waits for an answer: all of Needs you but a failed turn."""
+    return [r for r in got["needs_you"] if r["kind"] != "failed"]
 
 
 def nothing(got: dict) -> bool:
-    return got["needs_you"] == [] and got["done"] == [] and got["failed"] == []
+    return got["needs_you"] == [] and got["done"] == []
 
 
 # ---------- what it asks ----------
@@ -290,7 +296,7 @@ def test_a_turn_that_ended_is_in_the_inbox_once_and_its_session_is_not_working(h
             assert (await shown(h))["working"] == [{"session": "billing"}]
             write(billing, *end)
             got = await settled(h)
-        assert ended(got) == want and got["needs_you"] == [] and got["working"] == []
+        assert ended(got) == want and asks(got) == [] and got["working"] == []
 
     asyncio.run(go())
 
@@ -391,7 +397,7 @@ def test_a_codex_turn_that_ended_is_in_the_inbox_once_and_a_question_is_not(  # 
             await (codex_asks(fake) if happens == "a question" else codex_ends(fake, happens)())
             got = await settled(h)
         want = {"completed": "done", "failed": "failed"}.get(happens)
-        assert got["needs_you"] == [] and ended(got) == ({want: [(s.name, 1)]} if want else {})
+        assert asks(got) == [] and ended(got) == ({want: [(s.name, 1)]} if want else {})
 
     with_codex(h, monkeypatch, fake, tmp_path, go)
 
@@ -494,7 +500,7 @@ def test_an_opencode_turn_that_ended_is_in_the_inbox_once_and_a_question_is_not(
             got = await settled(h)
         assert fake.events.written, "the daemon's watcher was sent it"
         want = {"succeeded": "done", "failed": "failed"}.get(happens)
-        assert got["needs_you"] == [] and ended(got) == ({want: [(s.name, 1)]} if want else {})
+        assert asks(got) == [] and ended(got) == ({want: [(s.name, 1)]} if want else {})
 
     with_opencode(h, monkeypatch, fake, tmp_path, go)
 

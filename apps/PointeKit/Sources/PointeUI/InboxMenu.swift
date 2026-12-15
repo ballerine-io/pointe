@@ -54,7 +54,7 @@ extension MacSession {
         if let item = inboxProblem?.item, !waiting.contains(item) { inboxProblem = nil }
         guard inboxOpen, !isDemo, Date().timeIntervalSince(inboxFetched) > 5 else { return }
         inboxFetched = Date()
-        if let list = try? await call.api.inboxDone(since: inboxSince) { inboxDone = list.rows }
+        if let list = try? await call.api.inboxDone(since: inboxSince) { inboxDone = list.done }
         if let read = since.due(demo: isDemo, paired: remote != nil) {
             let answer: Result<API.Since, Error>
             do { answer = .success(try await call.api.since()) } catch { answer = .failure(error) }

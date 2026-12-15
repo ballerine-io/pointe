@@ -60,7 +60,6 @@ class InboxMac(StubMac):
     """The stub, with the inbox's own route, and /voice/approve as the daemon answers it: 409 for another digest."""
 
     done = []
-    failed = None  # a Pointe from before the list sends none
     refuse_digest = False
     inbox_delay = 0.0  # seconds before /voice/inbox answers: an ask still out while the tab is left or Clear is pressed
 
@@ -72,7 +71,7 @@ class InboxMac(StubMac):
     async def _inbox(self, request):
         self.inbox_asks.append(float(request.query.get("since", "0")))
         await asyncio.sleep(self.inbox_delay)
-        return web.json_response({"since": float(request.query.get("since", "0")), "done": self.done, **({} if self.failed is None else {"failed": self.failed}), "epoch": "e1", "seq": 9})
+        return web.json_response({"since": float(request.query.get("since", "0")), "done": self.done, "epoch": "e1", "seq": 9})
 
     async def _approve(self, request):
         body = await request.json()
@@ -131,25 +130,30 @@ def test_home_is_needs_you_working_and_done_since_in_words():
     assert run(test)
 
 
-def test_a_turn_that_stopped_on_an_error_is_first_under_done_since_with_its_name_and_time():
-    """Also when nothing finished; Clear takes it away, and a Pointe from before the list (no `failed`) draws as it did."""
-    read = "[...document.querySelectorAll('#inbox li.failed, #inbox li.done')].map(li => [li.className, li.innerText.replace(/\\s+/g, ' ')])"
-    row = {"session": "s2-mobile", "session_id": "b", "machine": "devbox", "turns": 2, "last_at": time.time() - 60}
+def test_a_failed_turn_is_a_card_under_needs_you_with_reply_and_dismiss_and_never_approve():
+    at = time.time() - 60
+    s = status()
+    s["attention"].append({"id": "failed:s0-shop:1", "kind": "failed", "session": "s0-shop", "title": "s0-shop's last turn failed",
+                           "body": "Open Pointe to reply.", "text": "Open Pointe to reply.", "at": at, "item": "9a1b2c3d4e5f",
+                           "trust": "reported", "action_digest": "9" * 64, "approvable": False})
+    next(x for x in s["sessions"] if x["name"] == "s0-shop")["working"] = False
 
     async def test(stub, page):
-        stub.failed = [row, {**row, "session": "<b>x</b>", "session_id": "c", "machine": ""}]
-        got = await until(page, f"{read}.length === 2 && {read}", 12)
-        assert [c for c, _ in got] == ["failed", "failed"]
-        assert got[0][1].startswith("s2-mobile · devbox Stopped on an error at ") and got[1][1].startswith("<b>x</b> Stopped")
-        assert not await page.eval("document.querySelector('#inbox section:last-of-type .ib-none')"), "not also: nothing finished"
-        stub.done = [{"session": "s0-shop", "session_id": "a", "machine": "", "turns": 1, "last_at": time.time()}]
-        got = await until(page, f"{read}.length === 3 && {read}", 12)
-        assert [c for c, _ in got] == ["failed", "failed", "done"]
-        stub.done, stub.failed = [], []
-        await page.eval("document.getElementById('ib-clear').click()")
-        assert await until(page, f"{read}.length === 0 && !!document.querySelector('#inbox .ib-none')")
+        [card] = [c for c in await page.eval(CARDS) if c["session"] == "s0-shop"]
+        assert card["trust"] == "reported" and [b.split()[0] for b in card["buttons"]] == ["Reply", "Dismiss"]
+        assert inbox.COPY["failed"] in card["text"]
+        assert f"{inbox.COPY['stopped_at']} {time.strftime('%H:%M', time.localtime(at))}" in card["text"]
+        assert "approv" not in card["text"].lower() and "Its words" not in card["text"]
+        assert not await page.eval("!!document.querySelector('#inbox .ib-card[data-session=\"s0-shop\"] blockquote')"), "Pointe's own words"
+        assert "s0-shop" not in await page.eval("[...document.querySelectorAll('#inbox .ib-rows')].map(l => l.innerText).join(' ')")
+        await asyncio.sleep(0.9)  # past the arming time
+        await page.eval("document.getElementById('ib-r_failed_s0-shop_1-dismiss').focus(); true")
+        await _key(page, "Enter", "Enter", 13)  # the approve keys, with focus in this card, answer nothing
+        await page.eval("document.querySelector('#inbox .ib-card[data-session=\"s0-shop\"] button.quiet').click(); true")
+        assert {"id": "failed:s0-shop:1"} in await stub.posted("/voice/attention", 1)
+        assert await stub.posted("/voice/approve", 0) == []
         return True
-    assert run(test)
+    assert run(test, s)
 
 
 def test_a_held_card_shows_exactly_what_approve_lets_run():

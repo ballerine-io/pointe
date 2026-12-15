@@ -258,7 +258,9 @@ struct InboxHome: View {
     static func label(_ item: InboxItem) -> String {
         var parts = ["\(item.label), \(item.state)."]
         if let tool = item.tool { parts.append("\(InboxCopy.tool): \(tool).") }
-        if !item.detail.isEmpty {
+        if item.kind == "failed" {
+            parts.append(item.detail)  // Pointe's own words
+        } else if !item.detail.isEmpty {
             parts.append("\(item.trust == .held ? PhoneInboxCopy.whatRuns : InboxCopy.itsWords): \(item.detail)")
         }
         if let note = item.note { parts.append(note) }

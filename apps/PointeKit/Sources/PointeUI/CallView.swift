@@ -2471,7 +2471,7 @@ struct CallView: View {
     private func readInboxDone() async {
         while inboxHome && !Task.isCancelled {
             if let demo { inboxDone = demo.inboxDone } else {
-                inboxDone = (try? await call.api.inboxDone(since: Date().timeIntervalSince1970 - 12 * 3600))?.rows  // nil: not read
+                inboxDone = (try? await call.api.inboxDone(since: Date().timeIntervalSince1970 - 12 * 3600))?.done  // nil: not read
             }
             try? await Task.sleep(nanoseconds: 10_000_000_000)
         }

@@ -5,7 +5,8 @@ third, after a second review: a claim is given up however a delivery ends, a com
 permission replaced by another action is handed back, a digest with no item is refused, fixed words whoever opens a
 reported item, a key kept whole, and the lock checked at each write). The sinks, `pointe mcp`, the first screen,
 hold without a call and the inbox (on the page, the Mac and the CLI) code against this page. A field is added, never
-renamed or removed; a change to a field's meaning needs a maintainer's yes and a new date here.
+renamed or removed; a change to a field's meaning needs a maintainer's yes and a new date here. Kind `failed` was added on
+2026-12-15; a client that does not know a kind shows no card for it.
 
 One item per thing that waits for the user. Every change to an item is an event appended to `attention.jsonl` in the
 state folder, with a sequence number, at the moment it happens. The items are a view rebuilt from those events at start.
@@ -31,7 +32,7 @@ The code is `pointe/attention.py`; the tests are `tests/test_attention.py`.
 | Field | Type | Meaning |
 |---|---|---|
 | `id` | str | 12 hex characters, random. Stable for the item's life, across restarts. |
-| `kind` | str | `permission`, `question`, `terminal`, `agent_reply`, `conflict`, `hand`, `briefing` (`attention.KINDS`). |
+| `kind` | str | `permission`, `question`, `terminal`, `failed` (its last turn stopped on an error), `agent_reply`, `conflict`, `hand`, `briefing` (`attention.KINDS`). |
 | `source` | str | `session` (a coding session on this machine), `agent` (an agent framework such as OpenClaw or Hermes, or an agent asking through `pointe mcp`), `machine` (a session on another machine, named in `machine`; or Pointe itself, with no session). |
 | `trust` | str | `held` or `reported`. Follows from the type; written in every item's JSON. |
 | `action_digest` | str | 64 hex: HMAC-SHA-256, with a random key made once per install (`attention.key` in the state folder, 0600), of exactly what an answer would allow (`Store.digest`). A digest that leaves the machine confirms no guess of the command. For a permission: the session's id, the request's id, the tool, its input as it reached this daemon, and the folder it runs in. For a session on another machine that input is the masked preview its machine sent. |
