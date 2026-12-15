@@ -1512,6 +1512,9 @@
     "cwd": {
      "required": false
     },
+    "permission_mode": {
+     "required": false
+    },
     "session_id": {
      "required": false
     },
@@ -1844,6 +1847,34 @@
     },
     "new_name": {
      "required": false
+    }
+   }
+  },
+  {
+   "method": "POST",
+   "path": "/voice/risky-hook",
+   "path_params": [],
+   "query": {},
+   "headers": {},
+   "body": {},
+   "body_keys": {
+    "cwd": {
+     "required": false
+    },
+    "id": {
+     "required": true
+    },
+    "risk": {
+     "required": true
+    },
+    "session_id": {
+     "required": false
+    },
+    "tool_input": {
+     "required": true
+    },
+    "tool_name": {
+     "required": true
     }
    }
   },

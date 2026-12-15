@@ -61,7 +61,7 @@ def ask(event: dict, deadline: float, readers: list[int], port: int, state: Path
     """One request to Pointe, open until the user answers: "allow", "deny", or None when they did not in its time. OSError
     when nothing answers (Gone when it had the request), Refused for any other reply. `readers`: the processes that read
     this one's answer."""
-    if subprocess.run([str(ROOT / "bin" / "voice-ours")], stdin=subprocess.DEVNULL).returncode:
+    if subprocess.run([str(ROOT / "bin" / "voice-ours")], stdin=subprocess.DEVNULL, env=_beside("childenv").child_env()).returncode:
         raise ConnectionError("no Pointe of this user listens there")  # the token and the yes are for our own only
     skew = _beside("skew")
     token = (state / "token").read_text().strip()

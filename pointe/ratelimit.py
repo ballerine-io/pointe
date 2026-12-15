@@ -35,7 +35,7 @@ WRITES = frozenset({"POST", "PUT", "PATCH", "DELETE"})
 
 NEW_PREFIXES = ("/voice/memory/", "/voice/handoffs/", "/api/v1/")
 NEW = frozenset({"/voice/relay/send", "/voice/since/loops", "/voice/focus", "/voice/quiet", "/voice/forget", "/voice/side-chat"})
-NEVER = frozenset({"/voice/permission-hook", "/voice/permission", "/voice/approve", "/voice/scoped-yes/revoke",
+NEVER = frozenset({"/voice/permission-hook", "/voice/risky-hook", "/voice/permission", "/voice/approve", "/voice/scoped-yes/revoke",
                    "/voice/hung-up", "/voice/disconnect", "/voice/skip",
                    "/voice/node/pair", "/voice/phone/pair", "/voice/host/pair", "/voice/enroll"})
 OLD = frozenset({

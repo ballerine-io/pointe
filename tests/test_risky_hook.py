@@ -193,9 +193,14 @@ def with_claude(d, tmp_path, scenario, **kw):
 
 def test_a_port_that_is_not_this_users_pointe_gets_no_token_and_no_say(box, tmp_path):
     async def scenario(claude, s):
-        for pid in ("999999", str(os.getppid())):
-            (tmp_path / "daemon.pid").write_text(pid)
-            assert await claude.runs(PUSH) == (False, risky_hook.NOT_CONFIRMED)
+        another = subprocess.Popen(["sleep", "600"])  # it runs, and it is neither the listener nor its parent
+        try:
+            for pid in ("999999", str(another.pid)):
+                (tmp_path / "daemon.pid").write_text(pid)
+                assert await claude.runs(PUSH) == (False, risky_hook.NOT_CONFIRMED)
+        finally:
+            another.kill()
+            another.wait()
         assert s.permission_id is None
 
     with_claude(box, tmp_path, scenario)
@@ -348,7 +353,7 @@ def test_a_hook_that_crashes_says_no_even_where_claude_code_would_go_on(box, tmp
     for name in ("bin", "pointe"):
         (copy / name).mkdir(parents=True)
     for f in ("bin/voice-risky-hook", "bin/pointe-python", "bin/voice-ours", "bin/voice-listeners", "pointe/risky.py",
-              "pointe/risky_hook.py", "pointe/skew.py"):
+              "pointe/risky_hook.py", "pointe/skew.py", "pointe/childenv.py"):
         (copy / f).write_bytes((ROOT / f).read_bytes())
         (copy / f).chmod(0o755)
     (copy / ".venv" / "bin").mkdir(parents=True)
