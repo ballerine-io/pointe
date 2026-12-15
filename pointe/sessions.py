@@ -135,6 +135,7 @@ class Session:
     held_at: float | None = None
     refused_at: float | None = None
     stop_asked_at: float | None = None  # the user said stop and the harness ends the turn at its next step: not yet ended
+    stop_landed_at: float = 0.0  # when the last of those ended its turn
     # Idle tracking for orchestrator nudges: set at turn end, cleared when it works again.
     idle_since: float | None = None
     needs: dict | None = None  # {"need": what it waits for, "unblock": what the user could say}

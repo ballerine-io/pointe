@@ -456,6 +456,53 @@ def test_esc_in_the_terminal_closes_the_card(box, tmp_path):
     with_claude(box, tmp_path, scenario)
 
 
+def test_a_stop_said_while_it_waits_ends_the_wait(box, tmp_path):
+    """The stop lands at the agent's next step, and there is none while the hook waits for a yes."""
+    async def scenario(claude, s):
+        held = asyncio.create_task(claude.runs(PUSH))
+        assert await until(lambda: bool(s.permission_id))
+        s.stop_asked_at = time.time()
+        assert await asyncio.wait_for(held, 10) == (False, risky_hook.NOT_CONFIRMED)
+        assert s.permission_id is None
+
+    with_claude(box, tmp_path, scenario)
+
+
+def test_a_stop_that_landed_on_the_same_command_leaves_no_card(box, tmp_path, monkeypatch):
+    """Claude Code starts the stop hook and this one together, and waits for both before it ends the turn."""
+    async def quiet(*a, **k):
+        pass
+
+    async def scenario(claude, s):
+        monkeypatch.setattr(box, "feed", quiet)
+        monkeypatch.setattr(claude_code.ClaudeCode, "stop_landed", lambda self, session: True)
+        s.stop_asked_at = time.time()
+        await box._watch_stop(s, s.stop_asked_at)
+        assert s.stop_asked_at is None
+        shown, put = [], box._put_permission
+
+        async def putting(*a, **k):
+            shown.append(a)
+            return await put(*a, **k)
+
+        monkeypatch.setattr(box, "_put_permission", putting)
+        assert await asyncio.wait_for(claude.runs(PUSH), 10) == (False, risky_hook.NOT_CONFIRMED)
+        assert shown == []
+
+    with_claude(box, tmp_path, scenario)
+
+
+def test_a_stop_of_an_earlier_turn_does_not_answer_the_next_command(box, tmp_path):
+    async def scenario(claude, s):
+        s.stop_landed_at = time.time() - 60
+        held = asyncio.create_task(claude.runs(PUSH))
+        assert await until(lambda: bool(s.permission_id))
+        await answer(box, s, "allow")
+        assert (await held)[0] is True
+
+    with_claude(box, tmp_path, scenario)
+
+
 # ---------- subagents, two at once, and what else lets go of a request ----------
 
 def test_a_subagents_request_is_held_the_same_way_and_outlives_the_turn(box, tmp_path):

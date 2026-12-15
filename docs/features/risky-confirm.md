@@ -54,7 +54,7 @@ Codex and OpenCode sessions ask at their own prompts: Pointe never starts one th
   any request. The terminal shows that Pointe checks a command and may need your yes.
 - **If Pointe is not running,** the agent is told that you did not confirm. Ordinary commands run as before. If Pointe
   restarts while you are asked, it asks again. If it does not come back within a minute, the answer is no.
-- **Esc in the terminal** stops the request, and the card goes.
+- **Esc in the terminal** stops the request, and the card goes. So does a stop you say to Pointe: the command does not run.
 - **A yes is for that one command.** "Yes for this session" does not cover it, a notification cannot approve it, and only
   the owner is asked, not the people invited to this machine.
 - **Two requests in one session** are asked one after the other.

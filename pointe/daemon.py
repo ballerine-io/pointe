@@ -7914,7 +7914,7 @@ async def _watch_stop(session: Session, asked: float) -> None:
     harness = harnesses.of(session)
     while session.stop_asked_at == asked:
         if harness.stop_landed(session):
-            session.stop_asked_at = None
+            session.stop_asked_at, session.stop_landed_at = None, time.time()
             sessions_module._turn_ended(session)
             await feed(session, f"[{harnesses.of(session).label} stopped: the user's stop ended its turn]", False)
             return

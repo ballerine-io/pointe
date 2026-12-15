@@ -2,7 +2,7 @@
 
 The session's hook (risky_hook.py) posts the command here and keeps the connection open. It is held as any permission
 request is, with the same card, read-out, alerts and checks of a yes, and these differences: it waits 12 hours whether or
-not a screen is live, because no prompt in the terminal stands behind it; only an answer or the hook's end ends it; its
+not a screen is live, because no prompt in the terminal stands behind it; only an answer, a stop or the hook's end ends it; its
 card and its read-out say why it is asked; only the owner is asked; and a yes is for this one command, never the session.
 
 The reply names the request and the command it was given for. The hook runs the command only when both are its own.
@@ -15,6 +15,8 @@ from fastapi import HTTPException, Request
 from pointe import attention, nightshift, presence, risky, risky_hook
 
 STOPPED = "it was stopped in its terminal"
+TURN_STOPPED = "you stopped its turn"
+SAME_STEP_SECS = 5.0  # the stop hook and this one start together: how much later this one's request may come
 SAME_RUN_SECS = 60.0
 _HEBREW = {  # each reason of risky.py, as the Hebrew read-out says it
     risky.OUTSIDE: "זה מוחק קבצים מחוץ לפרויקט", risky.WHOLE: "זה מוחק את כל הפרויקט", risky.HISTORY: "זה מוחק את היסטוריית ה-Git של הפרויקט",
@@ -36,6 +38,12 @@ def confirmed(session, tool_name: str, tool_input: dict, cwd: str | None, mode: 
     digest, at = _YES.pop(session.id, ("", 0.0))
     return tool_name == "Bash" and (mode or risky_hook.SKIPS) == risky_hook.SKIPS and time.time() - at < SAME_RUN_SECS \
         and digest == risky_hook.digest(str(tool_input.get("command")), cwd or "")
+
+
+def _turn_stopped(session) -> bool:
+    """The user said stop. It lands at the agent's next step, and Claude Code waits for every hook of a step: a command
+    still held here would keep the turn open until it is answered."""
+    return session.stop_asked_at is not None or time.time() - session.stop_landed_at < SAME_STEP_SECS
 
 
 def _id(store, session, asked: str) -> str:
@@ -68,7 +76,9 @@ def install(app, deps) -> None:
 
         async with presence.connection(request) as left:
             async def gone() -> str | bool:
-                return STOPPED if await left() or deps.stopping() else False
+                if await left() or deps.stopping():
+                    return STOPPED
+                return TURN_STOPPED if _turn_stopped(session) else False
 
             verdict = await deps.hold(session, "Bash", tool_input, gone, deadline_secs=nightshift.PARK_SECS, run_in=cwd or None,
                                       risk=risk if risk in risky.REASONS else risky.UNREAD,
