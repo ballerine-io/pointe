@@ -45,7 +45,12 @@ def _run(env: dict, source: str = "startup", sid: str = "aaaa1111",
     return got, time.monotonic() - started
 
 
-def _session_env(d: FakeDaemon, **extra) -> dict:
+def _session_env(d: FakeDaemon, now: str | None = "aaaa1111", **extra) -> dict:
+    """A session's environment. `now`: the id Claude Code's own record of the process holds (None: it wrote none)."""
+    if now:
+        record = d.state.parent / ".claude" / "sessions" / f"{extra.get('CLAUDE_PID') or os.getpid()}.json"
+        record.parent.mkdir(parents=True, exist_ok=True)
+        record.write_text(json.dumps({"pid": os.getpid(), "sessionId": now, "cwd": "/tmp"}))
     return d.env(**{"CLAUDE_CODE_MESSAGING_SOCKET": SOCKET, "CLAUDE_CODE_MESSAGING_TOKEN": "synthetic-inbox-token",
                     "CLAUDE_PID": str(os.getpid()), "CLAUDE_CODE_ENTRYPOINT": "cli", **extra})
 
@@ -122,16 +127,27 @@ def test_an_answer_that_joins_nothing_is_final(daemon, tmp_path):
     assert got.returncode == 0 and len(daemon.requests) == 1
 
 
-@pytest.mark.parametrize("now, joined", [("bbbb2222", 0), ("aaaa1111", 1)])
-def test_a_join_from_before_a_clear_is_not_tried_again(daemon, tmp_path, now, joined):
-    """/clear gives the process a new session id and runs the hook again: the older join, late, would put the old
-    transcript back. Claude Code's own record of the process says which id it has now."""
-    record = tmp_path / "claude" / "sessions" / f"{os.getpid()}.json"
-    record.parent.mkdir(parents=True)
-    record.write_text(json.dumps({"pid": os.getpid(), "sessionId": now, "cwd": "/tmp"}))
-    _run(_session_env(daemon, CLAUDE_CONFIG_DIR=str(tmp_path / "claude"),
-                      PATH=_shim(tmp_path, sleep="", curl='[ "$(wc -l <"$0.calls")" -gt 1 ] || exit 28; real "$@"')))
+@pytest.mark.parametrize("now, joined", [("bbbb2222", 0), (None, 0), ("aaaa1111", 1)])
+def test_only_the_session_its_process_still_is_is_tried_again(daemon, tmp_path, now, joined):
+    """/clear gives the process a new id and runs the hook again: the older join, late, would put the old transcript
+    back. A process with no record, or another session's, is not known to be this one: a pid is used again."""
+    _run(_session_env(daemon, now, PATH=_shim(tmp_path, sleep="", curl='[ "$(wc -l <"$0.calls")" -gt 1 ] || exit 28; real "$@"')))
     assert len(daemon.requests) == joined
+
+
+def test_the_first_try_needs_no_record_of_the_process(daemon):
+    """Claude Code may not have written it yet as the hook starts."""
+    _run(_session_env(daemon, None))
+    assert len(daemon.requests) == 1
+
+
+@pytest.mark.parametrize("status", [426, 403, 400, 500])
+def test_a_refusal_is_final(daemon, tmp_path, status):
+    """Another version of Pointe answers 426: asking again changes nothing. Only no answer is tried again."""
+    daemon.status = status
+    got, _ = _run(_session_env(daemon, PATH=_shim(tmp_path, sleep="")))
+    assert (got.returncode, got.stdout, got.stderr) == (0, "", "")
+    assert len(daemon.requests) == 1 and _calls(tmp_path, "sleep") == []
 
 
 def test_a_session_that_ended_is_not_joined_late(daemon, tmp_path):

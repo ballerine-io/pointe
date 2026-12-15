@@ -269,6 +269,7 @@ class Registry:
     # auto-join hook) never puts one back, not after a /clear (a new id, the same process) and not after a reopen.
     # Only the user joining it again (/pointe:voice, a tap) ends that. Persisted.
     left: dict[str, list] = field(default_factory=dict)
+    left_early: dict[str, list] = field(default_factory=dict)  # the same, from /pointe:leave before the session joined
     # Which sessions are in focus (pointe/focus.py) is one rule on a set: none is All sessions, one is One session (the
     # pin, which follows the active session), two to focus.MAX is Some sessions. A set of several is kept here by id,
     # in the order added; One session is `_pinned`, and its member is always the active session.
@@ -374,7 +375,7 @@ class Registry:
             return
         data = {"active": self.active_id, "mode": self.mode, "focus": self.focus, "recent": self.recent,
                 "sessions": [{k: getattr(s, k) for k in PERSISTED} for s in self.sessions.values()],
-                "kept_names": self.kept_names, "left": self.left,
+                "kept_names": self.kept_names, "left": self.left, "left_early": self.left_early,
                 "gone": [{k: getattr(s, k) for k in DEPARTED_KEPT} for s in self.gone.values()]}
         statefile.write_private(self.path, json.dumps(data))  # it holds inbox tokens
 
@@ -433,8 +434,8 @@ class Registry:
         for sid in list(self.gone)[:-MAX_DEPARTED]:
             del self.gone[sid]
         self.kept_names = {str(k): v for k, v in kept.items() if isinstance(v, str)} if isinstance(kept, dict) else {}
-        self.left = {str(k): v for k, v in left.items() if isinstance(v, list) and len(v) == 2} \
-            if isinstance(left, dict) else {}
+        self.left, self.left_early = ({str(k): v for k, v in saved.items() if isinstance(v, list) and len(v) == 2}
+                                      if isinstance(saved, dict) else {} for saved in (left, data.get("left_early")))
         self.save()
 
     @property
@@ -565,37 +566,41 @@ class Registry:
         gone = self.gone.pop(session_id, None) or self.departed.get(session_id)
         self.departed.pop(session_id, None)
         ids = ({session_id, *_ids(gone)} if gone is not None else {session_id}) - live
-        found = gone is not None or any(i in self.kept_names or i in self.left for i in ids)
+        found = gone is not None or any(i in self.kept_names or i in self.left or i in self.left_early for i in ids)
         for sid in ids:
             self.kept_names.pop(sid, None)
             self.left.pop(sid, None)
+            self.left_early.pop(sid, None)
         self.save()
         return found
 
     def took_off(self, session: Session) -> None:
         """The user took this session off the voice: an automatic join does not put it back (`left`)."""
-        self._stay_off(_ids(session), session.pid, session.inbox_socket)
-
-    def left_before_joining(self, session_id, pid, inbox_socket) -> None:
-        """/pointe:leave in a session that is not on the voice: its automatic join can still be on its way."""
-        if isinstance(session_id, str) and re.fullmatch(r"[\w-]{1,128}", session_id):
-            self._stay_off([session_id], pid if isinstance(pid, int) else 0,
-                           inbox_socket if isinstance(inbox_socket, str) else None)
-            self.save()
-
-    def _stay_off(self, ids: list[str], pid: int, inbox_socket: str | None) -> None:
-        for sid in ids:
-            self.left[sid] = [pid, inbox_socket or ""]
+        for sid in _ids(session):
+            self.left[sid] = [session.pid, session.inbox_socket or ""]
         for sid in list(self.left)[:-MAX_KEPT]:
             del self.left[sid]
 
+    def left_before_joining(self, session_id, pid, inbox_socket) -> None:
+        """/pointe:leave in a session that is not on the voice: its automatic join can still be on its way. Pointe knows
+        no such session, so these are kept apart: however many come, none pushes a session the user took off out of
+        `left`."""
+        if type(pid) is int and pid > 0 and isinstance(inbox_socket, str) and inbox_socket \
+                and isinstance(session_id, str) and re.fullmatch(r"[\w-]{1,128}", session_id):
+            self.left_early[session_id] = [pid, inbox_socket]
+            for sid in list(self.left_early)[:-MAX_KEPT]:
+                del self.left_early[sid]
+            self.save()
+
     def was_taken_off(self, session_id: str, pid: int, inbox_socket: str | None) -> bool:
-        return session_id in self.left or bool(pid and inbox_socket and [pid, inbox_socket] in self.left.values())
+        return any(session_id in left or bool(pid and inbox_socket and [pid, inbox_socket] in left.values())
+                   for left in (self.left, self.left_early))
 
     def joined_by_hand(self, session_id: str, pid: int, inbox_socket: str | None) -> None:
         """The user joined it themselves: automatic joins may bring it back again."""
-        for sid in [k for k, v in self.left.items() if k == session_id or (pid and inbox_socket and v == [pid, inbox_socket])]:
-            del self.left[sid]
+        for left in (self.left, self.left_early):
+            for sid in [k for k, v in left.items() if k == session_id or (pid and inbox_socket and v == [pid, inbox_socket])]:
+                del left[sid]
 
     def remove(self, session_id: str) -> Session | None:
         session = self.sessions.pop(session_id, None)

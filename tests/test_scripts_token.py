@@ -21,7 +21,7 @@ class FakeDaemon:
     """A listener on 127.0.0.1 in this test's own process, which records each request and answers `answer`."""
 
     def __init__(self, state: Path, answer: dict):
-        self.requests, self.answer = [], answer
+        self.requests, self.answer, self.status = [], answer, 200
         outer = self
 
         class Handler(BaseHTTPRequestHandler):
@@ -30,7 +30,7 @@ class FakeDaemon:
                 outer.requests.append({"path": self.path, "auth": self.headers.get("authorization"),
                                        "body": self.rfile.read(size).decode() if size else ""})
                 body = json.dumps(outer.answer).encode()
-                self.send_response(200)
+                self.send_response(outer.status)
                 self.send_header("content-type", "application/json")
                 self.send_header("content-length", str(len(body)))
                 self.end_headers()

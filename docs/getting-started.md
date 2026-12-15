@@ -117,7 +117,8 @@ page) stays off until you join it again yourself.
 
 The plugin's `SessionStart` hook does it (`bin/voice-auto-join`). It never starts Pointe and never slows Claude Code's
 start: it runs in the background, so on a busy Mac a session can join some seconds after it starts. With Pointe stopped
-it exits at once; while Pointe runs and does not answer, it tries again for about half a minute. A session has joined
+it exits at once; while Pointe runs and does not answer, it tries again for about half a minute. It does not try again
+when Pointe refuses, as another version of Pointe can. A session has joined
 when Pointe lists it: one that is not on the page, in the apps or in `pointe status` has not, and `/pointe:voice` in it
 joins it. A session that was already open when Pointe started joins at its next resume, `/clear` or compaction, or with `/pointe:voice`; **Add sessions** joins them all at
 once. Headless runs (`claude -p`) never join.

@@ -39,12 +39,14 @@ def client(tmp_path, monkeypatch):
     monkeypatch.setattr(daemon, "TOKEN", "secret")
     monkeypatch.setattr(daemon, "PREFS", Prefs(tmp_path / "prefs.json"))
     monkeypatch.setattr(daemon, "STATE_DIR", tmp_path)
-    for kept in (daemon.REGISTRY.sessions, daemon.REGISTRY.departed, daemon.REGISTRY.kept_names, daemon.REGISTRY.left):
+    for kept in (daemon.REGISTRY.sessions, daemon.REGISTRY.departed, daemon.REGISTRY.kept_names, daemon.REGISTRY.left,
+                 daemon.REGISTRY.left_early):
         kept.clear()
     daemon.REGISTRY.active_id, daemon.REGISTRY.recent = None, []
     monkeypatch.setattr(daemon.REGISTRY, "path", None)
     yield daemon, TestClient(daemon.app, base_url="http://127.0.0.1:7860", cookies={"pointe_local": daemon.PAGE_KEY})
-    for kept in (daemon.REGISTRY.sessions, daemon.REGISTRY.departed, daemon.REGISTRY.kept_names, daemon.REGISTRY.left):
+    for kept in (daemon.REGISTRY.sessions, daemon.REGISTRY.departed, daemon.REGISTRY.kept_names, daemon.REGISTRY.left,
+                 daemon.REGISTRY.left_early):
         kept.clear()
     daemon.REGISTRY.active_id = None
 
@@ -148,6 +150,32 @@ def test_a_session_taken_off_before_its_join_arrived_stays_off(client):
     assert _join(http, "aaaa1111", auto=False).json()["name"] == "shop"  # /pointe:voice joins it again
     http.post("/voice/disconnect", json={"name": "no such name"})  # a screen names a session it lists: nothing to keep
     assert "no such name" not in daemon.REGISTRY.left
+
+
+def test_unknown_ids_never_push_out_a_session_the_user_took_off(client, tmp_path, monkeypatch):
+    from pointe.sessions import Registry
+
+    daemon, http = client
+    monkeypatch.setattr(daemon.REGISTRY, "path", tmp_path / "sessions.json")
+    assert _join(http, "aaaa1111").json()["name"] == "shop"
+    assert http.post("/voice/disconnect", json={"id": "aaaa1111"}).status_code == 200
+    for n in range(60):
+        body = {"id": f"made-up-{n}", "pid": 10_000 + n, "inbox_socket": f"/tmp/none-{n}.sock"}
+        assert http.post("/voice/disconnect", json=body).status_code == 404
+    assert _join(http, "aaaa1111").json()["joined"] is False
+    again = Registry()
+    again.load(daemon.REGISTRY.path)
+    assert again.was_taken_off("aaaa1111", 0, None), "nor over a restart"
+    assert again.was_taken_off("made-up-59", 0, None) and not again.was_taken_off("made-up-0", 0, None), "kept apart, capped"
+
+
+def test_a_leave_without_its_process_and_inbox_is_not_kept(client):
+    """Only /pointe:leave sends both: an id alone, from anything else, says nothing about a join on its way."""
+    daemon, http = client
+    for body in ({"id": "aaaa1111"}, {"id": "aaaa1111", "pid": 4242}, {"id": "aaaa1111", "inbox_socket": SOCKET},
+                 {"id": "aaaa1111", "pid": True, "inbox_socket": SOCKET}):
+        assert http.post("/voice/disconnect", json=body).status_code == 404
+    assert _join(http, "aaaa1111").json()["name"] == "shop"
 
 
 def test_pointe_leave_names_the_process_it_runs_in(tmp_path):

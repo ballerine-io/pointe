@@ -4,7 +4,7 @@
 # Usage: register-session [--channel-url URL] [--name NAME] [--start ID] [--auto] [--quiet]
 # --start: this session was started by Pointe (docs/design/new-session.md); the id tells the daemon which start it is.
 # --auto: the auto-join hook asks (bin/voice-auto-join): the daemon joins it only with Join every Claude Code session
-# on, and the request gives up after 5 s (the hook tries again).
+# on, and the request gives up after 5 s. Exit 22 when Pointe refused (bin/voice-ask): the hook then does not try again.
 set -euo pipefail
 
 STATE="${CLAUDE_VOICE_STATE:-$HOME/.claude-voice}"
@@ -67,7 +67,8 @@ BIN="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
 # voice-ask says who calls (X-Pointe-Client) and turns a refusal from another version of Pointe into one sentence.
 WHY="$(mktemp)"
 RESULT="$(printf %s "$BODY" | "$BIN/voice-ask" plugin /voice/register --connect-timeout 1 -m "$WAIT" -X POST -H 'content-type: application/json' --data-binary @- 2>"$WHY")" || {
+  GOT=$?
   [ -n "$QUIET" ] || { cat "$WHY" >&2; echo "register-session: this session did not join Pointe on port $PORT" >&2; }
-  rm -f "$WHY"; exit 1; }
+  rm -f "$WHY"; [ "$GOT" = 22 ] && exit 22; exit 1; }
 rm -f "$WHY"
 [ -n "$QUIET" ] || echo "$RESULT"
