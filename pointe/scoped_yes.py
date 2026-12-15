@@ -53,6 +53,7 @@ ONCE = "Approved, this one only: {why}"
 ONCE_HE = "אושר, רק הפעם: {why}"
 WHY = {"setting": ("your settings never approve for the whole session.", "בהגדרות לא מאשרים לכל הסשן."),
        "machine": ("requests on {machine} are asked each time.", "בקשות ב{machine} נשאלות כל פעם."),
+       "risky": ("a command like this one asks each time.", "פקודה כזאת נשאלת כל פעם."),
        "person": ("a session somebody else started asks each time.", "סשן שמישהו אחר פתח שואל כל פעם.")}
 REVOKED = "Stopped. {name} asks again for that one."
 REVOKED_HE = "הפסקתי. {name} ישאל שוב."

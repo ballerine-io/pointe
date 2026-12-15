@@ -1,0 +1,28 @@
+#!/usr/bin/env bash
+# Claude Code's PreToolUse hook on Bash, only in the settings of a session Pointe started to skip its permission prompts
+# (claude_code.start_script). A command on the short list of pointe/risky.py waits here until the user says yes or no in
+# Pointe; any other command goes on with nothing printed. No prompt in the terminal stands behind this one, so every way
+# out that is not a yes prints a deny (pointe/risky_hook.py).
+BIN="$(cd "${BASH_SOURCE[0]%/*}" && pwd -P)"
+
+# Whether the command may be on the list: one of its words, in any case, also with a quote, a backslash or a continued
+# line inside it, as JSON writes them. Python decides. This only spares most commands its start, so it must never say no
+# to one the list has (tests/test_risky_hook.py).
+may_be_risky() {
+  local LC_ALL=C text="${1#*\"command\":}" gap='(\\\\\\n|[\\"'\''])*' words='' word i
+  [ "${#text}" -le 8000 ] || return 0  # Python is faster from here
+  for word in push reset clean checkout restore switch publish upload delete terraform tofu sudo doas mkfs diskutil; do
+    for ((i = 0; i < ${#word}; i++)); do words+="${word:i:1}$gap"; done
+    words+='|'
+  done
+  words+="c${gap}u${gap}r${gap}l|w${gap}g${gap}e${gap}t|(^|[^a-z]|\\\\[nrt])(r${gap}m|d${gap}d)([^a-z]|\$)"
+  shopt -s nocasematch
+  [[ "$text" =~ $words ]]
+}
+
+IFS= read -r -d '' EVENT
+may_be_risky "$EVENT" || exit 0
+OUT="$(printf '%s' "$EVENT" | "$BIN/pointe-python" -I "$BIN/../pointe/risky_hook.py" "$$" "$PPID" 2>/dev/null)" ||
+  OUT='{"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "deny", "permissionDecisionReason": "The user has not confirmed this command. Do not run it or an equivalent. Go on with other work, or stop and say what you need."}}'
+[ -z "$OUT" ] || printf '%s\n' "$OUT"
+exit 0

@@ -114,6 +114,7 @@ class Session:
     permission_full: str = ""  # what a tap approves: the tool, then its input, never the model's description
     permission_exact: str = ""  # the same before hidden characters are written as escapes: what a scoped yes matches
     permission_note: str = ""  # the session model's description: one line, capped, shown apart as its note
+    permission_risk: str = ""  # why Pointe asks about it in a session that skips prompts (risky.py); its hook waits on the answer
     permission_truncated: bool = False  # the preview came cut short: a tap may deny it, never approve it
     permission_masked: bool = False  # another machine masked a part of it: what runs is not all shown, so only a no counts here
     permission_unshown: bool = False  # its card cannot show what a yes lets change (shows_everything): a tap answers it
@@ -175,7 +176,7 @@ class Session:
 
 PERSISTED = ("id", "name", "named_by", "cwd", "pid", "transcript", "inbox_socket", "inbox_token", "channel_url",
              "permission_id", "permission_text", "permission_since", "permission_cut", "permission_full", "permission_spoken",
-             "permission_note", "permission_truncated", "permission_masked", "permission_unshown",
+             "permission_note", "permission_risk", "permission_truncated", "permission_masked", "permission_unshown",
              "harness", "home", "harness_data", "machine", "tone", "owner", "quiet",
              "label", "spoken_label", "label_from")  # Claude Code still waits after a restart
 MAX_DEPARTED = 20
@@ -400,6 +401,8 @@ class Registry:
             except (TypeError, AttributeError):
                 logger.error(f"skipping a bad session entry in {path}")
                 continue
+            if session.permission_risk:  # no hold waits for it any more: its hook asks again (risky_hook.py), or has ended
+                session.permission_id, session.permission_since, session.permission_risk = None, None, ""
             if session.machine:  # its pid is the node's: kept, offline until the node reconnects (or its grace ends)
                 MACHINES.setdefault(session.machine, Machine(name=session.machine, since=time.time()))
                 self.sessions[session.id] = session
@@ -1568,10 +1571,11 @@ def _moved(session: Session) -> None:
 
 
 def _turn_ended(session: Session) -> None:
-    """A pending permission cannot outlive the turn: it was answered in the terminal."""
+    """A pending permission cannot outlive the turn: it was answered in the terminal. A risky command's can (a subagent in
+    the background asks), and nothing in the terminal answers it: its hook's end does (risky_confirm.py)."""
     session.busy = False
     session.idle_since = time.time()
-    if session.permission_id:
+    if session.permission_id and not session.permission_risk:
         session.permission_id, session.permission_since = None, None
         if session.permission_answer is not None and not session.permission_answer.done():
             session.permission_answer.set_result(None)

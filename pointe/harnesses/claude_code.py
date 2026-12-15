@@ -18,7 +18,7 @@ from pathlib import Path
 
 from loguru import logger
 
-from pointe import childenv
+from pointe import childenv, risky_hook
 
 from .base import HOST, Harness, StartError, refuse_bypass
 
@@ -426,7 +426,8 @@ class ClaudeCode(Harness):
         return None
 
 
-START_KEEP_SECS = 24 * 3600  # a start's script and settings: Claude Code reads the settings while it runs
+START_KEEP_SECS = 24 * 3600  # a start's script and settings, once its session has ended
+RISKY_STATUS = "Pointe checks this command. If it waits, it needs your yes in Pointe, or: pointe inbox"
 PORT_ENV = "CLAUDE_VOICE_DAEMON_PORT"
 
 
@@ -502,6 +503,17 @@ def skip_check(home: Path, cwd: str) -> str:
         else "confirm"
 
 
+def _runs(started: Path) -> bool:
+    """The Claude Code process that a start's SessionStart hook wrote here still runs."""
+    try:
+        os.kill(int(started.read_text()), 0)
+    except PermissionError:
+        return True
+    except (OSError, ValueError, OverflowError):
+        return False
+    return True
+
+
 def start_script(cwd: str, name: str, start_id: str, root: Path = Path(__file__).resolve().parents[2], resume: str = "",
                  home: str = "", skip: bool = False) -> Path:
     """The `.command` file a terminal runs for a new session (or a reopened one: `resume`, in account `home`), and the
@@ -517,9 +529,9 @@ def start_script(cwd: str, name: str, start_id: str, root: Path = Path(__file__)
     port = str(getattr(HOST, "port", None) or os.environ.get(PORT_ENV, "7860"))
     folder = state / "starts"
     folder.mkdir(mode=0o700, parents=True, exist_ok=True)
-    for old in folder.iterdir():  # yesterday's starts
+    for old in folder.iterdir():  # yesterday's starts; Claude Code reads a running session's settings, and its hooks, from here
         try:
-            if time.time() - old.stat().st_mtime > START_KEEP_SECS:
+            if time.time() - old.stat().st_mtime > START_KEEP_SECS and not _runs(old.with_suffix(".started")):
                 old.unlink()
         except OSError:
             pass
@@ -529,11 +541,16 @@ def start_script(cwd: str, name: str, start_id: str, root: Path = Path(__file__)
     hooks = [{"type": "command", "timeout": 10, "command": hook}]
     extra = {}
     if skip:
-        hooks.append({"type": "command", "timeout": 5, "command": f"touch {shlex.quote(str(started))}"})
+        hooks.append({"type": "command", "timeout": 5, "command": f"echo $PPID > {shlex.quote(str(started))}"})
         extra = {"skipDangerousModePermissionPrompt": True, "crossSessionInbound": "accept"}
     # "startup" only (or "resume" for a reopen): a /clear or /resume later must not register it again under a new id
-    settings.write_text(json.dumps({**extra, "hooks": {"SessionStart": [{"matcher": "resume" if resume else "startup",
-                                                                          "hooks": hooks}]}}))
+    events = {"SessionStart": [{"matcher": "resume" if resume else "startup", "hooks": hooks}]}
+    if skip and (HOST.risky_confirm is None or HOST.risky_confirm()):
+        events["PreToolUse"] = [{"matcher": "Bash", "hooks": [{
+            "type": "command", "command": f"exec {shlex.quote(str(root / 'bin' / 'voice-risky-hook'))}",
+            "timeout": risky_hook.HOOK_TIMEOUT_SECS, "statusMessage": RISKY_STATUS,
+            "onFailure": "block"}]}]  # from Claude Code 2.1.295; before it, the script's own deny is the only guard
+    settings.write_text(json.dumps({**extra, "hooks": events}))
     command = " ".join(shlex.quote(a) for a in start_argv(name, settings, resume, skip=skip))
     account = f" CLAUDE_CONFIG_DIR={shlex.quote(home)}" if home else ""
     run = f"exec {command}\n"

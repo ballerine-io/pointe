@@ -110,6 +110,7 @@ from pointe import progress
 from pointe import quick
 from pointe import quiet_open
 from pointe import scope
+from pointe import risky_confirm
 from pointe import scoped_yes
 from pointe import sidechat
 from pointe import receipt
@@ -8073,6 +8074,8 @@ async def _answer_permission(text: str, deny_only: bool = False) -> None:
 def _no_scope_why(session: Session) -> str | None:
     """Why a scoped yes approves this request only: the stricter setting, a session on another machine (that machine
     re-checks each answer), a session somebody else started (they are asked first). None: it may."""
+    if session.permission_risk:
+        return "risky"
     if PREFS.get(scoped_yes.PREF):
         return "setting"
     if session.machine:
@@ -8104,8 +8107,8 @@ async def _approved_again(session: Session, request_id: str, tool_name: str) -> 
     """A request exactly like one the user said "yes for this session" to, in this session, on this call: approved now,
     said in one line, recorded as a scoped yes. False when no scope covers it."""
     if state.conn is None or session.machine or session.permission_cut or session.permission_truncated \
-            or PREFS.get(scoped_yes.PREF) or _night_parks(session) or vendors.config().get("approvals") == "terminal" \
-            or PEOPLE.starter(session) is not None or SIDE.participant(session):
+            or session.permission_risk or PREFS.get(scoped_yes.PREF) or _night_parks(session) \
+            or vendors.config().get("approvals") == "terminal" or PEOPLE.starter(session) is not None or SIDE.participant(session):
         return False
     scope = SCOPES.match(session, session.permission_exact, lock_level())
     if scope is None:
@@ -12896,7 +12899,7 @@ async def _person_claimed(session: Session, request_id: str, verdict: str, how: 
 def _person_release(session: Session, request_id: str) -> None:
     """Nobody who may answer this prompt is linked, and the owner has no call: it goes to the terminal."""
     if session.permission_id == request_id and session.permission_answer is not None \
-            and not session.permission_answer.done():
+            and not session.permission_answer.done() and not session.permission_risk:  # that has no prompt to go to
         session.permission_answer.set_result(None)
 
 
@@ -13833,6 +13836,8 @@ async def _deliver_verdict(session: Session, request_id: str, verdict: str) -> b
 def _hand_prompts_back() -> None:
     """The call ended: whatever the hook still holds goes to the terminal dialog."""
     for session in REGISTRY.sessions.values():
+        if session.permission_risk:
+            continue  # no terminal dialog to go to: it waits for its answer (risky_confirm.py)
         if _night_parks(session):
             continue  # a night shift's request stays held for the user: it is on the ledger, and answered in the morning
         if PEOPLE.holds(session):
@@ -13851,6 +13856,9 @@ async def permission_hook(request: Request, authorization: str | None = Header(N
     _auth(authorization)
     p = await request.json()
     session = REGISTRY.find(p.get("session_id"))  # after a /clear the hook carries the session's new id
+    if session is not None and risky_confirm.confirmed(session, str(p.get("tool_name")), p.get("tool_input") or {}, p.get("cwd"),
+                                                              p.get("permission_mode")):
+        return {"hookSpecificOutput": {"hookEventName": "PermissionRequest", "decision": {"behavior": "allow"}}}
     if session is None or session.channel_url or _nobody_hears(session):
         return {}
     transcript = p.get("transcript_path") if isinstance(p.get("transcript_path"), str) and p.get("transcript_path") \
@@ -13876,6 +13884,11 @@ async def permission_hook(request: Request, authorization: str | None = Header(N
         return {}
     decision = {"behavior": verdict, **({"message": "The user denied this."} if verdict == "deny" else {})}
     return {"hookSpecificOutput": {"hookEventName": "PermissionRequest", "decision": decision}}
+
+
+risky_confirm.install(app, SimpleNamespace(auth=_auth, find=lambda sid: REGISTRY.find(sid), store=lambda: ATTENTION,
+                                           hold=lambda *a, **k: hold_permission(*a, **k),
+                                           stopping=lambda: getattr(SERVER, "should_exit", False)))
 
 
 REPHRASE_LIMIT, REPHRASE_WINDOW_SECS = 2, 600.0
@@ -13940,9 +13953,11 @@ async def _harness_permission(session: Session, tool_name: str, tool_input: dict
 
 
 async def hold_permission(session: Session, tool_name: str, tool_input: dict, gone=None,
-                          deadline_secs: float | None = None, run_in: str | None = None) -> str | None:
+                          deadline_secs: float | None = None, run_in: str | None = None, risk: str = "",
+                          request_id: str | None = None) -> str | None:
     """Put a harness's permission request to the user and wait for their answer: "allow", "deny", or None, when it
-    goes back to the harness's own prompt (no answer in time, or `gone()` says it was answered there)."""
+    goes back to the harness's own prompt (no answer in time, or `gone()` says it was answered there). `risk`: why a
+    session that skips prompts asks (risky_confirm.py)."""
     preview = json.dumps(tool_input, ensure_ascii=False)
     # A session on a night shift: held for the user until they answer, never handed back at 280 s and never answered
     # here (docs/design/night-shift.md). They can still answer at the session's own prompt.
@@ -13958,7 +13973,7 @@ async def hold_permission(session: Session, tool_name: str, tool_input: dict, go
         logger.info(f"permission {session.name}: waited its turn past the deadline, back to the agent's own prompt")
         return None
     try:
-        return await _hold_one(session, tool_name, tool_input, preview, gone, deadline, run_in)
+        return await _hold_one(session, tool_name, tool_input, preview, gone, deadline, run_in, risk, request_id)
     finally:
         lock.release()
 
@@ -13992,13 +14007,14 @@ ANSWERED_THERE, HOLD_ENDED = "answered in its terminal", "its hold ended"
 
 
 async def _hold_one(session: Session, tool_name: str, tool_input: dict, preview: str, gone, deadline: float,
-                    run_in: str | None = None) -> str | None:
+                    run_in: str | None = None, risk: str = "", request_id: str | None = None) -> str | None:
     if gone is not None and await gone():  # answered at the agent while it waited its turn
         return None
     answer = asyncio.get_running_loop().create_future()
     session.permission_answer = answer
-    request_id = secrets.token_hex(4)
-    await _put_permission(session, request_id, tool_name, str(tool_input.get("description") or ""), preview, run_in=run_in)
+    request_id = request_id or secrets.token_hex(4)
+    await _put_permission(session, request_id, tool_name, str(tool_input.get("description") or ""), preview, run_in=run_in,
+                          risk=risk)
     _GONE[session.id] = (request_id, gone)  # also with no gone(): which request this hold's answer is for
     try:
         while time.time() < deadline and not answer.done():
@@ -14036,7 +14052,7 @@ async def on_permission(request: Request, authorization: str | None = Header(Non
 
 async def _put_permission(session: Session, request_id: str, tool_name: str, description: str, preview: str,
                           node_readable: str | None = None, run_in: str | None = None, waits: bool = False,
-                          masked: bool = False) -> dict:
+                          masked: bool = False, risk: str = "") -> dict:
     """`run_in`: the folder the request runs in, when the harness reports it and it is not the session's own.
     `waits`: somebody else is asked first (a machine with people): the card shows it, and nothing is read out until
     it opens (_open_permission)."""
@@ -14058,6 +14074,7 @@ async def _put_permission(session: Session, request_id: str, tool_name: str, des
     else:
         readable = read_outs(tool_name, tool_input, session.cwd, run_in, whole)[1]
     session.permission_spoken = readable or ""
+    session.permission_risk = risk
     session.permission_id = request_id
     session.permission_read_at = 0.0
     session.permission_delivered_at = float("inf")
@@ -14091,12 +14108,13 @@ async def _put_permission(session: Session, request_id: str, tool_name: str, des
     attention.open_permission(ATTENTION, session, request_id, tool_name, preview, run_in)
     if await _approved_again(session, request_id, tool_name):  # the user said "yes for this session" to exactly this
         return {}
-    # A notification shows, and approves, only the short form: a word-for-word read-out is for the ear, in full.
-    alerts.note_request(session.id, request_id, tool_name, None if readable and VERBATIM in readable[:40] else readable)
+    # A notification shows, and approves, only the short form: a word-for-word read-out is for the ear, in full. One that
+    # asks "are you sure?" is answered where it says so.
+    alerts.note_request(session.id, request_id, tool_name, None if risk or readable and VERBATIM in readable[:40] else readable)
     state.drive.note(request_id, tool_name, tool_input, session.cwd, remote=bool(session.machine), run_in=run_in)
     REGISTRY.save()
     _night_blocked_now(session)
-    if not session.machine and not _held_only_for_screens(session):
+    if not session.machine and not _held_only_for_screens(session) and not risk:  # that one only the owner answers
         # The people on this machine who may approve see it too (guests.py). A session a person started asks that
         # person first, and then this voice waits its turn as theirs does.
         held = session.permission_answer is not None and not session.permission_answer.done()
@@ -14160,15 +14178,18 @@ async def _read_out(session: Session, unsure: bool = False, early: bool = False,
         return  # in a meeting the room must not hear it: the card on the page and the phone is the only way
     """In the daemon's own words, from what will run: a model may word it wrongly, or answer the yes instead of asking."""
     front = state.front
+    hebrew = re.search(r"[\u0590-\u05ff]", state.last_utterance)
+    sure = risky_confirm.spoken(session.permission_risk, bool(hebrew)) if session.permission_risk else ""
     if front is None:
         session.permission_delivered_at = float("inf")
         why = ("[the daemon could not tell that yes was the owner's own voice: say so in a few words, then ask again; a tap "
                "on the request also works]\n" if unsure else "")
+        if sure:
+            why += f"[Pointe checks this one even in a session that skips prompts. Begin with: {sure.strip()}]\n"
         await feed(session, why + session.permission_text, True, kind="request")
         asyncio.create_task(_permission_watchdog(session, session.permission_id, session.permission_text))
         return
     name = _spoken_names(session.name)
-    hebrew = re.search(r"[\u0590-\u05ff]", state.last_utterance)
     if state.drive.on() and (session.permission_cut or not state.drive.is_road_safe(session.permission_id)):
         # A word-for-word read-out is not for the road: it is not said, and the request waits as an unreadable one did.
         text = (drives.waits_unreadable(name, hebrew) if session.permission_cut or VERBATIM in session.permission_spoken[:40]
@@ -14188,6 +14209,7 @@ async def _read_out(session: Session, unsure: bool = False, early: bool = False,
         again = state.voice_allowed_session == session.id and time.time() - state.voice_allowed_at < ANOTHER_REQUEST_SECS
         text = (f"{name} מבקש {'גם ' if again else ''}{_hebrew_request(heard)}. לבצע?" if hebrew else
                 f"{name} {'also ' if again else ''}wants to {heard}. Should it?")
+    text = sure + text
     if unsure and state.drive.on():
         text = drives.unsure(hebrew) + text
     elif unsure:
@@ -15686,6 +15708,8 @@ def _session_row(s: Session, request: Request) -> dict:
             **({"owner": s.owner} if s.owner else {}),  # whose it is, when not this person's
             "request": s.permission_full if s.permission_id else None,  # word for word: the voice says a short form
             "request_note": s.permission_note if s.permission_id else None,  # the agent's own words: never what runs
+            # Why Pointe asks about a command in a session that skips prompts (risky.REASONS): "Are you sure? It <this>."
+            "request_risk": s.permission_risk or None if s.permission_id else None,
             # A tap may only deny it (older apps read this one flag); `request_masked` says why
             "request_truncated": bool(s.permission_id and (s.permission_truncated or s.permission_masked)),
             "request_masked": bool(s.permission_id and s.permission_masked),
@@ -17257,6 +17281,7 @@ harnesses.HOST.hold_permission = _harness_permission
 harnesses.HOST.post_channel = post_channel
 harnesses.HOST.state_dir = STATE_DIR
 harnesses.HOST.known_homes = _accounts
+harnesses.HOST.risky_confirm = lambda: PREFS.get("sessions.risky_confirm")
 # ...and what the node link (hub_nodes.py, harnesses/remote.py) calls; see harnesses/__init__.py for the whole seam.
 harnesses.HOST.register_remote = register_remote
 harnesses.HOST.remote_permission = remote_permission

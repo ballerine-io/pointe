@@ -33,6 +33,11 @@ POST = {**EVENT, "hook_event_name": "PostToolUse", "tool_response": {"type": "te
     "filePath": "/tmp/project/src/server.ts", "content": "export const line = 'x'.repeat(60);\n" * 7000}}}
 
 
+# An ordinary command, and one on the list of pointe/risky.py, in a session Pointe started to skip permission prompts.
+BASH = {**EVENT, "permission_mode": "bypassPermissions", "tool_name": "Bash", "tool_input": {"command": "npm test -- --run cart"}}
+RISKY = {**BASH, "tool_input": {"command": "git push --force origin main"}}
+
+
 def main(argv: list[str]) -> int:
     from pointe.footprint import hook_script
 
@@ -60,6 +65,9 @@ def main(argv: list[str]) -> int:
         for state, label in (("new", "never set up"), ("set-up", "set up, Pointe stopped")):
             rows += [(f"{event}, {hook_script(c)}, {label}", c, state, small)
                      for event in ("PermissionRequest", "SessionStart") for c in command[event]]
+        risky = str(ROOT / "bin" / "voice-risky-hook")
+        rows += [("PreToolUse on Bash, voice-risky-hook, an ordinary command", risky, "set-up", json.dumps(BASH).encode()),
+                 ("PreToolUse on Bash, voice-risky-hook, a listed one, Pointe stopped", risky, "set-up", json.dumps(RISKY).encode())]
         times: dict[str, list[float]] = {name: [] for name, *_ in rows}
         times["Per tool call: PreToolUse + PostToolUse"] = []
         try:
