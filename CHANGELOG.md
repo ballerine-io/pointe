@@ -11,6 +11,11 @@ breaks in [GitHub issues](https://github.com/ballerine-io/pointe/issues).
 
 ## 0.13 (beta)
 
+- **Unreleased** (beta): A half-typed answer to a question stays while other questions come and go
+
+  The page drew every question's card again when another question arrived or left, which emptied the answer box you were
+  typing in. A question that still waits now keeps its card, with your words, the focus and the caret. The last open card
+  also goes as soon as you answer, skip or dismiss it; it stayed until you reloaded the page.
 - **Unreleased** (beta): Tell me when done and Send this to are back on the page
 
   The page hid them for every session, as if each ran on another machine. A session on this machine has Tell me when done

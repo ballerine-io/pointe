@@ -24,16 +24,26 @@ CARDS = """(() => [...document.querySelectorAll('#agentasks .agentask')].map(c =
   buttons: [...c.querySelectorAll('button')].map(b => b.textContent)})))()"""
 
 
-def entry(question=QUESTION, options=("postgres", "sqlite"), notice=False):
-    return {"id": "ask:abc123def456", "kind": "agent_reply" if notice else "question", "session": "Codex in billing",
+def entry(question=QUESTION, options=("postgres", "sqlite"), notice=False, id="abc123def456"):
+    return {"id": f"ask:{id}", "kind": "agent_reply" if notice else "question", "session": "Codex in billing",
             "title": "Codex in billing asks you", "body": question, "text": question, "approvable": False, "at": 1.0,
-            "item": "abc123def456", "trust": "reported", "action_digest": "d" * 64,
-            "ask": {"id": "abc123def456", "asker": "Codex in billing", "question": question, "options": list(options),
+            "item": id, "trust": "reported", "action_digest": "d" * 64,
+            "ask": {"id": id, "asker": "Codex in billing", "question": question, "options": list(options),
                     "deadline": 9e9, "notice": notice}}
 
 
-async def _page(entries, act=None):
-    stub = await StubMac().start()
+class AskMac(StubMac):
+    """As the daemon: an answer closes its question before the reply, so the page's next status is without it."""
+
+    async def _post(self, request):
+        if request.path == "/voice/ask/answer":
+            answered = (await request.json())["id"]
+            self.status["attention"] = [a for a in self.status["attention"] if a["item"] != answered]
+        return await super()._post(request)
+
+
+async def _page(entries, act=None, mac=StubMac):
+    stub = await mac().start()
     stub.status = fixture(sessions=1, connected=False)
     stub.status["attention"] = entries
     try:
@@ -85,6 +95,42 @@ def test_typed_words_and_skip():
 def test_a_notice_has_only_dismiss():
     (card,), _, _ = asyncio.run(_page([entry("The deploy finished.", (), notice=True)]))
     assert card["buttons"] == ["Dismiss"] and "tells you" in card["text"] and "approv" not in card["text"].lower()
+
+
+TYPED = """(() => { const c = document.querySelector('#agentasks [data-ask="a2"]'), i = c && c.querySelector('input');
+  return {ids: [...document.querySelectorAll('#agentasks .agentask')].map(c => c.dataset.ask), text: i && i.value,
+          focus: !!i && document.activeElement === i, caret: i && [i.selectionStart, i.selectionEnd]}; })()"""
+
+
+def test_a_half_typed_answer_stays_with_its_focus_and_caret_while_other_questions_come_and_go():
+    first, mine, last = (entry(f"Question {i}?", id=i) for i in ("a1", "a2", "a3"))
+
+    async def act(page, stub):
+        await page.eval("(() => { const i = document.querySelector('#agentasks [data-ask=\"a2\"] input'); i.focus(); "
+                        "i.value = 'Team weekly, first dr'; i.setSelectionRange(5, 11); return true; })()")
+        seen = []
+        for now in ([first, mine, last], [mine, last], [mine]):
+            stub.status["attention"] = now
+            await stub.polled()
+            seen.append(await page.eval(TYPED))
+        return seen
+
+    _, _, seen = asyncio.run(_page([first, mine], act))
+    assert [s.pop("ids") for s in seen] == [["a1", "a2", "a3"], ["a2", "a3"], ["a2"]], seen
+    assert seen == [{"text": "Team weekly, first dr", "focus": True, "caret": [5, 11]}] * 3, seen
+
+
+@pytest.mark.parametrize("notice, button", [(False, ".choices button"), (False, "form button[type=button]"), (True, ".reply button")],
+                         ids=["answered", "skipped", "notice dismissed"])
+def test_the_last_open_card_goes_once_its_answer_is_taken(notice, button):
+    async def act(page, stub):
+        await page.eval(f"document.querySelector('#agentasks {button}').click(); true")
+        await stub.posted("/voice/ask/answer", 1)
+        await stub.polled()
+        return await page.eval(CARDS)
+
+    _, _, left = asyncio.run(_page([entry(notice=notice)], act, AskMac))
+    assert left == []
 
 
 INBOX = """(() => [...document.querySelectorAll('#inbox .ib-card[data-ask]')].map(c => ({ask: c.dataset.ask, text: c.textContent,

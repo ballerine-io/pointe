@@ -27,7 +27,6 @@
     failed: 'The answer did not reach Pointe. Try again.',
     gone: 'That question is no longer waiting.',
   };
-  let asksShown = '';
   function asksBox() {
     let box = $('agentasks');
     if (!box) { box = document.createElement('div'); box.id = 'agentasks'; box.setAttribute('role', 'region');
@@ -38,11 +37,11 @@
     try {
       const r = await fetch('/voice/ask/answer', {method: 'POST', headers: {'content-type': 'application/json'},
                                                   body: JSON.stringify({id: a.ask.id, action_digest: a.action_digest, ...body})});
-      if (r.status === 409) { sayProblem(ASKS_COPY.gone); asksShown = ''; return refresh(); }
+      if (r.status === 409) { sayProblem(ASKS_COPY.gone); return refresh(); }
       if (!r.ok) throw new Error(String(r.status));
       if (!body.dismiss) sayProblem(ASKS_COPY.sent.replace('{asker}', a.ask.asker), 4);
     } catch (e) { sayProblem(ASKS_COPY.failed); }
-    asksShown = ''; refresh();
+    refresh();
   }
   function asksCard(a) {
     const card = document.createElement('div'), q = a.ask;
@@ -76,13 +75,19 @@
     reply.append(input, send, skip); card.append(reply);
     return card;
   }
-  // Called from ui.html's render with each status. Redrawn only when the questions change, so typing is never lost.
+  // Called from ui.html's render with each status. A question that still waits keeps its card as it is, never redrawn or
+  // moved (a moved box loses the focus): what is typed in it, the focus and the caret stay while others come and go.
   function asksFollow(s) {
     if (!s) return;
     const items = (s.attention || []).filter(a => a.ask && a.trust === 'reported');
-    const key = items.map(a => a.ask.id).join('|');
-    if (key === asksShown) return;
-    asksShown = key;
-    asksBox().replaceChildren(...items.map(asksCard));
+    if (!items.length && !$('agentasks')) return;
+    const box = asksBox(), waits = new Set(items.map(a => a.ask.id));
+    for (const card of [...box.children]) if (!waits.has(card.dataset.ask)) card.remove();
+    const cards = new Map([...box.children].map(card => [card.dataset.ask, card]));
+    let next = box.firstElementChild;
+    for (const a of items) {
+      const card = cards.get(a.ask.id);
+      if (card) next = card.nextElementSibling; else box.insertBefore(asksCard(a), next);
+    }
   }
 </script>
