@@ -30,7 +30,7 @@ public enum InboxCopy {
     static let dismiss = "Dismiss"
     static let notHeld = "Pointe does not hold this request. A reply goes to the agent as words."
     static let itsWords = "Its words"
-    static let changed = "That request changed. Look at it again before you answer."
+    static let changed = "The request changed. Review it again."
     static let cutShort = "Cut short: not all of what runs is here. Approve it in its terminal, or deny it here."
     static let masked = "Part of this request is hidden because it looks like a secret. Approve it in its terminal, or deny it here."
     static let tapOnly = "Approve by tap: this request can change files Pointe can't show here."
@@ -85,6 +85,9 @@ public struct InboxItem: Identifiable, Equatable, Sendable {
     var at: Double = 0
     /// It waits for this person now: its machine is up, and nobody else is asked first. What every count counts.
     var waitsForYou = true
+
+    /// A held request's item, by its request id.
+    static func heldId(_ requestId: String?) -> String { "p:\(requestId ?? "")" }
 
     /// A request by its action: the same id with another action is another request, armed and checked again.
     var armKey: String { "\(id)|\(digest ?? "")|\(tool ?? "")|\(detail)" }
@@ -238,7 +241,7 @@ public struct InboxModel: Equatable, Sendable {
         } else if machines.waitsFor(s) == nil {  // somebody else is asked first on that machine: no answer from here yet
             actions = cut || tooLong ? [.deny] : [.deny, .approve]
         }
-        return InboxItem(id: "p:\(s.request_id ?? "")", trust: .held, kind: "permission", session: s.name, label: machines.label(s),
+        return InboxItem(id: InboxItem.heldId(s.request_id), trust: .held, kind: "permission", session: s.name, label: machines.label(s),
                          state: InboxCopy.needsApproval, tool: shown.tool, detail: request, note: note, actions: actions,
                          requestId: s.request_id, attentionId: a?.id, digest: a?.action_digest, at: a?.at ?? 0,
                          waitsForYou: !s.isOffline && machines.waitsFor(s) == nil)
@@ -354,7 +357,8 @@ struct InboxArming {
     }
 }
 
-/// An answer from the inbox: the body the Mac is sent, and what to say when it is refused.
+/// An answer from the inbox: the body the Mac is sent, and what to say when a Dismiss is refused (an answer's own outcome
+/// is AnswerOutcome).
 enum InboxAnswer {
     /// The request it answers, by session and id, and the action digest the card showed.
     static func body(_ item: InboxItem, allow: Bool) -> [String: Any] {
@@ -380,18 +384,4 @@ enum InboxAnswer {
         }
         return AlertCopy.unreachable
     }
-
-    /// Nil when it reached the session. A 409 "that request changed" means the request was replaced since it was
-    /// drawn: the screen reads the status again and says so.
-    static func problem(_ error: Error?) -> String? {
-        guard let error else { return nil }
-        if case API.Failure.status(let code, let detail) = error {
-            if code == 409 && detail.lowercased().hasPrefix("that request changed") { return InboxCopy.changed }
-            let said = detail.prefix(1).uppercased() + detail.dropFirst()
-            return said.hasSuffix(".") ? "Not answered: \(said)" : "Not answered: \(said)."
-        }
-        return AlertCopy.unreachable
-    }
-
-    static func isChanged(_ problem: String?) -> Bool { problem == InboxCopy.changed }
 }

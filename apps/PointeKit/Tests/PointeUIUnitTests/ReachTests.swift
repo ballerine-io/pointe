@@ -24,12 +24,12 @@ final class ReachTests: XCTestCase {
 
     /// Approve returned silently when the owner check could not run: the demo asked for a passcode the simulator lacks.
     func testApproveSaysWhyItDidNothing() {
-        XCTAssertNil(OwnerCopy.refusal(.userCancel), "cancelled: the person knows")
-        XCTAssertNil(OwnerCopy.refusal(.systemCancel))
-        XCTAssertEqual(OwnerCopy.refusal(.passcodeNotSet), OwnerCopy.noPasscode)
-        XCTAssertEqual(OwnerCopy.refusal(.authenticationFailed), OwnerCopy.noMatch)
-        XCTAssertEqual(OwnerCopy.refusal(.biometryLockout), OwnerCopy.notChecked)
-        XCTAssertEqual(OwnerCopy.refusal(nil), OwnerCopy.notChecked, "an error that is not LocalAuthentication's")
+        XCTAssertEqual(OwnerCopy.outcome(.userCancel), .cancelled)
+        XCTAssertEqual(OwnerCopy.outcome(.systemCancel), .cancelled)
+        XCTAssertEqual(OwnerCopy.outcome(.passcodeNotSet), .refused(OwnerCopy.noPasscode))
+        XCTAssertEqual(OwnerCopy.outcome(.authenticationFailed), .refused(OwnerCopy.noMatch))
+        XCTAssertEqual(OwnerCopy.outcome(.biometryLockout), .refused(OwnerCopy.notChecked))
+        XCTAssertEqual(OwnerCopy.outcome(nil), .refused(OwnerCopy.notChecked), "an error that is not LocalAuthentication's")
         for line in [OwnerCopy.noPasscode, OwnerCopy.noMatch, OwnerCopy.notChecked] { XCTAssertTrue(line.hasPrefix("Not approved")) }
     }
 

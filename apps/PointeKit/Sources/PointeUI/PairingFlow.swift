@@ -253,14 +253,14 @@ final class PairingFlow {
 
     /// The owner check, and when it did not pass, why, on the note (nothing when the person cancelled it).
     private func owner(_ reason: String) async -> Bool {
-        let why: String?
+        let outcome: AnswerOutcome
         do {
             if try await ownerCheck(reason) { return true }
-            why = OwnerCopy.notDone(nil)
+            outcome = OwnerCopy.notDone(nil)
         } catch {
-            why = OwnerCopy.notDone((error as? LAError)?.code)
+            outcome = OwnerCopy.notDone((error as? LAError)?.code)
         }
-        if let why { note = PairingNote(text: why, state: .failed) }
+        if case .refused(let why) = outcome { note = PairingNote(text: why, state: .failed) }
         return false
     }
 

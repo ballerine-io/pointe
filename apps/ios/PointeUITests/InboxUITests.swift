@@ -111,6 +111,34 @@ final class InboxUITests: XCTestCase {
         XCTAssertTrue(any("inboxItem.api").waitForNonExistence(timeout: 10), "approved after Face ID: out of the inbox")
     }
 
+    /// Cancelling Face ID took the request out of the inbox, with nothing approved: it stays, says so, and can be
+    /// answered. "Cancel" comes with "Face Not Recognized", seconds after the mismatch on a loaded runner.
+    func testCancellingFaceIDKeepsTheRequestAndSaysNoAnswerWasSent() {
+        Biometry.enrol()
+        launch("inbox")
+        let approve = app.buttons["Approve api's request"]
+        XCTAssertTrue(approve.waitForExistence(timeout: 5))
+        XCTAssertTrue(approve.waitToBeLive(), "it takes a tap a moment after it shows (TapHold)")
+        approve.tap()
+        Biometry.allowFaceID()
+        let cancel = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["Cancel"].firstMatch
+        for _ in 0..<5 where !cancel.exists {  // a mismatch sent before the sheet is up is lost: send it again
+            sleep(1)
+            Biometry.match(false)
+            _ = cancel.waitForExistence(timeout: 5)
+        }
+        XCTAssertTrue(cancel.exists, "Face ID's own Cancel")
+        cancel.tap()
+        let line = any("inboxAnswer.api")
+        XCTAssertTrue(line.waitForExistence(timeout: 10), "what came of it")
+        XCTAssertEqual(line.label, "Cancelled. No answer sent.")
+        XCTAssertTrue(any("inboxItem.api").exists, "nothing was approved: the request stays")
+        shot("inbox-cancelled")
+        XCTAssertTrue(approve.waitToBeLive(), "and can be answered")
+        app.buttons["Deny api's request"].tap()
+        XCTAssertTrue(any("inboxItem.api").waitForNonExistence(timeout: 5), "denied: out of the inbox")
+    }
+
     /// Notifications are off until turned on: the empty inbox says so, and its button opens Settings, Notifications.
     /// Off is pinned at launch: an earlier test in the same simulator may have turned them on.
     func testNothingWaitingSaysWhereNewsWillCome() {

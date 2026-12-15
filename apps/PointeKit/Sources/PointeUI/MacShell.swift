@@ -55,7 +55,7 @@ public final class MacSession: CallShell {
     var inboxProblem: InboxProblem? {  // a line over the menu's list: the list moves as it comes and goes
         didSet { if (oldValue == nil) != (inboxProblem == nil) { inboxArming.again(now: Date()) } }
     }
-    var inboxHidden: Set<String> = []
+    let inboxDesk = AnswerDesk()
     var inboxSince: Double = InboxLook.stored()
     var inboxFirstLook = InboxLook.isFirst()
     @ObservationIgnored var inboxFetched = Date.distantPast
