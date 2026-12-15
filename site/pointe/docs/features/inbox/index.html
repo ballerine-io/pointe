@@ -204,7 +204,7 @@ call, a Claude Code, Codex or OpenCode request waits in the inbox while one of y
 </tr>
 <tr>
 <td>Done since</td>
-<td>Each session Pointe heard finish a turn since you last looked: "Finished at 10:42", or "3 turns, last at 10:42". Names and times only. With or without a call (<a href="#which-turns-are-listed">which turns</a>)</td>
+<td>Each session Pointe heard finish a turn since you last looked: "Finished at 10:42", or "3 turns, last at 10:42". Before them, each session whose turn stopped on an error: "Stopped on an error at 10:42", the last time. Names and times only. With or without a call (<a href="#which-turns-are-listed">which turns</a>)</td>
 </tr>
 </tbody>
 </table></div>
@@ -393,9 +393,9 @@ is live (<a href="#hold-without-a-call">Hold without a call</a>).</p>
 <tr>
 <td>A turn that ended on an error</td>
 <td>All three</td>
-<td>In <code>failed</code> only</td>
-<td>In <code>failed</code> only</td>
-<td>In <code>failed</code> only</td>
+<td>Done since: "Stopped on an error at 10:42"</td>
+<td>The same</td>
+<td>The same</td>
 </tr>
 <tr>
 <td>A command auto mode refused</td>
@@ -421,8 +421,8 @@ is live (<a href="#hold-without-a-call">Hold without a call</a>).</p>
   timers in the code: the 15 seconds above, and how often Pointe asks Claude Code. Not timed with a live agent.</p>
 </li>
 <li>
-<p><code>failed</code> is a list in <code>GET /voice/inbox</code>. No screen shows it yet. A session whose turn ended on an error is no longer
-  under Working. Closing a terminal in the middle of a turn is not an error, and nothing is listed for it.</p>
+<p>A session whose turn ended on an error is no longer under Working. An app older than this list does not show the
+  error. Closing a terminal in the middle of a turn is not an error, and nothing is listed for it.</p>
 </li>
 <li>
 <p><a href="../handoffs/">Watch a session</a> to be told when its turn ends: Needs you then says "billing finished" or "billing
@@ -455,6 +455,10 @@ words for this, and asks no model. It looks about every 1.5 seconds.</p>
 <tr>
 <td>Ended, and an agent it started still runs in the background</td>
 <td>When that agent has reported and the turn its report starts has ended. If no new turn comes for an hour (the agent died), the held turn is listed then, with that later time. An agent that works longer than an hour is listed early for the same reason</td>
+</tr>
+<tr>
+<td>Stopped on an error</td>
+<td>Yes, as "Stopped on an error at 10:42"</td>
 </tr>
 <tr>
 <td>Was interrupted, or its terminal was closed in the middle of it</td>
@@ -615,7 +619,7 @@ Done since 09:40
 <li>
 <p><strong>Working</strong>: sessions running a turn that wait for nothing.</p>
 </li>
-<li><strong>Done since</strong>: each session Pointe heard finish a turn since the time. Without <code>--since</code>, the last 8 hours.</li>
+<li><strong>Done since</strong>: each session whose turn stopped on an error, then each that finished one, since the time. Without <code>--since</code>, the last 8 hours.</li>
 </ul>
 <p><code>pointe approve &lt;n&gt;</code> and <code>pointe deny &lt;n&gt;</code> answer item <code>n</code> of the list <code>pointe inbox</code> printed last. <code>pointe approve</code> is
 refused when its input is not a terminal (an agent's shell tool has none): type it in a terminal yourself, or approve

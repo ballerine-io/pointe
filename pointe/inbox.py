@@ -50,6 +50,7 @@ COPY = {
     "too_long": "Too long for the menu. Open Pointe to read all of it before you approve.",
     "finished_at": "Finished at",
     "turns_last": "turns, last at",
+    "stopped_at": "Stopped on an error at",
     "clear": "Clear",
     "open_to_answer": "Open Pointe to answer it",
     "more_below": "More below: scroll the box to read all of it before you approve.",

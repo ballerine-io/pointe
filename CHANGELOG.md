@@ -11,6 +11,15 @@ breaks in [GitHub issues](https://github.com/ballerine-io/pointe/issues).
 
 ## 0.13 (beta)
 
+- **Unreleased** (beta): The inbox lists the turns your agents finish with no call up
+
+  - **Done since works without a call**, for Claude Code, Codex and OpenCode: before, a turn was listed only when it
+    ended on a call. Each turn is listed once
+    ([docs/features/inbox.md](docs/features/inbox.md#which-turns-are-listed)).
+  - **"Stopped on an error"**, with the session's name and the time, on the page, the iPhone, the Mac menu and in
+    `pointe inbox`. That session no longer shows as working. Closing a terminal in the middle of a turn is not an error.
+  - **A command left running in the background** does not keep a session out of the list. An agent left running does,
+    until it has reported.
 - **Unreleased** (beta): Cancelling Face ID or Touch ID keeps the request, and says no answer was sent
 
   - **A cancelled check is no answer.** Cancelling Face ID or the passcode on a request in the iPhone's inbox took it out

@@ -93,6 +93,7 @@
   .ib-rows .nm { font-weight: 500; overflow-wrap: anywhere; min-width: 0; }
   .ib-rows .what { margin-left: auto; color: var(--muted); font-size: 13px; white-space: nowrap; }
   .ib-rows li.working .what { color: var(--success-text); }
+  .ib-rows li.failed .what { color: var(--danger-text); }
   #inbox .ib-idle { color: var(--dim); font-size: 12.5px; margin-top: 8px; overflow-wrap: anywhere; }
   @media (max-width: 600px) {
     #inbox { padding-top: 16px; }
@@ -135,6 +136,7 @@
     tooLong: 'Too long for the menu. Open Pointe to read all of it before you approve.',
     finishedAt: 'Finished at',
     turnsLast: 'turns, last at',
+    stoppedAt: 'Stopped on an error at',
     clear: 'Clear',
     openToAnswer: 'Open Pointe to answer it',
     moreBelow: 'More below: scroll the box to read all of it before you approve.',
@@ -498,15 +500,16 @@
     const watchSec = hoWatchingSection(new Set(working.filter(x => !x.machine).map(x => x.id)));
     if (watchSec) parts.push(watchSec);
 
-    const done = (inboxDone && inboxDone.done) || [];
+    const failed = (inboxDone && inboxDone.failed) || [];  // an older Pointe sends none
+    const done = [...failed, ...((inboxDone && inboxDone.done) || [])];
     const clear = el('button', '', INBOX_COPY.clear); clear.type = 'button'; clear.id = 'ib-clear';
     clear.title = 'Count from now';
     clear.onclick = () => { inboxSince = Date.now() / 1000; inboxFirst = false; inboxLeft(); inboxDone = {done: []}; inboxDoneAt = -Infinity; inboxShown = ''; render(); };
     const doneList = el('ul', 'ib-rows');
     doneList.append(...done.map(g => {
-      const li = el('li', 'done'), name = g.machine ? `${short(g.session)} · ${g.machine}` : short(g.session);
+      const li = el('li', failed.includes(g) ? 'failed' : 'done'), name = g.machine ? `${short(g.session)} · ${g.machine}` : short(g.session);
       li.append(el('span', 'nm', name),
-                el('span', 'what', g.turns > 1 ? `${g.turns} ${INBOX_COPY.turnsLast} ${hhmm(g.last_at)}` : `${INBOX_COPY.finishedAt} ${hhmm(g.last_at)}`));
+                el('span', 'what', failed.includes(g) ? `${INBOX_COPY.stoppedAt} ${hhmm(g.last_at)}` : g.turns > 1 ? `${g.turns} ${INBOX_COPY.turnsLast} ${hhmm(g.last_at)}` : `${INBOX_COPY.finishedAt} ${hhmm(g.last_at)}`));
       return li;
     }));
     // Not drawn before the list's first answer ("Nothing has finished" was said before anything was read); a read that
