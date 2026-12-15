@@ -27,7 +27,7 @@ call, a Claude Code, Codex or OpenCode request waits in the inbox while one of y
 |---|---|
 | Needs you | Each thing that waits, oldest first, requests Pointe holds before anything else (one from an older Mac, with no item, last). Each card names its session, its agent when more than one kind runs, how long it has waited, and its state in words |
 | Working | Each session at work, as a word ("Working"), never a coloured dot. Idle and offline sessions are listed on one quiet line under it |
-| Done since | Each session that finished a turn since you last looked: "Finished at 10:42", or "3 turns, last at 10:42". Names and times only |
+| Done since | Each session Pointe heard finish a turn since you last looked: "Finished at 10:42", or "3 turns, last at 10:42". Names and times only. With no call up, most turn ends are not heard ([When your agents rarely ask](#when-your-agents-rarely-ask)) |
 
 "Since you last looked" is per screen: on the page, the time you last left the tab (switched away or closed it), read
 again each time you come back; in the Mac menu, the time the menu last closed. A first look shows "Done in the last 12
@@ -84,6 +84,39 @@ watches ([Watch a session](handoffs.md)). Pointe builds it in code from its own 
   is a no-op, so none can hide a request before it is held. A held card has no Dismiss, and Pointe refuses one that
   names a held request: it stays on every screen until you approve or deny it here or in its terminal.
 - A prompt waiting in its own terminal has no answer here: answer it there.
+
+## When your agents rarely ask
+
+In Claude Code's `auto` and `bypassPermissions` modes a session asks for permission less often. This is what still
+reaches the inbox, and what does not. The two modes give the same result: Pointe does not read the mode here. The table
+says what `tests/test_inbox_auto_mode.py` shows with made-up sessions, not with a live agent. "Screen" is a screen that
+is live ([Hold without a call](#hold-without-a-call)).
+
+| Event | Agent | No call, no screen | No call, a screen | On a call |
+|---|---|---|---|---|
+| A permission it still asks for | Claude Code | Waiting at its terminal | Needs approval | Needs approval |
+| | Codex, a command | Waiting at its terminal | Needs approval | Needs approval |
+| | Codex, a file change | Waiting at its terminal | Waiting at its terminal | Needs approval |
+| | OpenCode, a read outside the project | Waiting at its terminal | Needs approval | Needs approval |
+| | OpenCode, an edit | Waiting at its terminal | Waiting at its terminal | Needs approval |
+| The same, asked by a subagent | Claude Code | Waiting at its terminal | Waiting at its terminal | Needs approval |
+| A question with choices, or a plan to accept | Claude Code | Waiting at its terminal | Needs approval | Needs approval |
+| A question with choices | Codex, OpenCode | No | No | No |
+| A turn that finished | All three | No | No | Done since |
+| A turn that ended on an error | All three | No | No | No |
+| A command auto mode refused | Claude Code | No | No | No |
+
+- "Waiting at its terminal" and "Needs approval" are under Needs you. A Claude Code prompt that goes back to its terminal
+  is listed only once Claude Code says the session waits there and has waited 15 seconds. A session idle at its own empty
+  prompt is not listed.
+- A held question or plan has Approve, but Approve sends only "allow". Claude Code's hooks reference says these two need
+  the answer itself as well: answer them in the terminal.
+- With no call, [watch a session](handoffs.md) to hear how its turn ends: Needs you then says "billing finished" or
+  "billing stopped with an error", for all three agents.
+- After a turn that ended on an API error, a Claude Code session stays under Working while no call is up.
+- A plan in Codex or OpenCode is not covered by the tests.
+
+How each agent's events reach Pointe: [harnesses.md](../harnesses.md#what-reaches-the-inbox).
 
 ## The answer names what it answers
 
@@ -165,7 +198,7 @@ Done since 09:40
   control characters written as escapes), and how to answer it. Anything an agent only told Pointe about (a question,
   a prompt in its own terminal, a reply) says where it is answered, and never offers approve.
 - **Working**: sessions running a turn that wait for nothing.
-- **Done since**: each session that finished a turn since the time. Without `--since`, the last 8 hours.
+- **Done since**: each session Pointe heard finish a turn since the time. Without `--since`, the last 8 hours.
 
 `pointe approve <n>` and `pointe deny <n>` answer item `n` of the list `pointe inbox` printed last. `pointe approve` is
 refused when its input is not a terminal (an agent's shell tool has none): type it in a terminal yourself, or approve
