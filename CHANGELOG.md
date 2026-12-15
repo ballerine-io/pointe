@@ -11,6 +11,18 @@ breaks in [GitHub issues](https://github.com/ballerine-io/pointe/issues).
 
 ## 0.13 (beta)
 
+- **Unreleased** (beta): Cancelling Face ID or Touch ID keeps the request, and says no answer was sent
+
+  - **A cancelled check is no answer.** Cancelling Face ID or the passcode on a request in the iPhone's inbox took it out
+    of the inbox, though nothing was approved and the session still waited. It now stays, with "Cancelled. No answer
+    sent." The card during a call no longer plays the success haptic after a cancel, or after an answer that failed.
+  - **Every answer says how it ended**, in the inbox, on the card during a call, from the Call menu and its keys, and in
+    the Mac menu: the request leaves only when Pointe took the answer. "The request changed. Review it again." when
+    another took its place; "Not confirmed" when the answer may have arrived, and the request stays until that is known.
+    VoiceOver says it once, and Approve and Deny are off while the check runs
+    ([docs/features/inbox.md](docs/features/inbox.md#how-an-answer-ends-in-the-apps)).
+  - **A notification says "Already answered" only when it was.** A request that still waits, on an offline machine or
+    with somebody asked before you, says why, and is posted again.
 - **Unreleased** (beta): `pointe setup` says Done only when Pointe answered your hello
 
   Setup ignored the result of its first-call check and printed "Done" either way. Now it says "Installed. First call not

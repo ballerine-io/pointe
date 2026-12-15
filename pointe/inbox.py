@@ -42,7 +42,7 @@ COPY = {
     "dismiss": "Dismiss",
     "not_held": "Pointe does not hold this request. A reply goes to the agent as words.",
     "its_words": "Its words",
-    "changed": "That request changed. Look at it again before you answer.",
+    "changed": "The request changed. Review it again.",
     "cut_short": "Cut short: not all of what runs is here. Approve it in its terminal, or deny it here.",
     "masked": "Part of this request is hidden because it looks like a secret. Approve it in its terminal, or deny it here.",
     "tap_only": "Approve by tap: this request can change files Pointe can't show here.",

@@ -88,10 +88,25 @@ watches ([Watch a session](handoffs.md)). Pointe builds it in code from its own 
 ## The answer names what it answers
 
 Approve and Deny send the request's action digest, taken when the card was drawn, never when it is clicked. When the
-request changed in the meantime, the Mac refuses the answer and nothing reaches the session; the card says "That request
-changed. Look at it again before you answer." and the screen reads the status again, so the new request is what you see
-next. A card whose request changed under the same id is drawn again and armed again. The same holds for the card shown
-during a call, on the page and in the iPhone and Mac windows.
+request changed in the meantime, the Mac refuses the answer and nothing reaches the session; the card says "The request
+changed. Review it again." and the screen reads the status again, so the new request is what you see next. A card whose
+request changed under the same id is drawn again and armed again. The same holds for the card shown during a call, on
+the page and in the iPhone and Mac windows.
+
+## How an answer ends, in the apps
+
+Only an answer the Mac took takes the request away and plays the success haptic. Every other ending keeps it, with one
+line under its buttons (in the Mac menu, over the list), which VoiceOver says once:
+
+| What happened | The line |
+|---|---|
+| You cancelled Face ID, Touch ID or the passcode | "Cancelled. No answer sent." The Mac menu says it when you open it again; no window opens |
+| The check did not pass, Pointe refused the answer, or the Mac could not be reached | Why, starting "Not approved:" or "Not answered:", or that the Mac is not reachable |
+| Another request took its place | "The request changed. Review it again." |
+| The answer went out, and no reply came or Pointe could not confirm the session got it (a session on another machine) | "Not confirmed: your answer may have arrived." The request stays until the next status says it was answered |
+
+While the check or the answer runs, Approve and Deny are off and a second tap or key does nothing. An action on a
+notification ends the same way: "Already answered" only when it was, and a request that still waits is posted again.
 
 ## Keys
 

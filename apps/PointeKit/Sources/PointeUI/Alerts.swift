@@ -43,6 +43,7 @@ enum AlertCopy {
     static let alreadyAnswered = "Already answered"
     static let approveInApp = "Approve it in the app"
     static let unreachable = "Mac not reachable. It is still waiting on the Mac and in the app."
+    static let unconfirmed = "Not confirmed: your answer may have arrived. Open Pointe to check."
     static let machineGone = "That machine is no longer on this phone. Answer it on the machine."
 
     /// The Mac's title, naming the machine when the session runs on somebody else's and the title does not say so yet:
@@ -202,14 +203,32 @@ enum AlertAnswer {
         return body
     }
 
-    /// What to tell the user afterwards, naming the machine's `hub`; nil when the answer reached the session.
-    static func outcome(_ error: Error?, hub: HubKind = .mac) -> String? {
-        guard let error else { return nil }
-        if case API.Failure.status(let code, _) = error {
-            if code == 409 { return AlertCopy.alreadyAnswered }
-            if code == 403 { return AlertCopy.approveInApp }
+    /// How an action ended, in a notification's words, naming the machine's `hub`. The system asked for the unlock itself,
+    /// so nothing here is cancelled. A 409 says "Already answered" only when it was: an offline machine, a request cut
+    /// short or one somebody else is asked first still waits.
+    static func outcome(_ error: Error?, hub: HubKind = .mac) -> AnswerOutcome {
+        if case API.Failure.status(let code, let detail)? = error {
+            if code == 403 { return .refused(AlertCopy.approveInApp) }
+            if code == 409, ["HTTP ", "that request is no longer pending", "it was answered", "answered in"].contains(where: detail.hasPrefix) {
+                return .refused(AlertCopy.alreadyAnswered)
+            }
         }
-        return hub.says(AlertCopy.unreachable)
+        guard case .refused(let why) = AnswerOutcome(error) else { return AnswerOutcome(error) }
+        return .refused(hub.says(why))
+    }
+
+    /// What to tell the user afterwards; nil when the Mac took it.
+    static func message(_ outcome: AnswerOutcome) -> String? {
+        outcome == .unconfirmed ? AlertCopy.unconfirmed : outcome.line
+    }
+
+    /// The request may still wait, and acting on its notification took that away: the next check posts it again if the
+    /// status still has it. Not when it was answered, nor when only the app can approve it.
+    static func postAgain(_ outcome: AnswerOutcome) -> Bool {
+        switch outcome {
+        case .accepted, .refused(AlertCopy.alreadyAnswered), .refused(AlertCopy.approveInApp): false
+        case .cancelled, .refused, .changed, .unconfirmed: true
+        }
     }
 }
 
@@ -476,23 +495,24 @@ final class AlertCenter: NSObject, UNUserNotificationCenterDelegate {
     }
 
     private func answer(_ d: AlertAnswer.Decision, id: String, title: String) async {
-        var failure: Error?
         let message: String?
         let target = link(for: d.machine)
         let hub = HubKind(os: target?.pairing?.os)
         if let link = target {
+            var failure: Error?
             do {
                 try await API.standalone(link).answerFromNotification(session: d.session, requestId: d.requestId, digest: d.digest,
                                                                       allow: d.allow)
             } catch {
                 failure = error
             }
-            message = AlertAnswer.outcome(failure, hub: hub)
+            let outcome = AlertAnswer.outcome(failure, hub: hub)
+            if AlertAnswer.postAgain(outcome) { posted = posted.filter { AlertPlan.id(ofKey: $0) != id } }
+            message = AlertAnswer.message(outcome)
         } else {
             message = AlertCopy.machineGone
         }
         guard let message else { return }
-        if message == hub.says(AlertCopy.unreachable) { posted = posted.filter { AlertPlan.id(ofKey: $0) != id } }  // still pending: post it again on the next check
         let c = UNMutableNotificationContent()
         c.title = title
         c.body = message

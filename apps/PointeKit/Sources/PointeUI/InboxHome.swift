@@ -35,14 +35,15 @@ struct InboxHome: View {
     let alertsOn: Bool
     /// Settings, Notifications.
     let openAlerts: () -> Void
-    /// Deny, or Approve after Face ID: nil when it reached the Mac or the check was cancelled, else why not.
-    let answer: (InboxItem, Bool) async -> String?
+    /// The call screen's answers: what is hidden here, whether one is under way, and what the last one came to.
+    let desk: AnswerDesk
+    /// Deny, or Approve after Face ID: the desk has the outcome.
+    let answer: (InboxItem, Bool) async -> Void
     /// Dismiss: nil when the Mac took it out of view, else why not.
     let dismiss: (InboxItem) async -> String?
     /// Reply or Hear it: the session in focus, and the call. Nil when it went, else why not.
     let talk: (InboxItem) async -> String?
 
-    @State private var hidden: Set<String> = []
     @State private var arming = InboxArming()
     @State private var problem: (text: String, item: String?)?
 
@@ -91,7 +92,7 @@ struct InboxHome: View {
         return done.isEmpty ? [InboxCopy.nothingDone] : done.map { $0.line(clock) }
     }
 
-    private var inbox: InboxModel { InboxModel.make(status, hidden: hidden) }
+    private var inbox: InboxModel { InboxModel.make(status, hidden: desk.hidden) }
 
     var body: some View {
         ScrollViewReader { scroller in
@@ -123,10 +124,11 @@ struct InboxHome: View {
         .onAppear { scroller.scrollTo("inboxTop", anchor: .top) }
         .background(Brand.bg)
         .accessibilityIdentifier("inboxHome")
+        .sensoryFeedback(.success, trigger: desk.accepted)
         .onChange(of: status, initial: true) { _, _ in
             arming.saw(inbox, now: Date())
-            let waiting = Set(InboxModel.make(status).needsYou.map(\.id))
-            hidden = hidden.intersection(waiting)  // gone from the status: nothing left to hide
+            let waiting = InboxModel.make(status).needsYou.map(\.id)
+            desk.follow(waiting)  // gone from the status: nothing left to hide
             if let item = problem?.item, !waiting.contains(item) { problem = nil }
         }
         }
@@ -212,7 +214,9 @@ struct InboxHome: View {
                     VStack(alignment: .leading, spacing: 10) { buttons(item) }
                 }
                 .modifier(HeldTaps(needed: item.trust == .held))
+                .disabled(item.trust == .held && desk.checking)
             }
+            AnswerLine(outcome: desk.outcome(.init(item)), identifier: "inboxAnswer.\(item.label)")
         }
         .padding(14)
         .background(Brand.bg, in: RoundedRectangle(cornerRadius: 14))
@@ -238,11 +242,11 @@ struct InboxHome: View {
         switch action {
         case .approve, .deny:
             arming.saw(inbox, now: Date())  // the list as it is now
-            if let wait = arming.refusal(item, now: Date()) { problem = (wait, item.id); return }
-            if action == .approve, !InboxAnswer.stillShown(item, in: inbox) { problem = (InboxCopy.changed, nil); return }
-            if let why = await answer(item, action == .approve) { problem = (why, item.id) } else { hidden.insert(item.id); problem = nil }
+            if let wait = arming.refusal(item, now: Date()) { desk.say(.refused(wait), about: .init(item), allow: action == .approve); return }
+            problem = nil
+            await answer(item, action == .approve)
         case .dismiss:
-            if let why = await dismiss(item) { problem = (why, item.id) } else { hidden.insert(item.id); problem = nil }
+            if let why = await dismiss(item) { problem = (why, item.id) } else { desk.hide(item.id); problem = nil }
         case .reply, .hearIt:
             if let why = await talk(item) { problem = (why, item.id) }
         }

@@ -320,6 +320,6 @@ final class PairingFlowTests: XCTestCase {
         await other.confirm()
         XCTAssertEqual(other.note?.text, "Not done: Pointe could not check that it is you. Try again.")
         XCTAssertEqual(keeper.stored, home)
-        XCTAssertEqual(OwnerCopy.notDone(.passcodeNotSet)?.hasPrefix("Not done: this"), true)
+        XCTAssertEqual(OwnerCopy.notDone(.passcodeNotSet).line?.hasPrefix("Not done: this"), true)
     }
 }

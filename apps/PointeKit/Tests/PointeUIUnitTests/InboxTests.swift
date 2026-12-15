@@ -110,12 +110,12 @@ final class InboxTests: XCTestCase {
 
     func testAChangedRequestSaysSoAndOtherRefusalsSayTheMacsWords() {
         let changed = API.Failure.status(409, "that request changed: look at it again before you answer")
-        XCTAssertEqual(InboxAnswer.problem(changed), InboxCopy.changed)
-        XCTAssertTrue(InboxAnswer.isChanged(InboxAnswer.problem(changed)))
-        XCTAssertEqual(InboxAnswer.problem(API.Failure.status(409, "that request is no longer pending")),
+        XCTAssertEqual(AnswerOutcome(changed), .changed)
+        XCTAssertEqual(AnswerOutcome(changed).line, InboxCopy.changed)
+        XCTAssertEqual(AnswerOutcome(API.Failure.status(409, "that request is no longer pending")).line,
                        "Not answered: That request is no longer pending.")
-        XCTAssertEqual(InboxAnswer.problem(URLError(.cannotConnectToHost)), AlertCopy.unreachable)
-        XCTAssertNil(InboxAnswer.problem(nil))
+        XCTAssertEqual(AnswerOutcome(URLError(.cannotConnectToHost)).line, AlertCopy.unreachable)
+        XCTAssertEqual(AnswerOutcome(nil), .accepted)
     }
 
     func testARequestTooLongForTheMenuIsDeniedThereAndApprovedInTheWindow() {
@@ -400,7 +400,7 @@ final class InboxTests: XCTestCase {
         let menu = try Repo.source("InboxMenu.swift")
         let answer = try XCTUnwrap(menu.range(of: "public func answer(_ item: InboxItem, allow: Bool) async {"))
         let body = menu[answer.lowerBound...]
-        let wait = try XCTUnwrap(body.range(of: "inboxArming.refusal(item")), asks = try XCTUnwrap(body.range(of: "if allow {"))
+        let wait = try XCTUnwrap(body.range(of: "inboxArming.refusal(item")), asks = try XCTUnwrap(body.range(of: "await inboxDesk.answer("))
         XCTAssertLessThan(wait.lowerBound, asks.lowerBound, "before either answer, not Approve's alone")
         XCTAssertTrue(try Repo.source("InboxHome.swift").contains("            arming.saw(inbox, now: Date())  // the list as it is now\n            if let wait = arming.refusal(item, now: Date())"), "the iPhone's home too")
         let looks = try XCTUnwrap(body.range(of: "inboxArming.saw(inbox, now: Date())"))
@@ -452,7 +452,7 @@ final class InboxMenuKeyTests: XCTestCase {
         XCTAssertNotEqual(InboxMenu.key(.approve), KeyboardShortcut(.return, modifiers: .command), "⌘↩ is Connect and Hang up")
         let menu = try String(contentsOf: URL(fileURLWithPath: #filePath).deletingLastPathComponent()
             .appendingPathComponent("../../Sources/PointeUI/InboxMenu.swift").standardized, encoding: .utf8)
-        XCTAssertTrue(menu.contains("if let why = session.inboxProblemLine { open(why) }"), "a refused answer opens the window, saying why")
+        XCTAssertTrue(menu.contains("if let problem = session.inboxProblem, !problem.quiet { open(problem.text) }"), "a refused answer opens the window, saying why; a cancel does not")
         XCTAssertTrue(menu.contains("if let why = await session.talk(about: item) { open(why) }"), "so does a failed switch")
         XCTAssertEqual(InboxMenu.notSwitched("billing", "No session named billing."), "Not switched to billing: No session named billing. Nothing was dialled.")
     }

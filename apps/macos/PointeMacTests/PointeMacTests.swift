@@ -1,9 +1,10 @@
+import LocalAuthentication
 import PointeKit
 import PointeMacKit
-import PointeUI
 import SwiftUI
 import XCTest
 @testable import Pointe
+@testable import PointeUI
 
 /// What is the Mac target's own: the shell around the shared screens. The screens, the call, the models and the rules
 /// are tested in the package (`swift test` in apps/PointeKit), on the Mac and in the iPhone simulator.
@@ -119,6 +120,33 @@ final class PointeMacTests: XCTestCase {
         session.toggleVoice()
         XCTAssertEqual(UserDefaults.standard.object(forKey: "reading") as? Bool, before, "play/pause keeps no choice from an invented call")
         session.exitDemo()
+    }
+
+    /// Cancelling Touch ID on the menu's Approve: the request stays, and no window comes forward. Only an answer that was
+    /// taken hides it.
+    func testTheMenuKeepsACancelledRequestQuietlyAndHidesOnlyAnAcceptedOne() async throws {
+        let session = MacSession(daemon: LocalDaemon(endpoint: { nil }))
+        session.tryDemo()
+        defer { session.exitDemo() }
+        var check: LAError.Code? = .userCancel
+        session.inboxDesk = AnswerDesk(owner: { _ in if let check { throw LAError(check) }; return true }, announce: { _ in })
+        let item = try XCTUnwrap(session.inbox.topHeld)
+        func approve() async {
+            session.inboxArming = InboxArming()
+            session.inboxArming.saw(session.inbox, now: Date().addingTimeInterval(-5))  // on screen for a while
+            await session.answer(item, allow: true)
+        }
+        await approve()
+        XCTAssertEqual(session.inboxProblem, InboxProblem(text: "Cancelled. No answer sent.", item: item.id, quiet: true), "no window opens for it")
+        XCTAssertEqual(session.inbox.topHeld?.id, item.id, "still waiting")
+        check = .authenticationFailed
+        await approve()
+        XCTAssertEqual(session.inboxProblem, InboxProblem(text: OwnerCopy.noMatch, item: item.id))
+        XCTAssertEqual(session.inbox.topHeld?.id, item.id)
+        check = nil
+        await approve()
+        XCTAssertNil(session.inboxProblem)
+        XCTAssertNotEqual(session.inbox.topHeld?.id, item.id, "accepted: out of the menu")
     }
 
     /// "Try a demo" shows invented sessions with a request waiting, live, and leaving it puts the shell back.

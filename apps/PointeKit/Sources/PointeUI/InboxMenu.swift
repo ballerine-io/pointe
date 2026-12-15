@@ -1,6 +1,5 @@
 #if os(macOS)
 import AppKit
-import LocalAuthentication
 import SwiftUI
 
 // The inbox in the Mac menu bar (docs/features/inbox.md): "Since you were last here", "Needs you", "Working" and
@@ -14,11 +13,13 @@ import SwiftUI
 public struct InboxProblem: Equatable, Sendable {
     let text: String
     let item: String?
+    /// The person cancelled: the menu says it when it opens again, and no window comes forward.
+    var quiet = false
 }
 
 extension MacSession {
     /// The inbox as the menu draws it.
-    public var inbox: InboxModel { InboxModel.make(status, forMenu: true, hidden: inboxHidden) }
+    public var inbox: InboxModel { InboxModel.make(status, forMenu: true, hidden: inboxDesk.hidden) }
 
     /// "Done since 09:40" (with a 12-hour clock "9:40 AM"), the time the menu last closed; a first look, "Done in the
     /// last 12 hours".
@@ -47,9 +48,9 @@ extension MacSession {
     /// that left is dropped. "Done since" and the armed watches are read only while the menu is open, every few seconds.
     func inboxTick() async {
         let now = InboxModel.make(status, forMenu: true)
-        inboxArming.saw(InboxModel.make(status, forMenu: true, hidden: inboxHidden), now: Date())
-        let waiting = Set(now.needsYou.map(\.id))
-        inboxHidden = inboxHidden.intersection(waiting)  // gone from the status: nothing left to hide
+        inboxArming.saw(InboxModel.make(status, forMenu: true, hidden: inboxDesk.hidden), now: Date())
+        let waiting = now.needsYou.map(\.id)
+        inboxDesk.follow(waiting)  // gone from the status: nothing left to hide
         if let item = inboxProblem?.item, !waiting.contains(item) { inboxProblem = nil }
         guard inboxOpen, !isDemo, Date().timeIntervalSince(inboxFetched) > 5 else { return }
         inboxFetched = Date()
@@ -87,29 +88,24 @@ extension MacSession {
     /// digest the menu showed; a request replaced since is refused by the Mac, and the menu says so.
     public func answer(_ item: InboxItem, allow: Bool) async {
         guard item.trust == .held, item.actions.contains(allow ? .approve : .deny) else { return }
+        guard !inboxDesk.checking else { return }
         inboxArming.saw(inbox, now: Date())  // the list as it is now: one that has just moved waits
-        if let wait = inboxArming.refusal(item, now: Date()) { inboxProblem = InboxProblem(text: wait, item: item.id); return }
-        if allow {
-            let first = item.lines.first.map { $0.count > 60 ? String($0.prefix(60)) + "…" : $0 } ?? ""
-            do {
-                guard try await LAContext().evaluatePolicy(.deviceOwnerAuthentication,
-                                                           localizedReason: "approve what \(item.session) wants to run: \(first)")
-                else { inboxProblem = InboxProblem(text: OwnerCopy.notChecked, item: item.id); return }
-            } catch {
-                inboxProblem = OwnerCopy.refusal((error as? LAError)?.code).map { InboxProblem(text: $0, item: item.id) }  // nil: cancelled
-                return
-            }
-            guard InboxAnswer.stillShown(item, in: inbox) else { inboxProblem = InboxProblem(text: InboxCopy.changed, item: nil); return }
+        if let wait = inboxArming.refusal(item, now: Date()) {
+            inboxProblem = InboxProblem(text: wait, item: item.id)
+            inboxDesk.say(.refused(wait), about: .init(item), allow: allow)
+            return
         }
-        if isDemo { inboxHidden.insert(item.id); return }
-        do {
-            try await call.api.answer(item, allow: allow)
-            inboxProblem = nil
-            inboxHidden.insert(item.id)
-        } catch {
-            inboxProblem = InboxAnswer.problem(error).map { InboxProblem(text: $0, item: item.id) }
-        }
-        await refresh()
+        inboxProblem = nil  // the last answer's, after the arming: a line that goes moves the list
+        let first = item.lines.first.map { $0.count > 60 ? String($0.prefix(60)) + "…" : $0 } ?? ""
+        await inboxDesk.answer(.init(item), allow: allow, reason: "approve what \(item.session) wants to run: \(first)",
+                               asked: { InboxAnswer.stillShown(item, in: inbox) },
+                               send: { if !isDemo { try await call.api.answer(item, allow: allow) } },
+                               landed: { outcome in
+            inboxProblem = outcome.line.map { InboxProblem(text: $0, item: outcome == .changed ? nil : item.id, quiet: outcome.quiet) }
+            guard !isDemo else { return }
+            await refresh()
+            if outcome == .unconfirmed, !InboxModel.make(status, forMenu: true).needsYou.contains(where: { $0.id == item.id }) { inboxProblem = nil }
+        })
     }
 
     public func approveTop() async { if let top = inbox.keyed, top.actions.contains(.approve) { await answer(top, allow: true) } }
@@ -118,10 +114,10 @@ extension MacSession {
     /// Out of view on every screen (POST /voice/attention), once the Mac took it. A reported item only.
     public func dismiss(_ item: InboxItem) async {
         guard item.trust == .reported, let id = item.attentionId else { return }
-        if isDemo { inboxHidden.insert(item.id); return }
+        if isDemo { inboxDesk.hide(item.id); return }
         do {
             try await call.api.dismissAttention(id)
-            inboxHidden.insert(item.id)
+            inboxDesk.hide(item.id)
             inboxProblem = nil
         } catch {
             inboxProblem = InboxProblem(text: InboxAnswer.notDismissed(error), item: item.id)
@@ -251,6 +247,7 @@ public struct InboxMenu: View {
         ForEach(item.actions.filter { answers || ($0 != .approve && $0 != .deny) }, id: \.self) { action in
             Button(item.button(action)) { act(item, action) }
                 .keyboardShortcut(keys ? Self.key(action) : nil)
+                .disabled(item.trust == .held && session.inboxDesk.checking)
         }
         if !answers && item.trust == .held { Button(InboxCopy.openToAnswer) { open(nil) } }
     }
@@ -287,7 +284,7 @@ public struct InboxMenu: View {
         case .approve, .deny:
             Task {
                 await session.answer(item, allow: action == .approve)
-                if let why = session.inboxProblemLine { open(why) }  // the menu that would say it has closed
+                if let problem = session.inboxProblem, !problem.quiet { open(problem.text) }  // the menu that would say it has closed
             }
         case .dismiss: Task { await session.dismiss(item) }
         case .reply, .hearIt:
