@@ -357,10 +357,10 @@ final class HubKindTests: XCTestCase {
         XCTAssertEqual(MeetingCopy.unreachable, "Mac not reachable. The meeting goes on there; the notes catch up when it answers.")
         XCTAssertEqual(HubKind.computer.says(MeetingCopy.unreachable),
                        "Computer not reachable. The meeting goes on there; the notes catch up when it answers.")
-        XCTAssertEqual(AlertAnswer.outcome(URLError(.timedOut)), "Mac not reachable. It is still waiting on the Mac and in the app.")
-        XCTAssertEqual(AlertAnswer.outcome(URLError(.timedOut), hub: .computer),
+        XCTAssertEqual(AlertAnswer.outcome(URLError(.cannotConnectToHost)).line, "Mac not reachable. It is still waiting on the Mac and in the app.")
+        XCTAssertEqual(AlertAnswer.outcome(URLError(.cannotConnectToHost), hub: .computer).line,
                        "Computer not reachable. It is still waiting on the computer and in the app.")
-        XCTAssertEqual(AlertAnswer.outcome(API.Failure.status(409, "gone"), hub: .computer), AlertCopy.alreadyAnswered)
+        XCTAssertEqual(AlertAnswer.outcome(API.Failure.status(409, "that request is no longer pending"), hub: .computer), .refused(AlertCopy.alreadyAnswered))
     }
 
     func testOnAMacEveryLineIsTheOneItWasByteForByte() {

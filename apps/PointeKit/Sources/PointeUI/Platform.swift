@@ -46,7 +46,7 @@ enum Surface {
     }
 }
 
-/// What Approve says when the owner check did not let it through: before, it did nothing at all.
+/// What an owner check that did not pass comes to: cancelled by the person, or refused with the reason.
 enum OwnerCopy {
     static let notChecked = "Not approved: Pointe could not check that it is you. Try again."
     static let noPasscode = Surface.isMac ? "Not approved: this Mac has no password to check that it is you."
@@ -54,20 +54,20 @@ enum OwnerCopy {
     static let noMatch = "Not approved: that did not match. Try again."
 
     /// The same for any other action the owner check guards (pairing, unpairing, starting a session).
-    static func notDone(_ code: LAError.Code?) -> String? {
-        refusal(code).map { "Not done" + $0.dropFirst("Not approved".count) }
+    static func notDone(_ code: LAError.Code?) -> AnswerOutcome {
+        guard case .refused(let why) = outcome(code) else { return .cancelled }
+        return .refused("Not done" + why.dropFirst("Not approved".count))
     }
 
-    /// Nil when the person cancelled: they know why nothing happened.
-    static func refusal(_ code: LAError.Code?) -> String? {
+    static func outcome(_ code: LAError.Code?) -> AnswerOutcome {
         switch code {
-        case .userCancel, .appCancel, .systemCancel, .userFallback: return nil
-        case .passcodeNotSet: return noPasscode
-        case .authenticationFailed: return noMatch
+        case .userCancel, .appCancel, .systemCancel, .userFallback: return .cancelled
+        case .passcodeNotSet: return .refused(noPasscode)
+        case .authenticationFailed: return .refused(noMatch)
         default:
             // Which error it was: the screen says only that the check did not happen.
             log.notice("owner check ended in LAError \(code.map { String($0.rawValue) } ?? "none", privacy: .public)")
-            return notChecked
+            return .refused(notChecked)
         }
     }
 

@@ -808,7 +808,7 @@ struct API {
 
     /// The window's card: bound to the request and the action digest the card was drawn with (nil from an older Mac).
     func answer(_ s: Session, digest: String?, allow: Bool) async throws {
-        guard let id = s.request_id else { return }
+        guard let id = s.request_id else { throw Failure.status(409, "that request is no longer pending") }
         try await post("voice/approve", InboxAnswer.body(session: s.name, requestId: id, digest: digest, allow: allow))
     }
 

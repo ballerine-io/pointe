@@ -169,11 +169,33 @@ final class AlertsTests: XCTestCase {
     }
 
     func testWhatTheUserIsToldAfterAnAction() {
-        XCTAssertNil(AlertAnswer.outcome(nil))
-        XCTAssertEqual(AlertAnswer.outcome(API.Failure.status(409, "that request is no longer pending")), AlertCopy.alreadyAnswered)
-        XCTAssertEqual(AlertAnswer.outcome(API.Failure.status(403, "approve this one in the app or on the page")), AlertCopy.approveInApp)
-        XCTAssertEqual(AlertAnswer.outcome(URLError(.timedOut)), AlertCopy.unreachable)
-        XCTAssertEqual(AlertAnswer.outcome(API.Failure.status(502, "the answer did not reach the session")), AlertCopy.unreachable)
+        func told(_ code: Int, _ detail: String) -> AnswerOutcome { AlertAnswer.outcome(API.Failure.status(code, detail)) }
+        XCTAssertEqual(AlertAnswer.outcome(nil), .accepted)
+        XCTAssertNil(AlertAnswer.message(.accepted))
+        for detail in ["that request is no longer pending", "it was answered in its terminal", "answered in its terminal", "HTTP 409"] {
+            XCTAssertEqual(told(409, detail), .refused(AlertCopy.alreadyAnswered), detail)
+        }
+        XCTAssertEqual(told(403, "approve this one in the app or on the page"), .refused(AlertCopy.approveInApp))
+        XCTAssertEqual(AlertAnswer.outcome(URLError(.cannotConnectToHost)), .refused(AlertCopy.unreachable))
+        XCTAssertEqual(AlertAnswer.outcome(URLError(.timedOut)), .unconfirmed, "it may have arrived")
+        XCTAssertEqual(AlertAnswer.message(.unconfirmed), AlertCopy.unconfirmed)
+    }
+
+    /// Any 409 said "Already answered", also for a request that still waited: on an offline machine, or asked of
+    /// somebody else first. It says the Mac's reason, and the request's notification comes back.
+    func testARequestThatStillWaitsIsNeverCalledAnsweredAndIsPostedAgain() {
+        for detail in ["devbox is offline: answer it in its terminal", "Dana is asked first. You can answer in a moment.",
+                       "this request came cut short: approve it in its terminal, or deny it here"] {
+            let outcome = AlertAnswer.outcome(API.Failure.status(409, detail))
+            XCTAssertEqual(AlertAnswer.message(outcome)?.hasPrefix("Not answered: "), true, detail)
+            XCTAssertTrue(AlertAnswer.postAgain(outcome), detail)
+        }
+        let changed = AlertAnswer.outcome(API.Failure.status(409, "that request changed: look at it again before you answer"))
+        XCTAssertEqual(AlertAnswer.message(changed), InboxCopy.changed)
+        for outcome in [changed, .unconfirmed, .refused(AlertCopy.unreachable)] { XCTAssertTrue(AlertAnswer.postAgain(outcome), "\(outcome)") }
+        for outcome in [AnswerOutcome.accepted, .refused(AlertCopy.alreadyAnswered), .refused(AlertCopy.approveInApp)] {
+            XCTAssertFalse(AlertAnswer.postAgain(outcome), "\(outcome)")
+        }
     }
 
     func testTheSettingDecodesFromPrefsAndDefaultsOff() throws {

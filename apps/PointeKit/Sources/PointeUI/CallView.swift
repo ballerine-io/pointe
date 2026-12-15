@@ -97,6 +97,7 @@ struct CallView: View {
     @State private var settingsNext: CallSettingsLink?  // a row's own sheet, opened once Settings has closed
     @State private var stageHeight: CGFloat = 0
     @State private var topHeight: CGFloat = 0
+    @State private var desk = AnswerDesk()  // the answers given on this screen: its cards, the inbox and the Call menu
     @State private var demoAnswered: Set<String> = []  // the demo's requests answered here: their card goes, as a Mac's would
     @State private var demoStopped: Set<String> = []  // the demo's scoped yeses stopped here: their line goes, likewise
     private let demo: Demo?
@@ -835,7 +836,7 @@ struct CallView: View {
         case .approve, .deny:  // the shown card's buttons, from the Call menu: Approve asks for the owner as its button does
             guard let request = shownRequest, machines.mayAnswer(request), !driving, keysProbe.shown, keysHold.ready(Date()),
                   command == .deny || RequestCard.approves(request) else { return }
-            Task { if let why = await answer(request, status?.digest(for: request), command == .approve) { problem = why } }
+            Task { await answer(request, status?.digest(for: request), command == .approve) }
         }
     }
 
@@ -915,7 +916,7 @@ struct CallView: View {
                     .transition(.move(edge: .bottom).combined(with: .opacity))
             } else if let request = shownRequest {
                 RequestCard(session: request, who: machines.label(request), showAgent: (status?.sessions ?? []).mixesAgents, turn: machines,
-                            asks: directAsks(request), digest: status?.digest(for: request), answer: answer)
+                            asks: directAsks(request), digest: status?.digest(for: request), desk: desk, answer: answer)
                     // A new request gets a new card: never the last one's busy buttons or refusal.
                     // Another action under the same id is a new request too.
                     .id("\(request.request_id ?? "")|\(status?.digest(for: request) ?? "")")
@@ -1253,7 +1254,7 @@ struct CallView: View {
                 conflictCard(inMeeting: true)
                 if let request = waiting.first {
                     RequestCard(session: request, who: machines.label(request), showAgent: (status?.sessions ?? []).mixesAgents, turn: machines,
-                                digest: status?.digest(for: request), answer: answer)
+                                digest: status?.digest(for: request), desk: desk, answer: answer)
                         .id("\(request.request_id ?? "")|\(status?.digest(for: request) ?? "")")
                     if voiceUnsure { unsureNote }
                 }
@@ -1498,14 +1499,14 @@ struct CallView: View {
     /// Face ID or the passcode, as for Approve. Also in the demo: a lowering there must fail the same way.
     /// Face ID or the passcode for a guarded action; when it did not pass, the problem line says why (not on a cancel).
     private func ownerCheck(_ reason: String) async -> Bool {
-        let why: String?
+        let outcome: AnswerOutcome
         do {
             if try await LAContext().evaluatePolicy(.deviceOwnerAuthentication, localizedReason: Self.ownerReason(reason)) { return true }
-            why = OwnerCopy.notDone(nil)
+            outcome = OwnerCopy.notDone(nil)
         } catch {
-            why = OwnerCopy.notDone((error as? LAError)?.code)
+            outcome = OwnerCopy.notDone((error as? LAError)?.code)
         }
-        if let why { problem = why }
+        if case .refused(let why) = outcome { problem = why }
         return false
     }
 
@@ -2456,7 +2457,7 @@ struct CallView: View {
                                                          mac: status?.problem, keyRefused: demo == nil ? status?.key_refused : nil),
                   act: inboxProblemAct,
                   alertsOn: AlertCenter.on, openAlerts: { showAlerts = true },
-                  answer: inboxAnswer, dismiss: inboxDismiss, talk: inboxTalk)
+                  desk: desk, answer: inboxAnswer, dismiss: inboxDismiss, talk: inboxTalk)
     }
 
     private func inboxProblemAct(_ action: InboxHome.ProblemAction) {
@@ -2476,26 +2477,27 @@ struct CallView: View {
         }
     }
 
-    /// Deny, or Approve after Face ID, with the action digest the card showed. Nil when it reached the Mac or the check
-    /// was cancelled; else why not (a 409 says the request changed).
-    private func inboxAnswer(_ item: InboxItem, _ allow: Bool) async -> String? {
-        if allow {
-            do {
-                guard try await LAContext().evaluatePolicy(.deviceOwnerAuthentication,
-                                                           localizedReason: Self.ownerReason("Approve what \(item.session) wants to run"))
-                else { return OwnerCopy.notChecked }
-            } catch {
-                return OwnerCopy.refusal((error as? LAError)?.code)
-            }
-        }
-        if demo != nil { return nil }
-        do {
-            try await call.api.answer(item, allow: allow)
+    /// Deny, or Approve after Face ID, with the action digest the card showed.
+    private func inboxAnswer(_ item: InboxItem, _ allow: Bool) async {
+        await desk.answer(.init(item), allow: allow, reason: Self.ownerReason("Approve what \(item.session) wants to run"),
+                          asked: { InboxAnswer.stillShown(item, in: InboxModel.make(status, hidden: desk.hidden)) },
+                          send: { if demo == nil { try await call.api.answer(item, allow: allow) } },
+                          landed: { outcome in
+            guard demo == nil else { return }
             await refreshStatus()
-            return nil
-        } catch {
-            await refreshStatus()
-            return InboxAnswer.problem(error)
+            settle(outcome, waits: InboxModel.make(status).needsYou.contains { $0.id == item.id })
+        })
+    }
+
+    /// After an answer: one the Mac took clears the screen's problem line. One that failed on a request that is gone by
+    /// now has no card to say why on: that line does, for as long as it takes to read.
+    private func settle(_ outcome: AnswerOutcome, waits: Bool) {
+        if outcome == .accepted { problem = nil }
+        guard !waits, let line = outcome.lineWhenGone else { return }
+        problem = line
+        Task {
+            try? await Task.sleep(for: .seconds(10))
+            if problem == line { problem = nil }
         }
     }
 
@@ -2523,20 +2525,21 @@ struct CallView: View {
     }
 
     /// Approving needs Face ID (or the passcode): the phone may be unlocked in someone else's hand. Denying never does.
-    /// Nil when it went to the Mac or the person cancelled the check; otherwise why nothing happened.
-    private func answer(_ s: API.Session, _ digest: String?, _ allow: Bool) async -> String? {
-        if allow {
-            let context = LAContext()
-            do {
-                guard try await context.evaluatePolicy(.deviceOwnerAuthentication, localizedReason: Self.ownerReason("Approve what \(s.name) wants to run"))
-                else { return OwnerCopy.notChecked }
-            } catch {
-                return OwnerCopy.refusal((error as? LAError)?.code)
+    /// The card's buttons and the Call menu's: the card says what came of either.
+    private func answer(_ s: API.Session, _ digest: String?, _ allow: Bool) async {
+        let stillWaits = { waiting.contains { $0.request_id == s.request_id } }
+        await desk.answer(.init(requestId: s.request_id, digest: digest), allow: allow,
+                          reason: Self.ownerReason("Approve what \(s.name) wants to run"),
+                          asked: { stillWaits() && status?.digest(for: s) == digest },
+                          send: { if demo == nil { try await call.api.answer(s, digest: digest, allow: allow) } },
+                          landed: { outcome in
+            if demo != nil {
+                if outcome == .accepted { demoAnswered.insert(s.request_id ?? "") }
+                return
             }
-        }
-        if demo != nil { demoAnswered.insert(s.request_id ?? ""); return nil }
-        _ = await act { try await call.api.answer(s, digest: digest, allow: allow) }  // a refusal from the Mac is the screen's problem line
-        return nil
+            await refreshStatus()
+            settle(outcome, waits: stillWaits())
+        })
     }
 }
 
@@ -2693,11 +2696,9 @@ struct RequestCard: View {
     /// The action digest of the request this card shows, from the status it was drawn from: the answer names it, and the
     /// Mac refuses it for another action under the same id (docs/design/attention-items.md).
     var digest: String? = nil
-    /// Nil when it was sent (or the owner check was cancelled); otherwise why not, shown under the buttons.
-    let answer: (API.Session, String?, Bool) async -> String?
-    @State private var busy = false
-    @State private var refusal: String?
-    @State private var answered = 0
+    /// Whether an answer is under way, what the last one came to, and how many were taken.
+    let desk: AnswerDesk
+    let answer: (API.Session, String?, Bool) async -> Void
     @State private var cardHeight: CGFloat = 0
     @State private var boxHeight: CGFloat = 0
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -2756,11 +2757,8 @@ struct RequestCard: View {
                     Text(DirectCopy.yesForSession).font(.brand(.caption)).foregroundStyle(Brand.muted).fixedSize(horizontal: false, vertical: true)
                         .accessibilityIdentifier("requestScoped")
                 }
-                RequestAnswers(asked: asks != nil, approves: Self.approves(session), act: act).disabled(busy)
-                if let refusal {
-                    Text(refusal).font(.brand(.caption)).foregroundStyle(Brand.accent).fixedSize(horizontal: false, vertical: true)
-                        .accessibilityIdentifier("requestRefusal")
-                }
+                RequestAnswers(asked: asks != nil, approves: Self.approves(session), act: act).disabled(desk.checking)
+                AnswerLine(outcome: desk.outcome(.init(requestId: session.request_id, digest: digest)), identifier: "requestRefusal")
             }
         }
         .padding(16)
@@ -2768,7 +2766,7 @@ struct RequestCard: View {
         .background(Brand.card, in: RoundedRectangle(cornerRadius: 16))
         .overlay(RoundedRectangle(cornerRadius: 16).stroke(Brand.orangeLine))
         .sensoryFeedback(.warning, trigger: session.request_id)
-        .sensoryFeedback(.success, trigger: answered)
+        .sensoryFeedback(.success, trigger: desk.accepted)
     }
 
     /// The command box's height: up to 150 points, less when the dock leaves the card less than its whole height (the
@@ -2790,15 +2788,7 @@ struct RequestCard: View {
     }
     private var parsed: RequestText.Shown { Self.shown(session) }
 
-    private func act(_ allow: Bool) {
-        busy = true
-        refusal = nil
-        Task {
-            refusal = await answer(session, digest, allow)
-            busy = false
-            if refusal == nil { answered += 1 }
-        }
-    }
+    private func act(_ allow: Bool) { Task { await answer(session, digest, allow) } }
 }
 
 /// A request's Deny and Approve: a view of its own, so the card's is the smaller (ViewStackTests).
