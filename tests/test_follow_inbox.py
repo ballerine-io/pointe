@@ -375,10 +375,13 @@ def test_a_dead_agent_holds_turns_back_for_an_hour_in_all_not_an_hour_each(state
         now[0] += follow.HELD_SECS / 2
         await inbox(f, s)
         assert (await ends(6))[6:] == [None]
+        assert (await ends(7, report(2), *background("Agent", 3)))[7:] == [None], "the second reported, a third began"
+        now[0] += follow.HELD_SECS / 2
+        assert (await ends(8))[8:] == [None], "an hour from the third's first turn, not the second's"
         await stop(f)
         return kinds
 
-    assert asyncio.run(go()) == ["partial"] * 6, "a watch on the session still hears that it is not done"
+    assert asyncio.run(go()) == ["partial"] * 8, "a watch on the session still hears that it is not done"
 
 
 @pytest.mark.parametrize("durations", [True, False], ids=["turn_duration", "an older record"])
