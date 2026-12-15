@@ -299,10 +299,41 @@ watches (<a href="../handoffs/">Watch a session</a>). Pointe builds it in code f
 </ul>
 <h2 id="the-answer-names-what-it-answers">The answer names what it answers</h2>
 <p>Approve and Deny send the request's action digest, taken when the card was drawn, never when it is clicked. When the
-request changed in the meantime, the Mac refuses the answer and nothing reaches the session; the card says "That request
-changed. Look at it again before you answer." and the screen reads the status again, so the new request is what you see
-next. A card whose request changed under the same id is drawn again and armed again. The same holds for the card shown
-during a call, on the page and in the iPhone and Mac windows.</p>
+request changed in the meantime, the Mac refuses the answer and nothing reaches the session; the card says "The request
+changed. Review it again." and the screen reads the status again, so the new request is what you see next. A card whose
+request changed under the same id is drawn again and armed again. The same holds for the card shown during a call, on
+the page and in the iPhone and Mac windows.</p>
+<h2 id="how-an-answer-ends-in-the-apps">How an answer ends, in the apps</h2>
+<p>Only an answer the Mac took takes the request away and plays the success haptic. Every other ending keeps it, with one
+line under its buttons (in the Mac menu, over the list), which VoiceOver says once:</p>
+<div class="dx-table"><table>
+<thead>
+<tr>
+<th>What happened</th>
+<th>The line</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>You cancelled Face ID, Touch ID or the passcode</td>
+<td>"Cancelled. No answer sent." The Mac menu says it when you open it again; no window opens</td>
+</tr>
+<tr>
+<td>The check did not pass, Pointe refused the answer, or the Mac could not be reached</td>
+<td>Why, starting "Not approved:" or "Not answered:", or that the Mac is not reachable</td>
+</tr>
+<tr>
+<td>Another request took its place</td>
+<td>"The request changed. Review it again."</td>
+</tr>
+<tr>
+<td>The answer went out, and no reply came or Pointe could not confirm the session got it (a session on another machine)</td>
+<td>"Not confirmed: your answer may have arrived." The request stays until the next status says it was answered</td>
+</tr>
+</tbody>
+</table></div>
+<p>While the check or the answer runs, Approve and Deny are off and a second tap or key does nothing. An action on a
+notification ends the same way: "Already answered" only when it was, and a request that still waits is posted again.</p>
 <h2 id="keys">Keys</h2>
 <div class="dx-table"><table>
 <thead>
@@ -609,6 +640,7 @@ Code names such a request in its hook (<code>agent_id</code>) from 2.1.69; an ol
 <li class="dx-l2"><a href="#since-you-were-last-here">Since you were last here</a></li>
 <li class="dx-l2"><a href="#held-and-reported-never-share-a-card">Held and reported never share a card</a></li>
 <li class="dx-l2"><a href="#the-answer-names-what-it-answers">The answer names what it answers</a></li>
+<li class="dx-l2"><a href="#how-an-answer-ends-in-the-apps">How an answer ends, in the apps</a></li>
 <li class="dx-l2"><a href="#keys">Keys</a></li>
 <li class="dx-l2"><a href="#mac-menu-specifics">Mac menu specifics</a></li>
 <li class="dx-l2"><a href="#on-the-command-line">On the command line</a></li>
