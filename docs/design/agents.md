@@ -81,7 +81,9 @@ shared token is never sent in place of a device token that is there but unread. 
 The conversation key of an agent added now ends in `pointe-<first 12 hex of the person id>`: `agents.person_id`, 32
 random hex digits made once and kept in `config.json` as `person` (not a secret: it names a conversation and opens
 nothing), so one person's devices can share a conversation and two people's do not. `agents.json` keeps that end as
-`conversation`; an agent added before has none and keeps `pointe-<its name>`, and with it its history. Conversations are
+`conversation`; an agent added before has none and keeps `pointe-<its name>`, and with it its history. Removing an agent
+leaves its name, address and that end under `removed`, so the same name at the same address goes on with the same
+conversation when it is added again. Conversations are
 separate by default, not private: the gateway grants read and send by scope, not by conversation.
 
 Those names are the default state folder's (`~/.claude-voice`). A Pointe on another state folder (`CLAUDE_VOICE_STATE`: a second instance on
@@ -91,7 +93,8 @@ Existing items keep their names; nothing is migrated. With agents on, the daemon
 added and when the setting turns on; with it off, nothing is registered and the file is left alone.
 
 - CLI: `pointe agent add <kind> <url> [--name NAME] [--agent ID]` asks for the credential with hidden typing (a Mac
-  dialog, as `pointe key` does) and checks it with one cheap authenticated call before saving; `pointe agents` lists
+  dialog, as `pointe key` does) and checks it with one cheap authenticated call before saving; the same name, kind and
+  address again replaces only the credential (`agent_routes.enter_again`; the answer says `token_replaced`); `pointe agents` lists
   them with their state; `pointe agent remove <name>` removes the entry, its session and its Keychain items.
 - HTTP: `GET /voice/agents`, `POST /voice/agents`, `DELETE /voice/agents/{name}`, for the page, the iPhone and the Mac
   (the Agents section of Settings, one shared SwiftUI screen). The credential travels once, over the same

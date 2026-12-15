@@ -3,6 +3,7 @@ their own conversation surface (docs/design/agents.md). On or off by the saved s
 POINTE_AGENTS=on|off overrides it.
 
     pointe agent add <kind> <url> [--name NAME] [--agent ID]   connect an agent; its credential is asked for, hidden
+                                                               (again, same name and address: gives it a new one)
     pointe agents                                              the agents, whether each answers, and what to fix
     pointe agent remove <name>                                 take one out, with its saved credential
     pointe agent show <name> [--agents-md]                     its conversation profile, and the brief it receives
@@ -119,15 +120,17 @@ class Agent:
 
 
 class Store:
-    """$STATE/agents.json. A damaged file or entry is skipped, never fatal."""
+    """$STATE/agents.json. A damaged file or entry is skipped, never fatal. `removed`: the conversation of each OpenClaw
+    agent taken out, by name and address, so adding it again goes on with it."""
 
     def __init__(self, state_dir: Path):
         self.path = Path(state_dir) / "agents.json"
         self.agents: dict[str, Agent] = {}
+        self.removed: dict[tuple[str, str], str] = {}
         self.load()
 
     def load(self) -> None:
-        self.agents = {}
+        self.agents, self.removed = {}, {}
         try:
             data = json.loads(self.path.read_text())
         except (OSError, ValueError):
@@ -142,13 +145,20 @@ class Store:
                 a.profile = raw["profile"]
             if a.kind in KINDS and not name_problem(a.name) and not url_problem(a.url, fleets=False):
                 self.agents[a.name.lower()] = a
+        gone = data.get("removed") if isinstance(data, dict) else None
+        for raw in gone if isinstance(gone, list) else []:
+            if isinstance(raw, dict) and all(isinstance(raw.get(k), str) for k in ("name", "url", "conversation")):
+                self.removed[raw["name"].lower(), raw["url"].rstrip("/")] = raw["conversation"]
 
     def save(self) -> None:
         self.path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
         tmp = self.path.with_suffix(".tmp")
         # an agent whose profile was never changed keeps none; one added before conversation keys keeps none either
         tmp.write_text(json.dumps({"agents": [{k: v for k, v in asdict(a).items() if k not in ("profile", "conversation") or v}
-                                              for a in self.agents.values()]}, indent=1, ensure_ascii=False))
+                                              for a in self.agents.values()],
+                                   **({"removed": [{"name": n, "url": u, "conversation": c}
+                                                   for (n, u), c in self.removed.items()]} if self.removed else {})},
+                                  indent=1, ensure_ascii=False))
         tmp.chmod(0o600)
         tmp.replace(self.path)
 
@@ -160,13 +170,21 @@ class Store:
 
     def put(self, agent: Agent) -> None:
         self.agents[agent.name.lower()] = agent
+        self.removed.pop((agent.name.lower(), agent.url.rstrip("/")), None)
         self.save()
 
     def remove(self, name: str) -> Agent | None:
         gone = self.agents.pop(str(name).strip().lower(), None)
         if gone:
+            if gone.kind == "openclaw":
+                self.removed[gone.name.lower(), gone.url.rstrip("/")] = gone.conversation
             self.save()
         return gone
+
+    def past_conversation(self, agent: Agent) -> str | None:
+        """What `conversation` was when an agent of this name and address was taken out ("": the one named after it);
+        None when there was none."""
+        return self.removed.get((agent.name.lower(), agent.url.rstrip("/"))) if agent.kind == "openclaw" else None
 
 
 def name_problem(name) -> str | None:
@@ -433,6 +451,9 @@ def main(argv: list[str]) -> None:
         added = _daemon("POST", "/voice/agents", {"kind": kind, "url": url, "name": name, "agent": agent, "secret": secret},
                         timeout=40)
         secret = None
+        if added.get("token_replaced"):
+            print(f"{added['name']} has the new token; its conversation is kept.")
+            return print(f"Before {added['name']} takes a message: {added['needs']}") if added.get("needs") else None
         print(f"Added {added['name']}: {added['title']} at {added['url']}. Say \"talk to {added['name']}\", or "
               f"\"ask {added['name']} to ...\".")
         if added.get("needs"):

@@ -63,14 +63,15 @@ An agent that still asks for a "written" yes can be told once. Add this line to 
 5. Once approved, the gateway gives this Mac a device token, kept in your Keychain as `pointe.agent.<name>.token`.
    Later connects send only that token, not the gateway token. The gateway token stays saved: if the device token is
    refused (rotated, revoked, or the device removed with `openclaw devices remove`), Pointe deletes it and connects
-   with the gateway token again, which gets a new device token or a new request to approve. A gateway token that was
-   changed stops the connection attempts until you connect the agent again with the current one; a device this Mac
-   already paired keeps working with its device token. "<name>'s permissions for this Mac changed" means the device
+   with the gateway token again, which gets a new device token or a new request to approve. When the
+   gateway token was changed, a device this Mac already paired keeps working with its device token; otherwise
+   enter the new one (see Manage them). "<name>'s permissions for this Mac changed" means the device
    token no longer covers what Pointe asks for: Pointe asks again with the gateway token, and if the agent stays
    "connected, not allowed to send", approve this Mac's request on the server again.
 6. Each agent you add gets a conversation of its own on the gateway, named after you (a random id Pointe keeps in
    `config.json`), not after the agent's name: two people who give an agent the same name no longer share one. An
-   agent added before keeps its conversation and its history. Conversations are separate by default, not private:
+   agent added before keeps its conversation and its history, and so does one you remove and add again with the same
+   name and address. Conversations are separate by default, not private:
    anyone with access to this agent can open any conversation.
 
 Approvals: OpenClaw runs commands without asking unless you tell it to (its default is `security: full`, `ask: off`).
@@ -138,8 +139,12 @@ behind https (OpenClaw and Hermes both build it from the request) changes only t
 ## Manage them
 
 - `pointe agents` lists them and whether each answers; "connected, not allowed to send" comes with what fixes it.
+- To give an agent a new token, connect it again with the same name and address (`pointe agent add`, or Settings,
+  Agents). Only the saved token changes: its conversation, its profile and its server's approval of this Mac stay. A
+  token the agent refuses is not saved.
 - `pointe agent remove <name>` takes one out and deletes its saved credential (and an OpenClaw agent's device key and
-  device token: adding it again asks its server for a new approval).
+  device token: adding it again asks its server for a new approval). For an OpenClaw agent Pointe keeps its name,
+  address and conversation name in `agents.json`, so adding it again goes on with the same conversation.
 - An agent is yours alone: people you invite to this machine do not see it unless you share it (`pointe share <name> --shared`).
 
 ## Privacy

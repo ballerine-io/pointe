@@ -114,3 +114,94 @@ def test_a_new_agent_without_a_device_key_still_gets_the_person_key(tmp_path, mo
     agent = agents.Agent(name="mika", kind="openclaw", url="http://127.0.0.1:1",
                          conversation=OpenClaw.own_conversation("0123456789abcdef0123456789abcdef"))
     assert OpenClaw.key(_session(agent), agent) == "agent:main:pointe-0123456789ab"
+
+
+def _world(tmp_path, monkeypatch) -> dict:
+    """One install: its Keychain (a dict) with every agent item, and the agent the harness reads."""
+    monkeypatch.setattr(HOST, "state_dir", tmp_path)
+    monkeypatch.setattr(HOST, "save_sessions", lambda: None, raising=False)
+    box: dict = {"keychain": {}, "agent": None}
+    chain = box["keychain"]
+    monkeypatch.setattr(base, "DEVICE", lambda agent: chain.setdefault(agent.device_item, new_key()))
+    monkeypatch.setattr(base, "SECRET", lambda agent: chain.get(agent.item))
+    monkeypatch.setattr(base, "CONFIG", lambda sid: box["agent"])
+    monkeypatch.setattr(agents, "save_secret", lambda agent, secret: chain.__setitem__(agent.item, secret))
+    monkeypatch.setattr(agents, "delete_secret", lambda agent: [chain.pop(i, None) for i in (
+        agent.item, agent.device_item, agent.token_item)])
+    return box
+
+
+def _body(url, secret=TOKEN, **more) -> dict:
+    return {"kind": "openclaw", "name": "mika", "url": url, "secret": secret, **more}
+
+
+def test_entering_the_token_again_replaces_only_the_token_and_connects_at_once(tmp_path, monkeypatch):
+    box, fake = _world(tmp_path, monkeypatch), FakeOpenClaw()
+
+    async def scenario():
+        runner, url = await serve(fake.app())
+        hub, harness = _hub(tmp_path), OpenClaw()
+        hub.harness = lambda agent: harness
+        try:
+            assert (await hub.add(_body(url, agent="ops")))[0] == 200
+            box["agent"] = agent = hub.store.get("mika")
+            agent.profile = {"length": "brief"}
+            hub.store.put(agent)
+            before = (tmp_path / "agents.json").read_text()
+            key = box["keychain"][agent.device_item]
+            hub.host.registry.sessions[agent.session_id] = session = _session(agent)
+            assert await harness.health(session, agent) == ""
+            fake.change_token("a-new-made-up-token")
+            for ws in list(fake.sockets):
+                await ws.close()
+            while not harness.links[session.id].halted:
+                await asyncio.sleep(0.02)
+
+            status, said = await hub.add(_body(url, "still-wrong-token", agent="ops"))
+            assert status == 409 and said == "Not changed: The gateway refused that token or password."
+            assert box["keychain"][agent.item] == TOKEN, "a refused one replaces nothing"
+            for other in (_body("http://127.0.0.1:1", "a-new-made-up-token"), _body(url, "a-new-made-up-token", agent="else")):
+                status, said = await hub.add(other)
+                assert status == 409 and said.startswith("An agent is already called mika."), said
+                assert "same address" in said, "it says how to give it a new token"
+
+            status, said = await hub.add(_body(url + "/", "a-new-made-up-token"))  # the agent id may be left out
+            assert status == 200 and said["token_replaced"] is True and said["name"] == "mika", said
+            assert box["keychain"][agent.item] == "a-new-made-up-token"
+            assert box["keychain"][agent.device_item] == key, "the same device: its approval stands"
+            assert (tmp_path / "agents.json").read_text() == before, "its conversation, profile and id stay"
+            await asyncio.wait_for(harness.links[session.id].ready.wait(), 2)
+        finally:
+            await harness.leave(_session(hub.store.get("mika")))
+            await runner.cleanup()
+
+    asyncio.run(scenario())
+
+
+def test_an_agent_removed_and_added_again_keeps_its_conversation(tmp_path, monkeypatch):
+    _world(tmp_path, monkeypatch)
+    fake, other = FakeOpenClaw(), FakeOpenClaw()
+
+    async def scenario():
+        runner, url = await serve(fake.app())
+        runner2, url2 = await serve(other.app())
+        (tmp_path / "agents.json").write_text(json.dumps({"agents": [
+            {"name": "mika", "kind": "openclaw", "url": url, "added": 1.0},
+            {"name": "juniper", "kind": "openclaw", "url": url, "added": 2.0, "conversation": "pointe-0123456789ab"}]}))
+        try:
+            for name, kept in (("mika", "agent:main:pointe-mika"), ("juniper", "agent:main:pointe-0123456789ab")):
+                await _hub(tmp_path).remove(name)
+                hub = _hub(tmp_path)  # read again from the file: a restart between the two
+                assert hub.store.get(name) is None
+                assert (await hub.add({**_body(url + "/"), "name": name.capitalize()}))[0] == 200
+                agent = agents.Store(tmp_path).get(name)
+                assert OpenClaw.key(_session(agent), agent) == kept
+            await _hub(tmp_path).remove("mika")
+            assert (await _hub(tmp_path).add(_body(url2)))[0] == 200
+            moved = agents.Store(tmp_path).get("mika")
+            assert moved.conversation == f"pointe-{agents.person_id(tmp_path)[:12]}", "another address is another agent"
+        finally:
+            await runner.cleanup()
+            await runner2.cleanup()
+
+    asyncio.run(scenario())

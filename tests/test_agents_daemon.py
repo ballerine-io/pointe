@@ -77,6 +77,29 @@ def _add(w, name, kind):
     return w.d.REGISTRY.sessions[w.store.get(name).session_id]
 
 
+def test_a_token_can_be_entered_again_for_an_agent_of_any_kind(world, monkeypatch, capsys):
+    saved = []
+    monkeypatch.setattr(agents, "save_secret", lambda agent, secret: saved.append((agent.name, secret)))
+    client = client_for(world.d)
+    body = {"kind": "hermes", "name": "hermes", "url": "http://127.0.0.1:1", "secret": "good-token"}
+    assert "token_replaced" not in client.post("/voice/agents", json=body).json()
+    session = world.d.REGISTRY.sessions["agent-hermes"]
+    world.kinds["hermes"]._health[session.id] = (time.time(), "hermes refused Pointe's credential")
+    again = client.post("/voice/agents", json=body)
+    assert again.status_code == 200 and again.json()["token_replaced"] is True, again.text
+    assert again.json()["state"] == "unknown", "asked again, not the refusal from before"
+    assert saved == [("hermes", "good-token")] * 2 and world.d.REGISTRY.sessions["agent-hermes"] is session
+    assert client.post("/voice/agents", json={**body, "kind": "openclaw"}).status_code == 409
+
+    from pointe import hub_nodes
+    monkeypatch.setattr(agents, "_ask_secret", lambda kind: "good-token")
+    monkeypatch.setattr(hub_nodes, "_daemon", lambda method, path, body=None, timeout=10: client.request(
+        method, path, json=body).json())
+    agents.main(["add", "hermes", "127.0.0.1:1"])
+    said = capsys.readouterr().out
+    assert said.startswith("hermes has the new token; its conversation is kept.") and "Added" not in said, said
+
+
 def test_adding_an_agent_registers_a_private_session_and_says_where_its_words_go(world, monkeypatch):
     client = client_for(world.d)
     refused = client.post("/voice/agents", json={"kind": "openclaw", "name": "openclaw", "url": "http://127.0.0.1:1",
