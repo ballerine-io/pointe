@@ -87,19 +87,18 @@ def test_the_page_renders_in_both_states(tmp_path, monkeypatch):
         assert shown in text and text.count(apps_status.BEGIN) == 1 and text.count(apps_status.END) == 1
 
 
-def test_the_slack_invite_shows_in_the_working_group_and_the_footer_and_goes_when_emptied(tmp_path, monkeypatch):
+def test_the_slack_invite_shows_in_the_footer_and_goes_when_emptied(tmp_path, monkeypatch):
     page = tmp_path / "index.html"
     page.write_text(apps_status.PAGE.read_text())
     monkeypatch.setattr(apps_status, "PAGE", page)
     monkeypatch.setattr(apps_status, "DATA", tmp_path / "apps.json")
     url = "https://join.slack.com/t/example/shared_invite/EXAMPLE"
-    for slack_url, count in ((url, 2), ("", 0)):
+    for slack_url, count in ((url, 1), ("", 0)):
         (tmp_path / "apps.json").write_text(json.dumps({**WAITING, "slack_url": slack_url}))
         assert apps_status.main([]) == 0
         text = page.read_text()
-        assert text.count(f'href="{url}"') == count and ("Join the community on Slack" in text) == bool(count)
-    working_group = text[text.index('id="working-group"'):text.index("</section>", text.index('id="working-group"'))]
-    assert apps_status.marks("slack-wg")[0] in working_group and apps_status.marks("slack-footer")[0] in text[text.index("<footer"):]
+        assert text.count(f'href="{url}"') == count and ("join the community on Slack" in text) == bool(count)
+    assert apps_status.marks("slack-footer")[0] in text[text.index("<footer"):]
 
 
 def test_while_the_mac_waits_the_hero_leads_with_install_and_the_nav_has_no_download():
@@ -137,7 +136,7 @@ def test_the_page_swaps_the_mac_download_for_get_it_on_your_mac_on_other_devices
 
 def test_a_slack_link_must_be_https():
     with pytest.raises(ValueError, match="slack_url"):
-        apps_status.slack({"slack_url": "http://example.com"}, "slack-wg")
+        apps_status.slack({"slack_url": "http://example.com"})
 
 
 def test_the_page_no_longer_says_in_review_with_apple():

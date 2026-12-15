@@ -210,5 +210,13 @@
  "F99": {
   "source": "docs/getting-started.md",
   "says": "every pending permission request with its exact text"
+ },
+ "F100": {
+  "source": "docs/getting-started.md",
+  "says": "Pointe starts without one. The page, approvals, holds and sessions waiting at a terminal work"
+ },
+ "F101": {
+  "source": "docs/features/inbox.md",
+  "says": "a permission request of a session on this machine waits in Pointe when one of your screens is live"
  }
 }

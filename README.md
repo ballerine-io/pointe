@@ -15,40 +15,33 @@
   <a href="https://join.slack.com/t/ballerine-oss/shared_invite/zt-4i21px44h-8NJ_ILwisOX~WoRY5xHhVg"><b>Slack</b></a>
 </p>
 
-<p align="center"><b>One voice for all your coding agents.</b></p> <!-- fact: F50 -->
+**Know which agent needs you. Answer from anywhere.** <!-- fact: F51 F69 -->
 
-Pointe is a voice call with your coding agents. Talk out loud to your Claude Code, Codex and OpenCode sessions and hear
-what each one did. When one asks for permission, Pointe reads the request aloud before a yes counts: in short for
-commands it knows, word for word for the rest. The exact command is on screen. No account, no server of ours, no
-telemetry: run `pointe footprint` to check. <!-- fact: F2 F83 F51 F60 F97 F56 F79 F52 -->
-
-Beta. The first word comes a median of 1.9 s after you stop speaking, measured on 0.8.5 with synthetic speech:
-[benchmarks, and where Pointe loses](docs/benchmarks/README.md). <!-- fact: F85 F86 -->
+Pointe is one inbox and one voice for your Claude Code, Codex and OpenCode sessions. It shows which ones wait for your
+answer, on your Mac, your iPhone and the command line, and you approve or deny with a tap. The inbox needs no model key
+and no microphone. No account, no server of ours, no telemetry: run `pointe footprint` to check.
+<!-- fact: F2 F51 F57 F83 F99 F100 F56 F79 F52 -->
 
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="site/pointe/img/hero-web-dark-1600.jpg">
-    <img src="site/pointe/img/hero-web-light-1600.jpg" width="760" alt="The Pointe page during a call: three sessions on the left, the conversation on the right, and a request from the billing session to run pytest, with Deny and Approve">
+    <source media="(prefers-color-scheme: dark)" srcset="site/pointe/img/inbox-desktop-dark.jpg">
+    <img src="site/pointe/img/inbox-desktop-light.jpg" width="760" alt="Pointe's page with no call up. Needs you: billing, a Claude Code session, asks to run git push --force-with-lease origin retry-fix, with Deny and Approve. Working: docs. Done: shop, a Codex session, finished">
   </picture>
+  <br><sub>The real inbox, with sample sessions.</sub> <!-- fact: F51 -->
 </p>
 
-```
-You:     What's billing doing?
-Pointe:  It finished the retry fix. Tests pass. It wants to know if it should open the PR.
-You:     Yes. And tell docs to update the changelog.
-Pointe:  billing wants to run: pytest test retry.py. Should it?
-You:     Yes.
-```
+A request waits in the inbox while Pointe is open on a screen. Otherwise it waits in its own terminal, and
+[some always do](docs/features/inbox.md#hold-without-a-call). The iPhone app reaches your computer on your own network or
+VPN. <!-- fact: F101 F84 F69 -->
 
-A yes counts only right after that read-out. Said earlier, said to another session's request, or said by Pointe's own
-voice through the speaker, it approves nothing. Laptop speakers need Soniox ears, the only ones with the echo guard;
-with any other speech vendor, use headphones. <!-- fact: F60 F87 F88 F89 F90 -->
+Beta. [Where Pointe loses, measured](docs/benchmarks/README.md). <!-- fact: F85 F86 -->
 
 ## Install
 
 **You need:** a Mac on macOS 15 or newer (a Linux machine can hold the call instead: [how](docs/linux.md)); Claude
 Code 2.1.224 or newer, Codex 0.160 or newer, or OpenCode v2; Google Chrome (the only browser the page is tested in);
-headphones (only one of the speech vendors has an echo guard); one model key. A free Google key is enough to start.
+for the voice, headphones (only one of the speech vendors has an echo guard) and one model key. A free Google key is
+enough to start.
 <!-- fact: F64 F5 F2 F65 F90 F91 -->
 
 **With Claude Code** (macOS): paste this into a terminal, then open a new Claude Code session and run `/pointe:setup`.
@@ -67,6 +60,27 @@ claude plugin marketplace add https://github.com/ballerine-io/pointe.git && clau
 - **Linux (as a hub, tested in containers):** [docs/linux.md](docs/linux.md). <!-- fact: F5 -->
 - **Let Claude Code do it:** paste [this prompt](docs/install.md#or-let-claude-do-the-install-too) into Claude Code,
   and it does the install, asking before each step. <!-- fact: F61 -->
+
+## One voice for all your coding agents
+
+Press Connect and talk. Ask what each session did, send work to one by its name, and answer what it asks. On a call,
+Pointe reads a request aloud before a yes counts: in short for commands it knows, word for word for the rest. The exact
+command is on screen. <!-- fact: F83 F60 F97 F99 -->
+
+```
+You:     What's billing doing?
+Pointe:  It finished the retry fix. Tests pass. It wants to know if it should open the PR.
+You:     Yes. And tell docs to update the changelog.
+Pointe:  billing wants to run: pytest test retry.py. Should it?
+You:     Yes.
+```
+
+A yes counts only right after that read-out. Said earlier, said to another session's request, or said by Pointe's own
+voice through the speaker, it approves nothing. Laptop speakers need Soniox ears, the only ones with the echo guard;
+with any other speech vendor, use headphones. <!-- fact: F60 F87 F88 F89 F90 -->
+
+The first word comes a median of 1.9 s after you stop speaking, measured on 0.8.5 with synthetic speech:
+[benchmarks](docs/benchmarks/README.md). <!-- fact: F86 -->
 
 ## What a spoken yes can do
 

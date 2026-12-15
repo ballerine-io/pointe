@@ -27,7 +27,7 @@ ROOT = Path(__file__).resolve().parents[1]
 SITE = ROOT / "site" / "pointe"
 DATA = SITE / "apps.json"
 PAGE = SITE / "index.html"
-BLOCKS = ("apps", "hero-cta", "nav-download", "slack-wg", "slack-footer")
+BLOCKS = ("apps", "hero-cta", "nav-download", "slack-footer")
 MAC_NEEDS = "macOS 15+"  # the Mac app's MACOSX_DEPLOYMENT_TARGET (apps/macos/tools/make_project.py)
 BADGE = "img/app-store-badge.svg"  # Apple's own artwork, unmodified (developer.apple.com/app-store/marketing/guidelines)
 
@@ -166,17 +166,14 @@ def nav(data: dict) -> str:
     return f'<a href="{html.escape(url)}" data-mac-only>Download</a><a href="#install" data-not-mac hidden>Download</a>' if opened else ""
 
 
-def slack(data: dict, where: str) -> str:
-    """The community invite: a link in the working group, one line in the footer; nothing when slack_url is empty."""
+def slack(data: dict) -> str:
+    """The community invite, one line in the footer; nothing when slack_url is empty."""
     url = data.get("slack_url", "")
     if not url:
         return ""
     if not url.startswith("https://"):
         raise ValueError("apps.json: slack_url must be an https address")
-    url = html.escape(url)
-    if where == "slack-wg":
-        return f'<a class="link" href="{url}">Join the community on Slack →</a>'
-    return f'<p class="small">Questions, ideas, what broke: <a href="{url}">join the community on Slack</a>.</p>'
+    return f'<p class="small">Questions, ideas, what broke: <a href="{html.escape(url)}">join the community on Slack</a>.</p>'
 
 
 def page(text: str, data: dict) -> str:
@@ -185,7 +182,7 @@ def page(text: str, data: dict) -> str:
         head, rest = text.split(begin, 1)
         _, tail = rest.split(end, 1)
         indent = head[head.rindex("\n") + 1:]
-        body = {"apps": render, "hero-cta": hero, "nav-download": nav}.get(name, lambda d: slack(d, name))(data)
+        body = {"apps": render, "hero-cta": hero, "nav-download": nav, "slack-footer": slack}[name](data)
         lines = "".join(f"{indent}{line}\n" for line in body.split("\n") if line)
         text = f"{head}{begin}\n{lines}{indent}{end}{tail}"
     return text

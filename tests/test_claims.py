@@ -13,6 +13,7 @@ file in this repository that says it and the words it says there; the test fails
 a claim cannot outlive its source.
 """
 
+import html
 import json
 import re
 import sys
@@ -92,6 +93,11 @@ def _literals(path: Path) -> list[str]:
     return [w for w in words if re.search(r"\s", w) or "Orchestrat" in w]
 
 
+# The headline of the README and the landing page. It may stand alone there, and only there: the same first screen says
+# which network the phone needs (test_the_headline_has_its_condition_on_the_same_first_screen).
+HEADLINE = "Answer from anywhere."
+
+
 def _offences(units: list[str]) -> list[str]:
     bad = []
     for unit in units:
@@ -106,8 +112,11 @@ def test_no_banned_word_without_its_condition_in_the_docs_and_the_site(path):
     text = path.read_text()
     if path.suffix == ".html":
         text = re.sub(r"<script.*?</script>|<style.*?</style>", " ", text, flags=re.S)
-        text = re.sub(r"<[^>]+>", " ", text)
-    assert not _offences(_sentences(text)), "\n".join(_offences(_sentences(text)))
+        text = html.unescape(re.sub(r"<[^>]+>", " ", text))  # "from&nbsp;anywhere" is the same claim
+    units = _sentences(text)
+    if path in HEADLINED:
+        units = [u for u in units if u.strip("*") != HEADLINE]
+    assert not _offences(units), "\n".join(_offences(units))
 
 
 @pytest.mark.parametrize("path", CODE, ids=lambda p: str(p.relative_to(ROOT)))
@@ -169,6 +178,27 @@ def _hero() -> str:
     start = page.index('<section class="hero"')
     hero = page[start:page.index("</section>", start)]
     return re.sub(r"<!-- hero-cta:begin.*?<!-- hero-cta:end -->", "", hero, flags=re.S)
+
+
+HEADLINED = {ROOT / "README.md": _readme_first_screen, ROOT / "site" / "pointe" / "index.html": _hero}
+
+
+def _bound(first_screen: str) -> bool:
+    """The headline, and after it a sentence that says the phone works over a network of yours."""
+    text = " ".join(html.unescape(re.sub(r"<!--.*?-->|<[^>]+>", " ", first_screen, flags=re.S)).split())
+    _, found, after = text.partition(HEADLINE)
+    return bool(found) and any(re.search(r"\biPhone\b", s) and NETWORK_SET_UP.search(s) for s in _sentences(after))
+
+
+@pytest.mark.parametrize("path", HEADLINED, ids=lambda p: str(p.relative_to(ROOT)))
+def test_the_headline_has_its_condition_on_the_same_first_screen(path):
+    assert _bound(HEADLINED[path]()), f"{path.name}: {HEADLINE!r} needs the phone's network said under it"
+
+
+def test_a_headline_without_its_condition_is_caught():
+    assert _bound("<h1>Answer from anywhere.</h1> <p>The iPhone app reaches your computer on your own network or VPN.</p>")
+    assert not _bound("<h1>Answer from anywhere.</h1> <p>The iPhone app is on the App Store.</p>")
+    assert not _bound("<p>The iPhone app needs your own VPN.</p> <h1>Answer from anywhere.</h1>"), "before it is not under it"
 
 
 def _claim_blocks(text: str) -> list[str]:

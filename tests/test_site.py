@@ -80,37 +80,60 @@ def test_the_deploy_script_writes_the_version_first():
     assert script.index("python3 tools/site_version.py") < script.index("exec npx")
 
 
-DAY = ["switch", "mac", "workout", "meeting", "drive", "night", "morning"]
+SECTIONS = ["with", "install", "voice", "machines", "approvals", "how", "privacy", "evidence", "alternatives", "limits"]
 
 
-def test_the_day_holds_every_beat_in_order_with_a_rail_that_matches_it():
-    """The day story's beats run from morning to the next morning, the workout among them; the rail on a wide screen
-    links each beat under the beat's own time and feature name, and the stage's grid has one column per beat."""
+def test_the_landing_leads_with_the_inbox_and_the_voice_comes_second():
     page = (SITE / "pointe" / "index.html").read_text()
-    day = page[page.index('<section id="day"'):page.index("</section>", page.index('<section id="day"'))]
-    assert re.findall(r'<li class="beat" id="beat-([a-z]+)">', day) == DAY
-    kickers = re.findall(r'<p class="kicker"><span class="when">([\d:]+)</span> ([^<]+)</p>', day)
-    rail = re.findall(r'<a href="#beat-([a-z]+)"><span class="when">([\d:]+)</span> ([^<]+)</a>', day)
-    assert [r[0] for r in rail] == DAY and [(r[1], r[2]) for r in rail] == kickers
-    times = [t for t, _ in kickers][:-1]  # the last beat is the next morning
-    assert times == sorted(times)
-    css = (SITE / "pointe" / "style.css").read_text()
-    assert f"repeat({len(DAY)}, minmax(0, 1fr)); column-gap: 10px; grid-column: 2; grid-row: 1 / span {len(DAY)};" in css
-    assert css.count(f"grid-row: 1 / span {len(DAY)};") == 2
+    assert re.findall(r'<section id="([a-z-]+)"', page) == SECTIONS
+    hero = page[page.index('<section class="hero"'):page.index("</section>")]
+    words = " ".join(re.sub(r"<!--.*?-->|<[^>]+>", " ", hero, flags=re.S).split()).replace("&nbsp;", " ")
+    assert words.startswith("Know which agent needs you. Answer from anywhere. One inbox for your Claude Code, Codex and OpenCode sessions.")
+    assert "<video" not in page and "AI-generated" not in page, "the product, not a generated picture of it"
+    for old in ("working-group", "partners", "founding-partners"):  # addresses given out before
+        assert page.count(f'id="{old}"') == 1, old
 
 
-def test_a_beat_label_fits_one_line_on_a_phone():
-    """On a phone each beat is a card 86% of a 375 px screen wide; its kicker (time and feature name, 11 px capitals)
-    stays on one line up to about 24 characters."""
+def _size(jpg: Path) -> tuple[int, int]:
+    from PIL import Image
+    with Image.open(jpg) as picture:
+        return picture.size
+
+
+def test_each_picture_of_the_inbox_is_the_capture_at_its_own_size():
+    """tools/site_shots.py takes them from the real page. Light and dark are the same size, so the theme moves nothing."""
+    img = SITE / "pointe" / "img"
+    for name in ("desktop", "phone"):
+        assert _size(img / f"inbox-{name}-light.jpg") == _size(img / f"inbox-{name}-dark.jpg"), name
+    shown = 0
+    for page, folder in ((SITE / "pointe" / "index.html", SITE / "pointe"), (SITE / "index.html", SITE)):
+        for tag in re.findall(r"<img [^>]*inbox-[^>]*>", page.read_text()):
+            src, w, h = (re.search(rf'{a}="([^"]+)"', tag).group(1) for a in ("src", "width", "height"))
+            assert _size(folder / src) == (int(w), int(h)), src
+            assert re.search(r'alt="[^"]{40,}"', tag), src
+            shown += 1
+    assert shown >= 3, "the landing's two and the hub's one"
+    assert "The real inbox, with sample sessions." in (SITE / "pointe" / "index.html").read_text()
+    assert "site/pointe/img/inbox-desktop-light.jpg" in (ROOT / "README.md").read_text()
+
+
+def test_the_command_line_sample_is_what_pointe_inbox_prints():
+    """The landing's `pointe inbox` is the renderer's own output for the sessions in the pictures."""
+    import html
+    import sys
+    from datetime import datetime
+    sys.path.insert(0, str(ROOT))
+    from pointe import inbox_cli
+    at = lambda h, m: datetime(2026, 12, 15, h, m).timestamp()  # noqa: E731
+    want = inbox_cli.render({
+        "needs_you": [{"n": 1, "kind": "permission", "trust": "held", "session": "billing", "can_approve": True,
+                       "request": 'Bash\n{"command": "git push --force-with-lease origin retry-fix"}',
+                       "note": "Update the pull request after the rebase"}],
+        "working": [{"session": "docs"}], "since": at(9, 40), "done": [{"session": "shop", "turns": 1, "last_at": at(10, 12)}]})
     page = (SITE / "pointe" / "index.html").read_text()
-    for when, name in re.findall(r'<p class="kicker"><span class="when">([\d:]+)</span> ([^<]+)</p>', page):
-        assert len(f"{when} {name}") <= 24, name
-
-
-def test_with_pointe_holds_only_the_film():
-    page = (SITE / "pointe" / "index.html").read_text()
-    section = page[page.index('<section id="with"'):page.index("</section>", page.index('<section id="with"'))]
-    assert section.count("data-film") == 1 and "workout" not in section and 'class="beat' not in section
+    block = re.search(r'<pre class="term" aria-label="pointe inbox[^"]*"><code>(.*?)</code></pre>', page, re.S).group(1)
+    shown = html.unescape(re.sub(r"<[^>]+>", "", block))
+    assert shown == f"$ pointe inbox\n\n{want}"
 
 
 def _landing() -> str:
@@ -128,8 +151,8 @@ def test_the_landing_says_what_free_means_and_who_pays_whom():
         assert said in cost, said
     for said in ("Pointe is free and MIT.", "You pay the model vendors you choose, on your own keys.",
                  "Ballerine receives no money and no data.", "List prices read in November 2026.",
-                 "Google's pricing page says Gemini 3.8 Flash, Flash TTS and Flash-Lite TTS double in price on "
-                 "2027-01-01."):
+                 "From 2027-01-01, Google's list price for Gemini 3.8 Flash, Flash TTS and Flash-Lite TTS is double "
+                 "that of November 2026."):
         assert said in page, said
     assert "higher Gemini prices" not in page, "the rise covers three models, not every Gemini price"
     bench = " ".join((ROOT / "docs" / "benchmarks.md").read_text().split())

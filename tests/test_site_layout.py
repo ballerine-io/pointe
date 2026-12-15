@@ -1,5 +1,5 @@
 """The site's pages in headless Chrome, served from site/: what a reader sees at a phone's and a laptop's width, with the
-keyboard, without scripts, and when the film cannot play."""
+keyboard, and without scripts."""
 
 import asyncio
 import functools
@@ -130,17 +130,31 @@ CONTRAST = """(el => { const px = c => { const x = document.createElement('canva
 
 
 @pytest.mark.parametrize("dark", [False, True], ids=["light", "dark"])
-def test_every_step_of_the_day_is_readable_and_the_current_one_is_marked(site, dark):
-    """The steps not on stage were text at 36% opacity: about 1.8 to 1."""
+def test_the_hero_s_words_are_readable(site, dark):
     async def steps(page):
-        await page.eval("document.querySelector('#beat-workout .beat-copy').scrollIntoView({block: 'center', behavior: 'instant'}); true")
-        assert await until(page, "!!document.querySelector('#beat-workout.is-active')"), "scrolled to, it is the current step"
-        ratios = await page.eval(f"[...document.querySelectorAll('.beat-copy p, .beat-copy h3')].filter(e => e.offsetParent).map({CONTRAST})")
-        marks = await page.eval("[...document.querySelectorAll('.beat-copy')].map(c => getComputedStyle(c).boxShadow)")
-        return ratios, marks
-    ratios, marks = on(f"{site}/pointe/", steps, dark=dark)
-    assert ratios and min(ratios) >= 4.5, sorted(ratios)[:5]
-    assert len(set(marks)) == 2 and sorted(map(marks.count, set(marks)))[0] == 1, "one step is marked, the others alike"
+        return await page.eval(f"[...document.querySelectorAll('.hero h1, .hero p, .hero p a:not(.store), .hero figcaption')].filter(e => e.offsetParent).map({CONTRAST})")
+    ratios = on(f"{site}/pointe/", steps, dark=dark)
+    assert len(ratios) > 6 and min(ratios) >= 4.5, sorted(ratios)[:5]
+
+
+@pytest.mark.parametrize("width", [1440, 390])
+def test_the_first_screen_shows_what_it_is_how_to_get_it_and_the_request_in_the_picture(site, width):
+    """Before any scroll (844 px high): the headline, the install button, and the picture down to its Approve button, large
+    enough to read. One picture a width: a wide screen shows the page and a phone over its corner, a phone the phone's."""
+    async def steps(page):
+        return await page.eval("""(() => { const at = e => { const r = e.getBoundingClientRect(); return [r.top, r.bottom, r.width]; };
+            const shots = [...document.querySelectorAll('.hero figure img')].filter(i => i.offsetParent);
+            return { head: at(document.querySelector('.h-hero')), cta: at([...document.querySelectorAll('.hero-cta a')].find(a => a.offsetParent)),
+                     shots: shots.map(i => [...at(i), i.naturalWidth, i.currentSrc.split('/').pop()]) }; })()""")
+    got = on(f"{site}/pointe/", steps, width=width)
+    names = [s[4] for s in got["shots"]]
+    assert names == (["inbox-desktop-light.jpg", "inbox-phone-light.jpg"] if width == 1440 else ["inbox-phone-light.jpg"]), names
+    assert got["head"][1] < 844 and got["cta"][1] <= 844, got
+    top, _, shown, natural, _ = got["shots"][0]
+    scale = shown / (natural / 2)  # taken at two pixels to the point
+    approve = 320 if width == 1440 else 386  # where the picture's Approve button ends, in points
+    assert scale >= .8, f"the words in the picture are {scale:.2f} of their size"
+    assert top + approve * scale <= 844, (top, scale)
 
 
 def test_no_line_of_the_headline_holds_a_single_word(site):
@@ -166,23 +180,6 @@ def test_the_benchmark_tables_fit_a_laptop_and_no_fact_stands_alone(site):
     over, facts = on(f"{site}/pointe/benchmarks/", steps)
     assert over and max(over) <= 1, over
     assert facts and min(facts) > 1, facts
-
-
-def test_a_film_that_cannot_play_gives_its_picture_back_and_a_retry(site):
-    async def steps(page):
-        await page.cdp("Network.enable")
-        await page.cdp("Network.setBlockedURLs", {"urls": ["*.mp4", "*.webm"]})
-        state = """(() => { const f = document.querySelector('[data-film]'), on = q => { const e = f.querySelector(q); return !!e && e.getClientRects().length > 0; };
-            return [on('picture img'), on('.film-play'), on('video'), on('.film-failed'), f.querySelector('.film-play').innerText.trim(), document.activeElement === f.querySelector('.film-play')]; })()"""
-        await page.eval("document.querySelector('[data-film]').scrollIntoView({block: 'center'}); true")
-        before = await page.eval(state)
-        for _ in range(2):  # and the retry fails the same way
-            await page.eval("document.querySelector('.film-failed').hidden = true; document.querySelector('.film-play').click(); true")
-            await until(page, "!document.querySelector('.film-failed').hidden")
-        return before, await page.eval(state)
-    before, after = on(f"{site}/pointe/", steps)
-    assert before[:4] == [True, True, False, False], before
-    assert after[:4] == [True, True, False, True] and "Try again" in after[4], after
 
 
 def test_a_copy_button_copies_the_command_without_its_prompt(site):
