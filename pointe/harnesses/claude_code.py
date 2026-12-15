@@ -168,8 +168,11 @@ class ClaudeCode(Harness):
         self._record_seen[session.id] = seen
         moved = self._conversation_moved(session, path, st.st_size)  # its conversation, as follow_transcript's _moved
         if st.st_mtime > session.active_at and moved:  # a prompt read before is stale
+            from pointe.sessions import ASKED_BEFORE
+
             session.active_at = st.st_mtime
-            session.blocked_on, session.blocked_since = "", None
+            if session.blocked_on != ASKED_BEFORE or st.st_mtime > session.blocked_since:  # moved since the restart
+                session.blocked_on, session.blocked_since = "", None
         if (open_turn := turn_open(path)) is not None:
             session.busy = open_turn
 

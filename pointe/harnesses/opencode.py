@@ -486,11 +486,14 @@ class OpenCode(Harness):
     async def _pending_permissions(self, session) -> None:
         """A request asked while the stream was down is still listed: put it to the user too. One answered or dropped
         meanwhile (an interrupt sends no event) no longer waits at its prompt."""
+        from pointe import sessions
+
         try:
             got = await self.service.call("GET", f"/api/session/{session.id}/permission")
         except Exception:
             return
         listed = [r for r in (got or {}).get("data") or [] if isinstance(r, dict)]
+        sessions.checked_there(session)  # what still waits is listed, and put to the user below
         for request_id in self._let_go.get(session.id, set()) - {str(r.get("id")) for r in listed}:
             self._answered_there(session, request_id)
         for request in listed:

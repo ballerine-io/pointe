@@ -40,7 +40,7 @@ from pointe import shipping  # noqa: E402
 from pointe.harnesses.base import HOST  # noqa: E402
 
 HOST_FIELDS = ("hold_permission", "post_channel", "state_dir", "known_homes")  # what a node wires in the harness host
-from pointe.sessions import Registry, Session, wait_state  # noqa: E402
+from pointe.sessions import Registry, Session, checked_there, wait_state  # noqa: E402
 from pointe.shipping import Tail, size as _size  # noqa: E402
 
 # loguru's default sink prints each frame's variables under a traceback (diagnose): a key, a URL with ?key=, in a log a
@@ -409,6 +409,8 @@ class Node:
         # The same Claude Code session again (a compaction, a /clear in the same process, a reopen): never a second one
         existing = self.registry.same_session(session.id, harness, session.pid, session.inbox_socket)
         if existing:
+            if session.pid and session.pid != existing.pid:  # reopened: the prompt went with the process that drew it
+                checked_there(existing)
             for key in ("inbox_socket", "inbox_token", "transcript", "pid", "home"):
                 setattr(existing, key, getattr(session, key) or getattr(existing, key))
             if body.get("auto") is not True:
@@ -1087,6 +1089,7 @@ class Node:
         held = Held(request_id=request_id, frame=frame, readable=readable, future=loop.create_future(),
                     deadline=deadline, holding_by=loop.time() + self.holding_wait, spoken=spoken, masked=masked)
         self.held[session.id] = held
+        checked_there(session)  # the agent asks again: this request is what waits
         session.permission_id, session.permission_answer = request_id, held.future  # a turn end releases it
         try:
             if not await self._send(**frame):

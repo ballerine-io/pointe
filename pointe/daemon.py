@@ -251,8 +251,10 @@ from pipecat.workers.runner import WorkerRunner
 from pointe import sessions as sessions_module
 from pointe.harnesses import agent as agent_harness_module
 from pointe.sessions import (
+    ASKED_BEFORE,
     NUDGE_REPEAT_SECS,
     apply_wait_state,
+    checked_there,
     REGISTRY,
     answers_a_prompt,
     GENERIC_WORDS,
@@ -4615,6 +4617,17 @@ async def _refresh_brief(session: Session, tries: int = BRIEF_RETRIES) -> None:
             asyncio.create_task(_refresh_brief(session))
 
 
+def _terminal_reminder(session: Session, now: float) -> str:
+    """The reminder of a session at a prompt of its own in its terminal, which no words here answer."""
+    if session.blocked_on == ASKED_BEFORE and not message_held(session, now):
+        return (f"[idle session] {session.name} asked for approval before Pointe restarted, and Pointe cannot tell whether "
+                f"it still waits. In one short sentence, tell the user to check that session's terminal.")
+    minutes = max(1, round((now - (waiting_since(session) or now)) / 60))
+    return (f"[idle session] {session.name} has been stopped about {minutes} minute(s) at {terminal_wait(session)}. "
+            f"The voice cannot answer it. In one short sentence, tell the user to answer it in "
+            f"that session's terminal.")
+
+
 async def _refresh_brief_soon(session: Session) -> None:
     await asyncio.sleep(3.0)  # let the request reach the transcript: what the user decided belongs in the notes
     await _refresh_brief(session)
@@ -4662,11 +4675,8 @@ async def _nudger() -> None:
         if session.permission_id:
             need, unblock = "a permission approval", f"switch to {session.name}, then yes or no"
         elif wait := terminal_wait(session):  # no words unblock it: saying "say yes" would invite a yes that reaches nothing
-            minutes = max(1, round((now - (waiting_since(session) or now)) / 60))
             logger.info(f"nudging about {session.name}: {wait}")
-            await say(arbiter.Speech(f"[idle session] {session.name} has been stopped about {minutes} minute(s) at {wait}. "
-                                   f"The voice cannot answer it. In one short sentence, tell the user to answer it in "
-                                   f"that session's terminal.", "reminder"))
+            await say(arbiter.Speech(_terminal_reminder(session, now), "reminder"))
             continue
         else:
             need, unblock = session.needs["need"], session.needs["unblock"]
@@ -13475,6 +13485,8 @@ async def _join(body: dict) -> dict:
     # under the same id. It stays the one Pointe session it was, with its id, name and notes: never a second one.
     existing = REGISTRY.same_session(session.id, harness, session.pid, session.inbox_socket)
     if existing:
+        if session.pid and session.pid != existing.pid:  # reopened: the prompt went with the process that drew it
+            checked_there(existing)
         for key in ("inbox_socket", "inbox_token", "channel_url", "transcript", "pid", "home"):
             setattr(existing, key, getattr(session, key) or getattr(existing, key))
         if "entrypoint" in session.harness_data:
@@ -13691,6 +13703,8 @@ async def _remote_pending(session: Session, pending) -> None:
         if session.permission_id:
             remote_resolved(session, session.permission_id, "terminal")
         return
+    if session.permission_id and session.permission_id != str(pending["request_id"]):
+        remote_resolved(session, session.permission_id, "terminal")  # with no call the one held now is not put here
     named = pending.get("digest") if isinstance(pending.get("digest"), str) else None
     await remote_permission(session, str(pending["request_id"]), str(pending.get("tool") or ""),
                             str(pending.get("description") or ""), str(pending.get("preview") or "{}"), pending.get("readable"),
@@ -14058,6 +14072,7 @@ async def _put_permission(session: Session, request_id: str, tool_name: str, des
     else:
         readable = read_outs(tool_name, tool_input, session.cwd, run_in, whole)[1]
     session.permission_spoken = readable or ""
+    checked_there(session)  # the agent asks again: this card is what waits
     session.permission_id = request_id
     session.permission_read_at = 0.0
     session.permission_delivered_at = float("inf")
@@ -15793,7 +15808,9 @@ def _attention_of(s: Session, items: list[dict], quiet: bool) -> None:
         item = alerts.permission_alert(s.name, s.id, s.permission_id, s.permission_since or time.time(), _alert_name(s))
         item["quiet"] = quiet and not _permission_urgent(s)
         items.append(item if online(s) else {**item, "approvable": False})  # answered in its terminal now
-    elif since := terminal_wait_since(s, time.time()):
+    elif (since := terminal_wait_since(s, time.time())) and s.blocked_on == ASKED_BEFORE and not message_held(s):
+        items.append(alerts.check_alert(s.name, s.id, since, _alert_name(s)))
+    elif since:
         items.append(alerts.terminal_alert(s.name, s.id, terminal_wait(s), since, _alert_name(s)))
     elif unheard := _agent_unheard(s):
         items.append(alerts.agent_reply_alert(s.name, s.id, *unheard, _alert_name(s)))

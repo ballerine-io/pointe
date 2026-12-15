@@ -651,3 +651,40 @@ def test_the_approvals_watcher_runs_only_with_no_call_and_holding_on(h, monkeypa
             await _close_codex(h, cx, fake)
 
     asyncio.run(go())
+
+
+# ---------- a request from before a restart ----------
+
+def test_opencodes_own_list_says_whether_a_request_from_before_the_restart_still_waits(h, monkeypatch, tmp_path, oc_fast):
+    from pointe.sessions import ASKED_BEFORE
+
+    fake = Service2()
+    page(h)
+
+    async def go():
+        runner, oc, s = await _opencode(h, monkeypatch, fake, tmp_path)
+        try:
+            s.blocked_on, s.blocked_since = ASKED_BEFORE, 1.0
+            assert await until(lambda: not s.blocked_on, 3), "nothing is listed: it was answered"
+            s.blocked_on, s.blocked_since = ASKED_BEFORE, 1.0
+            await fake.ask()
+            assert await until(lambda: bool(s.permission_id)), "it still waits: put to the user again"
+            assert s.blocked_on == ""
+        finally:
+            await _close(h, runner, oc)
+
+    asyncio.run(go())
+
+
+def test_a_resumed_codex_thread_sends_what_still_waits_so_nothing_is_left_to_check(h, monkeypatch, tmp_path):
+    from pointe.sessions import ASKED_BEFORE
+
+    codex = Codex()
+    s = Session(id=THREAD, name="shop", cwd=str(tmp_path), harness="codex", blocked_on=ASKED_BEFORE, blocked_since=1.0)
+
+    async def request(method, params):
+        return {"thread": {"status": {"type": "idle"}}}
+
+    monkeypatch.setattr(codex.link, "request", request)
+    asyncio.run(codex._resume(s))
+    assert s.blocked_on == "" and s.blocked_since is None

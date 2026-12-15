@@ -11,6 +11,12 @@ breaks in [GitHub issues](https://github.com/ballerine-io/pointe/issues).
 
 ## 0.13 (beta)
 
+- **Unreleased** (beta): A request from before a restart is never offered again as one to approve
+
+  If Pointe stopped while a request waited, the page and `pointe inbox` offered it again after the start, also when you
+  had already answered it in the terminal. Now the session says "A request from before the restart, to check in its
+  terminal" until Claude Code says whether it still waits. Codex and OpenCode send what still waits again
+  ([docs/features/inbox.md](docs/features/inbox.md#hold-without-a-call)).
 - **Unreleased** (beta): Cancelling Face ID or Touch ID keeps the request, and says no answer was sent
 
   - **A cancelled check is no answer.** Cancelling Face ID or the passcode on a request in the iPhone's inbox took it out

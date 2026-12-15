@@ -399,6 +399,13 @@ own prompt at once, as before. What holds:</p>
   Pointe answers only on the connection a request came on, and a card from before a restart closes and refuses a tap.</p>
 </li>
 <li>
+<p><strong>A restart of Pointe brings no card back.</strong> A request that waited when Pointe stopped can have been answered in its
+  terminal since, and the connection it was held on is gone. <code>Registry.load</code> drops it, so its id and its digest approve
+  nothing, and the session says there is one to check in its terminal (<code>tests/test_restart_requests.py</code>). Only a session
+  on another machine keeps its card: that machine holds the request, says at its link whether it still does, and checks
+  each answer again.</p>
+</li>
+<li>
 <p><strong>Nothing reads the session.</strong> With no call, Pointe follows a joined Codex or OpenCode session only for its
   permission requests: no record is kept, no model reads it, nothing is paid for.</p>
 </li>
