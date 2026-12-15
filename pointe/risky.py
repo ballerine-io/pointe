@@ -349,6 +349,7 @@ _PUSH = ("--force", "--force-with-lease", "--delete", "--mirror")
 _PUBLISH = {**dict.fromkeys(("npm", "pnpm", "yarn", "bun", "cargo", "uv", "poetry"), "publish"), "twine": "upload", "gem": "push"}
 _GITHUB = {"repo": "delete", "release": "delete"}
 _INFRA = {"terraform": ("destroy",), "tofu": ("destroy",), "kubectl": ("delete",)}
+_DESTROY = re.compile(r"--?destroy(?:=(?:1|t|T|true|TRUE|True))?")  # Go's flags: one dash or two, and a true value
 _ERASES = ("erase", "secureerase", "reformat", "partitiondisk", "deletecontainer", "deletevolume")  # of diskutil
 _WHOLE_TREE = {".", "./", ":/", ":/.", "*", ":(top)"}
 _GIT_VALUES = {"-C", "-c", "--git-dir", "--work-tree", "--namespace", "--config-env", "--super-prefix"}
@@ -487,7 +488,7 @@ def _infra(program: str, args: list[str]) -> bool:
     if any(w.startswith("--dry-run") and w != "--dry-run=none" for w in args):
         return False
     sub = _subcommand(args, _KUBE_VALUES if program == "kubectl" else set())[0]
-    return sub in _INFRA[program] or program != "kubectl" and sub == "apply" and "-destroy" in args
+    return sub in _INFRA[program] or program != "kubectl" and sub == "apply" and any(map(_DESTROY.fullmatch, args))
 
 
 def _under(path: str, folder: str) -> bool:

@@ -219,7 +219,8 @@ def test_deleting_on_github_asks(command):
 
 
 MUST_ASK[risky.LIVE] = [
-    "terraform destroy", "terraform -chdir=infra destroy", "terraform destroy -auto-approve", "terraform apply -destroy", "tofu destroy",
+    "terraform destroy", "terraform -chdir=infra destroy", "terraform destroy -auto-approve", "terraform apply -destroy", "terraform apply --destroy",
+    "terraform apply -destroy=true", "tofu apply --destroy -auto-approve", "tofu destroy",
     "kubectl delete pod x", "kubectl -n shop delete deploy api", "kubectl --context prod delete ns shop",
     "kubectl --namespace prod delete pod api-0", "kubectl delete -f a.yaml --dry-run=none",
 ]
@@ -232,7 +233,7 @@ def test_deleting_live_infrastructure_asks(command):
 
 @pytest.mark.parametrize("command", [
     "gh repo view", "gh release create v1", "gh release view v1", "gh release list", "gh issue delete 3", "gh pr merge 4",
-    "terraform plan", "terraform plan -destroy", "terraform init", "terraform validate", "terraform apply", "terraform destroy --help",
+    "terraform plan", "terraform plan -destroy", "terraform plan --destroy", "terraform apply -destroy=false", "terraform init", "terraform validate", "terraform apply", "terraform destroy --help",
     "kubectl get pods", "kubectl describe pod delete", "kubectl delete pod x --dry-run=client", "kubectl apply -f a.yaml",
     "kubectl delete --dry-run=client -f pod.yaml", "gh api repos/a/b", "gh pr merge 12",
 ])
