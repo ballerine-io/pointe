@@ -34,13 +34,15 @@ DOCS = sorted(p for p in [ROOT / n for n in ("README.md", "SECURITY.md", "PRIVAC
               if p.exists() and not any(part in p.relative_to(ROOT).parts[:2] for part in ("design", "reviews"))
               and "benchmarks" not in p.relative_to(ROOT).parts[:2])
 SITE = sorted(p for p in (ROOT / "site" / "pointe").rglob("*.html") if "docs" not in p.relative_to(ROOT / "site" / "pointe").parts)
-# Source files whose string literals are shown or said to a person.
-CODE = sorted([*(ROOT / "pointe").glob("ui*.html"),
+# Source files whose string literals are shown or said to a person. Not AgentVoiceRules.swift: its words are what a person
+# may say, as pointe/direct.py's are, and someone who learnt "orchestrator mode" is still understood.
+CODE = sorted(p for p in [*(ROOT / "pointe").glob("ui*.html"),
                *(ROOT / "apps" / "PointeKit" / "Sources").rglob("*.swift"),
                *(ROOT / "apps" / "macos").rglob("*.swift"), *(ROOT / "apps" / "ios" / "Pointe").rglob("*.swift"),
                *(ROOT / "apps" / "ios" / "PointeShared").rglob("*.swift"),
                *(ROOT / "apps" / "ios" / "PointeWidget").rglob("*.swift"),
-               ROOT / "pointe" / "braindump.py", ROOT / "pointe" / "inbox.py", ROOT / "bin" / "pointe"])
+               ROOT / "pointe" / "braindump.py", ROOT / "pointe" / "inbox.py", ROOT / "bin" / "pointe"]
+              if p.name != "AgentVoiceRules.swift")
 
 # Where the phone reaches from is a network the person set up, never a relay of ours: "through our relay" is no condition.
 NETWORK_SET_UP = re.compile(r"Tailscale|Twingate|Cloudflare Tunnel|VPN|network you set up|a network both reach|runs no relay"
