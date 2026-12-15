@@ -175,3 +175,78 @@ def test_the_landing_machines_caption_says_it_is_experimental():
     page = _landing()
     head = page[page.index('<section id="machines"'):page.index("<!-- orchestra:begin")]
     assert "Experimental: not yet tested on real networks." in head
+
+
+# ---------- links, addresses and the menu ----------
+
+def _built() -> list[Path]:
+    return [p for p in sorted(SITE.rglob("*.html")) if p.name == "index.html"]
+
+
+def test_the_site_links_to_its_own_docs_pages_not_to_their_markdown_on_github():
+    """A visitor who pressed a docs link landed on a raw Markdown file on GitHub, though the site has the page."""
+    import sys
+    sys.path.insert(0, str(ROOT / "tools"))
+    import build_docs
+    rendered = {(f"docs/{p}" if not p.startswith("/") else p[1:]) for _, pages in build_docs.NAV for p in pages}
+    found = []
+    for page in _built():
+        if SITE / "pointe" / "docs" in page.parents or page == SITE / "pointe" / "docs" / "index.html":
+            continue  # tools/build_docs.py links those itself (tests/test_docs_site.py)
+        for path in re.findall(r'href="https://github\.com/ballerine-io/pointe/blob/main/([^"#]+)', page.read_text()):
+            if path in rendered:
+                found.append(f"{page.relative_to(ROOT)}: {path}")
+    assert not found, "\n".join(found)
+
+
+def test_every_page_names_its_one_address_and_its_preview_picture():
+    """rel=canonical, og:url and the sitemap agree; the picture's size is the file's, and it has words."""
+    locs = set(re.findall(r"<loc>([^<]+)</loc>", (SITE / "sitemap.xml").read_text()))
+    png = (SITE / "pointe" / "social.png").read_bytes()
+    size = (str(int.from_bytes(png[16:20], "big")), str(int.from_bytes(png[20:24], "big")))
+    for page in _built():
+        text, name = page.read_text(), page.relative_to(ROOT)
+        address = "https://eng.ballerine.com/" + page.parent.relative_to(SITE).as_posix().removeprefix(".")
+        address = address if address.endswith("/") else address + "/"
+        assert re.findall(r'<link rel="canonical" href="([^"]+)">', text) == [address], name
+        assert address in locs, f"{name}: not in the sitemap"
+        meta = dict(re.findall(r'<meta property="(og:[\w:]+)" content="([^"]*)">', text))
+        assert meta.get("og:url") == address, name
+        if meta["og:image"].endswith("/pointe/social.png"):
+            assert (meta.get("og:image:width"), meta.get("og:image:height")) == size, name
+        assert meta.get("og:image:alt"), name
+
+
+def test_the_menu_of_a_narrow_screen_holds_the_header_s_links():
+    """Below 1,080 px the header keeps only GitHub, so the menu holds the rest. It is a <details>: it opens by keyboard,
+    and with no script. The Download link is the hero's button and the Install section there."""
+    for name in ("index.html", "features/index.html", "docs/index.html", "benchmarks/index.html", "benchmarks/hlk/index.html",
+                 "roadmap/index.html", "contribute/index.html"):
+        text = (SITE / "pointe" / name).read_text()
+        head = text[text.index("<header"):text.index("</header>")]
+        head = re.sub(r"<!-- nav-download:begin.*?nav-download:end -->", "", head, flags=re.S)
+        bar, menu = head.split('<details class="nav-menu" data-menu>')
+        assert "<summary>Menu</summary>" in menu and re.search(r'<nav aria-label="\w+">', menu), name
+        links = lambda t: [(h, " ".join(re.sub(r"<[^>]+>", "", w).split())) for h, w in re.findall(r"<a\b[^>]*href=\"([^\"]+)\"[^>]*>(.*?)</a>", t, re.S)]  # noqa: E731
+        shown = [x for x in links(bar[bar.index("<nav"):]) if x[1] != "GitHub"]
+        assert shown and [x for x in links(menu) if x[1] != "GitHub"] == shown, name
+
+
+def test_the_features_page_counts_its_rows_and_names_what_ships():
+    page = (SITE / "pointe" / "features" / "index.html").read_text()
+    rows = page.count('<li class="pg-feat">')
+    assert re.findall(r"\b(\d+) features\b", re.sub(r"<[^>]+>", "", page)) and \
+        set(re.findall(r"\b(\d+) features\b", re.sub(r"<[^>]+>", "", page))) == {str(rows)}
+    for link, words in (("features/inbox/", "Inbox"), ("features/approvals-record/", "Approvals record"),
+                        ("features/side-chat/", "Side chat"), ("how-it-works/#a-focus-speaks-about-its-sessions", "Some sessions"),
+                        ("how-it-works/#the-sessions-manager", "Sessions manager")):
+        assert f'<a href="../docs/{link}">{words}</a>' in page, words
+    assert "Only your voice counts" not in page, "a recording of the owner can pass the voice lock (docs/features/voice-lock.md)"
+
+
+def test_every_command_block_has_a_copy_button():
+    """A long command that runs past its box also shows it: the box scrolls or wraps (tests/test_site_layout.py)."""
+    for name in ("index.html", "contribute/index.html"):
+        text = (SITE / "pointe" / name).read_text()
+        blocks = re.findall(r'<pre class="(?:pg-)?term".*?</pre>(.{0,80})', text, re.S)
+        assert blocks and all(re.match(r'\s*<button[^>]* class="copy"|\s*<button class="copy"', after) for after in blocks), (name, blocks)

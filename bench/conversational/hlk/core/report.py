@@ -552,6 +552,10 @@ TEMPLATE = """<!doctype html>
 <meta property="og:title" content="Humanity's Last Keystroke">
 <meta property="og:description" content="A pilot voice-only coding benchmark, v0.1, synthetic speech, n = 36 in 12 families.">
 <meta property="og:image" content="https://eng.ballerine.com/pointe/social.png">
+<meta property="og:image:width" content="1280">
+<meta property="og:image:height" content="640">
+<meta property="og:image:alt" content="Pointe: Stop typing to one agent. Talk to all of them. One voice over your Claude Code, Codex and OpenCode sessions.">
+<link rel="canonical" href="https://eng.ballerine.com/pointe/benchmarks/hlk/">
 <meta property="og:url" content="https://eng.ballerine.com/pointe/benchmarks/hlk/">
 <script>
   // The old address: Cloudflare Pages cannot redirect by host, so the page does it.
@@ -572,7 +576,7 @@ TEMPLATE = """<!doctype html>
 <a class="pg-skip" href="#main">Skip to content</a>
 <header class="pg-wrap pg-header">
   <a class="pg-wordmark" href="../../"><picture><source srcset="../../brand/lockup-small-on-dark.svg" media="(prefers-color-scheme: dark)"><img src="../../brand/lockup-small.svg" width="112" height="32" alt="Pointe"></picture></a>
-  <nav aria-label="Pages">
+  <nav class="pg-nav" aria-label="Pages">
     <a href="../../features/">Features</a>
     <a href="../../docs/">Docs</a>
     <a href="../" aria-current="true">Benchmarks</a>
@@ -580,11 +584,22 @@ TEMPLATE = """<!doctype html>
     <a href="../../contribute/">Contribute</a>
     <a class="pg-gh" href="https://github.com/ballerine-io/pointe">GitHub</a>
   </nav>
+  <details class="nav-menu" data-menu>
+    <summary>Menu</summary>
+    <nav aria-label="Pages">
+      <a href="../../features/">Features</a>
+      <a href="../../docs/">Docs</a>
+      <a href="../" aria-current="true">Benchmarks</a>
+      <a href="../../roadmap/">Roadmap</a>
+      <a href="../../contribute/">Contribute</a>
+    </nav>
+  </details>
 </header>
 <main id="main" class="pg-wrap">
 {BODY}
 </main>
 <footer class="pg-wrap"><p>Pointe <span data-version>VERSION</span>. Written by bench/conversational/hlk/run.py report from the committed rows.</p></footer>
+<script src="../../page.js" defer></script>
 </body>
 </html>
 """

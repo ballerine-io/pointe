@@ -55,7 +55,7 @@
 .o-st.o-is-working { fill: var(--o-ok); }
 .o-st.o-is-approve { fill: var(--orange); }
 .o-tag { font-size: 11.5px; fill: var(--muted) !important; }
-.o-tag.o-is-approve { fill: var(--accent) !important; font-weight: 600; }
+.o-tag.o-is-approve { fill: var(--accent-on-tint) !important; font-weight: 600; }
 .o-nm { font-size: 14px; font-weight: 500; }
 .o-ag { font-size: 12px; fill: var(--dim) !important; }
 
