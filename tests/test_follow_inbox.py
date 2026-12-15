@@ -49,8 +49,10 @@ def turn(n, end="finished", at=None, **duration) -> list[dict]:
 
 
 def write(path, entries, mode="a") -> None:
+    """Each entry carries the time it is written, as Claude Code's do: one with none, written while the follower still
+    opens the record, would be read as its past."""
     with open(path, mode) as f:
-        f.writelines(json.dumps(e) + "\n" for e in entries)
+        f.writelines(json.dumps({"timestamp": stamp(time.time()), **e}) + "\n" for e in entries)
 
 
 def follower():
@@ -223,12 +225,11 @@ def test_the_last_lines_of_a_record_the_session_left_are_still_told(state, monke
         f, told = follower()
         await inbox(f, s)
         await asyncio.sleep(0.2)
-        now = time.time()  # each entry is stamped, as Claude Code does it: a record may still be being opened
-        write(s.transcript, [*turn(1, "failed", at=now), *turn(2, at=now)])
+        write(s.transcript, [*turn(1, "failed"), *turn(2)])
         write(new, turn(9, at=time.time() - 3600) if to == "/resume" else [])
         s.transcript = str(new)
         assert await until(lambda: len(told) == 2)
-        write(new, turn(3, at=time.time()))
+        write(new, turn(3))
         assert await until(lambda: len(told) == 3)
         await stop(f)
         return [o for _, o in told]

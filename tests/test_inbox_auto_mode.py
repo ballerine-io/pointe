@@ -35,6 +35,7 @@ from pointe import follow, handoffs, inbox, since  # noqa: E402
 from pointe.harnesses import claude_code as cc_module  # noqa: E402
 from pointe.harnesses.claude_code import ClaudeCode, mode_of, parse_roster, record_mode  # noqa: E402
 from test_codex import THREAD, _turn  # noqa: E402
+from test_follow_inbox import write as append  # noqa: E402
 from test_hold_agents import _close, _close_codex, _codex, _opencode, cx_fake, h, oc_fast  # noqa: E402,F401  (fixtures)
 from test_hold_agents import Everyone, Service2  # noqa: E402
 from test_hold_without_call import add, client, page, until  # noqa: E402
@@ -91,8 +92,7 @@ REFUSED = (calls("Bash", {"command": "rm -rf /tmp/build", "description": "Clean 
 
 
 def write(s, *entries) -> None:
-    with open(s.transcript, "a") as f:
-        f.writelines(json.dumps(e) + "\n" for e in entries)
+    append(s.transcript, entries)
 
 
 @pytest.fixture(params=MODES)
