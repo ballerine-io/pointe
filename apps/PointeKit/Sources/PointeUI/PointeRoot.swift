@@ -39,7 +39,8 @@ public enum PointeBoot {
 }
 
 #if os(iOS)
-/// The iPhone app: the pairing screen until a Mac is paired, then the call.
+/// The iPhone app: the call once a computer is paired. Before that, the choice between a computer and an agent, or the
+/// agents this iPhone connected itself.
 public struct PointeRoot: View {
     @State private var flow: PairingFlow
     @State private var tried: Demo?  // "Try a demo" on the pairing screen; nothing is paired or saved
@@ -47,6 +48,7 @@ public struct PointeRoot: View {
     @State private var machineLine: String?  // a machine invite that opened the app: Add a machine opens on it
     @State private var watch = MachinesWatch()  // how each machine on this phone answers (several machines)
     @State private var showPaired = false
+    @State private var pairing = false  // "Connect a computer" on a phone with none: the pairing screen
     @State private var pairAfterList = false
     @AppStorage(SeveralMachines.key) private var severalSetting = SeveralMachines.byDefault
     private var several: Bool { _ = severalSetting; return SeveralMachines.on }  // reading the setting redraws on a change
@@ -84,8 +86,20 @@ public struct PointeRoot: View {
                         PhoneTalk.shared.learnedOS = { p, os in flow.learned(p, id: nil, name: nil, os: os) }
                         if several { await watch.run(flow) }
                     }
+            } else if pairing {
+                NavigationStack {
+                    PairView(flow: flow, tryDemo: { tried = Demo.tryIt }, help: { helping = $0 })
+                        .toolbar {
+                            ToolbarItem(placement: .cancellationAction) {
+                                Button { pairing = false } label: { Image(systemName: "chevron.left") }
+                                    .accessibilityLabel("Back").accessibilityIdentifier("pairBack")
+                            }
+                        }
+                }
+                .onDisappear { pairing = tried != nil }  // paired: the next time there is no computer starts at the choice
             } else {
-                PairView(flow: flow, tryDemo: { tried = Demo.tryIt }, help: { helping = $0 })
+                // Only here: a phone with a computer reads no agent until its owner opens Agents on this iPhone.
+                AgentsHome(book: .shared, computer: { pairing = true }, tryDemo: { tried = Demo.tryIt })
             }
         }
         .overlay(alignment: .top) {
@@ -125,7 +139,7 @@ public struct PointeRoot: View {
         .sheet(isPresented: Binding(get: { flow.fromOutside || flow.scanning },
                                     set: { if !$0 { flow.fromOutside = false; flow.scanning = false } })) {
             if flow.fromOutside {
-                ScanInsideSheet(scan: { tried = nil; flow.scanInside() }, close: { flow.fromOutside = false })
+                ScanInsideSheet(scan: { tried = nil; pairing = flow.pairing == nil; flow.scanInside() }, close: { flow.fromOutside = false })
             } else {
                 NavigationStack {
                     PairView(flow: flow, tryDemo: nil)

@@ -1,5 +1,6 @@
 """The UI tests' launch hooks are compiled out of a Release build. POINTE_PAIR adopts a pairing with no confirm, Face ID
-or check that the Mac answers, and POINTE_FORGET deletes the pairing: a computer that can launch the app with an
+or check that the Mac answers, POINTE_FORGET deletes the pairing, and POINTE_STUB_GATEWAY puts a made-up agent in place of
+the real ones: a computer that can launch the app with an
 environment (devicectl, an Xcode scheme) would otherwise point the phone at another Mac (SECURITY.md, "The iPhone app").
 The Xcode scheme's TestAction builds Debug, so the UI tests keep them."""
 
@@ -8,7 +9,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 APP_SOURCES = ["apps/PointeKit/Sources", "apps/ios/Pointe", "apps/macos/PointeMac"]
-HOOKS = ("POINTE_PAIR", "POINTE_FORGET", "POINTE_SYNTHETIC_MIC", "POINTE_TYPE_AT")
+HOOKS = ("POINTE_PAIR", "POINTE_FORGET", "POINTE_SYNTHETIC_MIC", "POINTE_TYPE_AT", "POINTE_STUB_GATEWAY")
 _IF = re.compile(r"^\s*#(if|elseif|else|endif)\b\s*(.*)$")
 
 

@@ -13,7 +13,7 @@ final class PairByLinkUITests: XCTestCase {
         let app = XCUIApplication()
         app.launchEnvironment["POINTE_FORGET"] = "1"
         app.launch()
-        XCTAssertTrue(app.buttons["Pair"].waitForExistence(timeout: 15), "unpaired: the pairing screen shows")
+        XCTAssertTrue(app.buttons["connectComputer"].waitForExistence(timeout: 15), "unpaired: the first screen shows")
         attach(app, "1-unpaired")
 
         open(url)

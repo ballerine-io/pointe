@@ -169,6 +169,7 @@ final class LayoutUITests: XCTestCase {
         app.launchEnvironment["POINTE_FORGET"] = "1"
         app.launchArguments = ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
         app.launch()
+        app.connectAComputer()
         let demo = app.buttons["tryDemo"]
         XCTAssertTrue(demo.waitForExistence(timeout: 15), "the pairing screen")
         let bottom = app.windows.firstMatch.frame.maxY

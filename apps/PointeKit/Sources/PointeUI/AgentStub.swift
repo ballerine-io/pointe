@@ -204,6 +204,43 @@ final class StubGateway: @unchecked Sendable {
     }
 }
 
+extension StubGateway {
+    private static let key = "pointe.stub.gateway"
+
+    /// POINTE_STUB_GATEWAY=fresh starts with nothing, =kept goes on from the launch before. It approves a request by
+    /// itself at the twelfth time of asking, about ten seconds on.
+    static func fromLaunch() -> StubGateway? {
+        guard let how = ProcessInfo.processInfo.environment["POINTE_STUB_GATEWAY"] else { return nil }
+        if how == "fresh" {
+            UserDefaults.standard.removeObject(forKey: key)
+            StubVault.clear()
+        }
+        let kept = UserDefaults.standard.data(forKey: key).flatMap { try? JSONDecoder().decode(State.self, from: $0) }
+        let stub = StubGateway(kept ?? State()) { UserDefaults.standard.set(try? JSONEncoder().encode($0), forKey: key) }
+        stub.approvesAfter = 12
+        stub.gap = .milliseconds(200)
+        return stub
+    }
+}
+
+/// The stand-in's made-up tokens, where a relaunch finds them: an unsigned app in the Simulator has no Keychain.
+struct StubVault: AgentVault {
+    private static let key = "pointe.stub.vault"
+    static func clear() { UserDefaults.standard.removeObject(forKey: key) }
+    private var items: [String: Data] { UserDefaults.standard.dictionary(forKey: Self.key) as? [String: Data] ?? [:] }
+
+    func read(_ account: String) -> AgentRead<Data> { items[account].map { .found($0) } ?? .absent }
+    func write(_ data: Data, _ account: String) -> Bool { set(data, account) }
+    func delete(_ account: String) -> Bool { set(nil, account) }
+
+    private func set(_ data: Data?, _ account: String) -> Bool {
+        var next = items
+        next[account] = data
+        UserDefaults.standard.set(next, forKey: Self.key)
+        return true
+    }
+}
+
 /// One connection to it: what arrives waits until it is read.
 final class StubSocket: AgentSocket, @unchecked Sendable {
     private let lock = NSLock()

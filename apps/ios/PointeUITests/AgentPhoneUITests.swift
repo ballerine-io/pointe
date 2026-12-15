@@ -1,0 +1,125 @@
+import XCTest
+
+/// The iPhone's own agents, with no computer paired: the first screen, connecting one, the wait for its owner's
+/// approval. The gateway is a stand-in inside the app (POINTE_STUB_GATEWAY): no network, and a token that is made up.
+@MainActor
+final class AgentPhoneUITests: XCTestCase {
+    private var app: XCUIApplication!
+
+    override func setUp() { continueAfterFailure = false }
+
+    private func launch(_ stub: String = "fresh", _ arguments: [String] = []) {
+        app = XCUIApplication()
+        app.launchEnvironment["POINTE_FORGET"] = "1"
+        app.launchEnvironment["POINTE_STUB_GATEWAY"] = stub
+        app.launchArguments = arguments
+        app.launch()
+    }
+
+    private func any(_ id: String) -> XCUIElement { app.descendants(matching: .any)[id].firstMatch }
+
+    private func shot(_ name: String) {
+        let s = XCTAttachment(screenshot: app.screenshot())
+        s.name = name
+        s.lifetime = .keepAlways
+        add(s)
+    }
+
+    private func type(_ text: String, into field: XCUIElement) {
+        XCTAssertTrue(field.waitForExistence(timeout: 10))
+        field.tap()
+        field.typeText(text)
+    }
+
+    private func connect(token: String = "made-up-agent-token") {
+        app.buttons["connectAgent"].tap()
+        type("mika", into: app.textFields["agentName"])
+        type("https://agent.example.com", into: app.textFields["agentUrl"])
+        type(token, into: app.secureTextFields["agentToken"])
+        if !app.buttons["agentConnect"].isHittable { app.swipeUp() }
+        app.buttons["agentConnect"].tap()
+    }
+
+    func testAPhoneWithNothingOffersAComputerAnAgentAndTheDemo() {
+        launch()
+        XCTAssertTrue(app.buttons["connectComputer"].waitForExistence(timeout: 15))
+        XCTAssertTrue(app.buttons["connectAgent"].exists && app.buttons["tryDemo"].exists)
+        shot("agents-start")
+        app.buttons["connectComputer"].tap()
+        XCTAssertTrue(app.buttons["Pair"].waitForExistence(timeout: 10), "the pairing screen, as it was")
+        app.buttons["pairBack"].tap()
+        XCTAssertTrue(app.buttons["connectAgent"].waitForExistence(timeout: 10), "and back")
+    }
+
+    func testConnectingAnAgentAsksForTheApprovalThenOpensByItselfAndComesBackAfterARelaunch() {
+        launch()
+        XCTAssertTrue(app.buttons["connectAgent"].waitForExistence(timeout: 15))
+        connect()
+        let request = app.staticTexts["agentRequest"]
+        XCTAssertTrue(request.waitForExistence(timeout: 15), "the request to send to whoever runs it")
+        XCTAssertTrue(request.label.contains("openclaw devices approve req-1."), request.label)
+        XCTAssertFalse(request.label.contains("made-up"), "no token in it")
+        XCTAssertTrue(app.buttons["agentShare"].exists && app.buttons["agentCheck"].exists)
+        shot("agents-waiting")
+        XCTAssertTrue(request.waitForNonExistence(timeout: 60), "approved: it goes on by itself")
+        shot("agents-approved")
+
+        launch("kept")
+        XCTAssertTrue(app.buttons["agentOpen.mika"].waitForExistence(timeout: 15), "the agent is there after a relaunch")
+        let online = NSPredicate(format: "label == %@", "Online")
+        XCTAssertTrue(online.wait(for: app.staticTexts["agentState.mika"], timeout: 15), "and let in with no new approval")
+        XCTAssertTrue(app.buttons["connectComputer"].exists, "a computer can still be connected")
+        shot("agents-list")
+        app.buttons["agentRemove.mika"].tap()
+        app.buttons["agentRemoveConfirm"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["tryDemo"].waitForExistence(timeout: 10), "the last one gone: the first screen")
+    }
+
+    func testARefusedTokenIsSaidOnTheFormAndNothingIsKept() {
+        launch()
+        XCTAssertTrue(app.buttons["connectAgent"].waitForExistence(timeout: 15))
+        connect(token: "made-up-wrong")
+        let problem = app.staticTexts["agentProblem"]
+        XCTAssertTrue(problem.waitForExistence(timeout: 15))
+        XCTAssertTrue(problem.label.contains("refused this token"), problem.label)
+        app.buttons["Cancel"].tap()
+        XCTAssertTrue(app.buttons["tryDemo"].waitForExistence(timeout: 10), "no agent in the list")
+    }
+
+    /// The demo is App Review's way in: it stays in reach at the largest type.
+    func testAtTheLargestTypeEveryChoiceIsReached() {
+        launch("fresh", ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"])
+        XCTAssertTrue(app.buttons["connectComputer"].waitForExistence(timeout: 15))
+        for id in ["connectComputer", "connectAgent", "tryDemo"] {
+            for _ in 0..<6 { guard !app.buttons[id].isHittable else { break }; app.swipeUp(velocity: .slow) }
+            XCTAssertTrue(app.buttons[id].isHittable, id)
+        }
+        shot("agents-start-largest")
+    }
+
+    /// With a computer paired the app opens on the call, as it did; these agents are one row in Settings.
+    func testAPairedPhoneOpensOnTheCallAndHasItsAgentsInSettings() {
+        app = XCUIApplication()
+        app.launchEnvironment["POINTE_FORGET"] = "1"
+        app.launchEnvironment["POINTE_MEMORY_VAULT"] = "1"
+        app.launchEnvironment["POINTE_STUB_GATEWAY"] = "fresh"
+        app.launchEnvironment["POINTE_PAIR"] = "pointe://pair?v=1&host=studio.invalid&port=7443&fp=\(String(repeating: "ab", count: 32))&key=\(String(repeating: "k", count: 40))"
+        app.launch()
+        XCTAssertTrue(app.buttons["typeButton"].waitForExistence(timeout: 20), "the call screen")
+        XCTAssertFalse(app.buttons["connectAgent"].exists)
+        let row = app.settingsItem("Agents on this iPhone", .button)
+        XCTAssertTrue(row.waitForExistence(timeout: 5))
+        row.tap()
+        XCTAssertTrue(app.buttons["connectAgent"].waitForExistence(timeout: 10))
+        XCTAssertFalse(app.buttons["connectComputer"].exists, "it has one")
+    }
+}
+
+extension XCUIApplication {
+    /// The pairing screen, on a phone with nothing connected: one tap from the first screen.
+    func connectAComputer() {
+        XCTAssertTrue(buttons["connectComputer"].waitForExistence(timeout: 15), "the first screen")
+        buttons["connectComputer"].tap()
+        XCTAssertTrue(buttons["Pair"].waitForExistence(timeout: 15), "the pairing screen")
+    }
+}

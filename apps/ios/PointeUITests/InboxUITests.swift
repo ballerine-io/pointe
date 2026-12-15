@@ -176,7 +176,7 @@ final class InboxUITests: XCTestCase {
         app.launchEnvironment["POINTE_FORGET"] = "1"
         app.launchArguments = ["-pointe.theme", "light"]
         app.launch()
-        XCTAssertTrue(app.buttons["tryDemo"].waitForExistence(timeout: 15), "the pairing screen")
+        app.connectAComputer()
         let install = app.links["installPointe"].exists ? app.links["installPointe"] : any("installPointe")
         for _ in 0..<4 { guard !(install.exists && install.isHittable) else { break }; app.swipeUp() }
         XCTAssertTrue(install.isHittable)

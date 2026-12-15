@@ -75,6 +75,15 @@ enum OwnerCopy {
 }
 
 enum Clipboard {
+    /// After a token was pasted from it.
+    @MainActor static func clear() {
+        #if os(macOS)
+        NSPasteboard.general.clearContents()
+        #else
+        UIPasteboard.general.items = []
+        #endif
+    }
+
     /// A line of the conversation: an ordinary copy, kept until the person copies something else.
     @MainActor static func copy(_ text: String) {
         #if os(macOS)

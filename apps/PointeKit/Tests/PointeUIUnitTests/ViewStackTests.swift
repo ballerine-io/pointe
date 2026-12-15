@@ -1,6 +1,7 @@
 import Darwin
 import SwiftUI
 import XCTest
+@testable import PointeKit
 @testable import PointeUI
 
 /// Every call screen renders in well under an iPhone's main-thread stack.
@@ -40,6 +41,11 @@ final class ViewStackTests: XCTestCase {
                                          dumping: false, driving: false, driveSuggest: false, demo: false)
         screens.append(("Settings", AnyView(CallSettingsSheet(model: settings, act: CallSettingsActions(open: { _ in })))))
         screens.append(("an agent's profile", AnyView(AgentProfileSheet(name: "mika", actions: Demo.agentProfileActions()))))
+        let none = AgentBook(vault: MemoryAgentVault(), client: AgentClient(version: "1"), dial: GatewaySocket.dial, ownerCheck: { _ in false })
+        let mika = PhoneAgent(name: "mika", url: "https://agent.example.com", agent: "", person: AgentConversationKey.newPerson())
+        screens.append(("the first screen", AnyView(AgentsHome(book: none, computer: {}, tryDemo: {}))))
+        screens.append(("connecting an agent", AnyView(ConnectAgentSheet(model: ConnectAgentModel(book: none), connected: { _ in }))))
+        screens.append(("waiting for an approval", AnyView(AgentWaitView(agent: mika, request: "req-1", device: "0011", check: {}))))
         XCTAssertGreaterThan(screens.count, 60)
 
         var worst = (name: "", bytes: 0)

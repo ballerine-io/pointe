@@ -78,7 +78,7 @@ struct CallSettingsModel: Equatable, Sendable {
 /// A sheet of its own, opened from Settings once Settings has closed (one sheet at a time).
 enum CallSettingsLink: Equatable {
     case sessions, machines, meetingStart, meetingEnd, briefing, briefingSettings, meetingSettings, alerts, dictionary,
-         voiceLock, conflicts, show, about, phone, nightShift, approvals, agents, voices, pairMachine
+         voiceLock, conflicts, show, about, phone, nightShift, approvals, agents, phoneAgents, voices, pairMachine
 }
 
 /// What the rows do. Not compared: the closures are new on every render of the call and change nothing that shows.
@@ -303,6 +303,13 @@ struct CallSettingsSheet: View, Equatable {
                             .font(.brand(.footnote)).foregroundStyle(Brand.muted).accessibilityIdentifier("agentsFooter")
                     }
                 }
+                #if os(iOS)
+                if !model.demo {
+                    Section {
+                        row(AgentCopy.onPhone, "iphone.radiowaves.left.and.right", .phoneAgents).accessibilityIdentifier("phoneAgentsItem")
+                    } footer: { Text(AgentCopy.onPhoneNote).font(.brand(.footnote)).foregroundStyle(Brand.muted) }
+                }
+                #endif
                 KickerSection("More settings") {
                     row(BriefingCopy.settingsItem, "clock", .briefingSettings)
                     if model.meetingShown { row("Meeting settings", "gearshape", .meetingSettings) }

@@ -15,7 +15,7 @@ final class PairProblemUITests: XCTestCase {
         let app = XCUIApplication()
         app.launchEnvironment["POINTE_FORGET"] = "1"
         app.launch()
-        XCTAssertTrue(app.buttons["tryDemo"].waitForExistence(timeout: 15), "the pairing screen")
+        app.connectAComputer()
         return app
     }
 

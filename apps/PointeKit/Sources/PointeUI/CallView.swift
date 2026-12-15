@@ -77,6 +77,7 @@ struct CallView: View {
     /// A machine invite that opened the app (pointe://machine?…): Add a machine opens on it, and sends nothing by itself.
     private var incoming: Binding<String?>
     @State private var showAgents = false      // Settings → Agents (Agents.swift)
+    @State private var showPhoneAgents = false  // the iPhone's own, which need no Mac
     @State private var profileOf: AgentName?   // an agent's conversation profile (AgentProfile.swift)
     @State private var askingTalk: AgentName?  // "Talk to mika?": a link asked for the conversation (Direct.swift)
     @State private var afterSheet: AfterSheet? // what a sheet asked for as it closed: opened once it has
@@ -862,6 +863,7 @@ struct CallView: View {
         case .phone: showPhone = true
         case .nightShift: showNightShift = true
         case .agents: showAgents = true
+        case .phoneAgents: showPhoneAgents = true
         case .pairMachine: pairAgain?()
         }
     }
@@ -2006,6 +2008,11 @@ struct CallView: View {
         .sheet(isPresented: $showAgents, onDismiss: openAfterSheet) {
             AgentsSheet(actions: agentsActions, elsewhere: status?.agent_disclosure).presentationDetents([.large]).sheetSurface()
         }
+        #if os(iOS)
+        .sheet(isPresented: $showPhoneAgents) {
+            AgentsHome(book: .shared, close: { showPhoneAgents = false }).presentationDetents([.large]).sheetSurface()
+        }
+        #endif
         // Added from the page or a terminal: the same one line, here, when the Machines sheet is not the one showing it.
         .alert(disclosures.pending(status).map { PeopleCopy.added($0.machine, owner: MachineView(status).info($0.machine)?.owner) } ?? "",
                isPresented: Binding(get: { disclosures.pending(status) != nil && !showMachines && !machinesNext && incoming.wrappedValue == nil && !showAddMachine },

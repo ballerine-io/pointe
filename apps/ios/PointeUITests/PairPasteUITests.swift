@@ -13,7 +13,7 @@ final class PairPasteUITests: XCTestCase {
         let app = XCUIApplication()
         app.launchEnvironment["POINTE_FORGET"] = "1"
         app.launch()
-        XCTAssertTrue(app.buttons["tryDemo"].waitForExistence(timeout: 15), "the pairing screen")
+        app.connectAComputer()
         return app
     }
 
@@ -34,8 +34,8 @@ final class PairPasteUITests: XCTestCase {
         app.launchEnvironment["POINTE_FORGET"] = "1"
         app.launchArguments = ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL"]
         app.launch()
+        app.connectAComputer()
         let title = app.staticTexts["Pointe"].firstMatch
-        XCTAssertTrue(app.buttons["tryDemo"].waitForExistence(timeout: 15), "the pairing screen")
         let header = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", "Pointe")).firstMatch
         XCTAssertGreaterThanOrEqual((title.exists ? title : header).frame.minY, 44, "the title is under the status bar")
         let note = app.staticTexts["pairSecurityNote"]
@@ -56,7 +56,7 @@ final class PairPasteUITests: XCTestCase {
         XCTAssertFalse(app.buttons["Pair"].isEnabled, "nothing to pair yet")
         paste("https://example.com/pair?v=1", in: app)
         XCTAssertTrue(app.staticTexts["That link is not a Pointe pairing link."].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.buttons["tryDemo"].exists, "still on the pairing screen")
+        XCTAssertTrue(app.buttons["Pair"].exists, "still on the pairing screen")
     }
 
     /// With the keyboard up (on an SE it leaves under half the screen) the link's error is over the keys, where it is
@@ -86,7 +86,7 @@ final class PairPasteUITests: XCTestCase {
         XCTAssertTrue(NSPredicate(format: "label == %@", "Pointe is not answering").wait(for: title, timeout: 30),
                       "the Mac is asked before anything is kept: \(title.exists ? title.label : "no problem shown")")
         XCTAssertEqual(app.staticTexts["problemDetail"].label, "127.0.0.1 answered, but nothing listens on port 1.")
-        XCTAssertTrue(app.buttons["tryDemo"].exists, "still on the pairing screen")
+        XCTAssertTrue(app.buttons["Pair"].exists, "still on the pairing screen")
         let note = app.descendants(matching: .any)["pairing-note"].firstMatch
         XCTAssertFalse(note.exists && note.label == "Paired with your Mac.", "never said paired")
     }
@@ -121,7 +121,7 @@ final class PairPasteUITests: XCTestCase {
         XCTAssertTrue(sure.waitForExistence(timeout: 5), "Unpair asks first")
         sure.tap()
         // Then Face ID or the passcode, as for a replace: the Simulator has no passcode, so the pairing stays.
-        XCTAssertFalse(app.buttons["tryDemo"].waitForExistence(timeout: 5), "no owner check, no unpair")
+        XCTAssertFalse(app.buttons["connectComputer"].waitForExistence(timeout: 5), "no owner check, no unpair")
     }
 
     func testACodeLinkToAMacThatDoesNotAnswerSaysSoAndPairsNothing() {
@@ -131,7 +131,7 @@ final class PairPasteUITests: XCTestCase {
         XCTAssertTrue(NSPredicate(format: "label == %@", "Pointe is not answering").wait(for: title, timeout: 30),
                       "the trade fails with its cause: \(title.exists ? title.label : "no problem shown")")
         XCTAssertEqual(app.staticTexts["problemDetail"].label, "127.0.0.1 answered, but nothing listens on port 1.")
-        XCTAssertTrue(app.buttons["tryDemo"].exists, "still on the pairing screen")
+        XCTAssertTrue(app.buttons["Pair"].exists, "still on the pairing screen")
     }
 }
 

@@ -95,6 +95,17 @@ public protocol AgentVault: Sendable {
     func delete(_ account: String) -> Bool
 }
 
+/// In memory, gone with the process: a connection being tried, before anything is kept.
+public final class MemoryAgentVault: AgentVault, @unchecked Sendable {
+    private let lock = NSLock()
+    private var items: [String: Data] = [:]
+    public init() {}
+
+    public func read(_ account: String) -> AgentRead<Data> { lock.withLock { items[account].map { .found($0) } ?? .absent } }
+    public func write(_ data: Data, _ account: String) -> Bool { lock.withLock { items[account] = data }; return true }
+    public func delete(_ account: String) -> Bool { lock.withLock { items[account] = nil }; return true }
+}
+
 public struct AgentStore: Sendable {
     static let bookAccount = "agents"
     static func account(_ url: String) -> String { "gateway.\(AgentAddress.key(url))" }

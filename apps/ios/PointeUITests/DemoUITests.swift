@@ -1,17 +1,17 @@
 import XCTest
 
-/// "Try a demo" on the pairing screen: what App Review sees without a Mac. No launch arguments, as in a Release build.
+/// "Try a demo" on the first screen: what App Review sees without a Mac. No launch arguments, as in a Release build.
 @MainActor
 final class DemoUITests: XCTestCase {
     override func setUp() { continueAfterFailure = false }
 
-    func testTryADemoFromThePairingScreenAndLeaveIt() {
+    func testTryADemoFromTheFirstScreenAndLeaveIt() {
         let app = XCUIApplication()
         app.launchEnvironment["POINTE_FORGET"] = "1"
         app.launch()
 
         let tryDemo = app.buttons["tryDemo"]
-        XCTAssertTrue(tryDemo.waitForExistence(timeout: 15), "the pairing screen offers the demo")
+        XCTAssertTrue(tryDemo.waitForExistence(timeout: 15), "the first screen offers the demo")
         app.tryTheDemo()
 
         let badge = app.buttons["demoBadge"]
@@ -26,7 +26,7 @@ final class DemoUITests: XCTestCase {
         XCTAssertTrue(deny.waitForNonExistence(timeout: 5), "the answer clears the card, as a Mac would")
 
         badge.tap()
-        XCTAssertTrue(tryDemo.waitForExistence(timeout: 10), "out of the demo, back to pairing")
+        XCTAssertTrue(tryDemo.waitForExistence(timeout: 10), "out of the demo, back to the first screen")
         XCTAssertFalse(app.buttons["demoBadge"].exists)
     }
 
@@ -92,7 +92,7 @@ final class DemoUITests: XCTestCase {
 }
 
 extension XCUIApplication {
-    /// A loaded CI simulator now and then drops the tap on Try a demo, and the pairing screen stays: tap until it goes,
+    /// A loaded CI simulator now and then drops the tap on Try a demo, and the screen stays: tap until it goes,
     /// at most three times. A tap that lands is never repeated.
     func tryTheDemo() {
         let tryDemo = buttons["tryDemo"]
