@@ -602,7 +602,7 @@ def test_with_no_call_the_participants_are_followed_as_a_night_shifts_are(rig, m
         await rig.d._follow(set())
 
     asyncio.run(go())
-    assert got == {"b1": {"chat"}, "s1": {"chat"}}
+    assert got == {"b1": {"chat", "inbox"}, "s1": {"chat", "inbox"}}
 
     async def watcher():
         await asyncio.sleep(30)

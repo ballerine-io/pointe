@@ -31,12 +31,12 @@ from aiohttp import web
 
 sys.path[0:0] = [str(Path(__file__).resolve().parents[1])]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from pointe import follow, handoffs, inbox  # noqa: E402
+from pointe import follow, handoffs, inbox, since  # noqa: E402
 from pointe.harnesses import claude_code as cc_module  # noqa: E402
 from pointe.harnesses.claude_code import ClaudeCode, mode_of, parse_roster, record_mode  # noqa: E402
 from test_codex import THREAD, _turn  # noqa: E402
 from test_hold_agents import _close, _close_codex, _codex, _opencode, cx_fake, h, oc_fast  # noqa: E402,F401  (fixtures)
-from test_hold_agents import Service2  # noqa: E402
+from test_hold_agents import Everyone, Service2  # noqa: E402
 from test_hold_without_call import add, client, page, until  # noqa: E402
 from test_opencode import _assistant  # noqa: E402
 from test_orchestrator import d, fake_conn  # noqa: E402,F401  (d is a fixture)
@@ -179,8 +179,19 @@ async def watched(d, s, happen) -> dict:  # noqa: F811
         await d.FOLLOW.drop(s.id)
 
 
+@pytest.fixture(autouse=True)
+def own_ends(h, monkeypatch, tmp_path):  # noqa: F811
+    monkeypatch.setattr(h, "SINCE_ENDS", since.Ends(tmp_path / "since-ends.json"))
+    monkeypatch.setattr(follow, "INBOX_POLL_SECS", 0.1)  # its 1.5 seconds between reads, not waited for here
+
+
+def ended(got: dict) -> dict:
+    """Whose turn ended, and how, with how many times."""
+    return {how: [(g["session"], g["turns"]) for g in got[how]] for how in ("done", "failed") if got[how]}
+
+
 def nothing(got: dict) -> bool:
-    return got["needs_you"] == [] and got["done"] == []
+    return got["needs_you"] == [] and got["done"] == [] and got["failed"] == []
 
 
 # ---------- what it asks ----------
@@ -263,37 +274,23 @@ def test_a_session_idle_at_its_own_empty_prompt_is_not_listed(h, billing, state)
             h.roster = [{"pid": billing.pid, "cwd": billing.cwd, "kind": "interactive", "startedAt": 1,
                          "sessionId": "cc-1", "status": "idle"}]
             got = await settled(h)
-            assert nothing(got) and got["working"] == []
+            assert got["needs_you"] == [] and got["working"] == []
 
     asyncio.run(go())
 
 
 # ---------- a turn that ended, well or on an error ----------
 
-@pytest.mark.parametrize("state,done", [(NO_SCREEN, []), (SCREEN, []), (CALL, [("billing", 1)])])
-def test_a_finished_turn_is_under_done_since_only_after_a_call(h, billing, state, done):  # noqa: F811
-    """With no call nothing follows the record (follow.Follower has no reason to), so nobody hears the turn end."""
+@pytest.mark.parametrize("state", STATES)
+@pytest.mark.parametrize("end,want", [(FINISHED, {"done": [("billing", 1)]}), (API_ERROR, {"failed": [("billing", 1)]})],
+                         ids=["finished", "API error"])
+def test_a_turn_that_ended_is_in_the_inbox_once_and_its_session_is_not_working(h, billing, state, end, want):  # noqa: F811
     async def go():
         async with state_of(h, billing, state):
             assert (await shown(h))["working"] == [{"session": "billing"}]
-            write(billing, *FINISHED)
+            write(billing, *end)
             got = await settled(h)
-        assert [(g["session"], g["turns"]) for g in got["done"]] == done
-        assert got["needs_you"] == [] and got["working"] == []
-
-    asyncio.run(go())
-
-
-@pytest.mark.parametrize("state", STATES)
-def test_a_turn_that_ended_on_an_api_error_is_not_in_the_inbox(h, billing, state):  # noqa: F811
-    """With no call the session is also still listed as Working (claude_code.turn_open knows only end_turn)."""
-    async def go():
-        async with state_of(h, billing, state):
-            write(billing, *API_ERROR)
-            got = await settled(h)
-        assert nothing(got)
-        if state != CALL:
-            assert got["working"] == [{"session": "billing"}]
+        assert ended(got) == want and got["needs_you"] == [] and got["working"] == []
 
     asyncio.run(go())
 
@@ -301,7 +298,7 @@ def test_a_turn_that_ended_on_an_api_error_is_not_in_the_inbox(h, billing, state
 @pytest.mark.parametrize("end,title", [(FINISHED, "finished"), (API_ERROR, "stopped with an error")],
                          ids=["finished", "API error"])
 def test_a_watched_session_says_how_its_turn_ended_with_no_call(h, billing, end, title):  # noqa: F811
-    """"Tell me when billing is done" (docs/features/handoffs.md): the one way either end reaches the inbox with no call."""
+    """"Tell me when billing is done" (docs/features/handoffs.md): told under Needs you as well."""
     async def happen():
         write(billing, *end)
 
@@ -384,7 +381,7 @@ def test_what_codex_asks_is_under_needs_you(h, monkeypatch, tmp_path, cx_fake, s
 
 @pytest.mark.parametrize("state", STATES)
 @pytest.mark.parametrize("happens", ["a question", "completed", "failed"])
-def test_of_a_codex_question_and_turn_end_only_a_completed_turn_on_a_call_is_in_the_inbox(  # noqa: F811
+def test_a_codex_turn_that_ended_is_in_the_inbox_once_and_a_question_is_not(  # noqa: F811
         h, monkeypatch, tmp_path, cx_fake, happens, state):  # noqa: F811
     fake = cx_fake()
 
@@ -393,8 +390,8 @@ def test_of_a_codex_question_and_turn_end_only_a_completed_turn_on_a_call_is_in_
             assert fake.clients, "nobody listens: a test that expects nothing would prove nothing"
             await (codex_asks(fake) if happens == "a question" else codex_ends(fake, happens)())
             got = await settled(h)
-        assert got["needs_you"] == []
-        assert [g["session"] for g in got["done"]] == ([s.name] if (state, happens) == (CALL, "completed") else [])
+        want = {"completed": "done", "failed": "failed"}.get(happens)
+        assert got["needs_you"] == [] and ended(got) == ({want: [(s.name, 1)]} if want else {})
 
     with_codex(h, monkeypatch, fake, tmp_path, go)
 
@@ -412,25 +409,12 @@ def test_a_watched_codex_session_says_how_its_turn_ended(h, monkeypatch, tmp_pat
 
 # ---------- OpenCode ----------
 
-class Everyone:
-    """An event stream every client gets whole, as OpenCode's service sends it: the approvals watcher and a call's or a
-    watch's each have their own connection."""
-
-    def __init__(self):
-        self.clients, self.written = [], []
-
-    async def put(self, event: dict) -> None:
-        assert self.clients, "nobody listens: a test that expects nothing would prove nothing"
-        for client_ in self.clients:
-            client_.put_nowait(event)
-
-
 class Service3(Service2):
-    """Service2 whose events reach every client, with no background work left, so a turn that succeeded is done."""
+    """Service2 with no background work left, so a turn that succeeded is done."""
 
     def __init__(self):
         super().__init__()
-        self.events = Everyone()
+        self.events = Everyone(heard=True)
 
     def app(self):
         async def jobs(request):
@@ -439,20 +423,6 @@ class Service3(Service2):
         app = super().app()
         app.router.add_get("/api/experimental/job", jobs)
         return app
-
-    async def event_stream(self, request):
-        response = web.StreamResponse(headers={"Content-Type": "text/event-stream"})
-        await response.prepare(request)
-        await response.write(b'data: {"type": "server.connected", "data": {}}\n\n')
-        mine = asyncio.Queue()
-        self.events.clients.append(mine)
-        try:
-            while True:
-                event = await mine.get()
-                await response.write(f"data: {json.dumps(event)}\n\n".encode())
-                self.events.written.append(event["type"])
-        finally:
-            self.events.clients.remove(mine)
 
 
 async def opencode_asks(fake) -> None:
@@ -514,7 +484,7 @@ def test_what_opencode_asks_is_under_needs_you(h, monkeypatch, tmp_path, oc_fast
 
 @pytest.mark.parametrize("state", STATES)
 @pytest.mark.parametrize("happens", ["a question", "succeeded", "failed"])
-def test_of_an_opencode_question_and_turn_end_only_a_turn_that_succeeded_on_a_call_is_in_the_inbox(  # noqa: F811
+def test_an_opencode_turn_that_ended_is_in_the_inbox_once_and_a_question_is_not(  # noqa: F811
         h, monkeypatch, tmp_path, oc_fast, happens, state):  # noqa: F811
     fake = Service3()
 
@@ -523,8 +493,8 @@ def test_of_an_opencode_question_and_turn_end_only_a_turn_that_succeeded_on_a_ca
             await (opencode_asks(fake) if happens == "a question" else opencode_ends(fake, happens)())
             got = await settled(h)
         assert fake.events.written, "the daemon's watcher was sent it"
-        assert got["needs_you"] == []
-        assert [g["session"] for g in got["done"]] == ([s.name] if (state, happens) == (CALL, "succeeded") else [])
+        want = {"succeeded": "done", "failed": "failed"}.get(happens)
+        assert got["needs_you"] == [] and ended(got) == ({want: [(s.name, 1)]} if want else {})
 
     with_opencode(h, monkeypatch, fake, tmp_path, go)
 

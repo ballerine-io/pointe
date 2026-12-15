@@ -1,7 +1,12 @@
-"""Following a session with no call up, for four reasons: a night shift front ("night"), a side chat's participant
-("chat"), an armed handoff ("handoff") and a request that may wait for the user's screens ("hold"). A night shift and a
-side chat run the harness's full watcher (the record and the feed, as before); a hold runs the adapter's approvals-only watcher; a handoff runs a light
-watcher here that only tells when a turn ends. A call's own workers are never touched.
+"""Following a session, for five reasons: a night shift front ("night"), a side chat's participant ("chat"), an armed
+handoff ("handoff"), a request that may wait for the user's screens ("hold") and the inbox ("inbox": every joined
+session). With no call up a night shift and a side chat run the harness's full watcher (the record and the feed, as
+before) and a hold runs the adapter's approvals-only watcher. A handoff and the inbox share one light watcher here that
+only tells when a turn ends. A call's own workers are never touched.
+
+The inbox's watcher runs all the time, on a call too: it is the one place that says a turn finished or failed
+(`turn_over`), so a call, a night shift or a side chat that starts or stops in the middle of a turn neither loses it nor
+counts it twice. The daemon's feed says it only for a session this cannot follow (`hears`).
 
 The light watcher reads harness events and nothing else: no record is written for a model, no model reads anything,
 no paid call is made, and it sends nothing to any agent. Each turn of a followed session gives exactly one event:
@@ -47,7 +52,7 @@ from loguru import logger
 
 KINDS = ("done_candidate", "interrupted", "failed", "partial")
 GATES = ("send", "tell_only")
-REASONS = ("night", "handoff", "hold")
+REASONS = ("night", "handoff", "hold", "inbox")
 CANNOT_FOLLOW = "I can only watch that one during a call."
 CODEX_LOCKED = ("That Codex runs in a plain `codex`, which keeps its thread to itself. Start it with "
                 "`codex --remote unix://` and I can watch it.")
@@ -57,6 +62,9 @@ SETTLE_SECS = 5.0  # Claude Code with no turn_duration: an end_turn nothing cont
 # after this long, so a Stop hook that sends the agent back after SETTLE_SECS still gives one end.
 FIRST_SETTLE_SECS = 60.0
 POLL_SECS = 0.3  # how often a Claude Code record is read for new lines
+INBOX_POLL_SECS = 1.5  # the same, and the check for an exit, for a session followed for the inbox only
+TAIL_BYTES = 2_000_000  # how much of a record's end is read when following begins: a record can be hundreds of MB
+LOCKED_RETRY_SECS = 300.0  # a Codex thread a plain `codex` holds is asked for again after this, for the inbox
 REPOINT_SECS = 5.0  # how often Claude Code is asked where its record is now (/clear and /resume move it)
 ALIVE_EVERY_SECS = 1.0  # how often a followed session is checked for an exit
 RETRY_SECS = 3.0
@@ -232,6 +240,15 @@ class ClaudeEnds:
         if alive_since is not None:
             for use in [u for u, at in self._launched.items() if at < alive_since]:
                 self.running.pop(use, None)
+
+    @property
+    def answered(self) -> bool:
+        """The open turn has its final answer, and nothing it started still runs."""
+        return self._final and not self.running
+
+    def moved(self) -> list[tuple[str, str]]:
+        """The session writes another record from now on: a settling end_turn is the end."""
+        return self._flush()
 
     def tick(self, now: float) -> list[tuple[str, str]]:
         settle = SETTLE_SECS if self.durations is False else FIRST_SETTLE_SECS
@@ -506,6 +523,11 @@ class Follower:
         self._ends: dict[str, list[asyncio.Task]] = {}  # session id -> its light watcher
         self._stores: dict[str, dict] = {"full": {}, "approvals": {}}
         self._refused: dict[str, str] = {}  # session id -> why its watcher stopped by itself, in words to say
+        # The inbox's: `(session, outcome, turn_end event)` for each turn's end, outcome "finished", "failed" or None.
+        self.turn_over: Callable[[object, str | None, dict], None] = lambda session, outcome, event: None
+        self._heard: dict[str, float] = {}  # session id -> up to when its turn ends were heard; a key: the inbox's
+        self._locked: dict[str, float] = {}  # Codex thread a plain `codex` holds -> when to ask for it again
+        self._streams: dict[int, _Stream] = {}  # an OpenCode service (its id()) -> its one event stream here
 
     def listen(self, callback: Callable[[dict], None]) -> None:
         self._listeners.append(callback)
@@ -517,6 +539,23 @@ class Follower:
     def refused(self, session_id: str) -> str | None:
         """Why a handoff on this session is not followed although it was asked for, in words to say; else None."""
         return self._refused.get(session_id)
+
+    def hears(self, session_id: str) -> bool:
+        """`turn_over` is told each turn of this session that ends from now on: nobody else may count them."""
+        return session_id in self._heard
+
+    def follow(self, session) -> None:
+        """Follow a session for the inbox from now on: the daemon's when one registers, and each round (`update`)."""
+        sid = session.id
+        if self.following(sid) and sid in self._heard or followable(session) is not None \
+                or self.clock() < self._locked.get(sid, 0.0) or not session.alive():
+            return  # one that went was told of as it went
+        self._heard.setdefault(sid, self.clock())
+        if not self.following(sid):
+            self._ends[sid] = [asyncio.create_task(self._follow_ends(session))]
+
+    def _poll(self, session_id: str) -> float:
+        return POLL_SECS if session_id in self._armed else INBOX_POLL_SECS
 
     async def want(self, session, reason: str = "handoff") -> str | None:
         """Follow this session's turn ends. Returns None, or the words that say why it cannot be followed."""
@@ -538,14 +577,14 @@ class Follower:
             reasons.discard(reason)
             if not reasons:
                 self._armed.pop(session_id)
-        if session_id not in self._armed:
+        if session_id not in self._armed and session_id not in self._heard:
             await _stop(self._ends, session_id)
 
     async def update(self, sessions: dict, reasons: dict, call_up: bool = False, stores: dict | None = None,
                      feed=None) -> None:
         """Start and stop what each session's reasons need. `stores` are the daemon's own task maps (its night and
         approvals watchers), so what it reads of them stays true. A night shift beats a hold (its watcher brings the
-        requests too); a call stops both, its workers follow from there."""
+        requests too); a call stops both, its workers follow from there. The inbox's watcher runs on through a call."""
         from pointe import harnesses
 
         stores = self._stores if stores is None else stores
@@ -569,14 +608,22 @@ class Follower:
             if coroutines:
                 approvals[sid] = [asyncio.create_task(c) for c in coroutines]
                 logger.info(f"{session.name}: its permission requests are followed with no call (approvals only)")
-        for sid in [s for s in self._ends if s not in sessions or s not in self._armed]:
-            await _stop(self._ends, sid)
+        inbox = {sid for sid, why in reasons.items() if sid in sessions and "inbox" in why}
+        for sid in [s for s in self._ends if s not in sessions or s not in self._armed and s not in inbox]:
+            await _stop(self._ends, sid)  # before it is no longer heard: the stop reads what its record still holds
+        for sid in [s for s in self._heard if s not in inbox]:
+            del self._heard[sid]
+        for sid in inbox:
+            self.follow(sessions[sid])
         for sid in [s for s in self._armed if s in sessions and not self.following(s)]:
             if followable(sessions[sid]) is None:
                 self._ends[sid] = [asyncio.create_task(self._follow_ends(sessions[sid]))]
 
-    def _emit(self, session, harness: str, turn_id: str, kind: str, certain: bool = False) -> None:
-        """`certain`: the harness itself said the turn ended (not an end_turn and a wait)."""
+    def _emit(self, session, harness: str, turn_id: str, kind: str, certain: bool = False,
+              exited: bool | None = None) -> None:
+        """`certain`: the harness itself said the turn ended (not an end_turn and a wait). `exited`: the session went
+        with the turn open, and whether its final answer was there. A handoff is told `failed`; for the inbox a closed
+        terminal is no failure, and an answered turn is a finished one."""
         event = turn_end(session.id, turn_id, harness, kind, self.clock(),
                          "send" if certain and kind == "done_candidate" else "tell_only")
         logger.info(f"{session.name}: turn {kind}")
@@ -585,6 +632,14 @@ class Follower:
                 listener(event)
             except Exception:
                 logger.exception("a turn_end listener failed")
+        if session.id in self._heard:
+            outcome = {"done_candidate": "finished", "failed": "failed"}.get(kind)
+            if exited is not None:
+                outcome = "finished" if exited else None
+            try:
+                self.turn_over(session, outcome, event)
+            except Exception:
+                logger.exception("the inbox was not told of a turn's end")
 
     async def _follow_ends(self, session) -> None:
         """The light watcher of one session, and its exit: an exit before its turn ended is `failed`."""
@@ -598,16 +653,18 @@ class Follower:
         body = asyncio.create_task(watch(session, adapter, track))
         try:
             while not body.done():
-                await asyncio.wait({body}, timeout=ALIVE_EVERY_SECS)
+                await asyncio.wait({body}, timeout=max(ALIVE_EVERY_SECS, self._poll(session.id)))
                 ends = track.ends
                 if body.done() or ends is None:
                     continue
                 if not adapter.alive(session) or ends.closed:
                     if _link_down(session):
                         continue  # a node offline: nothing is known of its turn until the link is back
+                    body.cancel()  # it reads what the record still holds
+                    await asyncio.gather(body, return_exceptions=True)
                     if ends.open is not False:
                         turn = getattr(ends, "turn", None) or f"exit-{int(self.clock() * 1000)}"
-                        self._emit(session, adapter.name, turn, "failed")
+                        self._emit(session, adapter.name, turn, "failed", exited=getattr(ends, "answered", False))
                     return
             if body.exception():
                 logger.warning(f"{session.name}: following its turn ends stopped: {type(body.exception()).__name__}")
@@ -618,39 +675,69 @@ class Follower:
     async def _claude(self, session, adapter, track: _Track) -> None:
         ends = track.ends = ClaudeEnds()
         path, f, asked = None, None, 0.0
+        heard = self._heard.get(session.id)  # up to when the record it writes now was known to be read
+        # A node's clock is not this one, and its pid is a process there: neither says anything of an entry's time here
+        local = not getattr(session, "machine", None)
+
+        def given(some: list[tuple[str, str]]) -> None:
+            for turn_id, kind in some:
+                self._emit(session, adapter.name, turn_id, kind, ends.durations is True)
+
+        def read() -> bool:
+            """Takes the record's next line. False: nothing new, or a line still being written."""
+            start = f.tell()
+            raw = f.readline()
+            if not raw.endswith(b"\n"):
+                f.seek(start)
+                return False
+            try:
+                entry = json.loads(raw)
+            except ValueError:
+                return True
+            given(ends.entry(entry, self.clock(), key=f"{path}:{start}"))
+            return True
+
         try:
             while True:
                 if time.monotonic() - asked > REPOINT_SECS or f is None:
                     asked = time.monotonic()
                     now = adapter.transcript_path(session)
                     if now != path and f is not None:
+                        while read():
+                            pass
+                        given(ends.moved())
                         f.close()
                         f = None
+                    elif f is not None:
+                        heard = self.clock()
                     path = now
                 if f is None:
                     if not path or not Path(path).exists():
-                        await asyncio.sleep(POLL_SECS)
+                        await asyncio.sleep(self._poll(session.id))
                         continue
-                    f = open(path, "rb")
-                    # A node's pid is a process there: one here with that number says nothing of when it began
-                    began = None if getattr(session, "machine", None) else _began(session.pid)
-                    ends.history(await asyncio.to_thread(_whole_lines, f), alive_since=began)
-                start = f.tell()
-                raw = f.readline()
-                if not raw.endswith(b"\n"):  # nothing new, or a line still being written
-                    f.seek(start)
-                    for turn_id, kind in ends.tick(self.clock()):
-                        self._emit(session, adapter.name, turn_id, kind, ends.durations is True)
-                    await asyncio.sleep(POLL_SECS)
-                    continue
-                try:
-                    entry = json.loads(raw)
-                except ValueError:
-                    continue
-                for turn_id, kind in ends.entry(entry, self.clock(), key=f"{path}:{start}"):
-                    self._emit(session, adapter.name, turn_id, kind, ends.durations is True)
+                    opened = open(path, "rb")
+                    try:
+                        past = await asyncio.to_thread(_tail_entries, opened)
+                    except BaseException:
+                        opened.close()
+                        raise
+                    # What came since its ends were last heard is news: a turn can be over before its record is found
+                    new = next((i for i, (_, e) in enumerate(past)
+                                if local and heard is not None and heard < _when(e) < float("inf")), len(past))
+                    ends.history([e for _, e in past[:new]], alive_since=_began(session.pid) if local else None)
+                    f = opened
+                    for at, e in past[new:]:
+                        given(ends.entry(e, self.clock(), key=f"{path}:{at}"))
+                    past = None  # megabytes, and this runs for as long as the session
+                if session.id in self._heard:
+                    self._heard[session.id] = self.clock()
+                if not read():
+                    given(ends.tick(self.clock()))
+                    await asyncio.sleep(self._poll(session.id))
         finally:
             if f is not None:
+                while read():  # stopped, or its session went: what it wrote last is still told
+                    pass
                 f.close()
 
     async def _codex(self, session, adapter, track: _Track) -> None:
@@ -659,6 +746,7 @@ class Follower:
         link = adapter.link
         ends = track.ends = CodexEnds(session.id)
         got: asyncio.Queue = asyncio.Queue()
+        heard = self._heard.get(session.id)
 
         async def listener(method, params, request_id):
             for end in ends.message(method, params, request_id):
@@ -684,6 +772,12 @@ class Follower:
                 try:
                     await link.ensure()
                     await self._codex_resume(session, link, ends, got)
+                    if heard is not None:  # a turn can be over before the thread was subscribed to
+                        listed = await link.request("thread/turns/list", {"threadId": session.id, "limit": 5})
+                        for turn in reversed([t for t in listed.get("data") or [] if isinstance(t, dict)
+                                              and (t.get("completedAt") or 0) >= heard]):
+                            for end in ends.turn_over(turn):
+                                got.put_nowait(end)
                     break
                 except RpcError as e:
                     if "active writer" in str(e):
@@ -703,6 +797,8 @@ class Follower:
         looking armed while nothing is followed, or asking again each round."""
         self._refused[session.id] = CODEX_LOCKED
         self._armed.pop(session.id, None)
+        self._heard.pop(session.id, None)
+        self._locked[session.id] = self.clock() + LOCKED_RETRY_SECS
         logger.info(f"{session.name}: a plain codex holds its thread; its turn ends are not followed")
 
     @staticmethod
@@ -731,7 +827,12 @@ class Follower:
         ends = track.ends = OpenCodeEnds(session.id)
         service = adapter.service
         jobs = adapter.version is not None and adapter.version >= OPENCODE_JOBS_FROM
+        heard = self._heard.get(session.id)
         last_idle = await _opencode_idle(service, session.id)
+        if heard is not None and last_idle and last_idle[0] / 1000 > heard:  # over before the stream was read
+            for turn_id, kind in ends.idle(last_idle[0], last_idle[1]):
+                await self._opencode_end(session, adapter, service, jobs, turn_id, kind)
+        stream = self._streams.setdefault(id(service), _Stream(service))
         backoff, first = 1.0, True
         while True:
             if not first:
@@ -743,7 +844,7 @@ class Follower:
                 last_idle = idle or last_idle
             first = False
             try:
-                async for event in service.events():
+                async for event in stream.events():
                     backoff = 1.0
                     given = ends.event(event)
                     for turn_id, kind in given:
@@ -820,18 +921,69 @@ def _began(pid) -> float | None:
         return None
 
 
-def _whole_lines(f) -> list[dict]:
-    """The record up to its last whole line, decoded; the file is left after it."""
+def _tail_entries(f) -> list[tuple[int, dict]]:
+    """The last TAIL_BYTES of the record up to its last whole line, decoded, each entry with its place in the file; the
+    file is left after them. What lies before is not read: work started in the background there is not known."""
+    start = max(0, f.seek(0, os.SEEK_END) - TAIL_BYTES)
+    f.seek(start)
     data = f.read()
     cut = data.rfind(b"\n") + 1
-    f.seek(f.tell() - (len(data) - cut))
-    out = []
-    for raw in data[:cut].splitlines():
+    f.seek(start + cut)
+    at, out = 0, []
+    if start:  # the first line is cut, or whole only by chance
+        at = data.find(b"\n") + 1
+    for raw in data[at:cut].splitlines(keepends=True):
         try:
-            out.append(json.loads(raw))
+            entry = json.loads(raw)
         except ValueError:
-            continue
+            entry = None
+        if isinstance(entry, dict):
+            out.append((start + at, entry))
+        at += len(raw)
     return out
+
+
+class _Stream:
+    """One connection to an OpenCode service's event stream for all its sessions followed here: the client has 100, and
+    the approvals watcher takes one for each session."""
+
+    def __init__(self, service) -> None:
+        self.service = service
+        self._readers: set[asyncio.Queue] = set()
+        self._task: asyncio.Task | None = None
+
+    async def events(self):
+        """The service's events from now on; ends, or raises, as the connection does."""
+        mine: asyncio.Queue = asyncio.Queue()
+        self._readers.add(mine)
+        if self._task is None or self._task.done():
+            self._task = asyncio.create_task(self._read())
+        try:
+            while not isinstance(got := await mine.get(), _Dropped):
+                yield got
+            if got.why is not None:
+                raise got.why
+        finally:
+            self._readers.discard(mine)
+            if not self._readers:
+                self._task.cancel()
+
+    async def _read(self) -> None:
+        why = None
+        try:
+            async for event in self.service.events():
+                for reader in self._readers:
+                    reader.put_nowait(event)
+        except Exception as e:
+            why = e
+        finally:
+            for reader in self._readers:
+                reader.put_nowait(_Dropped(why))
+
+
+class _Dropped:
+    def __init__(self, why: Exception | None) -> None:
+        self.why = why
 
 
 async def _opencode_idle(service, session_id: str) -> tuple[float, str, float | None] | None:

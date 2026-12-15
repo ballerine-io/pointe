@@ -34,6 +34,9 @@ class FakeFollower:
     def __init__(self):
         self.wanted, self.dropped = [], []
 
+    def follow(self, session):
+        pass
+
     async def want(self, session, reason="handoff"):
         self.wanted.append(session.id)
 
