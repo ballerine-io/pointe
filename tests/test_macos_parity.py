@@ -188,7 +188,12 @@ def test_the_app_asks_for_one_entitlement_and_loopback_only():
         if path.endswith(("Pairing.swift", "Demo.swift")):  # the phone's pairing with a Mac's TLS listener; the demo's invented one
             continue
         hosts |= set(re.findall(r"(?:https?|wss?)://([A-Za-z0-9\\(][A-Za-z0-9.\\()-]*)", text))
-    assert hosts <= {"\\(Self.host)", "github.com", "ballerine.com"}, hosts
+    # agent.example.com: the example in the empty address field of the iPhone's Connect an agent
+    assert hosts <= {"\\(Self.host)", "github.com", "ballerine.com", "agent.example.com"}, hosts
+    # Those screens, and the connection to an agent behind them, are in the shared package. No Mac code opens them: here
+    # the daemon talks to agents.
+    opens = {p for p, text in parity.sources("mac").items() if re.search(r"AgentsHome\(|AgentBook\.shared|GatewaySocket", text)}
+    assert {Path(p).name for p in opens} <= {"AgentBook.swift", "AgentLink.swift"}, opens
     link = (UI / "DaemonLink.swift").read_text()
     assert "case .local(let daemon): daemon.endpoint()?.base" in link and "daemon.endpoint()?.callRequest" in link, "the Mac's link is the verified loopback endpoint"
     assert 'public static let host = "127.0.0.1"' in (KIT / "PointeKit" / "DaemonClient.swift").read_text()
