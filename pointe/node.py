@@ -526,7 +526,9 @@ class Node:
 
         @api.post("/voice/disconnect")
         async def disconnect(request: Request):
-            if not await self.disconnect(str((await request.json()).get("id"))):
+            body = await request.json()
+            if not await self.disconnect(str(body.get("id"))):
+                self.registry.left_before_joining(body.get("id"), body.get("pid"), body.get("inbox_socket"))
                 raise HTTPException(status_code=404, detail="not on the voice")
             return {"disconnected": True}
 

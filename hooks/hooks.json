@@ -49,7 +49,8 @@
           {
             "type": "command",
             "command": "\"${CLAUDE_PLUGIN_ROOT}\"/bin/voice-auto-join",
-            "timeout": 2
+            "async": true,
+            "timeout": 120
           }
         ]
       }

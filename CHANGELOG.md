@@ -11,6 +11,12 @@ breaks in [GitHub issues](https://github.com/ballerine-io/pointe/issues).
 
 ## 0.13 (beta)
 
+- **Unreleased** (beta): A session joins by itself on a busy Mac too
+
+  Claude Code cancelled Pointe's join at its 2 second limit, and nothing said that the session had not joined. The join
+  now runs in the background, so it never holds Claude Code's start, and it tries again for about half a minute while
+  Pointe does not answer. `/pointe:leave` before the join arrived keeps the session off
+  ([docs/getting-started.md](docs/getting-started.md#every-claude-code-session-joins-by-itself)).
 - **Unreleased** (beta): A request from before a restart is never offered again as one to approve
 
   If Pointe stopped while a request waited, the page and `pointe inbox` offered it again after the start, also when you

@@ -3,7 +3,8 @@
 # Pointe session it was before a resume, /clear or compaction (pointe/auto_join.py). The daemon decides: with Join every
 # Claude Code session off, or a session the user took off the voice, it joins nothing.
 # Never starts Pointe, never prints (a SessionStart hook's output becomes the session's context), never blocks Claude
-# Code's start: with Pointe down it exits at once, and the one request gives up after 1 s.
+# Code's start: hooks.json runs it in the background (`async`), since a join starts some thirty short processes, which
+# took over 2 s on a busy Mac. With Pointe down it exits at once; while Pointe does not answer it tries for 30 s more.
 STATE="${CLAUDE_VOICE_STATE:-$HOME/.claude-voice}"
 BIN="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
 [ -r "$STATE/token" ] && [ -r "$STATE/daemon.pid" ] || exit 0  # not set up, or not running
@@ -11,5 +12,15 @@ kill -0 "$(cat "$STATE/daemon.pid" 2>/dev/null)" 2>/dev/null || exit 0  # a pid 
 [ -n "${CLAUDE_CODE_MESSAGING_SOCKET:-}" ] || exit 0  # no inbox (claude -p, Claude Code before 2.1.224): nothing to type into
 case "${CLAUDE_CODE_ENTRYPOINT:-}" in sdk*) exit 0 ;; esac  # a headless run (claude -p, the Agent SDK), not a session
 [ -z "${POINTE_START:-}" ] || exit 0  # a session Pointe started or reopened joins through its own hook, with its start
-"$BIN/register-session" --quiet --auto >/dev/null 2>&1
+EVENT="$(cat)"
+for PAUSE in 1 2 4 8 15 ""; do
+  # The session ended meanwhile: joined late, its dead process would take the place of the one it was resumed in.
+  [ -z "${CLAUDE_PID:-}" ] || kill -0 "$CLAUDE_PID" 2>/dev/null || exit 0
+  # 0: Pointe answered, also when it joined nothing (the setting is off, or the user took the session off the voice).
+  printf '%s' "$EVENT" | "$BIN/register-session" --quiet --auto >/dev/null 2>&1 && exit 0
+  [ -z "$PAUSE" ] || sleep "$PAUSE"
+  # A /clear meanwhile: its own hook joins the new id, and this one, late, would put the old transcript back.
+  NOW="$(sed -n 's/.*"sessionId" *: *"\([^"]*\)".*/\1/p' "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/sessions/${CLAUDE_PID:-}.json" 2>/dev/null)"
+  case "$EVENT" in *"$NOW"*) ;; *) exit 0 ;; esac
+done
 exit 0  # a join that did not happen is never an error at the session's start

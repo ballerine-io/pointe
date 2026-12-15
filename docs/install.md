@@ -242,7 +242,7 @@ only for its keys; [Try it for free or cheap](#try-it-for-free-or-cheap) has the
 |---|---|---|---|
 | `PermissionRequest` | A session asks for permission | Holds the prompt of a session you joined, so you can answer it by voice | Exits at once |
 | `PreToolUse`, `PostToolUse` | Before and after each tool step | `voice-stop-hook`: ends a joined session's turn at its next tool step after you say "stop" | Exits at once unless a "stop" is waiting (a shell test, no Python) |
-| `SessionStart` | A session starts | One file check, to suggest `/pointe:setup` until it is done, and `voice-auto-join`, which joins the session while **Join every Claude Code session** is on (the default) | Exits at once, and never starts Pointe |
+| `SessionStart` | A session starts | One file check, to suggest `/pointe:setup` until it is done, and `voice-auto-join`, which joins the session while **Join every Claude Code session** is on (the default), in the background: Claude Code does not wait for it | Exits at once, and never starts Pointe |
 
 On Linux the standalone install uses the same folders, keys are in the login keyring, and nothing runs `caffeinate`
 ([Linux](linux.md)).

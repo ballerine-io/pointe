@@ -669,7 +669,8 @@ allows) its approvals, so it is fenced the same way as a start, in code with tes
   <code>SessionStart</code> hook (<code>bin/voice-auto-join</code>) joins each Claude Code session as it starts, through the same path as
   <code>/pointe:voice</code>: the token from the state dir, sent only to the daemon's own process (<code>voice-ours</code>). It joins only an
   interactive session with an inbox socket (never <code>claude -p</code>), never starts Pointe, and never puts back a session the
-  user took off the voice, not after a <code>/clear</code> and not after a reopen (<code>Registry.left</code>). A resume, <code>/clear</code> or
+  user took off the voice, not after a <code>/clear</code>, not after a reopen, and not when <code>/pointe:leave</code> ran before its join
+  arrived (<code>Registry.left</code>). It runs in the background and stops trying when its session ends. A resume, <code>/clear</code> or
   compaction is the same session, matched by its id or by its process and inbox socket together, never by a name.
   Turning it on is refused from a page opened over the network, and by voice needs the owner's voice with the lock on;
   turning it off works from any of them (<code>tests/test_auto_join.py</code>).</p>

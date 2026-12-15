@@ -4,7 +4,7 @@
 # Usage: register-session [--channel-url URL] [--name NAME] [--start ID] [--auto] [--quiet]
 # --start: this session was started by Pointe (docs/design/new-session.md); the id tells the daemon which start it is.
 # --auto: the auto-join hook asks (bin/voice-auto-join): the daemon joins it only with Join every Claude Code session
-# on, and the request gives up after 1 s.
+# on, and the request gives up after 5 s (the hook tries again).
 set -euo pipefail
 
 STATE="${CLAUDE_VOICE_STATE:-$HOME/.claude-voice}"
@@ -16,7 +16,7 @@ while [ $# -gt 0 ]; do
     --name) NAME="$2"; shift 2 ;;
     --start) START="$2"; shift 2 ;;
     --quiet) QUIET=1; shift ;;
-    --auto) AUTO=1; WAIT=1; shift ;;
+    --auto) AUTO=1; WAIT=5; shift ;;
     *) echo "unknown arg $1" >&2; exit 2 ;;
   esac
 done
