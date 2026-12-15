@@ -92,6 +92,9 @@ class Agent:
     agent: str = ""  # the agent inside the framework (OpenClaw: an agent id; openai: the model name); "" for its default
     added: float = field(default_factory=time.time)
     profile: dict = field(default_factory=dict)  # its conversation profile (agent_profile.py), only what was changed
+    # OpenClaw: the end of its conversation key, pointe-<first 12 hex of its device id>, set when it is added. "" for one
+    # added before (or with no device key), which keeps pointe-<its name> and so its history (OpenClaw.key).
+    conversation: str = ""
 
     @property
     def item(self) -> str:
@@ -130,7 +133,8 @@ class Store:
             return
         for raw in data.get("agents", []) if isinstance(data, dict) else []:
             try:
-                a = Agent(**{k: raw[k] for k in ("name", "kind", "url", "agent", "added") if k in raw})
+                a = Agent(**{k: raw[k] for k in ("name", "kind", "url", "agent", "added") if k in raw},
+                          conversation=raw["conversation"] if isinstance(raw.get("conversation"), str) else "")
             except (TypeError, KeyError):
                 continue
             if isinstance(raw.get("profile"), dict):
@@ -141,8 +145,8 @@ class Store:
     def save(self) -> None:
         self.path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
         tmp = self.path.with_suffix(".tmp")
-        # an agent whose profile was never changed keeps none
-        tmp.write_text(json.dumps({"agents": [{k: v for k, v in asdict(a).items() if k != "profile" or v}
+        # an agent whose profile was never changed keeps none; one added before conversation keys keeps none either
+        tmp.write_text(json.dumps({"agents": [{k: v for k, v in asdict(a).items() if k not in ("profile", "conversation") or v}
                                               for a in self.agents.values()]}, indent=1, ensure_ascii=False))
         tmp.chmod(0o600)
         tmp.replace(self.path)
