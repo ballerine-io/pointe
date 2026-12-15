@@ -214,10 +214,13 @@ class Store:
             self._claims.pop(item_id, None)
             self._emit("closed", item=item_id, state=state, at=at)
 
-    def done(self, session: str, source: str, machine: str = "", at: float | None = None, session_id: str = "") -> None:
+    def done(self, session: str, source: str, machine: str = "", at: float | None = None, session_id: str = "",
+             ended: float | None = None) -> None:
         """A session finished a turn: what "done since" lists. Names and the session's id only: a report can hold
-        anything."""
-        self._emit("done", session=session, session_id=session_id, source=source, machine=machine, at=at)
+        anything. `ended`: when, for a turn that is told later than it ended; `at` stays when it is told, so it is news
+        to a user who looked in between."""
+        self._emit("done", session=session, session_id=session_id, source=source, machine=machine, at=at,
+                   **({} if ended is None else {"ended": ended}))
 
     # ---- clients ----
 
@@ -602,10 +605,10 @@ def open_permission(store: Store, session, request_id: str, tool_name: str, prev
         logger.warning(f"attention: permission {session.name}/{request_id} not opened: {type(e).__name__}: {e}")
 
 
-def finished(store: Store, session) -> None:
-    """A session finished a turn."""
+def finished(store: Store, session, ended: float | None = None) -> None:
+    """A session finished a turn, at `ended` if it is known."""
     try:
-        store.done(session.name, source(session), session.machine or "", session_id=session.id)
+        store.done(session.name, source(session), session.machine or "", session_id=session.id, ended=ended)
     except Exception as e:
         logger.warning(f"attention: {session.name} done not recorded: {type(e).__name__}: {e}")
 

@@ -6,7 +6,7 @@ permission replaced by another action is handed back, a digest with no item is r
 reported item, a key kept whole, and the lock checked at each write). The sinks, `pointe mcp`, the first screen,
 hold without a call and the inbox (on the page, the Mac and the CLI) code against this page. A field is added, never
 renamed or removed; a change to a field's meaning needs a maintainer's yes and a new date here. Kind `failed` was added on
-2026-12-15; a client that does not know a kind shows no card for it.
+2026-12-15; a client that does not know a kind shows no card for it. `ended` of a `done` event was added on 2026-12-16.
 
 One item per thing that waits for the user. Every change to an item is an event appended to `attention.jsonl` in the
 state folder, with a sequence number, at the moment it happens. The items are a view rebuilt from those events at start.
@@ -87,7 +87,7 @@ One JSON object per line, split on the newline byte only. Every event has `seq` 
 | `closed` | `item` (id), `state` (`expired` or `handed_back`) | It stopped waiting with no answer through Pointe. |
 | `snoozed` | `item` (id), `until` | Out of view until then. |
 | `carried` | `item` (the whole item) | The file moved aside (below) and this item still waits. Not news: no message. |
-| `done` | `session`, `session_id`, `source`, `machine` | A session finished a turn. Its name and id only, never its report. "Done since" counts by the id, so a new session under an old name has a row of its own; a `done` from before the id was recorded counts by its name. |
+| `done` | `session`, `session_id`, `source`, `machine`, `ended` | A session finished a turn. Its name and id only, never its report. `ended` (epoch seconds; left out when not known) is when: a turn can be told later than it ended, and `at` is when it was told. "Done since" lists by `at` and shows `ended`. It counts by the id, so a new session under an old name has a row of its own; a `done` from before the id was recorded counts by its name. |
 
 A claim is not an event: nothing is written until the answer arrived. `Store.commit` refuses a record whose `decision`
 is not the claim's. The daemon releases the claim however the delivery ends (it failed, raised or was cancelled); once

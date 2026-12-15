@@ -458,7 +458,11 @@ words for this, and asks no model. It looks about every 1.5 seconds.</p>
 </tr>
 <tr>
 <td>Ended, and an agent it started still runs in the background</td>
-<td>When that agent has reported and the turn its report starts has ended. If no such turn came in the hour after that agent first held one back (it died), the last held turn is listed then, with that later time. An agent that works longer than an hour is listed early for the same reason</td>
+<td>When a turn ends with no agent running, as after the agent's report. At most an hour: an hour after the first turn held back, the last one is listed, and from then on each turn as it ends, until one ends with no agent running. Each is listed with the time it ended. So a session whose agents work longer than an hour is listed while they still work</td>
+</tr>
+<tr>
+<td>Ended like that, and its session then exited</td>
+<td>Yes, at the exit, with the time it ended</td>
 </tr>
 <tr>
 <td>Stopped on an error</td>
@@ -477,7 +481,7 @@ words for this, and asks no model. It looks about every 1.5 seconds.</p>
 <p>Not listed:</p>
 <ul>
 <li>A turn that ended while Pointe was not running, or in the first seconds after it started.</li>
-<li>A turn still held for a background agent when its session closes or Pointe restarts.</li>
+<li>A turn still held for a background agent when you take its session off Pointe, or when Pointe restarts.</li>
 <li>A failed turn after Pointe restarts. "Since you were last here" still says it.</li>
 <li>A turn of a Codex session started with a plain <code>codex</code>, which keeps its thread to itself.</li>
 <li>With no call up: a turn of an agent from a framework (<a href="../../harnesses/">harnesses.md</a>), or of Codex or OpenCode on

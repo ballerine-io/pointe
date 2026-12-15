@@ -357,13 +357,22 @@ def test_a_turn_held_by_an_agent_that_never_reports_is_told_once_in_the_end(stat
     assert asyncio.run(go()) == want
 
 
-def test_a_dead_agent_holds_turns_back_for_an_hour_in_all_not_an_hour_each(state, monkeypatch):  # noqa: F811
-    """A record with no turn_duration says nothing of an agent that died: an hour after it first held a turn back it is
-    given up on, also when each later turn ends sooner than that. Another agent has an hour of its own."""
+SHAPES = ["the count alone", "the count and the agent", "an older record"]
+
+
+def held_turn(shape, n, *before, agents=1) -> list[dict]:
+    """A turn that ends with a background agent running, as each kind of record says it."""
+    one = turn(n, pendingBackgroundAgentCount=agents) if shape != SHAPES[2] else turn(n)[:-1]
+    return [one[0], *(before if shape != SHAPES[0] else ()), *one[1:]]
+
+
+@pytest.mark.parametrize("shape", SHAPES)
+def test_turns_are_held_for_one_hour_in_all_and_listed_as_they_end_from_then_on(state, monkeypatch, shape):  # noqa: F811
+    """Seven turns in four hours with an agent that never reports, or with one after another: the hour begins with the
+    first turn held and no later one restarts it. Once no agent runs, the next one has an hour of its own."""
     monkeypatch.setattr(follow, "SETTLE_SECS", 0.05)
     s = _cc_session(state)
-    whole = lambda n: turn(n)[:-1]  # noqa: E731
-    write(s.transcript, [*whole(90), *whole(91)])
+    write(s.transcript, [*held_turn(shape, 90, agents=0), *held_turn(shape, 91, agents=0)])
 
     async def go():
         f, told = follower()
@@ -372,33 +381,127 @@ def test_a_dead_agent_holds_turns_back_for_an_hour_in_all_not_an_hour_each(state
         kinds = []
         f.listen(lambda e: kinds.append(e["kind"]))
 
-        async def ends(n, *before):
-            write(s.transcript, [whole(n)[0], *before, whole(n)[1]])
+        async def ends(n, *before, agents=1):
+            was = len(told)
+            write(s.transcript, held_turn(shape, n, *before, agents=agents))
             await caught_up(f, s)
             now[0] += 1  # it settles
             assert await until(lambda: len(kinds) == n)
-            await inbox(f, s)
-            return [o for _, o in told]
+            now[0] += 40 * 60
+            return [o for _, o in told[was:]]
 
         await inbox(f, s)
         await caught_up(f, s)
         assert await ends(1, *background("Agent", 1)) == [None]
-        now[0] += follow.HELD_SECS / 2
-        assert await ends(2) == [None] * 2
-        now[0] += follow.HELD_SECS / 2
-        assert await ends(3) == [None] * 3 + ["finished"], "the hour is over: the last of them is told"
-        assert (await ends(4))[4:] == ["finished"], "and it holds no other"
-        assert (await ends(5, *background("Agent", 2)))[5:] == [None]
-        now[0] += follow.HELD_SECS / 2
+        assert await ends(2) == [None]
+        assert await ends(3) == ["finished"], "the hour is over: told once, with no round in between"
+        assert await ends(4, report(1), *background("Agent", 2)) == ["finished"], "another agent restarts nothing"
+        for n in (5, 6, 7):
+            await inbox(f, s)
+            assert await ends(n) == ["finished"]
+        assert await ends(8, report(2), agents=0) == ["finished"], "no agent runs"
+        assert await ends(9, *background("Agent", 3)) == [None], "an hour of its own"
+        assert await ends(10) == [None]
+        before = len(told)
         await inbox(f, s)
-        assert (await ends(6))[6:] == [None]
-        assert (await ends(7, report(2), *background("Agent", 3)))[7:] == [None], "the second reported, a third began"
-        now[0] += follow.HELD_SECS / 2
-        assert (await ends(8))[8:] == [None], "an hour from the third's first turn, not the second's"
+        assert [o for _, o in told[before:]] == ["finished"], "and the last one held is told when it is over"
+        assert [o for _, o in told] == [None] * 2 + ["finished"] * 6 + [None] * 2 + ["finished"], "and none twice"
         await stop(f)
         return kinds
 
-    assert asyncio.run(go()) == ["partial"] * 8, "a watch on the session still hears that it is not done"
+    assert asyncio.run(go()) == ["partial"] * 7 + ["done_candidate"] + ["partial"] * 2, "a watch hears that they are not done"
+
+
+@pytest.mark.parametrize("seen", ["its exit was seen", "taken off first"])
+@pytest.mark.parametrize("after,want", [([], [None, "finished"]), (turn(2, "working"), [None, None, "finished"])],
+                         ids=["idle", "a turn runs"])
+@pytest.mark.parametrize("shape", SHAPES)
+def test_a_held_turn_is_told_when_its_session_exits(state, monkeypatch, shape, after, want, seen):  # noqa: F811
+    """Its agent went with the process: nothing is waited for any more."""
+    monkeypatch.setattr(follow, "SETTLE_SECS", 0.05)
+    if seen == "taken off first":
+        monkeypatch.setattr(follow, "ALIVE_EVERY_SECS", 30.0)
+        want = [None, "finished"]
+    child = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)"])
+    s = _cc_session(state, pid=child.pid)
+    write(s.transcript, [*held_turn(shape, 90, agents=0), *held_turn(shape, 91, agents=0)], "w")
+
+    async def go():
+        f, told = follower()
+        events = []
+        f.turn_over = lambda session, outcome, event: (told.append((session.id, outcome)), events.append(event))
+        await inbox(f, s)
+        await caught_up(f, s)
+        write(s.transcript, held_turn(shape, 1, *background("Agent", 1)))
+        assert await until(lambda: told)
+        ended = events[0]["at"]
+        write(s.transcript, after)
+        await caught_up(f, s)
+        child.kill()
+        child.wait()
+        if seen == "its exit was seen":
+            assert await until(lambda: len(told) == len(want))
+        await stop(f)
+        assert events[-1]["at"] == ended, "with when it ended, not when its session went"
+        return [o for _, o in told]
+
+    assert asyncio.run(go()) == want
+
+
+@pytest.mark.parametrize("seen", ["its exit was seen", "taken off first"])
+@pytest.mark.parametrize("past", [[*turn(90)[:-1], *turn(91)[:-1]], [*turn(90), *turn(91)[:-1]]],
+                         ids=["an older record", "the last end not written"])
+def test_an_idle_session_that_exits_does_not_list_its_old_turn(state, monkeypatch, past, seen):  # noqa: F811
+    if seen == "taken off first":
+        monkeypatch.setattr(follow, "ALIVE_EVERY_SECS", 30.0)
+    child = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)"])
+    s = _cc_session(state, pid=child.pid)
+    write(s.transcript, past, "w")
+
+    async def go():
+        f, told = follower()
+        await inbox(f, s)
+        await caught_up(f, s)
+        child.kill()
+        child.wait()
+        if seen == "its exit was seen":
+            assert await until(lambda: not f.following(s.id))
+        await stop(f)
+        return [o for _, o in told if o]
+
+    assert asyncio.run(go()) == []
+
+
+def test_a_held_turn_outlives_its_watcher_and_waits_for_the_turn_that_runs(state):  # noqa: F811
+    """The watcher that began again knows that a turn runs; the one before it cannot."""
+    s = _cc_session(state)
+    write(s.transcript, turn(90))
+
+    async def go():
+        f, told = follower()
+        later = [0.0]
+        f.clock = lambda: time.time() + later[0]
+        await inbox(f, s)
+        await caught_up(f, s)
+        write(s.transcript, held_turn(SHAPES[0], 1))
+        assert await until(lambda: told)
+        for task in f._ends[s.id]:
+            task.cancel()
+        await asyncio.gather(*f._ends[s.id], return_exceptions=True)
+        await inbox(f, s)
+        write(s.transcript, turn(2, "working"))
+        await caught_up(f, s)
+        later[0] = follow.HELD_SECS + 1
+        await inbox(f, s)
+        assert [o for _, o in told] == [None], "its own end is told"
+        write(s.transcript, [{"type": "user", "uuid": "i", "message": {"content": "[Request interrupted by user]"}}])
+        await caught_up(f, s)
+        await inbox(f, s)
+        got = [o for _, o in told]
+        await stop(f)
+        return got
+
+    assert asyncio.run(go()) == [None, None, "finished"], "it gave none: the one held is told after all"
 
 
 @pytest.mark.parametrize("durations", [True, False], ids=["turn_duration", "an older record"])

@@ -20,7 +20,7 @@ breaks in [GitHub issues](https://github.com/ballerine-io/pointe/issues).
     the page, the iPhone, the Mac menu and in `pointe inbox`, and your alerts say it too. It goes when a new turn begins.
     That session no longer shows as working. Closing a terminal in the middle of a turn is not an error.
   - **A command left running in the background** does not keep a session out of the list. An agent left running does,
-    until it has reported.
+    until it has reported, its session exits, or an hour has passed.
 - **Unreleased** (beta): A half-typed answer to a question stays while other questions come and go
 
   The page drew every question's card again when another question arrived or left, which emptied the answer box you were

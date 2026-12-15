@@ -4010,8 +4010,8 @@ def _turn_over(session: Session, outcome: str | None, event: dict) -> None:
             session.failed_at = event["at"]
         since_end(session, event)
     elif outcome == "finished" and (joined is None or session.last_delegation_at > joined):
-        attention.finished(ATTENTION, session)
-        SINCE_NAMES.saw(session.name, session.id, event["at"], session.cwd)  # the done event carries only the name
+        attention.finished(ATTENTION, session, ended=event["at"])
+        SINCE_NAMES.saw(session.name, session.id, time.time(), session.cwd)  # the done event carries only the name
 
 
 def _since_saw(to: list[str]) -> None:

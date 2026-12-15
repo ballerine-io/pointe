@@ -103,8 +103,10 @@ would keep its session out of the list for good. In a record that writes `turn_d
 the launches. In 389 local records (4,633 turn ends, counts only) it was never zero while a launched agent was open. Of
 1,327 turns it held, the agent's report came next after 1,087, something else after 237, and nothing after 3. 20 of the
 1,324 waits were longer than an hour, the time after which a held turn is listed (`HELD_SECS`). In an older record the
-launches decide, so an agent that died there holds each later turn too, until an hour after it first held one: then the
-last of them is listed and that agent holds no other. A watch on the session still hears "not done" for those turns.
+launches decide. Both can name an agent that died, so a session has one hour for all its held turns, from the first of
+them, whichever agents run: a later turn or another agent does not restart it. After it the last held turn is listed,
+and each later one as it ends, until one ends with no agent running. A turn still held when the process exits is listed
+then. A watch on the session still hears "not done" for those turns.
 
 ## A forged end
 

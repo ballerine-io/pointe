@@ -76,7 +76,7 @@ def view(reader, since: float, now: float | None = None) -> dict:
         # before events named the id has none: its name stands in.
         sid, name = str(e.get("session_id") or ""), str(e.get("session") or "")
         key = (sid or f"name:{name}", str(e.get("machine") or ""))
-        at = float(e.get("at") or 0)
+        at = float(e.get("ended") or e.get("at") or 0)
         g = groups.setdefault(key, {"session": name, "session_id": sid, "machine": key[1],
                                     "source": str(e.get("source") or ""), "turns": 0, "first_at": at, "last_at": at})
         g["turns"] += 1

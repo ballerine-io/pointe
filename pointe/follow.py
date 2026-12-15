@@ -228,7 +228,6 @@ class ClaudeEnds:
         self.at: dict[str, float] = {}  # an end's id -> when its own entry says it was, until it is told (`when`)
         self._launched: dict[str, float] = {}  # launching tool_use id -> when, from its entry's timestamp
         self._stopping: dict[str, str] = {}  # a stop tool's tool_use id -> the task it stops
-        self.given_up: set[str] = set()  # agents that held a turn back for HELD_SECS: they hold no other
         self._unconfirmed = False  # an end was given with no turn_duration after it, in a record not known yet
         self._command = False  # a slash command opened a turn that its output may show was Claude Code's own
         self.open: bool | None = None  # a turn runs (None: not known)
@@ -236,6 +235,7 @@ class ClaudeEnds:
         self.seen = _Seen()
         self._ended = False  # the turn's end was given and nothing came since
         self._final = False  # the turn has the agent's final answer (an end_turn)
+        self._news = False  # that answer came since following began
         self._pending: tuple[str, float, str, float] | None = None  # (end id, when read, kind, when written): settling
 
     def history(self, entries, alive_since: float | None = None) -> None:
@@ -246,6 +246,7 @@ class ClaudeEnds:
             self.entry(e, 0.0)
         if self._pending:  # a settled end_turn of the past: that turn is over
             self._pending, self.open = None, False
+        self._news = False
         self.partial.clear()
         self.at.clear()
         if alive_since is not None:
@@ -254,12 +255,8 @@ class ClaudeEnds:
 
     @property
     def answered(self) -> bool:
-        """The open turn has its final answer, and no agent it started still runs."""
-        return self._final and not self.agents()
-
-    def agents(self) -> set[str]:
-        """The background agents that still run, as far as the record says, and not given up on."""
-        return (self._agents & set(self.running)) - self.given_up
+        """The open turn has its final answer, written since following began."""
+        return self._final and self._news
 
     def held(self, turn_id: str) -> bool | None:
         """Of a `partial` end: whether a background agent still runs, else only commands do. None: it had no answer."""
@@ -318,7 +315,7 @@ class ClaudeEnds:
         pending, self._pending = self._pending, None
         if pending and self.seen.add(pending[0]):
             if pending[2] == "partial":
-                self.partial[pending[0]] = bool(self.agents())
+                self.partial[pending[0]] = bool(self._agents & set(self.running))
             self._unconfirmed = self.durations is None
             return [self._end(pending[0], pending[2], min(pending[1], pending[3]))]
         return []
@@ -430,7 +427,7 @@ class ClaudeEnds:
             self._pending = None  # it went on working
             return self._activity()
         message_id = str(message.get("id") or e.get("uuid") or key)  # one message, several entries: _flush gives it once
-        self._ended, self._final = False, True  # still open: an exit before its end is given is `failed`
+        self._ended, self._final, self._news = False, True, True  # still open: an exit before its end is given is `failed`
         if not self.durations:
             self._pending = (message_id, now, "partial" if self.running else "done_candidate", _when(e))
         return []
@@ -508,16 +505,12 @@ class OpenCodeEnds:
     def __init__(self, session_id: str):
         self.session = session_id
         self.partial: dict[str, bool] = {}  # a `partial` end's id -> a subagent still runs, or it cannot be told
-        self.given_up: set[str] = set()  # as ClaudeEnds; none: each end asks OpenCode what runs
         self.seen = _Seen()
         self.open: bool | None = None
         self.closed = False
 
     def held(self, turn_id: str) -> bool | None:
         return self.partial.pop(turn_id, None)
-
-    def agents(self) -> set[str]:
-        return set()
 
     def event(self, event) -> list[tuple[str, str]]:
         data = event.get("data") if isinstance(event, dict) and isinstance(event.get("data"), dict) else {}
@@ -553,6 +546,15 @@ class _Track:
     ends = None  # ClaudeEnds | CodexEnds | OpenCodeEnds, once its watcher runs
 
 
+class _Hold:
+    """Background agents run in a session, and hold its finished turns back until `until`: an hour from the first of
+    them, whichever agents run. From then on each is told as it ends, until one ends with no agent running."""
+
+    def __init__(self, until: float):
+        self.until = until
+        self.event: dict | None = None  # the last turn held, not told yet
+
+
 class Follower:
     """Owns following when no call is up. The daemon calls `update` each round with the reasons it computes (night,
     hold); a handoff is armed and dropped with `want` and `drop`. Listeners get each turn_end event."""
@@ -569,9 +571,8 @@ class Follower:
         self.turn_over: Callable[[object, str | None, dict], None] = lambda session, outcome, event: None
         self._heard: dict[str, float] = {}  # session id -> up to when its turn ends were heard; a key: the inbox's
         self._last: dict[str, str] = {}  # session id -> the last turn end told, for a watcher that begins again
-        # session id -> (until, its ends, the turn_end event, the agents known to hold it) of a turn an agent holds
         self._tracks: dict[str, _Track] = {}  # session id -> what its watcher knows
-        self._held: dict[str, tuple[float, object, dict, set[str]]] = {}
+        self._held: dict[str, _Hold] = {}  # session id -> its turns that background agents hold back
         self._locked: dict[str, float] = {}  # Codex thread a plain `codex` holds -> when to ask for it again
         self._streams: dict[int, _Stream] = {}  # an OpenCode service (its id()) -> its one event stream here
 
@@ -666,10 +667,9 @@ class Follower:
             del self._heard[sid]
             self._held.pop(sid, None)
             self._last.pop(sid, None)
-        for sid in [s for s, held in self._held.items() if self.clock() >= held[0]]:
-            _, ends, event, agents = self._held.pop(sid)
-            ends.given_up |= agents
-            if not ends.open and sid in sessions:  # else a new turn runs, and its own end is told
+        for sid, hold in self._held.items():
+            if hold.event and self.clock() >= hold.until and not self.turn_runs(sid):  # else that turn's end is told
+                event, hold.event = hold.event, None
                 self._tell(sessions[sid], "finished", event)
         for sid in inbox & set(sessions):  # one may have left meanwhile
             self.follow(sessions[sid])
@@ -691,21 +691,27 @@ class Follower:
             except Exception:
                 logger.exception("a turn_end listener failed")
         if session.id in self._heard:
-            outcome = {"done_candidate": "finished", "failed": "failed"}.get(kind)
+            outcome, hold = {"done_candidate": "finished", "failed": "failed"}.get(kind), None
             self._heard[session.id], self._last[session.id] = self.clock(), turn_id
             if exited is not None:
                 outcome = "finished" if exited else None
             elif kind == "partial" and ends is not None and (held := ends.held(turn_id)) is not None:
-                if held:
-                    until, agents, before = self.clock() + HELD_SECS, ends.agents(), self._held.get(session.id)
-                    if before is not None and agents & before[3]:  # the same agent: its hour began with the first turn
-                        until, agents = before[0], agents & before[3]
-                    self._held[session.id] = (until, ends, event, agents)
+                hold = self._held.setdefault(session.id, _Hold(self.clock() + HELD_SECS)) if held else None
+                if hold and self.clock() < hold.until:
+                    hold.event = event
                 else:
                     outcome = "finished"
-            if outcome == "finished":  # a turn that failed or was stopped leaves the one before it held
+                    if hold:
+                        hold.event = None  # this one stands for it
+            if outcome == "finished" and not hold:  # a turn that failed or was stopped leaves the one before it held
                 self._held.pop(session.id, None)
             self._tell(session, outcome, event)
+
+    def _tell_held(self, session) -> None:
+        """The session's process went, and its agents with it: the turn they held back is over."""
+        hold = self._held.pop(session.id, None)
+        if hold and hold.event:
+            self._tell(session, "finished", hold.event)
 
     def _tell(self, session, outcome: str | None, event: dict) -> None:
         try:
@@ -739,6 +745,7 @@ class Follower:
                     if ends.open is not False:
                         turn = getattr(ends, "turn", None) or f"exit-{int(self.clock() * 1000)}"
                         self._emit(session, adapter.name, turn, "failed", exited=getattr(ends, "answered", False))
+                    self._tell_held(session)
                     return
             if body.exception():
                 logger.warning(f"{session.name}: following its turn ends stopped: {type(body.exception()).__name__}")
@@ -749,10 +756,12 @@ class Follower:
                 del self._tracks[session.id]
             # Taken off as it exited, before the check above saw it: an answered turn is a finished one. The watch on
             # it was already told that the session left.
-            if not told and session.id in self._heard and getattr(track.ends, "answered", False) \
-                    and not adapter.alive(session) and not _link_down(session):
-                self._tell(session, "finished", turn_end(session.id, f"exit-{int(self.clock() * 1000)}", adapter.name,
-                                                         "done_candidate", self.clock(), "tell_only"))
+            if not told and session.id in self._heard and not adapter.alive(session) and not _link_down(session):
+                if getattr(track.ends, "answered", False):
+                    self._held.pop(session.id, None)
+                    self._tell(session, "finished", turn_end(session.id, f"exit-{int(self.clock() * 1000)}", adapter.name,
+                                                             "done_candidate", self.clock(), "tell_only"))
+                self._tell_held(session)
 
     async def _claude(self, session, adapter, track: _Track) -> None:
         ends = track.ends = ClaudeEnds()

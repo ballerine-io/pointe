@@ -330,6 +330,50 @@ def test_a_session_whose_background_agent_died_is_listed_in_the_end(pointe, aliv
     assert run(pointe, go) == (([], []), ([("billing", 1)], []))
 
 
+def test_a_held_turn_is_listed_with_when_it_ended(pointe, alive, monkeypatch):
+    now = [0.0]
+    monkeypatch.setattr(pointe.FOLLOW, "clock", lambda: time.time() + now[0])
+
+    async def go():
+        await join(pointe, alive.pid)
+        await pointe._liveness_round()
+        write(pointe.record, turn(1, pendingBackgroundAgentCount=1))
+        assert await until(lambda: pointe.FOLLOW._last.get("cc-1") == "d1")
+        ended = time.time()
+        await asyncio.sleep(1.0)
+        now[0] = follow.HELD_SECS
+        await pointe._liveness_round()
+        [row] = (await shown(pointe))["done"]
+        assert row["turns"] == 1 and row["first_at"] == row["last_at"] <= ended
+
+    run(pointe, go)
+
+
+@pytest.mark.parametrize("on", ["no call", "a call"])
+def test_turns_that_follow_each_other_while_an_agent_runs_are_listed_after_an_hour(pointe, alive, monkeypatch, on):
+    """On a call nothing else lists them: the report of a turn is left to the follower there."""
+    now = [0.0]
+    monkeypatch.setattr(pointe.FOLLOW, "clock", lambda: time.time() + now[0])
+
+    async def turns():
+        for n in range(1, 8):  # 40 minutes apart: the hour is over with the third
+            write(pointe.record, turn(n, pendingBackgroundAgentCount=1))
+            assert await until(lambda: pointe.FOLLOW._last.get("cc-1") == f"d{n}")
+            now[0] += 40 * 60
+            await pointe._liveness_round()
+        return rows(pointe, await shown(pointe))
+
+    async def go():
+        s = await join(pointe, alive.pid)
+        await pointe._liveness_round()
+        if on == "no call":
+            return await turns()
+        async with call(pointe, s):
+            return await turns()
+
+    assert run(pointe, go) == ([("billing", 6)], [])
+
+
 # ---------- what the inbox says of a failed turn ----------
 
 async def failed(d) -> dict | None:  # noqa: F811

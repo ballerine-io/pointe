@@ -33,6 +33,16 @@ def test_done_since_is_one_line_per_session_newest_first_with_its_turns(tmp_path
     assert got["since"] == 950.0 and got["epoch"] == store.epoch and got["seq"] == store.seq
 
 
+def test_a_turn_told_late_is_news_now_and_says_when_it_ended(tmp_path):
+    """The user looked after it ended and before Pointe told it: it is still listed, with its own time."""
+    store = attention.Store(tmp_path)
+    store.done("billing", "session", at=1200.0, ended=700.0)
+    store.done("billing", "session", at=1300.0, ended=1299.0)
+    (line,) = inbox.view(store.reader(), 950.0, now=2000.0)["done"]
+    assert (line["turns"], line["first_at"], line["last_at"]) == (2, 700.0, 1299.0)
+    assert inbox.view(store.reader(), 1400.0, now=2000.0)["done"] == []
+
+
 def test_a_since_in_the_future_or_not_a_number_reads_as_now(tmp_path):
     store = attention.Store(tmp_path)
     store.done("billing", "session", at=1000.0)

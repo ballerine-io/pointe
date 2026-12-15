@@ -134,7 +134,8 @@ words for this, and asks no model. It looks about every 1.5 seconds.
 |---|---|
 | Ended with the agent's answer | Yes |
 | Ended, and a command it started still runs in the background | Yes. A dev server runs until you stop it. A long build can still be running when its session shows as finished |
-| Ended, and an agent it started still runs in the background | When that agent has reported and the turn its report starts has ended. If no such turn came in the hour after that agent first held one back (it died), the last held turn is listed then, with that later time. An agent that works longer than an hour is listed early for the same reason |
+| Ended, and an agent it started still runs in the background | When a turn ends with no agent running, as after the agent's report. At most an hour: an hour after the first turn held back, the last one is listed, and from then on each turn as it ends, until one ends with no agent running. Each is listed with the time it ended. So a session whose agents work longer than an hour is listed while they still work |
+| Ended like that, and its session then exited | Yes, at the exit, with the time it ended |
 | Stopped on an error | No: under Needs you, as "Its last turn failed" |
 | Was interrupted, or its terminal was closed in the middle of it | No |
 | Is the one that ran `/pointe:voice` | No, for a session on this machine. On another machine that turn is listed too |
@@ -142,7 +143,7 @@ words for this, and asks no model. It looks about every 1.5 seconds.
 Not listed:
 
 - A turn that ended while Pointe was not running, or in the first seconds after it started.
-- A turn still held for a background agent when its session closes or Pointe restarts.
+- A turn still held for a background agent when you take its session off Pointe, or when Pointe restarts.
 - A failed turn after Pointe restarts. "Since you were last here" still says it.
 - A turn of a Codex session started with a plain `codex`, which keeps its thread to itself.
 - With no call up: a turn of an agent from a framework ([harnesses.md](../harnesses.md)), or of Codex or OpenCode on
