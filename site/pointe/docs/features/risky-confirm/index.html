@@ -1,0 +1,336 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Are you sure? · Pointe docs</title>
+<meta name="description" content="A Claude Code session that Pointe starts skips permission prompts. Before a few commands that are hard to undo, Pointe still asks you once:">
+<meta name="referrer" content="no-referrer">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#FFFFFF" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0A0400" media="(prefers-color-scheme: dark)">
+<meta property="og:title" content="Are you sure?">
+<meta property="og:description" content="A Claude Code session that Pointe starts skips permission prompts. Before a few commands that are hard to undo, Pointe still asks you once:">
+<meta property="og:image" content="https://eng.ballerine.com/pointe/social.png">
+<meta property="og:image:width" content="1280">
+<meta property="og:image:height" content="640">
+<meta property="og:image:alt" content="Pointe: Stop typing to one agent. Talk to all of them. One voice over your Claude Code, Codex and OpenCode sessions.">
+<link rel="canonical" href="https://eng.ballerine.com/pointe/docs/features/risky-confirm/">
+<meta property="og:url" content="https://eng.ballerine.com/pointe/docs/features/risky-confirm/">
+<meta name="twitter:card" content="summary_large_image">
+<script>
+  // The old address: Cloudflare Pages cannot redirect by host, so the page does it.
+  if (location.hostname === 'pointe.ballerine.com') location.replace('https://eng.ballerine.com/pointe/docs/features/risky-confirm/' + location.hash);
+</script>
+<link rel="icon" href="../../../brand/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="../../../brand/favicon-32.png" type="image/png" sizes="32x32">
+<link rel="apple-touch-icon" href="../../../brand/apple-touch-icon.png">
+<link rel="stylesheet" href="../../../style.css">
+<link rel="stylesheet" href="../../../pages.css">
+<link rel="stylesheet" href="../../../docs.css">
+</head>
+<body class="pg dx">
+<a class="pg-skip" href="#main">Skip to content</a>
+<header class="pg-wrap dx-wrap pg-header">
+  <a class="pg-wordmark" href="../../../"><picture><source srcset="../../../brand/lockup-small-on-dark.svg" media="(prefers-color-scheme: dark)"><img src="../../../brand/lockup-small.svg" width="112" height="32" alt="Pointe"></picture></a>
+  <nav class="pg-nav" aria-label="Pages">
+    <a href="../../../features/">Features</a>
+    <a href="../../" aria-current="true">Docs</a>
+    <a href="../../../benchmarks/">Benchmarks</a>
+    <a href="../../../roadmap/">Roadmap</a>
+    <a href="../../../contribute/">Contribute</a>
+    <a class="pg-gh" href="https://github.com/ballerine-io/pointe">GitHub</a>
+  </nav>
+  <details class="nav-menu" data-menu>
+    <summary>Menu</summary>
+    <nav aria-label="Pages">
+      <a href="../../../features/">Features</a>
+      <a href="../../" aria-current="true">Docs</a>
+      <a href="../../../benchmarks/">Benchmarks</a>
+      <a href="../../../roadmap/">Roadmap</a>
+      <a href="../../../contribute/">Contribute</a>
+    </nav>
+  </details>
+</header>
+<div class="pg-wrap dx-wrap dx-grid">
+<nav class="dx-side" aria-label="Documentation">
+<details class="dx-fold" open data-fold="880">
+<summary>Documentation</summary>
+<p class="dx-nav-h">Overview</p>
+<ul>
+<li><a href="../../">Pointe documentation</a></li>
+<li><a href="../../comparison/">Compared to other tools</a></li>
+<li><a href="../../limits/">Limits</a></li>
+</ul>
+<p class="dx-nav-h">Getting started</p>
+<ul>
+<li><a href="../../getting-started/">Getting started</a></li>
+<li><a href="../../install/">Install Pointe</a></li>
+<li><a href="../../mac-app/">The Mac app</a></li>
+<li><a href="../../linux/">A Linux hub</a></li>
+<li><a href="../../keep-running/">Keep Pointe running</a></li>
+</ul>
+<p class="dx-nav-h">Connect your phone</p>
+<ul>
+<li><a href="../../phone/">Connect your phone</a></li>
+<li><a href="../../phone/wifi/">Connect over Wi-Fi</a></li>
+<li><a href="../../phone/tailscale/">Connect over Tailscale</a></li>
+<li><a href="../../phone/twingate/">Connect over Twingate</a></li>
+<li><a href="../../phone/cloudflare/">Connect over Cloudflare Tunnel with Access</a></li>
+<li><a href="../../iphone-app/">The iPhone app</a></li>
+<li><a href="../../lid-and-home/">Lid closed, and a Mac at home</a></li>
+<li><a href="../../relay/">Reach your computer from any network: the Pointe relay</a></li>
+</ul>
+<p class="dx-nav-h">Models and setups</p>
+<ul>
+<li><a href="../../models/">Models and setups</a></li>
+<li><a href="../../setups/">Setups: which keys Pointe needs, and for what</a></li>
+<li><a href="../../benchmarks/">Speech component benchmarks</a></li>
+</ul>
+<p class="dx-nav-h">Architecture</p>
+<ul>
+<li><a href="../../architecture/">Architecture</a></li>
+<li><a href="../../how-it-works/">How it works</a></li>
+<li><a href="../../harnesses/">Harnesses: Claude Code, OpenCode, Codex, and how to add another</a></li>
+<li><a href="../../multi-machine/">Machines and people</a></li>
+<li><a href="../../fleets/">Agents in a cluster: the Pointe connector</a></li>
+<li><a href="../../cloud-sessions/">Cloud sessions: what Pointe can and cannot control</a></li>
+</ul>
+<p class="dx-nav-h">Features</p>
+<ul>
+<li><a href="../">Features</a></li>
+<li><a href="../voice-lock/">Voice lock</a></li>
+<li><a href="../vocabulary/">Self-learning vocabulary</a></li>
+<li><a href="../drive-mode/">Drive &amp; walk mode</a></li>
+<li><a href="../push-to-talk/">Push to talk</a></li>
+<li><a href="../briefings/">Audio briefings</a></li>
+<li><a href="../brain-dump/">Brain dump</a></li>
+<li><a href="../alerts/">Watch and desktop alerts</a></li>
+<li><a href="../show-while-it-says/">Show while it says</a></li>
+<li><a href="../whisper-mode/">Whisper mode</a></li>
+<li><a href="../mute/">Mute</a></li>
+<li><a href="../skip/">Skip</a></li>
+<li><a href="../thinking/">Thinking and the waiting sound</a></li>
+<li><a href="../progress/">Progress updates</a></li>
+<li><a href="../addressed-speech/">Only when I say Pointe</a></li>
+<li><a href="../direct-conversation/">A direct conversation with an agent</a></li>
+<li><a href="../session-tones/">Session tones</a></li>
+<li><a href="../inbox/">Inbox</a></li>
+<li><a href="../memory/">Memory</a></li>
+<li><a href="../handoffs/">Watch a session</a></li>
+<li><a href="../approvals-record/">Approvals record</a></li>
+<li><a href="../accessibility/">Accessibility</a></li>
+<li><a href="../conflict-alarm/">Conflict alarm</a></li>
+<li><a href="../new-session/">Start a new session</a></li>
+<li><a href="./" aria-current="page">Are you sure?</a></li>
+<li><a href="../add-sessions/">Add sessions</a></li>
+<li><a href="../night-shift/">Night shift</a></li>
+<li><a href="../side-chat/">Side chat</a></li>
+<li><a href="../clean-up-my-words/">Clean up my words</a></li>
+<li><a href="../quick-settings/">Quick settings</a></li>
+<li><a href="../voices/">Voices</a></li>
+<li><a href="../voice-stays-local/">Voice stays on your Mac</a></li>
+<li><a href="../local/">Fully local</a></li>
+<li><a href="../openai-url/">OpenAI models from another host</a></li>
+</ul>
+<p class="dx-nav-h">Labs</p>
+<ul>
+<li><a href="../meeting-mode/">Meeting mode</a></li>
+<li><a href="../challenge/">Challenge me (devil&#x27;s advocate)</a></li>
+</ul>
+<p class="dx-nav-h">Contributing</p>
+<ul>
+<li><a href="../../contributing/">Contributing</a></li>
+<li><a href="../../releases/">How releases are made</a></li>
+<li><a href="../../security/">Security</a></li>
+<li><a href="../../security/bypasses/">44 ways to trick a spoken yes</a></li>
+</ul>
+</details>
+</nav>
+<main id="main" class="dx-main">
+<article class="dx-doc">
+<h1 id="are-you-sure">Are you sure?</h1>
+<p>A Claude Code session that Pointe starts <a href="../new-session/#permissions-for-new-sessions">skips permission prompts</a>. Before
+a few commands that are hard to undo, Pointe still asks you once:</p>
+<blockquote>
+<p>Are you sure? It rewrites or deletes a branch on the remote. billing wants to run: git push --force-with-lease origin retry-fix. Should it?</p>
+</blockquote>
+<p>Say yes or no on a call, tap the request's card, or use <code>pointe inbox</code>, then <code>pointe approve 1</code> or <code>pointe deny 1</code>.</p>
+<p>It checks common cases. It is not a sandbox: a command that the list does not know runs with no question.</p>
+<h2 id="what-it-asks-about">What it asks about</h2>
+<div class="dx-table"><table>
+<thead>
+<tr>
+<th>The command</th>
+<th>It …</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>rm -r</code> of something outside the project and the temp folders, such as <code>~</code> or <code>../other</code></td>
+<td>deletes files outside the project</td>
+</tr>
+<tr>
+<td><code>rm -r</code> of the project's own folder</td>
+<td>deletes the whole project</td>
+</tr>
+<tr>
+<td><code>rm -r .git</code></td>
+<td>deletes the project's Git history</td>
+</tr>
+<tr>
+<td><code>git push</code> with <code>--force</code>, <code>--force-with-lease</code>, <code>--delete</code>, <code>--mirror</code>, <code>+branch</code> or <code>:branch</code>, and <code>--prune</code> together with <code>--all</code></td>
+<td>rewrites or deletes a branch on the remote</td>
+</tr>
+<tr>
+<td><code>git reset --hard</code>, <code>git clean -f</code>, <code>git checkout .</code> and <code>git restore .</code> (not with <code>--ours</code> or <code>--theirs</code>), and <code>git checkout</code> or <code>git switch</code> with <code>--force</code></td>
+<td>discards work that is not committed</td>
+</tr>
+<tr>
+<td><code>npm publish</code>, and the same in pnpm, yarn, bun, cargo, uv and poetry; <code>twine upload</code>, <code>gem push</code></td>
+<td>publishes a package</td>
+</tr>
+<tr>
+<td><code>gh repo delete</code>, <code>gh release delete</code></td>
+<td>deletes it on GitHub</td>
+</tr>
+<tr>
+<td><code>terraform destroy</code>, <code>tofu destroy</code>, <code>kubectl delete</code></td>
+<td>changes or deletes live infrastructure</td>
+</tr>
+<tr>
+<td><code>sudo</code>, <code>doas</code></td>
+<td>runs as administrator</td>
+</tr>
+<tr>
+<td><code>dd</code> to a device, <code>mkfs</code>, <code>diskutil erase…</code></td>
+<td>erases a disk</td>
+</tr>
+<tr>
+<td><code>curl</code> or <code>wget</code> into a shell or Python, <code>bash &lt;(curl …)</code>, <code>sh -c "$(curl …)"</code></td>
+<td>runs a script from the internet</td>
+</tr>
+</tbody>
+</table></div>
+<p>It reads the whole command: a second line, <code>a &amp;&amp; b</code>, a loop, <code>bash -c "…"</code>. A dry run does not ask. Text that only
+mentions a command, such as a commit message, does not ask. A command with one of these words that Pointe cannot read
+(a quote that never ends) does ask: "It could not be checked by Pointe."</p>
+<p>These ordinary commands do not ask: <code>git push</code>, <code>rm -rf node_modules</code>, <code>gh pr merge</code>, <code>terraform apply</code>.</p>
+<h2 id="what-it-does-not-see">What it does not see</h2>
+<ul>
+<li>A script or a Makefile target that runs one of these commands. The same inside <code>python -c</code>, or behind an alias.</li>
+<li>A command that another one starts: <code>xargs</code>, <code>find -exec</code>, <code>ssh host "…"</code>, <code>docker exec</code>.</li>
+<li>A script saved first and run after: <code>curl -o install.sh …</code>, then <code>sh install.sh</code>.</li>
+<li><code>rm -rf "$DIR"</code>, where only a variable says what goes. (Claude Code itself asks about some of these.)</li>
+<li>Other tools that delete: <code>aws s3 rm --recursive</code>, <code>docker system prune</code>, <code>gh api -X DELETE</code>, SQL of any kind.</li>
+<li>A path that only the shell knows: <code>rm -rf "$(pwd)"</code>, or <code>rm -rf ../x</code> after <code>cd -</code>.</li>
+<li>In a session you started in your home folder, the whole home folder is its project: <code>rm -rf Documents</code> does not ask.</li>
+<li>Edits and writes to files.</li>
+<li>A session you started yourself, also one that skips prompts. Pointe adds nothing to it.</li>
+<li>A session on another machine, unless the Pointe there started it. That Pointe then asks on that machine.</li>
+</ul>
+<p>Codex and OpenCode sessions ask at their own prompts: Pointe never starts one that skips them.</p>
+<h2 id="while-it-waits">While it waits</h2>
+<ul>
+<li>
+<p><strong>Nothing runs without a yes.</strong> The command waits up to 12 hours. After a no, the agent is told that you said no. When
+  12 hours pass, it is told that you did not confirm, not to run the command or an equivalent, and to go on with other work.</p>
+</li>
+<li>
+<p><strong>It waits with no screen open too.</strong> The request is in the inbox of each of your screens, and your alerts fire as for
+  any request. The terminal shows that Pointe checks a command and may need your yes.</p>
+</li>
+<li>
+<p><strong>If Pointe is not running,</strong> the agent is told that you did not confirm. Ordinary commands run as before. If Pointe
+  restarts while you are asked, it asks again. If it does not come back within a minute, the answer is no.</p>
+</li>
+<li>
+<p><strong>Esc in the terminal</strong> stops the request, and the card goes.</p>
+</li>
+<li>
+<p><strong>A yes is for that one command.</strong> "Yes for this session" does not cover it, a notification cannot approve it, and only
+  the owner is asked, not the people invited to this machine.</p>
+</li>
+<li>
+<p><strong>Two requests in one session</strong> are asked one after the other.</p>
+</li>
+<li>
+<p><strong>Only a session that skips prompts is asked about.</strong> After you switch it to another mode, that mode decides: a mode that
+  asks shows its own prompt, and auto mode can run a command on the list with no question.</p>
+</li>
+<li>
+<p><strong>A session that left Pointe</strong> still skips prompts, and Pointe cannot ask you about it: a command on the list is refused
+  there. Run it yourself, or join the session to Pointe again.</p>
+</li>
+</ul>
+<h2 id="change-it">Change it</h2>
+<ul>
+<li>
+<p>To approve each action, not only these: <a href="../new-session/#permissions-for-new-sessions">choose Ask before actions</a>, or say
+  "new sessions ask first".</p>
+</li>
+<li>
+<p>To turn the question off, set <code>"sessions.risky_confirm": false</code> in <code>~/.claude-voice/prefs.json</code>, then run
+  <code>pointe restart</code>. Sessions that are already open keep asking until you close them.</p>
+</li>
+</ul>
+<h2 id="how-it-works">How it works</h2>
+<p>Pointe writes a private settings file for each session it starts. For one that skips prompts, the file adds a <code>PreToolUse</code>
+hook on Bash (<code>bin/voice-risky-hook</code>). The plugin's own hooks do not change, so a session you start yourself pays nothing.
+The hook compares the command with the list on your Mac, with no model and no network. Only a command on the list goes to
+the Pointe on this machine, and the hook waits for the answer.</p>
+<p>Claude Code lets a command run when a hook fails, so the hook answers no on each failure it can see. It cannot answer when
+it does not start at all. Claude Code 2.1.295 and later block the command then (<code>"onFailure": "block"</code>); an older one runs
+it. An organization's policy that allows only its own hooks turns this one off.</p>
+<p>The list is in <code>pointe/risky.py</code>. <code>uv run --locked python bench/risky_bench.py</code> counts how often it asks about the commands
+agents run, and what it misses.</p>
+</article>
+<p class="pg-small dx-source">This page is <a href="https://github.com/ballerine-io/pointe/blob/main/docs/features/risky-confirm.md">docs/features/risky-confirm.md</a> in the repository.</p>
+<nav class="dx-pager" aria-label="Previous and next"><a class="dx-prev" href="../new-session/"><span class="pg-small">Previous</span>Start a new session</a><a class="dx-next" href="../add-sessions/"><span class="pg-small">Next</span>Add sessions</a></nav>
+</main>
+<aside class="dx-toc" aria-label="On this page">
+<details class="dx-fold" open data-fold="1080"><summary>On this page</summary>
+<ul>
+<li class="dx-l2"><a href="#what-it-asks-about">What it asks about</a></li>
+<li class="dx-l2"><a href="#what-it-does-not-see">What it does not see</a></li>
+<li class="dx-l2"><a href="#while-it-waits">While it waits</a></li>
+<li class="dx-l2"><a href="#change-it">Change it</a></li>
+<li class="dx-l2"><a href="#how-it-works">How it works</a></li>
+</ul>
+</details>
+</aside>
+</div>
+<footer class="pg-footer">
+  <div class="pg-wrap dx-wrap pg-footer-grid">
+    <p class="pg-small">Built and open-sourced by <a href="../../../../">Ballerine Engineering</a>. MIT licensed.
+      Community-supported, best effort, no SLA.</p>
+    <nav aria-label="Project links" class="pg-footer-links">
+      <a href="../../../">Pointe</a>
+      <a href="../../">Docs</a>
+      <a href="../../../roadmap/">Roadmap</a>
+      <a href="../../../contribute/">Contribute</a>
+      <a href="https://github.com/ballerine-io/pointe">Source</a>
+      <a href="https://github.com/ballerine-io/pointe/blob/main/CODE_OF_CONDUCT.md">Code of Conduct</a>
+    </nav>
+  </div>
+</footer>
+<script>
+  // Narrow screens: the nav and the outline start folded, each below the width its column needs. Copy buttons appear only where the clipboard can be written.
+  for (const d of document.querySelectorAll('[data-fold]')) {
+    const narrow = matchMedia(`(max-width: ${d.dataset.fold}px)`);
+    const fold = () => { d.open = !narrow.matches; };
+    fold();
+    narrow.addEventListener('change', fold);
+  }
+  if (navigator.clipboard) for (const b of document.querySelectorAll('.dx-copy')) {
+    b.hidden = false;
+    b.addEventListener('click', async () => {
+      try { await navigator.clipboard.writeText(b.previousElementSibling.innerText.replace(/\n$/, '')); b.textContent = 'Copied'; }
+      catch { b.textContent = 'Press ⌘C'; }
+      setTimeout(() => { b.textContent = 'Copy'; }, 1600);
+    });
+  }
+</script>
+<script src="../../../page.js" defer></script>
+</body>
+</html>

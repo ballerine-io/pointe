@@ -122,6 +122,7 @@
 <li><a href="../accessibility/">Accessibility</a></li>
 <li><a href="../conflict-alarm/">Conflict alarm</a></li>
 <li><a href="./" aria-current="page">Start a new session</a></li>
+<li><a href="../risky-confirm/">Are you sure?</a></li>
 <li><a href="../add-sessions/">Add sessions</a></li>
 <li><a href="../night-shift/">Night shift</a></li>
 <li><a href="../side-chat/">Side chat</a></li>
@@ -177,9 +178,9 @@ cannot start, the row says why for two minutes (the agent is not installed, its 
 gone).</p>
 <h2 id="permissions-for-new-sessions">Permissions for new sessions</h2>
 <p><strong>A new Claude Code session that Pointe starts skips permission prompts by default.</strong> It can edit files and run
-commands without asking you first, so there are no requests to approve, by voice or otherwise. This is Pointe's
-default (<a href="../../security/#starting-a-session">SECURITY.md</a>). If you want to approve each action, choose Ask
-before actions.</p>
+commands without asking you first. Pointe still asks you once before a few commands that are hard to undo
+(<a href="../risky-confirm/">Are you sure?</a>). This is Pointe's default (<a href="../../security/#starting-a-session">SECURITY.md</a>). If
+you want to approve each action, choose Ask before actions.</p>
 <div class="dx-table"><table>
 <thead>
 <tr>
@@ -192,7 +193,7 @@ before actions.</p>
 <tr>
 <td><strong>Skip permission prompts</strong> (default)</td>
 <td><code>--permission-mode bypassPermissions</code></td>
-<td>None. Claude Code still prompts for the few actions no mode approves by itself (an explicit <code>ask</code> rule, removing a critical path such as your home folder).</td>
+<td>A few commands that are hard to undo (<a href="../risky-confirm/">the list</a>). Claude Code still prompts for the few actions no mode approves by itself (an explicit <code>ask</code> rule, removing a critical path such as your home folder).</td>
 </tr>
 <tr>
 <td><strong>Ask before actions</strong></td>
@@ -214,7 +215,8 @@ before actions.</p>
 </li>
 <li>
 <p><strong>The risk is said once.</strong> The first time a session starts skipping prompts, Pointe says: "New sessions skip
-  permission prompts: they can edit files and run commands without asking. Say “ask first”, or change it in Settings."
+  permission prompts: they edit files and run commands without asking. Pointe still asks you once before a few things
+  that are hard to undo. Say “new sessions ask first”, or change it in Settings."
   The line shows in the read-back and under the starting session, then never again.</p>
 </li>
 </ul>
@@ -318,7 +320,7 @@ next ("tell invoices to list the open ones"). Right after it joins, "rename it t
 not the active one; after a switch, "it" is the session you switched to again.</p>
 </article>
 <p class="pg-small dx-source">This page is <a href="https://github.com/ballerine-io/pointe/blob/main/docs/features/new-session.md">docs/features/new-session.md</a> in the repository.</p>
-<nav class="dx-pager" aria-label="Previous and next"><a class="dx-prev" href="../conflict-alarm/"><span class="pg-small">Previous</span>Conflict alarm</a><a class="dx-next" href="../add-sessions/"><span class="pg-small">Next</span>Add sessions</a></nav>
+<nav class="dx-pager" aria-label="Previous and next"><a class="dx-prev" href="../conflict-alarm/"><span class="pg-small">Previous</span>Conflict alarm</a><a class="dx-next" href="../risky-confirm/"><span class="pg-small">Next</span>Are you sure?</a></nav>
 </main>
 <aside class="dx-toc" aria-label="On this page">
 <details class="dx-fold" open data-fold="1080"><summary>On this page</summary>
