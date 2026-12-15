@@ -118,7 +118,7 @@ final class AgentBookTests: XCTestCase {
 
     func testTheWordsSayWhatIsHappeningAndWhatToDo() {
         let mika = PhoneAgent(name: "mika", url: "https://agent.example.com:8443/x", agent: "", person: AgentConversationKey.newPerson())
-        XCTAssertEqual(AgentCopy.place(mika), "agent.example.com:8443")
+        XCTAssertEqual(AgentCopy.place(mika.url), "agent.example.com:8443")
         XCTAssertEqual(AgentCopy.state(.waiting(request: "r", device: "d")), "Waiting for approval")
         XCTAssertEqual(AgentCopy.state(.needsToken), "Needs the token again")
         XCTAssertEqual(AgentCopy.state(.readOnly), "Connected, not allowed to send")

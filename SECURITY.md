@@ -1229,7 +1229,9 @@ connector sees agent traffic in the clear inside the cluster; the NetworkPolicy 
   device's private key are in the Keychain (`WhenUnlockedThisDeviceOnly`, not synchronizable), and in no description or
   log line. A Keychain that does not answer is asked again: it is never read as "no token", which would send the shared
   one. The request to share for the approval holds no secret, and a request id that is not plain letters, digits and
-  dashes is left out of the command in it. The token's Paste button clears the clipboard; a token pasted from the menu
+  dashes is left out of the command in it. A `pointe://agent/…` line, pasted or opened from another app, only fills the
+  form, which says when it came from outside; a line with a token, a password or user info in it is refused, and the
+  refusal does not repeat it. The token's Paste button clears the clipboard; a token pasted from the menu
   stays there. Anyone with access to the agent can open any conversation on it.
 - **Pairing.** `pointe pair tailscale|wifi|host <name>` makes a TLS certificate for that one name, and a QR code with its
   SHA-256 and the phone's own key (`phone_key`, 0600). The app keeps both in the Keychain, and sends that key only there.
@@ -1244,7 +1246,8 @@ connector sees agent traffic in the clear inside the cluster; the NetworkPolicy 
   opens the app from outside (the Camera, another app, a web page) pairs nothing, whatever it holds: any app or page can
   open one, and another app can register the same scheme. It only opens a sheet that says to scan the code inside
   Pointe. The app still registers the scheme for that sheet; without it, an app that claims `pointe://` would be the
-  only one iOS could hand a Camera-scanned code to. One link is read: a machine invite (`pointe://machine?…`,
+  only one iOS could hand a Camera-scanned code to. Two links are read. An agent's line fills the form of Connect an
+  agent (above). A machine invite (`pointe://machine?…`,
   [docs/design/people-and-machines.md](docs/design/people-and-machines.md)) on a paired phone opens Settings → Machines →
   Add a machine with the line in it. It changes no pairing and sends nothing: the sheet names the machine's address and
   says the invite came from outside the app, and the Mac is asked to add it only after the owner chooses Add and passes

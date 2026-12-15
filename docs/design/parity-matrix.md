@@ -136,7 +136,7 @@ Before this work (a pre-release build (2026-11-21)), by the same scan:
 | A Hebrew reply reads from the right, each line of the screen part in its own direction <br>`direct.rtl` | yes `ui_direct.html:167` | yes `apps/PointeKit/Sources/PointeUI/DirectView.swift:368` | yes `apps/PointeKit/Sources/PointeUI/DirectView.swift:368` | yes (the page) |
 | A tap on an agent opens the conversation with it: its row, and Talk in Settings, Agents <br>`direct.tap` | yes `ui.html:4089` | yes `apps/PointeKit/Sources/PointeUI/Agents.swift:277` | yes `apps/PointeKit/Sources/PointeUI/Agents.swift:277` | yes (the page) |
 | From an agent's replies (a tap on "<agent> replied") into the conversation; on a call the tap opens it at once <br>`direct.reply-talk` | n/a | yes `apps/PointeKit/Sources/PointeUI/AgentReply.swift:112` | yes `apps/PointeKit/Sources/PointeUI/AgentReply.swift:112` | n/a |
-| pointe://talk/<agent> asks "Talk to <agent>?" and enters on a tap; a link never enters or dials by itself <br>`direct.link` | n/a | yes `apps/PointeKit/Sources/PointeUI/PointeRoot.swift:134` | n/a | n/a |
+| pointe://talk/<agent> asks "Talk to <agent>?" and enters on a tap; a link never enters or dials by itself <br>`direct.link` | n/a | yes `apps/PointeKit/Sources/PointeUI/PointeRoot.swift:143` | n/a | n/a |
 | Talk to <agent> from Siri, Shortcuts and the Action button <br>`direct.intent` | n/a | yes `apps/ios/Pointe/TalkIntent.swift:32` | n/a | n/a |
 | Talk to <agent> from the menu bar item and the Call menu <br>`direct.menu` | n/a | n/a | yes `apps/macos/PointeMac/PointeMacApp.swift:278` | n/a |
 | The Lock Screen and the Dynamic Island in a conversation: With <agent>, Stop, the talk button, Back <br>`direct.live-activity` | n/a | yes `apps/ios/PointeWidget/TalkLiveActivity.swift:110` | n/a | n/a |
@@ -162,7 +162,7 @@ Before this work (a pre-release build (2026-11-21)), by the same scan:
 | A permission request as a card with the exact request, Deny and Approve <br>`approve.card` | yes `ui.html:2031` | yes `apps/PointeKit/Sources/PointeUI/CallView.swift:2688` | yes `apps/PointeKit/Sources/PointeUI/CallView.swift:2688` | yes (the page) |
 | A request somebody else is asked first for: who and how long, Approve only once it is yours, and who answered <br>`approve.asked` | yes `ui.html:5726` | yes `apps/PointeKit/Sources/PointeUI/Drive.swift:149` | yes `apps/PointeKit/Sources/PointeUI/Drive.swift:149` | yes (the page) |
 | Any request can be approved by a spoken yes: read out short or word for word; the card says which (a secret is never said: tap) <br>`approve.voice` | yes `ui.html:3282` | yes `apps/PointeKit/Sources/PointeUI/API.swift:618` | yes `apps/PointeKit/Sources/PointeUI/API.swift:618` | yes (the page) |
-| Approve asks that it is you: Face ID on the phone, Touch ID or the password on the Mac <br>`approve.owner` | n/a | yes `apps/PointeKit/Sources/PointeUI/AgentBook.swift:134` | yes `apps/PointeKit/Sources/PointeUI/AgentBook.swift:134` | n/a |
+| Approve asks that it is you: Face ID on the phone, Touch ID or the password on the Mac <br>`approve.owner` | n/a | yes `apps/PointeKit/Sources/PointeUI/AgentBook.swift:145` | yes `apps/PointeKit/Sources/PointeUI/AgentBook.swift:145` | n/a |
 | How many more requests wait <br>`approve.more` | yes `ui.html:3268` | yes `apps/PointeKit/Sources/PointeUI/CallView.swift:928` | yes `apps/PointeKit/Sources/PointeUI/CallView.swift:928` | yes (the page) |
 | A request whose machine went offline says it is back in its terminal <br>`approve.offline` | yes `ui.html:2491` | yes `apps/PointeKit/Sources/PointeUI/CallView.swift:2744` | yes `apps/PointeKit/Sources/PointeUI/CallView.swift:2744` | yes (the page) |
 | A notification when a session needs you and you are not looking <br>`alerts.notify` | yes `ui.html:6592` | yes `apps/PointeKit/Sources/PointeUI/Alerts.swift:260` | yes `apps/PointeKit/Sources/PointeUI/Alerts.swift:260` | yes (the page) |
@@ -300,7 +300,7 @@ Before this work (a pre-release build (2026-11-21)), by the same scan:
 | The call on the Lock Screen and in the Dynamic Island, with Send, Cancel, Talk and Hang up <br>`ios.live-activity` | n/a | yes `apps/ios/PointeWidget/TalkLiveActivity.swift:12` | n/a | n/a |
 | A Home Screen tile: Talk to Pointe, with the Mac's status where the app group allows <br>`ios.widget` | n/a | yes `apps/ios/PointeWidget/TalkWidget.swift:8` | n/a | n/a |
 | Turn Talk from outside the app on or off <br>`ios.outside-setting` | n/a | yes `apps/PointeKit/Sources/PointeUI/CallSettings.swift:202` | n/a | n/a |
-| Connect an OpenClaw agent with no computer, wait for its owner's approval, and hold a text conversation with it <br>`ios.agents` | n/a | yes `apps/PointeKit/Sources/PointeUI/PointeRoot.swift:102` | n/a | n/a |
+| Connect an OpenClaw agent with no computer, wait for its owner's approval, and hold a text conversation with it <br>`ios.agents` | n/a | yes `apps/PointeKit/Sources/PointeUI/PointeRoot.swift:104` | n/a | n/a |
 
 ## Bound to a platform
 

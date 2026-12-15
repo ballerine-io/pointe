@@ -15,7 +15,7 @@ breaks in [GitHub issues](https://github.com/ballerine-io/pointe/issues).
 
   The first screen offers Connect a computer or Connect an agent. An agent needs its address, its token and one approval
   by whoever runs it, which the app writes for you to send. A paired iPhone opens on the call as before, and has its
-  agents in Settings, Agents on this iPhone
+  agents in Settings, Agents on this iPhone. Several agents come in from the lines you were sent, with one token per address
   ([docs/iphone-app.md](docs/iphone-app.md#an-agent-with-no-computer)).
 - **Unreleased** (beta): An agent's address written as one number is refused over plain http
 

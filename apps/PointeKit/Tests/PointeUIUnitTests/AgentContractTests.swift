@@ -11,6 +11,14 @@ final class AgentContractTests: XCTestCase {
         struct Identity: Decodable { let seed, publicKey, deviceId: String }
         struct Signature: Decodable { let client: AgentClient; let role: String; let scopes: [String]; let token, nonce: String; let signedAt: Int; let payload, signature: String }
         struct Approval: Decodable { let agent, request, device, text: String }
+        struct Lines: Decodable {
+            struct Refused: Decodable { let line: Int; let name, why: String }
+            struct Agent: Decodable { let name, url, agent: String }
+            let text: String
+            let agents: [Agent]
+            let refused: [Refused]
+        }
+        let lines: [Lines]
         let names: [Name]
         let addresses: [Address]
         let conversations: [Conversation]
@@ -21,6 +29,16 @@ final class AgentContractTests: XCTestCase {
 
     private func load() throws -> Contract {
         try JSONDecoder().decode(Contract.self, from: Data(Repo.text("tests/fixtures/agent_contract.json").utf8))
+    }
+
+    func testLines() throws {
+        let contract = try load()
+        XCTAssertGreaterThan(contract.lines.count, 25)
+        for c in contract.lines {
+            let read = AgentLines(c.text)
+            XCTAssertEqual(read.agents.map { [$0.name, $0.url, $0.agent] }, c.agents.map { [$0.name, $0.url, $0.agent] }, c.text)
+            XCTAssertEqual(read.refused.map { ["\($0.line)", $0.name, $0.why] }, c.refused.map { ["\($0.line)", $0.name, $0.why] }, c.text)
+        }
     }
 
     func testNames() throws {

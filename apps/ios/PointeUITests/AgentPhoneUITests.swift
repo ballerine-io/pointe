@@ -149,6 +149,48 @@ final class AgentPhoneUITests: XCTestCase {
         shot("agents-sample")
     }
 
+    /// Three lines, two addresses, and one line that carries a token. Pasted into the field, as a message gives them.
+    func testSeveralAgentsFromPastedLinesWithOneTokenPerAddress() {
+        launch("approved")
+        XCTAssertTrue(app.buttons["connectAgent"].waitForExistence(timeout: 15))
+        app.buttons["connectAgent"].tap()
+        let lines = app.textFields["agentLines"]
+        XCTAssertTrue(app.textFields["agentName"].waitForExistence(timeout: 10))
+        for _ in 0..<4 { guard !lines.isHittable else { break }; app.swipeUp() }
+        let line = "pointe://agent/openclaw?name="
+        type("\(line)mika&url=https://agent.example.com \(line)kite&url=https://agent.example.com&agent=kite "
+             + "\(line)ops&url=https://other.example.com \(line)luke&url=https://agent.example.com&token=made-up", into: lines)
+        app.buttons["agentLinesUse"].tap()
+        XCTAssertTrue(any("agentLine.mika").waitForExistence(timeout: 10))
+        XCTAssertTrue(any("agentLine.kite").exists && any("agentLine.ops").exists)
+        type("made-up-agent-token", into: app.secureTextFields["agentToken.agent.example.com"])
+        type("made-up-agent-token\n", into: app.secureTextFields["agentToken.other.example.com"])
+        shot("agents-lines")
+        let refused = any("agentRefusedLine"), connect = app.buttons["phoneAgentConnect"]
+        for _ in 0..<4 { guard !(refused.exists && connect.isHittable) else { break }; app.swipeUp() }
+        XCTAssertTrue(refused.label.hasPrefix("luke: It carries a token"), refused.label)
+        XCTAssertEqual(connect.label, "Connect 3 agents")
+        connect.tap()
+        // A refused line keeps the form open, so it is read; the three are in the list behind it.
+        XCTAssertTrue(any("agentLine.mika").waitForNonExistence(timeout: 20))
+        XCTAssertTrue(refused.exists)
+        app.buttons["Done"].tap()
+        for name in ["mika", "kite", "ops"] { XCTAssertTrue(app.buttons["agentOpen.\(name)"].waitForExistence(timeout: 10), name) }
+        shot("agents-several")
+    }
+
+    /// A link from a message or a web page only fills the form, and says so.
+    func testALinkFromOutsideFillsTheFormAndSendsNothing() {
+        launch("approved")
+        XCTAssertTrue(app.buttons["connectAgent"].waitForExistence(timeout: 15))
+        app.open(URL(string: "pointe://agent/openclaw?name=mika&url=https://agent.example.com")!)
+        XCTAssertTrue(any("agentOutside").waitForExistence(timeout: 15))
+        XCTAssertEqual(app.textFields["agentName"].value as? String, "mika")
+        XCTAssertEqual(app.textFields["agentUrl"].value as? String, "https://agent.example.com")
+        XCTAssertFalse(app.buttons["phoneAgentConnect"].isEnabled, "no token yet")
+        shot("agents-link")
+    }
+
     func testARefusedTokenIsSaidOnTheFormAndNothingIsKept() {
         launch()
         XCTAssertTrue(app.buttons["connectAgent"].waitForExistence(timeout: 15))

@@ -46,6 +46,8 @@ public struct PointeRoot: View {
     @State private var tried: Demo?  // "Try a demo" on the pairing screen; nothing is paired or saved
     @State private var helping: ConnectionProblem?  // "How to fix" open on a pairing problem
     @State private var machineLine: String?  // a machine invite that opened the app: Add a machine opens on it
+    @State private var agentLine: String?  // an agent's line that opened the app: Connect an agent opens on it
+    @State private var showAgents = false  // the agents over the call, for that line
     @State private var watch = MachinesWatch()  // how each machine on this phone answers (several machines)
     @State private var showPaired = false
     @State private var pairing = false  // "Connect a computer" on a phone with none: the pairing screen
@@ -99,7 +101,7 @@ public struct PointeRoot: View {
                 .onDisappear { pairing = tried != nil }  // paired: the next time there is no computer starts at the choice
             } else {
                 // Only here: a phone with a computer reads no agent until its owner opens Agents on this iPhone.
-                AgentsHome(book: .shared, computer: { pairing = true }, tryDemo: { tried = Demo.tryIt })
+                AgentsHome(book: .shared, computer: { pairing = true }, tryDemo: { tried = Demo.tryIt }, line: $agentLine)
             }
         }
         .overlay(alignment: .top) {
@@ -129,6 +131,13 @@ public struct PointeRoot: View {
         // nothing is sent until the owner chooses Add and passes Face ID (AddMachineModel).
         .onOpenURL { url in
             if OpenLink.matches(url) { return }  // a sink's message (pointe/sinks.py): opening the app was the whole ask
+            // pointe://agent/openclaw?… fills the form and says it came from outside; the person enters the token and
+            // taps Connect before anything is kept or sent.
+            if let line = AgentLines.link(url) {
+                if flow.pairing == nil { (tried, pairing) = (nil, false) } else { showAgents = true }
+                agentLine = line
+                return
+            }
             // pointe://talk/<agent> only asks ("Talk to mika?"): any app or page can open a link, and entering changes
             // who hears the next words. On a phone with no Mac it does nothing.
             if let agent = DirectLink.agent(url) {
@@ -146,6 +155,9 @@ public struct PointeRoot: View {
                         .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { flow.scanning = false } } }
                 }
             }
+        }
+        .sheet(isPresented: $showAgents) {
+            AgentsHome(book: .shared, close: { showAgents = false }, line: $agentLine).presentationDetents([.large]).sheetSurface()
         }
         .onChange(of: AgentReplyOpener.shared.elsewhere, initial: true) { _, wish in
             guard let wish else { return }

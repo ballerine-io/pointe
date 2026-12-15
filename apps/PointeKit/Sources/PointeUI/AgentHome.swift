@@ -66,8 +66,10 @@ struct AgentsHome: View {
     var computer: (() -> Void)?
     var tryDemo: (() -> Void)?
     var close: (() -> Void)?
+    /// The line of a link that opened the app: the form opens on it.
+    var line: Binding<String?> = .constant(nil)
     @State private var path: [String] = []
-    @State private var connecting = false
+    @State private var form: ConnectAgentModel?
     @State private var removing: PhoneAgent?
     @Environment(\.scenePhase) private var phase
 
@@ -75,7 +77,7 @@ struct AgentsHome: View {
         NavigationStack(path: $path) {
             Group {
                 if book.agents.isEmpty, let computer {
-                    StartView(locked: book.shown == .locked, computer: computer, agent: { connecting = true }, tryDemo: tryDemo)
+                    StartView(locked: book.shown == .locked, computer: computer, agent: connect, tryDemo: tryDemo)
                 } else {
                     list
                 }
@@ -84,8 +86,20 @@ struct AgentsHome: View {
                 if let agent = book.agents.first(where: { $0.id == id }) { AgentRoom(book: book, agent: agent) }
             }
         }
-        .sheet(isPresented: $connecting) {
-            ConnectAgentSheet(model: ConnectAgentModel(book: book)) { first in path = [first] }.presentationDetents([.large]).sheetSurface()
+        .sheet(isPresented: Binding(get: { form != nil }, set: { if !$0 { form = nil } })) {
+            if let form {
+                ConnectAgentSheet(model: form) { opened in
+                    path = if case .agent(let id) = opened { [id] } else { [] }
+                }
+                .id(ObjectIdentifier(form)).presentationDetents([.large]).sheetSurface()
+            }
+        }
+        .onChange(of: line.wrappedValue, initial: true) { _, text in
+            guard let text else { return }
+            line.wrappedValue = nil
+            let next = ConnectAgentModel(book: book)
+            next.paste(text, outside: true)
+            form = next
         }
         .onChange(of: phase, initial: true) { _, now in
             // A glance at the notifications (.inactive) keeps the connections; behind another app iOS ends them.
@@ -93,6 +107,8 @@ struct AgentsHome: View {
         }
         .onDisappear { book.suspend() }
     }
+
+    private func connect() { form = ConnectAgentModel(book: book) }
 
     private var list: some View {
         BrandList {
@@ -108,7 +124,7 @@ struct AgentsHome: View {
                 }
             }
             Section {
-                Button { connecting = true } label: { Label(AgentCopy.connectAgent, systemImage: "plus") }
+                Button(action: connect) { Label(AgentCopy.connectAgent, systemImage: "plus") }
                     .accessibilityIdentifier("connectAgent")
                 if let computer {
                     Button(action: computer) { Label(AgentCopy.connectComputer, systemImage: "desktopcomputer") }
@@ -134,7 +150,7 @@ struct AgentsHome: View {
                     AgentInitial(name: agent.name, size: 36)
                     VStack(alignment: .leading, spacing: 3) {
                         Text(agent.name).font(.brand(.body, .semibold)).foregroundStyle(Brand.text)
-                        Text(AgentCopy.place(agent)).font(.brand(.caption)).foregroundStyle(Brand.muted)
+                        Text(AgentCopy.place(agent.url)).font(.brand(.caption)).foregroundStyle(Brand.muted)
                             .lineLimit(1).truncationMode(.middle)
                             .environment(\.layoutDirection, .leftToRight)  // an address reads left to right
                         Text(AgentCopy.state(state)).font(.brand(.caption)).foregroundStyle(state == .online ? Brand.successText : Brand.muted)
@@ -258,86 +274,220 @@ struct AgentTokenField: View {
     }
 }
 
+/// What the form holds: one agent typed in, or several from the lines somebody sent.
 @MainActor
 @Observable
 final class ConnectAgentModel {
+    /// What to show once they are in the list: the one agent, or the list with each one's state.
+    enum Opened: Equatable { case agent(String), list }
+    struct Address: Equatable, Identifiable {
+        let key: String
+        let agents: [String]
+        let saved: Bool
+        var id: String { key }
+    }
+
     var draft = AgentDraft()
     var token = ""
+    private(set) var drafts: [AgentDraft] = []
+    private(set) var refused: [AgentLines.Refused] = []
+    /// By address: agents at one address share its token, and its approval.
+    var tokens: [String: String] = [:]
+    /// Why each one was not connected, by name.
+    private(set) var why: [String: String] = [:]
+    /// The line came in a link that opened the app.
+    private(set) var outside = false
     private(set) var problem: String?
     private(set) var working = false
     @ObservationIgnored let book: AgentBook
 
     init(book: AgentBook) { self.book = book }
 
+    var several: Bool { !drafts.isEmpty || !refused.isEmpty }
     var hasToken: Bool { book.hasToken(draft.url) }
+    var addresses: [Address] {
+        let keys = drafts.map { AgentAddress.key($0.url) }
+        return Array(NSOrderedSet(array: keys)).compactMap { $0 as? String }.map { key in
+            Address(key: key, agents: zip(keys, drafts).filter { $0.0 == key }.map(\.1.name), saved: book.hasToken(key))
+        }
+    }
     var canConnect: Bool {
-        !working && ![draft.name, draft.url].contains { $0.trimmingCharacters(in: .whitespaces).isEmpty } && (hasToken || !token.isEmpty)
+        if working { return false }
+        if several { return !drafts.isEmpty && addresses.allSatisfy { $0.saved || !Self.trimmed(tokens[$0.key] ?? "").isEmpty } }
+        return ![draft.name, draft.url].contains { Self.trimmed($0).isEmpty } && (hasToken || !Self.trimmed(token).isEmpty)
     }
 
-    /// The id of the agent to open, once it is in the list.
-    func connect() async -> String? {
+    /// Lines, pasted or from a link. One good line fills the form; anything more is a list, with what was refused.
+    func paste(_ text: String, outside: Bool = false) {
+        let read = AgentLines(text), found = read.agents.map { AgentDraft(name: $0.name, url: $0.url, agent: $0.agent) }
+        guard found.count + read.refused.count > 0 else { return }
+        byHand()
+        self.outside = outside
+        if found.count == 1, read.refused.isEmpty { draft = found[0] } else { (drafts, refused) = (found, read.refused) }
+    }
+
+    func byHand() {
+        (drafts, refused, tokens, why, problem, outside) = ([], [], [:], [:], nil, false)
+        (draft, token) = (AgentDraft(), "")
+    }
+
+    /// What to open; nil while something is left to correct here.
+    func connect() async -> Opened? {
         guard canConnect else { return nil }
-        (working, problem) = (true, nil)
+        (working, problem, why) = (true, nil, [:])
         defer { working = false }
-        let key = AgentAddress.key(AgentAddress.normalized(draft.url)), name = draft.name.trimmingCharacters(in: .whitespacesAndNewlines)
-        let refused = await book.connect([draft], tokens: [key: token])
-        problem = refused[draft.name] ?? refused[name]
+        if several {
+            why = await book.connect(drafts, tokens: tokens.mapValues(Self.trimmed))
+            drafts.removeAll { why[$0.name] == nil }
+            tokens = [:]
+            return drafts.isEmpty && refused.isEmpty ? .list : nil
+        }
+        let name = Self.trimmed(draft.name), key = AgentAddress.key(AgentAddress.normalized(draft.url))
+        let left = await book.connect([draft], tokens: [key: Self.trimmed(token)])
+        problem = left[draft.name] ?? left[name]
         guard problem == nil else { return nil }
         token = ""
-        return name.lowercased()
+        return .agent(name.lowercased())
     }
+
+    private static func trimmed(_ text: String) -> String { text.trimmingCharacters(in: .whitespacesAndNewlines) }
 }
 
 struct ConnectAgentSheet: View {
     @State var model: ConnectAgentModel
-    let connected: (String) -> Void
+    let connected: (ConnectAgentModel.Opened) -> Void
     @State private var sample = AgentSample.talk()
+    @State private var lines = ""
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
         NavigationStack {
             BrandForm {
-                Section {
-                    TextField(AgentCopy.nameField, text: $model.draft.name).plainEntry().accessibilityIdentifier("agentName")
-                    TextField(AgentCopy.urlField, text: $model.draft.url).plainEntry().addressKeys().accessibilityIdentifier("agentUrl")
-                    TextField(AgentCopy.agentField, text: $model.draft.agent).plainEntry().accessibilityIdentifier("agentId")
-                    if model.hasToken {
-                        Text(AgentCopy.tokenSaved).foregroundStyle(Brand.muted).accessibilityIdentifier("agentTokenSaved")
-                    } else {
-                        AgentTokenField(token: $model.token, id: "agentToken")
-                    }
-                } footer: {
-                    VStack(alignment: .leading, spacing: 8) {
-                        Text(AgentCopy.formNote)
-                        Text(AgentCopy.keptNote)
-                        Text(AgentCopy.pasteNote)
-                        Text(AgentCopy.reads).accessibilityIdentifier("agentReads")
-                    }
-                    .brandFootnote()
+                if model.outside {
+                    Section { Text(AgentCopy.outside).fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("agentOutside") }
                 }
+                if model.several { list } else { one }
                 Section {
                     if let problem = model.problem {
                         Text(problem).foregroundStyle(Brand.accent).fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("agentProblem")
                     }
                     Button {
-                        Task { if let id = await model.connect() { dismiss(); connected(id) } }
+                        Task { if let opened = await model.connect() { dismiss(); connected(opened) } }
                     } label: {
                         HStack {
-                            Text(model.working ? AgentCopy.checking : AgentCopy.connect)
+                            Text(model.working ? AgentCopy.checking : model.several ? AgentCopy.connectAll(max(1, model.drafts.count)) : AgentCopy.connect)
                             if model.working { Spacer(); ProgressView() }
                         }
                     }
                     .disabled(!model.canConnect)
                     .accessibilityIdentifier("phoneAgentConnect")
+                    if model.several {
+                        Button(AgentCopy.byHand) { model.byHand() }.disabled(model.working).accessibilityIdentifier("agentByHand")
+                    }
                 }
-                Section {
-                    NavigationLink(AgentCopy.sample) { AgentTalkView(talk: sample).background(Brand.background).sheetTitle(AgentSample.name) }
-                        .accessibilityIdentifier("agentSample")
+                if !model.several {
+                    Section {
+                        pasteRow
+                    } header: { Text(AgentCopy.pasteTitle).brandKicker() } footer: { Group { Text(AgentCopy.pasteLinesNote) }.brandFootnote() }
+                    Section {
+                        NavigationLink(AgentCopy.sample) { AgentTalkView(talk: sample).background(Brand.background).sheetTitle(AgentSample.name) }
+                            .accessibilityIdentifier("agentSample")
+                    }
                 }
             }
             .sheetTitle(AgentCopy.formTitle)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } } }
+            .toolbar { ToolbarItem(placement: .cancellationAction) { 
+                // Only refused lines left: there is nothing to cancel.
+                Button(model.several && model.drafts.isEmpty ? "Done" : "Cancel") { dismiss() }
+            } }
         }
+    }
+
+    /// One agent, typed in or from one line.
+    private var one: some View {
+        Section {
+            TextField(AgentCopy.nameField, text: $model.draft.name).plainEntry().accessibilityIdentifier("agentName")
+            TextField(AgentCopy.urlField, text: $model.draft.url).plainEntry().addressKeys().accessibilityIdentifier("agentUrl")
+            TextField(AgentCopy.agentField, text: $model.draft.agent).plainEntry().accessibilityIdentifier("agentId")
+            if model.hasToken {
+                Text(AgentCopy.tokenSaved).foregroundStyle(Brand.muted).accessibilityIdentifier("agentTokenSaved")
+            } else {
+                AgentTokenField(token: $model.token, id: "agentToken")
+            }
+        } footer: { notes }
+    }
+
+    /// Several: what each line gave, one token per address, and the lines that were refused.
+    @ViewBuilder private var list: some View {
+        if !model.drafts.isEmpty {
+            Section {
+                ForEach(model.drafts, id: \.name) { draft in
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(draft.name).font(.brand(.body, .semibold))
+                        Text(AgentCopy.place(draft.url)).font(.brand(.caption)).foregroundStyle(Brand.muted)
+                            .environment(\.layoutDirection, .leftToRight)
+                        if let why = model.why[draft.name] {
+                            Text(why).font(.brand(.footnote)).foregroundStyle(Brand.accent).fixedSize(horizontal: false, vertical: true)
+                        }
+                    }
+                    .accessibilityElement(children: .combine)
+                    .accessibilityIdentifier("agentLine.\(draft.name)")
+                }
+            }
+            Section {
+                ForEach(model.addresses) { address in
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text(AgentCopy.tokenFor(address.agents)).font(.brand(.footnote)).foregroundStyle(Brand.muted)
+                            .fixedSize(horizontal: false, vertical: true)
+                        if address.saved {
+                            Text(AgentCopy.tokenSaved).foregroundStyle(Brand.muted)
+                        } else {
+                            AgentTokenField(token: Binding(get: { model.tokens[address.key] ?? "" }, set: { model.tokens[address.key] = $0 }),
+                                            id: "agentToken.\(AgentCopy.place(address.key))")
+                        }
+                    }
+                }
+            } footer: { notes }
+        }
+        if !model.refused.isEmpty {
+            Section {
+                ForEach(Array(model.refused.enumerated()), id: \.offset) { _, line in
+                    Text(AgentCopy.refused(line)).font(.brand(.footnote)).fixedSize(horizontal: false, vertical: true)
+                        .accessibilityIdentifier("agentRefusedLine")
+                }
+            } header: { Text(AgentCopy.refusedTitle).brandKicker() }
+        }
+    }
+
+    private var pasteRow: some View {
+        HStack(spacing: 10) {
+            TextField(AgentCopy.pasteLines, text: $lines).plainEntry().accessibilityIdentifier("agentLines")
+                .onSubmit { take(lines) }
+            if lines.isEmpty {
+                PasteButton(payloadType: String.self) { pasted in
+                    guard let text = pasted.first else { return }
+                    Task { @MainActor in take(text) }
+                }
+                .labelStyle(.titleOnly).buttonBorderShape(.capsule).controlSize(.small)
+            } else {
+                Button(AgentCopy.useLines) { take(lines) }.buttonStyle(.brandQuiet).controlSize(.small).accessibilityIdentifier("agentLinesUse")
+            }
+        }
+    }
+
+    private func take(_ text: String) {
+        lines = ""
+        model.paste(text)
+    }
+
+    private var notes: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(AgentCopy.formNote)
+            Text(AgentCopy.keptNote)
+            Text(AgentCopy.pasteNote)
+            Text(AgentCopy.reads).accessibilityIdentifier("agentReads")
+        }
+        .brandFootnote()
     }
 }
 

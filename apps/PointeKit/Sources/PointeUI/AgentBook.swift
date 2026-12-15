@@ -36,6 +36,17 @@ enum AgentCopy {
     static let checking = "Connecting…"
     static let tokenSaved = "This iPhone already has the token for this address."
 
+    static let pasteTitle = "Were you sent lines?"
+    static let pasteLines = "Paste the lines here"
+    static let useLines = "Use"
+    static let pasteLinesNote = "One line per agent, starting with pointe://agent. They fill the form and send nothing."
+    static let outside = "This came from a link outside Pointe. Check the address with whoever runs the agent before you enter a token."
+    static let refusedTitle = "Not added"
+    static let byHand = "Type one in instead"
+    static func tokenFor(_ names: [String]) -> String { "Token for \(names.formatted(.list(type: .and)))" }
+    static func connectAll(_ count: Int) -> String { count == 1 ? connect : "Connect \(count) agents" }
+    static func refused(_ line: AgentLines.Refused) -> String { "\(line.name.isEmpty ? "Line \(line.line)" : line.name): \(line.why)" }
+
     static let wrongToken = "The agent refused this token. Check it, or ask for a new one."
     static let noToken = "Enter the token for this address."
     static let taken = "An agent here already has this name."
@@ -69,8 +80,8 @@ enum AgentCopy {
     static func removeReason(_ name: String) -> String { "Remove \(name) from this iPhone" }
 
     /// The address without its scheme and path: what tells two agents apart.
-    static func place(_ agent: PhoneAgent) -> String {
-        guard let parts = URLComponents(string: agent.url), let host = parts.host else { return agent.url }
+    static func place(_ url: String) -> String {
+        guard let parts = URLComponents(string: url), let host = parts.host else { return url }
         return parts.port.map { "\(host):\($0)" } ?? host
     }
 

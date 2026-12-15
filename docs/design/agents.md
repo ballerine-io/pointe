@@ -117,6 +117,9 @@ the app. What differs:
   address share it, so one token and one approval serve them all, and the last one removed takes it along.
 - **Nothing is kept before the gateway answered.** The form connects once with a key in memory; accepted or
   `PAIRING_REQUIRED` saves that key, a refusal saves nothing.
+- **Lines.** `pointe://agent/openclaw?name=&url=&agent=` (`AgentLines`) fills the form and sends nothing, pasted or opened
+  from outside. A field that could hold a secret, user info or a fragment refuses the whole line, and no refusal repeats
+  what was in it.
 - **While the app is open.** iOS ends the socket behind another app. Every connect reads `chat.history` and pairs it
   with the lines on screen (`AgentTranscript.history`), events that come meanwhile wait for it, and `inFlightRun` goes on.
 - **A message whose answer was lost** is looked for in the history; if it is not there, it goes again within two minutes

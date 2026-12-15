@@ -408,5 +408,475 @@
    "device": "21fe31dfa154a261626bf854046fd2271b7bed4b6abe45aa58877ef47f9721b9",
    "text": "Please approve my Pointe app on mika. Run: openclaw devices list, then approve this device's request. Check that the device id starts with 21fe31dfa154. It asks for read and write only."
   }
+ ],
+ "lines": [
+  {
+   "text": "",
+   "agents": [],
+   "refused": []
+  },
+  {
+   "text": "pointe://agent/openclaw?name=mika&url=https://agent.example.com",
+   "agents": [
+    {
+     "name": "mika",
+     "url": "https://agent.example.com",
+     "agent": ""
+    }
+   ],
+   "refused": []
+  },
+  {
+   "text": "pointe://agent/openclaw?name=mika&url=https%3A%2F%2Fagent.example.com&agent=support",
+   "agents": [
+    {
+     "name": "mika",
+     "url": "https://agent.example.com",
+     "agent": "support"
+    }
+   ],
+   "refused": []
+  },
+  {
+   "text": "pointe://agent/openclaw?name=mika&url=https://agent.example.com\n\n  pointe://agent/openclaw?name=kite&url=https://agent.example.com&agent=kite\npointe://agent/openclaw?name=Shop helper&url=http://192.168.1.20:18789\n",
+   "agents": [
+    {
+     "name": "mika",
+     "url": "https://agent.example.com",
+     "agent": ""
+    },
+    {
+     "name": "kite",
+     "url": "https://agent.example.com",
+     "agent": "kite"
+    },
+    {
+     "name": "Shop helper",
+     "url": "http://192.168.1.20:18789",
+     "agent": ""
+    }
+   ],
+   "refused": []
+  },
+  {
+   "text": "pointe://agent/openclaw?name=mika&url=https://agent.example.com pointe://agent/openclaw?name=kite&url=https://agent.example.com",
+   "agents": [
+    {
+     "name": "mika",
+     "url": "https://agent.example.com",
+     "agent": ""
+    },
+    {
+     "name": "kite",
+     "url": "https://agent.example.com",
+     "agent": ""
+    }
+   ],
+   "refused": []
+  },
+  {
+   "text": "- mika: \"pointe://agent/openclaw?name=mika&url=https://agent.example.com\"\r\n- `pointe://agent/openclaw?name=kite&url=https://agent.example.com`",
+   "agents": [
+    {
+     "name": "mika",
+     "url": "https://agent.example.com",
+     "agent": ""
+    },
+    {
+     "name": "kite",
+     "url": "https://agent.example.com",
+     "agent": ""
+    }
+   ],
+   "refused": []
+  },
+  {
+   "text": "pointe://agent/openclaw?name=Shop%20helper&url=192.168.1.20:18789",
+   "agents": [
+    {
+     "name": "Shop helper",
+     "url": "http://192.168.1.20:18789",
+     "agent": ""
+    }
+   ],
+   "refused": []
+  },
+  {
+   "text": "Here they are\npointe://agent/openclaw?name=mika&url=https://agent.example.com",
+   "agents": [
+    {
+     "name": "mika",
+     "url": "https://agent.example.com",
+     "agent": ""
+    }
+   ],
+   "refused": [
+    {
+     "line": 1,
+     "name": "",
+     "why": "There is no agent link in it."
+    }
+   ]
+  },
+  {
+   "text": "https://agent.example.com",
+   "agents": [],
+   "refused": [
+    {
+     "line": 1,
+     "name": "",
+     "why": "There is no agent link in it."
+    }
+   ]
+  },
+  {
+   "text": "pointe://talk/mika",
+   "agents": [],
+   "refused": [
+    {
+     "line": 1,
+     "name": "",
+     "why": "It is not a link for an OpenClaw agent."
+    }
+   ]
+  },
+  {
+   "text": "pointe://agent/hermes?name=mika&url=https://agent.example.com",
+   "agents": [],
+   "refused": [
+    {
+     "line": 1,
+     "name": "mika",
+     "why": "It is not a link for an OpenClaw agent."
+    }
+   ]
+  },
+  {
+   "text": "pointe://agent/openclaw?name=mika&url=https://agent.example.com&token=made-up-agent-token",
+   "agents": [],
+   "refused": [
+    {
+     "line": 1,
+     "name": "mika",
+     "why": "It carries a token or a password. Nothing of it was kept: a token goes in its own field."
+    }
+   ]
+  },
+  {
+   "text": "pointe://agent/openclaw?name=mika&url=https://agent.example.com&key=made-up-agent-token",
+   "agents": [],
+   "refused": [
+    {
+     "line": 1,
+     "name": "mika",
+     "why": "It carries a token or a password. Nothing of it was kept: a token goes in its own field."
+    }
+   ]
+  },
+  {
+   "text": "pointe://agent/openclaw?name=mika&url=https://agent.example.com&secret=made-up-agent-token",
+   "agents": [],
+   "refused": [
+    {
+     "line": 1,
+     "name": "mika",
+     "why": "It carries a token or a password. Nothing of it was kept: a token goes in its own field."
+    }
+   ]
+  },
+  {
+   "text": "pointe://agent/openclaw?name=mika&url=https://agent.example.com&password=made-up-agent-token",
+   "agents": [],
+   "refused": [
+    {
+     "line": 1,
+     "name": "mika",
+     "why": "It carries a token or a password. Nothing of it was kept: a token goes in its own field."
+    }
+   ]
+  },
+  {
+   "text": "pointe://agent/openclaw?name=mika&url=https://agent.example.com&TOKEN=made-up-agent-token",
+   "agents": [],
+   "refused": [
+    {
+     "line": 1,
+     "name": "mika",
+     "why": "It carries a token or a password. Nothing of it was kept: a token goes in its own field."
+    }
+   ]
+  },
+  {
+   "text": "pointe://agent/openclaw?name=mika&url=https://agent.example.com&api_key=made-up-agent-token",
+   "agents": [],
+   "refused": [
+    {
+     "line": 1,
+     "name": "mika",
+     "why": "It carries a token or a password. Nothing of it was kept: a token goes in its own field."
+    }
+   ]
+  },
+  {
+   "text": "pointe://agent/openclaw?name=mika&url=https://agent.example.com&accessToken=made-up-agent-token",
+   "agents": [],
+   "refused": [
+    {
+     "line": 1,
+     "name": "mika",
+     "why": "It carries a token or a password. Nothing of it was kept: a token goes in its own field."
+    }
+   ]
+  },
+  {
+   "text": "pointe://sam:made-up@agent/openclaw?name=mika&url=https://agent.example.com",
+   "agents": [],
+   "refused": [
+    {
+     "line": 1,
+     "name": "mika",
+     "why": "It carries a token or a password. Nothing of it was kept: a token goes in its own field."
+    }
+   ]
+  },
+  {
+   "text": "pointe://agent/openclaw?name=mika&url=https://agent.example.com#token=made-up-agent-token",
+   "agents": [],
+   "refused": [
+    {
+     "line": 1,
+     "name": "mika",
+     "why": "It carries a token or a password. Nothing of it was kept: a token goes in its own field."
+    }
+   ]
+  },
+  {
+   "text": "pointe://agent/openclaw?name=mika&url=https://sam:made-up@agent.example.com",
+   "agents": [],
+   "refused": [
+    {
+     "line": 1,
+     "name": "mika",
+     "why": "Put the credential in its own field, not in the address."
+    }
+   ]
+  },
+  {
+   "text": "pointe://agent/openclaw?name=mika&url=https://agent.example.com/?token=made-up-agent-token",
+   "agents": [],
+   "refused": [
+    {
+     "line": 1,
+     "name": "mika",
+     "why": "Put the credential in its own field, not in the address."
+    }
+   ]
+  },
+  {
+   "text": "pointe://agent/openclaw?name=mika&url=https%3A%2F%2Fagent.example.com%2F%23token%3Dmade-up-agent-token",
+   "agents": [],
+   "refused": [
+    {
+     "line": 1,
+     "name": "mika",
+     "why": "Put the credential in its own field, not in the address."
+    }
+   ]
+  },
+  {
+   "text": "pointe://agent/openclaw?name=mika&url=http://agent.example.com",
+   "agents": [],
+   "refused": [
+    {
+     "line": 1,
+     "name": "mika",
+     "why": "Plain http only to this machine or a private network: use https for an agent on the internet."
+    }
+   ]
+  },
+  {
+   "text": "pointe://agent/openclaw?name=mika&url=ftp://agent.example.com",
+   "agents": [],
+   "refused": [
+    {
+     "line": 1,
+     "name": "mika",
+     "why": "The address must be an http or https URL."
+    }
+   ]
+  },
+  {
+   "text": "pointe://agent/openclaw?url=https://agent.example.com",
+   "agents": [],
+   "refused": [
+    {
+     "line": 1,
+     "name": "",
+     "why": "It has no name for the agent."
+    }
+   ]
+  },
+  {
+   "text": "pointe://agent/openclaw?name=mika",
+   "agents": [],
+   "refused": [
+    {
+     "line": 1,
+     "name": "mika",
+     "why": "It has no address."
+    }
+   ]
+  },
+  {
+   "text": "pointe://agent/openclaw?name=2fast;ls&url=https://agent.example.com",
+   "agents": [],
+   "refused": [
+    {
+     "line": 1,
+     "name": "",
+     "why": "A name is 1 to 30 letters, digits, spaces or dashes, starting with a letter."
+    }
+   ]
+  },
+  {
+   "text": "pointe://agent/openclaw?name=mika&url=https://agent.example.com&url=https://other.example.com",
+   "agents": [],
+   "refused": [
+    {
+     "line": 1,
+     "name": "mika",
+     "why": "It says the same thing twice."
+    }
+   ]
+  },
+  {
+   "text": "pointe://agent/openclaw?name=mika&url=https://agent.example.com\npointe://agent/openclaw?name=MIKA&url=https://other.example.com",
+   "agents": [
+    {
+     "name": "mika",
+     "url": "https://agent.example.com",
+     "agent": ""
+    }
+   ],
+   "refused": [
+    {
+     "line": 2,
+     "name": "MIKA",
+     "why": "Another line has this name."
+    }
+   ]
+  },
+  {
+   "text": "pointe://agent/openclaw?name=agent-1&url=https://agent.example.com\npointe://agent/openclaw?name=agent-2&url=https://agent.example.com\npointe://agent/openclaw?name=agent-3&url=https://agent.example.com\npointe://agent/openclaw?name=agent-4&url=https://agent.example.com\npointe://agent/openclaw?name=agent-5&url=https://agent.example.com\npointe://agent/openclaw?name=agent-6&url=https://agent.example.com\npointe://agent/openclaw?name=agent-7&url=https://agent.example.com\npointe://agent/openclaw?name=agent-8&url=https://agent.example.com\npointe://agent/openclaw?name=agent-9&url=https://agent.example.com\npointe://agent/openclaw?name=agent-10&url=https://agent.example.com\npointe://agent/openclaw?name=agent-11&url=https://agent.example.com\npointe://agent/openclaw?name=agent-12&url=https://agent.example.com\npointe://agent/openclaw?name=agent-13&url=https://agent.example.com\npointe://agent/openclaw?name=agent-14&url=https://agent.example.com\npointe://agent/openclaw?name=agent-15&url=https://agent.example.com\npointe://agent/openclaw?name=agent-16&url=https://agent.example.com\npointe://agent/openclaw?name=agent-17&url=https://agent.example.com\npointe://agent/openclaw?name=agent-18&url=https://agent.example.com\npointe://agent/openclaw?name=agent-19&url=https://agent.example.com\npointe://agent/openclaw?name=agent-20&url=https://agent.example.com\npointe://agent/openclaw?name=agent-21&url=https://agent.example.com",
+   "agents": [
+    {
+     "name": "agent-1",
+     "url": "https://agent.example.com",
+     "agent": ""
+    },
+    {
+     "name": "agent-2",
+     "url": "https://agent.example.com",
+     "agent": ""
+    },
+    {
+     "name": "agent-3",
+     "url": "https://agent.example.com",
+     "agent": ""
+    },
+    {
+     "name": "agent-4",
+     "url": "https://agent.example.com",
+     "agent": ""
+    },
+    {
+     "name": "agent-5",
+     "url": "https://agent.example.com",
+     "agent": ""
+    },
+    {
+     "name": "agent-6",
+     "url": "https://agent.example.com",
+     "agent": ""
+    },
+    {
+     "name": "agent-7",
+     "url": "https://agent.example.com",
+     "agent": ""
+    },
+    {
+     "name": "agent-8",
+     "url": "https://agent.example.com",
+     "agent": ""
+    },
+    {
+     "name": "agent-9",
+     "url": "https://agent.example.com",
+     "agent": ""
+    },
+    {
+     "name": "agent-10",
+     "url": "https://agent.example.com",
+     "agent": ""
+    },
+    {
+     "name": "agent-11",
+     "url": "https://agent.example.com",
+     "agent": ""
+    },
+    {
+     "name": "agent-12",
+     "url": "https://agent.example.com",
+     "agent": ""
+    },
+    {
+     "name": "agent-13",
+     "url": "https://agent.example.com",
+     "agent": ""
+    },
+    {
+     "name": "agent-14",
+     "url": "https://agent.example.com",
+     "agent": ""
+    },
+    {
+     "name": "agent-15",
+     "url": "https://agent.example.com",
+     "agent": ""
+    },
+    {
+     "name": "agent-16",
+     "url": "https://agent.example.com",
+     "agent": ""
+    },
+    {
+     "name": "agent-17",
+     "url": "https://agent.example.com",
+     "agent": ""
+    },
+    {
+     "name": "agent-18",
+     "url": "https://agent.example.com",
+     "agent": ""
+    },
+    {
+     "name": "agent-19",
+     "url": "https://agent.example.com",
+     "agent": ""
+    },
+    {
+     "name": "agent-20",
+     "url": "https://agent.example.com",
+     "agent": ""
+    }
+   ],
+   "refused": [
+    {
+     "line": 21,
+     "name": "agent-21",
+     "why": "Too many at once: 20 agents at most."
+    }
+   ]
+  }
  ]
 }

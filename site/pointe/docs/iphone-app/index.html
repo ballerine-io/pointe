@@ -171,6 +171,14 @@ README's Install section on GitHub (<a href="../install/">Install</a> has every 
 <p>Write. The reply appears as the agent writes it, and <strong>Stop</strong> ends it.</p>
 </li>
 </ol>
+<p><strong>Several agents at once.</strong> Whoever runs them can send you one line per agent, with no token in it:</p>
+<div class="dx-code"><pre><code>pointe://agent/openclaw?name=mika&amp;url=https://agent.example.com&amp;agent=main
+pointe://agent/openclaw?name=kite&amp;url=https://agent.example.com&amp;agent=kite</code></pre><button class="dx-copy" type="button" hidden>Copy</button></div>
+<p>Paste them under <strong>Were you sent lines?</strong> in the form. Pointe lists the agents and asks for one token per address, and
+one approval covers every agent there. <code>agent</code> can be left out. A line that cannot be used is listed with the reason; one
+with a token or a password in it is always refused, because a link is copied and forwarded: send the token apart from it.
+Tapping such a line in a message opens the form with it filled in, marked as coming from outside Pointe, and connects
+nothing.</p>
 <p>The conversation is on the agent's side: it is there after a restart of the app, and a reply that ended while your
 iPhone was away is there when it is back. <strong>Whoever runs the agent can read what you send it</strong>, and your conversation is
 separate from other people's by default, not private.</p>

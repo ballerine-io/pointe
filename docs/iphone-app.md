@@ -18,6 +18,19 @@ If somebody gave you access to an OpenClaw agent, the app can talk to it without
    once, with the command in it. The screen goes on by itself when they have.
 4. Write. The reply appears as the agent writes it, and **Stop** ends it.
 
+**Several agents at once.** Whoever runs them can send you one line per agent, with no token in it:
+
+```
+pointe://agent/openclaw?name=mika&url=https://agent.example.com&agent=main
+pointe://agent/openclaw?name=kite&url=https://agent.example.com&agent=kite
+```
+
+Paste them under **Were you sent lines?** in the form. Pointe lists the agents and asks for one token per address, and
+one approval covers every agent there. `agent` can be left out. A line that cannot be used is listed with the reason; one
+with a token or a password in it is always refused, because a link is copied and forwarded: send the token apart from it.
+Tapping such a line in a message opens the form with it filled in, marked as coming from outside Pointe, and connects
+nothing.
+
 The conversation is on the agent's side: it is there after a restart of the app, and a reply that ended while your
 iPhone was away is there when it is back. **Whoever runs the agent can read what you send it**, and your conversation is
 separate from other people's by default, not private.

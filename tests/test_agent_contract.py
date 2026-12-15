@@ -74,6 +74,14 @@ def test_the_words_that_ask_for_the_approval_hold_no_secret_and_only_a_request_i
             assert command is None and case["request"] not in case["text"], "never a gateway's words in a command"
 
 
+def test_the_lines_the_app_takes_hold_only_what_the_daemon_takes_and_no_refusal_says_a_secret():
+    """Only the app reads `pointe://agent/openclaw?…` lines; what comes out of one must pass the daemon's own rules."""
+    for case in CONTRACT["lines"]:
+        for agent in case["agents"]:
+            assert agents.name_problem(agent["name"]) is None and agents.url_problem(agent["url"]) is None, agent
+        assert "made-up" not in json.dumps([case["agents"], case["refused"]]), case["text"]
+
+
 def test_the_app_runs_every_part_of_the_contract():
     swift = SWIFT.read_text()
     missing = [part for part in CONTRACT if part != "about" and f"contract.{part}" not in swift]
