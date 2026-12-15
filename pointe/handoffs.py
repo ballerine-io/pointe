@@ -106,7 +106,7 @@ WORDS = {
     "title_left": "{n} left",
     "title_canceled_outside": "Your watch on {n} was stopped",
     "title_set_aside": "Watches set aside",
-    "voice_not_owner": "I only take that from your voice. Tap Tell me on its row instead.",
+    "voice_not_owner": "I only take that from your voice. Tap Tell me when done on its row instead.",
     "voice_over_speech": "I heard that while I was talking. Say it again when I am quiet.",
     "cancel_needs_owner": "I stop a watch only for your own voice. Nothing changed: tap Stop watching on its row on a "
                           "Pointe screen instead.",

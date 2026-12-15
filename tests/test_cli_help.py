@@ -14,7 +14,7 @@ from pointe import local  # noqa: E402
 
 COMMANDS = ["start", "attach", "open", "talk", "doctor", "footprint", "status", "log", "context", "stop", "restart", "uninstall",
             "hub", "people", "share", "labs", "machine", "machines", "agent", "agents", "mcp", "key", "setup", "join", "leave", "local", "apps",
-            "inbox", "approve", "deny", "memory", "service", "watch", "since", "page-key"]
+            "inbox", "approve", "deny", "memory", "service", "watch", "since", "page-key", "node"]
 
 
 @pytest.fixture
@@ -53,7 +53,23 @@ def test_help_after_a_subcommand_runs_nothing_either(pointe):
     assert got.returncode == 0 and "19 GB" in got.stdout and not calls.exists()
 
 
-def test_pair_and_node_still_read_their_own_help(pointe):
+def test_node_help_names_every_node_command(pointe):
+    """`pointe node --help` installed the node's Python packages (32 MB in the state folder) before it said anything."""
+    import inspect
+    import re
+
+    from pointe import node_cli
+
+    script, calls, env = pointe
+    got = subprocess.run([str(script), "node", "--help"], env=env, capture_output=True, text=True)
+    source = inspect.getsource(node_cli.main)
+    words = re.findall(r'add_parser\("([a-z]+)"', source) + [f for f in re.findall(r'add_argument\("(--[a-z-]+)"', source)
+                                                             if f != "--no-start"]  # hidden in node_cli's own help
+    assert {"join", "status", "leave", "service", "--service"} <= set(words)
+    assert not [w for w in words if w not in got.stdout], got.stdout
+
+
+def test_pair_still_reads_its_own_help(pointe):
     script, calls, env = pointe
     subprocess.run([str(script), "pair", "--help"], env=env, capture_output=True, text=True)
     assert "pair.py --help" in calls.read_text()

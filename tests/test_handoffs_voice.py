@@ -86,6 +86,16 @@ def test_a_spoken_tell_arms_only_clean_and_in_the_owners_voice(lock_on, owner, c
     assert handoffs.voice_verdict(lock_on=lock_on, owner=owner, clean=clean, echo=echo) == verdict
 
 
+def test_a_spoken_hint_names_the_button_by_its_label():
+    """The hint said "Tap Tell me"; the button on the row is Tell me when done, as ui_handoffs.html writes it."""
+    import re
+
+    page = (Path(handoffs.__file__).parent / "ui_handoffs.html").read_text()
+    label = {name: re.search(rf"\b{name}: '([^']+)'", page).group(1) for name in ("tellMeWhenDone", "stop")}
+    assert f"Tap {label['tellMeWhenDone']} on its row" in handoffs.WORDS["voice_not_owner"]
+    assert f"tap {label['stop']} on its row" in handoffs.WORDS["cancel_needs_owner"]
+
+
 def _imports(path: Path) -> set[str]:
     names = set()
     for node in ast.walk(ast.parse(path.read_text())):

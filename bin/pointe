@@ -8,7 +8,7 @@ PATH="$PATH:$HOME/.local/bin"  # where uv's installer puts uv: a session started
 PY="$BIN/pointe-python"  # standard library only: Pointe's own Python when it has one, never Apple's placeholder
 cmd="${1:-help}"; [ $# -gt 0 ] && shift
 # `pointe <command> --help` says what the command does and does nothing else: before this, `local --help` started the
-# 19 GB fully local install and `stop --help` ended the call. pair and node read their own --help.
+# 19 GB fully local install and `stop --help` ended the call. pair reads its own --help.
 usage() {
   case "$1" in
     start)     echo "pointe start: start a new Claude Code session that joins the voice." ;;
@@ -38,6 +38,7 @@ usage() {
     fleet)     echo "pointe fleet list | rotate NAME | remove NAME: agent fleets in a cluster, reached through their connector (pointe add fleet). Experimental: not yet tested on real networks; feedback welcome." ;;
     link)      echo "pointe link on --relay '<line>' [--host ADDRESS] | off | status | allow [N] | deny [N]: reach this computer from any network through a relay you run; a device that pairs through it waits for Allow here. Experimental: not yet tested on real networks; feedback welcome." ;;
     relay)     echo "pointe relay serve [--port 443] [--state DIR] | line [--host ADDRESS] | health: run a Pointe relay on a server with a public address (docs/relay.md); line prints what pointe link on --relay takes. Experimental: not yet tested on real networks; feedback welcome." ;;
+    node)      echo "pointe node join '<invite>' [--name NAME] [--service] | status | leave | service install|remove|status: this computer's sessions on another computer's voice. The invite is the line pointe hub invite prints there; --service keeps the node running: again after a crash, and at login." ;;
     machine)   echo "pointe machine add '<line>' [--name NAME] | list | remove NAME: the machines in your voice; add takes the line a machine's owner gave you." ;;
     machines)  echo "pointe machines: the machines in your voice, and whose each one is. pointe machines link <name>: a one-time line that links another machine of your own to this one (pointe machine add '<line>' there)." ;;
     agent)     echo "pointe agent add <openclaw|hermes|a2a|openai> <url> [--name NAME] [--agent ID] | agent remove NAME: talk to agents built on agent frameworks (Settings, Agents)." ;;
@@ -70,7 +71,7 @@ live_call() {  # live_call "<what was not done>" [args]: returns 0, the call's l
        exit 1 ;;
   esac
 }
-OWN_HELP="pair node help -h --help"  # these read their own --help; join and leave too once a harness is named
+OWN_HELP="pair help -h --help"  # these read their own --help; join and leave too once a harness is named
 case "$cmd" in join|leave) case "${1:-}" in ""|-*) ;; *) OWN_HELP="$OWN_HELP $cmd" ;; esac ;; esac
 for arg in "$@"; do
   case "$arg" in -h|--help) case " $OWN_HELP " in *" $cmd "*) ;; *) usage "$cmd" && exit 0 ;; esac ;; esac
