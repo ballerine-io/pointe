@@ -449,29 +449,32 @@ def test_a_session_followed_for_the_inbox_only_is_read_slowly_and_a_watched_one_
 
 
 def test_the_record_is_looked_at_as_often_as_its_reason_needs(state, monkeypatch):  # noqa: F811
-    monkeypatch.setattr(follow, "INBOX_POLL_SECS", 0.5)
-    monkeypatch.setattr(follow, "POLL_SECS", 0.05)
+    """By the pause it asks for between two looks, never by counting looks: a busy machine makes fewer."""
+    slow, quick = 0.0123, 0.0045  # no other pause here is as long
+    monkeypatch.setattr(follow, "INBOX_POLL_SECS", slow)
+    monkeypatch.setattr(follow, "POLL_SECS", quick)
     s = _cc_session(state)
-    looks, tick = [], follow.ClaudeEnds.tick
-    monkeypatch.setattr(follow.ClaudeEnds, "tick", lambda self, now: looks.append(now) or tick(self, now))
+    pauses, sleep = [], asyncio.sleep
+
+    async def spy(secs, *more):
+        if secs in (slow, quick):
+            pauses.append(secs)
+        return await sleep(secs, *more)
 
     async def go():
         f, _ = follower()
+        monkeypatch.setattr(asyncio, "sleep", spy)
         await inbox(f, s)
-        await asyncio.sleep(0.2)
-        looks.clear()
-        await asyncio.sleep(1.2)
-        slow = len(looks)
+        assert await until(lambda: len(pauses) > 3) and set(pauses) == {slow}
         assert await f.want(s) is None
-        await asyncio.sleep(0.6)
-        looks.clear()
-        await asyncio.sleep(1.2)
+        pauses.clear()
+        assert await until(lambda: len(pauses) > 3) and set(pauses[1:]) == {quick}
         await f.drop(s.id)
+        pauses.clear()
+        assert await until(lambda: len(pauses) > 3) and set(pauses[1:]) == {slow}
         await stop(f)
-        return slow, len(looks)
 
-    slow, quick = asyncio.run(go())
-    assert 1 <= slow <= 3 and quick > 2 * slow
+    asyncio.run(go())
 
 
 # ---------- Codex ----------
