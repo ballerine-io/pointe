@@ -6,10 +6,10 @@ vendor call. The workflow runs install.sh itself, exactly as a user would; this 
 2. `pointe setup` with no terminal and no key lists the setups and says which to start with, and `pointe start` with
    no Claude Code says it needs it and that `pointe open` starts Pointe, and starts nothing.
 3. `pointe open` starts Pointe and opens the page. On Linux, `pointe open` with no browser to open (none installed, or
-   no desktop) exits 0 and says where the page is, without printing its key. The system's opener (`open` on a Mac, `xdg-open` on Linux) is a
+   no desktop) exits 0 and says where the page is, by a one-time code and without printing its key. The system's opener (`open` on a Mac, `xdg-open` on Linux) is a
    stand-in that writes down the address, so no window opens; the page goes to the browsers below instead.
 4. The page, in headless Chrome (and Firefox through geckodriver on Linux, where it is often the default browser): the
-   address `pointe open` gave reaches the page (the page key's cookie), it shows the first-run screen ("Add a voice"),
+   address a `pointe open` gave reaches the page (a code opens it once, and leaves the page key's cookie), it shows the first-run screen ("Add a voice"),
    and its first action works: elsewhere than a Mac it says the command to type; on a Mac it asks this Mac for the key
    window, and that request is answered here (the window is a system dialog nobody on a runner answers, and it would
    open the vendor's key page): the page says the window opened. In Chrome the page throws nothing and logs no error.
@@ -72,10 +72,18 @@ def stand_ins(where: Path) -> tuple[dict, Path]:
     return env, log
 
 
+# The page's address with the one-time code bin/voice-open asks the daemon for: 192 random bits, so 32 letters or more.
+PAGE = re.compile(r"http://(?:localhost|127\.0\.0\.1):\d+/voice\?code=[\w-]{32,}(?![\w-])")
+
+
 def page_address(log: Path) -> str:
-    said = log.read_text() if log.exists() else ""
-    found = re.findall(r"(http://(?:localhost|127\.0\.0\.1):\d+/voice\?key=[\w-]+)", said)
+    found = PAGE.findall(log.read_text() if log.exists() else "")
     return found[-1] if found else ""
+
+
+def masked(said: str) -> str:
+    """What a command said, as it may be printed and kept as evidence: the code still opens the page for a minute."""
+    return re.sub(r"(voice\?(?:code|key)=)[\w-]+", r"\1(masked)", said)
 
 
 # ---------- the page ----------
@@ -300,12 +308,15 @@ def main() -> int:
               "pointe start with no Claude Code says it needs it, and how to start Pointe, and starts nothing",
               (start.stdout + start.stderr)[-400:])
 
-    env, asked = stand_ins(a.out / "stand-ins")
+    env, asked = stand_ins(Path(tempfile.mkdtemp(prefix="pointe-stand-ins-")))  # not the evidence folder: it logs the codes
     opened = run([str(POINTE), "open"], env=env, timeout=180)
-    (a.out / "pointe-open.log").write_text(opened.stdout + opened.stderr)
-    address = page_address(asked)
-    check(bool(address), "pointe open starts Pointe and opens the page's address", (opened.stdout + opened.stderr)[-400:])
     told = opened.stdout + opened.stderr
+    (a.out / "pointe-open.log").write_text(masked(told))
+    address = page_address(asked)
+    check(bool(address), "pointe open starts Pointe and opens the page's address, with a one-time code", masked(told)[-400:])
+    key = (HOME / ".claude-voice" / "page_key").read_text().strip()
+    check(bool(key) and key not in told + (asked.read_text() if asked.exists() else ""),
+          "pointe open puts the page's key on no command line and in no output")
     if not MAC:
         check("Mac window" not in told and "Keychain" not in told, "pointe open says nothing of a Mac on Linux",
               next((l for l in told.splitlines() if "Mac window" in l or "Keychain" in l), ""))
@@ -324,14 +335,16 @@ def main() -> int:
             (failing / "xdg-open").chmod(0o755)
             headless["PATH"] = f"{failing}:{headless['PATH']}"
         again = run([str(POINTE), "open"], env=headless, timeout=180)
-        (a.out / "pointe-open-headless.log").write_text(again.stdout + again.stderr)
-        key = (HOME / ".claude-voice" / "page_key").read_text().strip()
-        check(again.returncode == 0 and "voice?key=$(cat " in again.stdout and key not in again.stdout + again.stderr,
-              "pointe open with no browser to open says where the page is, without printing its key, and exits 0",
-              (again.stdout + again.stderr)[-400:])
+        said = again.stdout + again.stderr
+        (a.out / "pointe-open-headless.log").write_text(masked(said))
+        check(again.returncode == 0 and len(PAGE.findall(again.stdout)) == 1 and "within a minute" in again.stdout and key not in said,
+              "pointe open with no browser to open says where the page is, by a one-time code and without its key, and exits 0",
+              masked(said)[-400:])
 
     if address:
         for name in [b for b in a.browsers.split(",") if b]:
+            run([str(POINTE), "open"], env=env, timeout=180)  # a code opens the page once, within a minute: each browser its own
+            address = page_address(asked)
             try:
                 got = asyncio.run({"chrome": chrome, "firefox": firefox}[name](address, a.out))
             except Exception as e:  # noqa: BLE001
