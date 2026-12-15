@@ -71,12 +71,21 @@ def disguised(command: str, rnd: random.Random) -> str:
     return command[:at] + rnd.choice(["''", '""', "$''", '$""', "\\", "\\\n"]) + command[at:]
 
 
+def continued(command: str, rnd: random.Random) -> str:
+    """The same command inside `bash -c '…'`, a listed word split by two continued lines with a quote between the
+    backslash and its line end: `bash -c 'su\\''⏎\\⏎do ls'` is `sudo ls`."""
+    m = rnd.choice([m for m in re.finditer(r"[a-z]{2,}", command)])
+    at = rnd.randrange(m.start() + 1, m.end())
+    return "bash -c '" + command[:at] + "\\''\n\\\n" + command[at:] + "'"
+
+
 def test_the_first_look_passes_on_every_command_the_rule_asks_about(tmp_path):
     rnd = random.Random(14)
     plain = [c for table in MUST_ASK.values() for c in table]
     wrapped = [f"ls{sep}{c}" for c in plain for sep in ("\n", ";", "\t&& ", "\r\n")] + [c.upper() for c in plain]
     quoted = [f"bash -c '{c}'" for c in plain if "'" not in c] + [f"bash -c $'ls\\n{c}'" for c in plain if "'" not in c]
-    commands = plain + wrapped + quoted + [disguised(c, rnd) for c in plain for _ in range(4)]
+    split = ["bash -c 'su\\''\n\\\ndo \\ls'"] + [continued(c, random.Random(c)) for c in plain if "'" not in c]
+    commands = plain + wrapped + quoted + split + [disguised(c, rnd) for c in plain for _ in range(4)]
     asked = [c for c in commands if risky.command(c, SHOP)]
     assert len(asked) > 2000
     missed = [c for c, yes in zip(asked, may_be_risky([compact(event(c)) for c in asked], tmp_path)) if not yes]
