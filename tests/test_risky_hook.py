@@ -17,6 +17,7 @@ import subprocess
 import sys
 import time
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -310,29 +311,16 @@ def test_with_pointe_stopped_a_risky_command_is_refused_and_the_rest_run(box, tm
     asyncio.run(go())
 
 
-@pytest.mark.parametrize("reply", [
-    {}, {"verdict": "allow"}, {"id": "other", "digest": "other", "verdict": "allow"}, {"verdict": "allow", "id": "ID", "digest": "other"},
-    {"verdict": "allow", "id": "other", "digest": "DIGEST"}, {"id": "ID", "digest": "DIGEST"}, {"id": "ID", "digest": "DIGEST", "verdict": "ask"},
-    {"id": "ID", "digest": "DIGEST", "verdict": True}, [], "allow", None, "broken", 403, 404, 426, 500,  # these say "allow" too
-])
-def test_a_reply_that_is_not_a_yes_to_this_command_is_a_no(monkeypatch, tmp_path, reply):
-    """The one reply that runs it: 200, this request's id, this command's digest, and "allow"."""
-    sent = {}
+YES = {"id": "ID", "digest": "DIGEST", "verdict": "allow"}  # ID and DIGEST: the request's own, as the hook sent them
 
-    class Sock:
-        pass
 
-    class Reply:
-        status = reply if isinstance(reply, int) and not isinstance(reply, bool) else 200
-
-        def read(self, n=None):
-            if reply == "broken":
-                return b'{"verdict": "allow"'
-            text = json.dumps({"id": "ID", "digest": "DIGEST", "verdict": "allow"} if self.status != 200 else reply)
-            return text.replace('"ID"', json.dumps(sent.get("id"))).replace('"DIGEST"', json.dumps(sent.get("digest"))).encode()
+def fake_pointe(monkeypatch, tmp_path, reply, health=lambda: 200, polls: int = 0) -> None:
+    """Pointe as the hook's half sees it, in this process: the health check answers `health()`, and the request gets
+    `reply()`, (status, body), after `polls` looks at its socket that found nothing."""
+    sent, looked = {}, []
 
     class Conn:
-        sock = Sock()
+        sock = object()
 
         def __init__(self, host, port, timeout):
             assert host == "127.0.0.1"
@@ -343,21 +331,54 @@ def test_a_reply_that_is_not_a_yes_to_this_command_is_a_no(monkeypatch, tmp_path
                 sent.update(json.loads(body))
 
         def getresponse(self):
-            return type("Ok", (), {"status": 200})() if self.path == "/voice/health" else Reply()
+            if self.path == "/voice/health":
+                return SimpleNamespace(status=health())
+            status, body = reply()
+            if not isinstance(body, bytes):
+                body = json.dumps(body).replace('"ID"', json.dumps(sent.get("id"))).replace('"DIGEST"', json.dumps(sent.get("digest")))
+            return SimpleNamespace(status=status, read=lambda n=None: body if isinstance(body, bytes) else body.encode())
 
         def close(self):
             pass
+
+    def select_(r, *_):
+        looked.append(r)
+        return (r if len(looked) > polls else [], [], [])
 
     (tmp_path / "token").write_text("t")
     monkeypatch.setenv("CLAUDE_VOICE_STATE", str(tmp_path))
     monkeypatch.setenv("CLAUDE_PROJECT_DIR", SHOP)
     monkeypatch.setattr(risky_hook.subprocess, "run", lambda *a, **k: subprocess.CompletedProcess(a, 0))
     monkeypatch.setattr(risky_hook.http.client, "HTTPConnection", Conn)
-    monkeypatch.setattr(risky_hook.select, "select", lambda r, *_: (r, [], []))
+    monkeypatch.setattr(risky_hook.select, "select", select_)
+
+
+@pytest.mark.parametrize("reply", [
+    {}, {"verdict": "allow"}, {"id": "other", "digest": "other", "verdict": "allow"}, {"verdict": "allow", "id": "ID", "digest": "other"},
+    {"verdict": "allow", "id": "other", "digest": "DIGEST"}, {"id": "ID", "digest": "DIGEST"}, {"id": "ID", "digest": "DIGEST", "verdict": "ask"},
+    {"id": "ID", "digest": "DIGEST", "verdict": True}, [], "allow", None, "broken", 403, 404, 426, 500,  # these say "allow" too
+])
+def test_a_reply_that_is_not_a_yes_to_this_command_is_a_no(monkeypatch, tmp_path, reply):
+    """The one reply that runs it: 200, this request's id, this command's digest, and "allow"."""
+    def answer():
+        if reply == "broken":
+            return 200, b'{"verdict": "allow"'
+        return (reply, YES) if isinstance(reply, int) and not isinstance(reply, bool) else (200, reply)
+
+    fake_pointe(monkeypatch, tmp_path, answer)
     assert risky_hook.decide(event(PUSH), [os.getpid()] * 2) == ("deny", risky_hook.NOT_CONFIRMED)
     if reply == {}:  # and the one that does, so that this test can tell
-        reply = {"id": "ID", "digest": "DIGEST", "verdict": "allow"}
+        reply = YES
         assert risky_hook.decide(event(PUSH), [os.getpid()] * 2)[0] == "allow"
+
+
+def test_the_hooks_own_deadline_is_a_no_whatever_comes_after_it(monkeypatch, tmp_path):
+    """The hook ends its wait itself, before Claude Code's timeout for it: a yes Pointe sends later runs nothing."""
+    fake_pointe(monkeypatch, tmp_path, lambda: (200, YES), polls=20)
+    monkeypatch.setattr(risky_hook, "WAIT_SECS", 0.0)
+    assert risky_hook.decide(event(PUSH), [os.getpid()] * 2) == ("deny", risky_hook.NOT_CONFIRMED)
+    monkeypatch.setattr(risky_hook, "WAIT_SECS", 3600.0)  # with time left, the same yes runs it: this test can tell
+    assert risky_hook.decide(event(PUSH), [os.getpid()] * 2)[0] == "allow"
 
 
 def test_the_deadline_is_a_no(box, tmp_path, monkeypatch):
@@ -625,8 +646,6 @@ def test_only_the_owner_is_asked_and_no_notification_approves_it(box, tmp_path, 
 @pytest.mark.parametrize("last,start", [("send it", "Are you sure? It rewrites or deletes a branch on the remote. billing wants to "),
                                         ("תשלח", "בטוח? זה משכתב או מוחק ענף בשרת המרוחק. billing מבקש ")])
 def test_the_read_out_is_one_line_that_says_why_and_carries_the_request(box, monkeypatch, last, start):
-    from types import SimpleNamespace
-
     said = []
 
     async def speak(text, bound):
@@ -675,8 +694,37 @@ def test_claude_codes_own_prompt_for_the_same_command_takes_the_same_yes_once(bo
             risky_confirm._YES.update(kept)
         assert (await prompt(command))["hookSpecificOutput"]["decision"] == {"behavior": "allow"}
         assert await prompt(command) == {}
+        digest = risky_hook.digest(command, SHOP)
+        for secs, allowed in ((risky_confirm.SAME_RUN_SECS - 5, True), (risky_confirm.SAME_RUN_SECS + 1, False)):
+            risky_confirm._YES["s1"] = (digest, time.time() - secs)  # a yes that long ago
+            assert ("hookSpecificOutput" in await prompt(command)) is allowed, secs
+        held = asyncio.create_task(claude.runs(command))
+        assert await until(lambda: bool(s.permission_id))
+        await answer(box, s, "deny")
+        assert (await held)[0] is False
+        assert await prompt(command) == {}  # a no leaves Claude Code's own prompt to ask
 
     with_claude(box, tmp_path, scenario)
+
+
+def test_the_answer_names_the_command_pointe_showed_not_the_digest_the_hook_sent(box, tmp_path):
+    """A yes is for what the card showed: the daemon reads the digest from the command, never from the hook's word."""
+    from pointe import risky_confirm
+
+    async def go():
+        s = add(box, "s1", "billing", cwd=SHOP, transcript="/tmp/none.jsonl")
+        shown = risky_hook.digest(PUSH, SHOP)
+        body = {"id": "ab12", "session_id": "s1", "cwd": SHOP, "tool_name": "Bash", "tool_input": {"command": PUSH},
+                "risk": risky.REMOTE, "digest": risky_hook.digest("ls", SHOP)}
+        async with client(box) as c:
+            held = asyncio.create_task(c.post(risky_hook.ROUTE, headers={"Authorization": f"Bearer {box.TOKEN}"}, json=body))
+            assert await until(lambda: bool(s.permission_id))
+            await answer(box, s, "allow")
+            got = (await asyncio.wait_for(held, 10)).json()
+        assert got == {"id": "ab12", "digest": shown, "verdict": "allow"}
+        assert risky_confirm._YES["s1"][0] == shown
+
+    asyncio.run(go())
 
 
 @pytest.mark.parametrize("body", [{}, [], {"id": "a/b"}, {"tool_name": "Edit"}, {"tool_input": {}}, {"tool_input": {"command": 7}}, {"cwd": 7}])
