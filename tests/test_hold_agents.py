@@ -5,6 +5,7 @@ all along, an answer anywhere clears it everywhere, the deadline hands it back, 
 not show. Each agent: held / answered in Pointe / answered in the agent / deadline / no live screen / old version."""
 
 import asyncio
+import json
 import sys
 import tempfile
 from pathlib import Path
@@ -62,6 +63,19 @@ async def _stop(h):
 
 # ---------- OpenCode ----------
 
+class Everyone:
+    """An event stream every client gets whole, as OpenCode's service sends it: the approvals watcher and a call's or a
+    watch's each have their own connection."""
+
+    def __init__(self, heard=False):
+        self.clients, self.written, self.heard = [], [], heard
+
+    async def put(self, event: dict) -> None:
+        assert self.clients or not self.heard, "nobody listens: a test that expects nothing would prove nothing"
+        for client_ in self.clients:
+            client_.put_nowait(event)
+
+
 class Service2(FakeOpenCode):
     """OpenCode v2's service as the hold sees it: its version, a pending list a reply empties (a second reply is 404, as
     in v2.3.2), and `permission.replied` to every client of the stream."""
@@ -70,6 +84,7 @@ class Service2(FakeOpenCode):
         super().__init__()
         self.version = version
         self.list_fails = False
+        self.events = Everyone()
 
     async def list_permissions(self, request):
         if self.list_fails:
@@ -80,6 +95,20 @@ class Service2(FakeOpenCode):
         app = super().app()
         app.router.add_get("/api/info", self.info)
         return app
+
+    async def event_stream(self, request):
+        response = web.StreamResponse(headers={"Content-Type": "text/event-stream"})
+        await response.prepare(request)
+        await response.write(b'data: {"type": "server.connected", "data": {}}\n\n')
+        mine = asyncio.Queue()
+        self.events.clients.append(mine)
+        try:
+            while True:
+                event = await mine.get()
+                await response.write(f"data: {json.dumps(event)}\n\n".encode())
+                self.events.written.append(event["type"])
+        finally:
+            self.events.clients.remove(mine)
 
     async def info(self, request):
         if self.version is None:
@@ -418,7 +447,7 @@ def test_codex_with_no_call_and_a_live_screen_is_held_and_pointe_approve_answers
             assert await until(lambda: bool(fake.replies))
             assert fake.replies == [(3, {"decision": "accept"})]
             assert not await _inbox(h)
-            assert not any(m == "thread/turns/list" for m, _ in fake.calls)  # no record read, nothing for a model
+            assert not Codex.mirror_path(THREAD).exists()  # no record kept, nothing for a model
         finally:
             await _close_codex(h, cx, fake)
 
