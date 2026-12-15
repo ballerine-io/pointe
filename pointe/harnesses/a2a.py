@@ -23,7 +23,7 @@ from urllib.parse import urlparse
 
 import aiohttp
 
-from .agent import AgentError, AgentHarness, Reply, dial_url, poll_again
+from .agent import AgentError, AgentHarness, Reply, client, dial_url, poll_again
 
 DONE = {"TASK_STATE_COMPLETED", "completed"}
 FAILED = {"TASK_STATE_FAILED", "failed", "TASK_STATE_REJECTED", "rejected", "TASK_STATE_CANCELED", "canceled", "cancelled"}
@@ -55,7 +55,7 @@ class A2A(AgentHarness):
 
     def http(self) -> aiohttp.ClientSession:
         if self._http is None or self._http.closed:
-            self._http = aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=60, sock_connect=5))
+            self._http = client(timeout=aiohttp.ClientTimeout(total=60, sock_connect=5))
         return self._http
 
     async def _card(self, agent) -> dict:

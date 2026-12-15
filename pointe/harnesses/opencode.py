@@ -39,6 +39,7 @@ from loguru import logger
 from pointe import childenv
 from pointe import skew
 
+from .agent import client
 from .base import HOST, Harness, StartError, refuse_bypass
 
 LOOKUP_BACKOFF_MAX = 60.0  # `opencode service status` runs at most this rarely while the service is down
@@ -90,7 +91,7 @@ class Service:
 
     def http(self) -> aiohttp.ClientSession:
         if self._http is None or self._http.closed:
-            self._http = aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=None, sock_connect=5))
+            self._http = client(ConnectionError, timeout=aiohttp.ClientTimeout(total=None, sock_connect=5))
         return self._http
 
     async def close(self) -> None:

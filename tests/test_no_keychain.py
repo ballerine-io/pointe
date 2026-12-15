@@ -67,3 +67,4 @@ def test_the_bench_daemons_never_write_to_a_keychain():
     """The live benches run the real daemon with a throwaway HOME: they replace the device key and the save itself."""
     source = (ROOT / "bench" / "agents" / "voice.py").read_text()
     assert "agent_harness.DEVICE = lambda agent: None" in source and "keys.save = lambda" in source
+    assert "agent_harness.DEVICE_TOKEN = lambda agent: None" in source and "KEEP_DEVICE_TOKEN = lambda" in source

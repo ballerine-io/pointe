@@ -69,18 +69,21 @@ again keeps the record, as OpenClaw's protocol says). A connect from the same de
 alone, in `auth.token` and `auth.deviceToken`, as OpenClaw's reference client sends a stored one: no shared token and
 no `password` copy, and the device signature covers it. Sent in `auth.token` only, any refusal comes back as
 `AUTH_TOKEN_MISMATCH`, the shared token's code; `auth.deviceToken` gets `AUTH_DEVICE_TOKEN_MISMATCH`. The shared token
-stays saved. Failures (`openclaw.hello`, `Link`):
+stays saved. A Keychain that does not answer for the device token or the device key is asked again at the next try: the
+shared token is never sent in place of a device token that is there but unread. Failures (`openclaw.hello`, `Link`):
 
 | Gateway answer | Pointe does |
 |---|---|
-| `AUTH_DEVICE_TOKEN_MISMATCH` (rotated, revoked, device removed), or `AUTH_TOKEN_MISMATCH` / `PAIRING_REQUIRED` to a device token | Deletes the device token, keeps the device key, connects at once with the shared token: a new device token, or `PAIRING_REQUIRED` and the approval words. Never the same token twice |
-| `AUTH_TOKEN_MISMATCH` to the shared token (it was changed) | Stops reconnecting ("connect it again with a current one") until the agent is connected again; a turn that was running ends with those words. A paired device's token survives the change: OpenClaw issues a backend client's device token with no shared-auth issuer |
+| `AUTH_DEVICE_TOKEN_MISMATCH` (rotated, revoked, device removed), or `AUTH_TOKEN_MISMATCH` / `PAIRING_REQUIRED` to a device token | Deletes the device token, keeps the device key, and after the usual wait connects with the shared token: a new device token, or `PAIRING_REQUIRED` and the approval words. The refused token is also remembered while Pointe runs, so a Keychain that does not delete it cannot bring it back |
+| `AUTH_TOKEN_MISMATCH` to the shared token (it was changed) | Says "connect it again with a current one", and tries again every five minutes (OpenClaw locks an address out after ten refusals in a minute) or at once when the token is entered again, with no restart; a turn that was running ends with those words. A paired device's token survives the change: OpenClaw issues a backend client's device token with no shared-auth issuer |
 | `AUTH_SCOPE_MISMATCH` | "<name>'s permissions for this Mac changed: ask for approval again", never "bad token"; sends the shared token from then on until it is accepted: a new device token while the approval still covers the scopes, else a request to approve |
 
 The conversation key of an agent added now ends in `pointe-<first 12 hex of the person id>`: `agents.person_id`, 32
 random hex digits made once and kept in `config.json` as `person` (not a secret: it names a conversation and opens
 nothing), so one person's devices can share a conversation and two people's do not. `agents.json` keeps that end as
-`conversation`; an agent added before has none and keeps `pointe-<its name>`, and with it its history. Conversations are
+`conversation`; an agent added before has none and keeps `pointe-<its name>`, and with it its history. Removing an agent
+leaves its name, address and that end under `removed`, so the same name at the same address goes on with the same
+conversation when it is added again. Conversations are
 separate by default, not private: the gateway grants read and send by scope, not by conversation.
 
 Those names are the default state folder's (`~/.claude-voice`). A Pointe on another state folder (`CLAUDE_VOICE_STATE`: a second instance on
@@ -90,7 +93,8 @@ Existing items keep their names; nothing is migrated. With agents on, the daemon
 added and when the setting turns on; with it off, nothing is registered and the file is left alone.
 
 - CLI: `pointe agent add <kind> <url> [--name NAME] [--agent ID]` asks for the credential with hidden typing (a Mac
-  dialog, as `pointe key` does) and checks it with one cheap authenticated call before saving; `pointe agents` lists
+  dialog, as `pointe key` does) and checks it with one cheap authenticated call before saving; the same name, kind and
+  address again replaces only the credential (`agent_routes.enter_again`; the answer says `token_replaced`); `pointe agents` lists
   them with their state; `pointe agent remove <name>` removes the entry, its session and its Keychain items.
 - HTTP: `GET /voice/agents`, `POST /voice/agents`, `DELETE /voice/agents/{name}`, for the page, the iPhone and the Mac
   (the Agents section of Settings, one shared SwiftUI screen). The credential travels once, over the same
@@ -101,6 +105,8 @@ added and when the setting turns on; with it off, nothing is registered and the 
 - A2A: the JSON-RPC address is the card's path at the agent's own scheme, host and port. OpenClaw and Hermes build the
   card from the Host header and always say `http`, so behind a TLS proxy the advertised address would carry the token
   in clear; a card may also name another host.
+- No agent connection follows a redirect, a WebSocket's included (`harnesses/agent.py` `client`, the one HTTP session
+  every kind uses): the credential and the words go to the address the person gave, never to one it points at.
 
 ## On the iPhone
 

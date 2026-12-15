@@ -22,6 +22,10 @@ breaks in [GitHub issues](https://github.com/ballerine-io/pointe/issues).
   `http://134744072` is 8.8.8.8, and counted as a name on your own network.
 - **Unreleased** (beta): An OpenClaw agent connects with its device token once its gateway approved this Mac, and a new
   agent's conversation is named after you, not after its name
+
+  Connect any agent again with the same name and address to give it a new token: its conversation and its server's
+  approval stay. An OpenClaw agent you remove and add again goes on with its conversation. An agent address that
+  redirects to another one is now refused.
 - **Unreleased** (beta): A half-typed answer to a question stays while other questions come and go
 
   The page drew every question's card again when another question arrived or left, which emptied the answer box you were

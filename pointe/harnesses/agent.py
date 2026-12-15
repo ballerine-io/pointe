@@ -32,8 +32,9 @@ SECRET: Callable[[object], str | None] = lambda agent: None  # noqa: E731
 # connect (OpenClaw); None, the default, connects without one.
 DEVICE: Callable[[object], str | None] = lambda agent: None  # noqa: E731
 # The device token the agent's gateway issued to that key (agents.device_token: kept in the Keychain), as a record
-# {token, role, scopes, url, device}; None when there is none. KEEP_DEVICE_TOKEN(agent, record) saves one, or deletes it
-# for None, and returns why it could not (words with no part of the token), or None.
+# {token, role, scopes, url, device}; None when there is none, and it raises when the Keychain did not say.
+# KEEP_DEVICE_TOKEN(agent, record) saves one, or deletes it for None, and returns why it could not (words with no part
+# of the token), or None.
 DEVICE_TOKEN: Callable[[object], dict | None] = lambda agent: None  # noqa: E731
 KEEP_DEVICE_TOKEN: Callable[[object, dict | None], str | None] = lambda agent, record: None  # noqa: E731
 # Set by the daemon. STREAM(session, turn, event): a turn's reply as it is written ({"text": all of it so far}) and what
@@ -68,6 +69,24 @@ def dial_url(url: str) -> str:
 
 class AgentError(Exception):
     """A turn that could not be handed over or did not finish. Its text is fixed words for the user."""
+
+
+class Redirected(AgentError):
+    """The agent's address answered with a redirect (`client`)."""
+
+
+def client(refused: type[Exception] = Redirected, **options):
+    """The HTTP session of every agent connection, sockets too: a redirect ends the request before anything goes to the
+    address it names. The person gave a credential and their words to one address, not to whatever it points at."""
+    import aiohttp
+
+    async def stop(_session, _context, params) -> None:
+        params.response.close()
+        raise refused("that address redirects to another one, and Pointe does not follow it: use the agent's own address")
+
+    trace = aiohttp.TraceConfig()
+    trace.on_request_redirect.append(stop)
+    return aiohttp.ClientSession(trace_configs=[trace], **options)
 
 
 class NotAllowed(AgentError):
@@ -353,6 +372,10 @@ class AgentHarness(Harness):
 
     # ---------- the record ----------
 
+    def credential_changed(self, session: Session) -> None:
+        """The person entered the agent's token again: the next probe asks the agent, not the answer from before."""
+        self._health.pop(session.id, None)
+
     def _spawn(self, session: Session, handle: dict) -> None:
         running = self._running.setdefault(session.id, {})
         if handle["turn"] in running:
@@ -514,6 +537,8 @@ def _offline_words(name: str, error: Exception) -> str:
     """Fixed words for a failure: never the exception's own text, which may quote a URL with a credential or a reply."""
     import aiohttp
 
+    if isinstance(error, Redirected):
+        return f"{name}: {error}"  # its text is fixed words
     if isinstance(error, aiohttp.ClientResponseError):
         if error.status in (401, 403):
             return f"{name} refused Pointe's credential: connect it again with a current one"

@@ -90,32 +90,57 @@ class Agents:
             return 409, f"Choose the kind of agent: {', '.join(agents.KINDS)}."
         if problem := agents.name_problem(name) or agents.url_problem(url) or agents.secret_problem(body.get("secret")):
             return 409, problem
-        if self.store.get(name) is not None:
-            return 409, f"An agent is already called {name}. Remove it first, or choose another name."
+        if (known := self.store.get(name)) is not None:
+            if (known.kind, known.url.rstrip("/")) == (kind, url.rstrip("/")) \
+                    and str(body.get("agent") or "").strip()[:80] in ("", known.agent):
+                return await self.enter_again(known, str(body["secret"]).strip())
+            return 409, (f"An agent is already called {name}. Choose another name, or remove it first. To give it a new "
+                         f"token, connect it again with the same address.")
         agent = agents.Agent(name=name, kind=kind, url=url, agent=str(body.get("agent") or "").strip()[:80])
         if same := next((a for a in self.store.agents.values() if a.session_id == agent.session_id), None):
             return 409, f"{name} is too close to {same.name}, already in your voice: choose another name."
         if any(s.name.lower() == name.lower() for s in self.host.registry.sessions.values()):
             return 409, f"A session is already called {name}: choose another name."
-        secret = str(body["secret"]).strip()
-        try:
-            needs = await asyncio.wait_for(self.harness(agent).check(agent, secret), 30)
-        except agent_harness.AgentError as e:
-            return 409, f"Not added: {e}"
-        except Exception as e:
-            return 409, f"Not added: {agent_harness._offline_words(name, e)}."
-        if why := await asyncio.to_thread(agents.save_secret, agent, secret):
-            return 409, f"Not added: the credential could not be saved ({why})."
-        secret = None
-        if callable(own := getattr(self.harness(agent), "own_conversation", None)):
+        why, needs = await self.take_secret(agent, str(body["secret"]).strip())
+        if why:
+            return 409, f"Not added: {why}"
+        if (past := self.store.past_conversation(agent)) is not None:
+            agent.conversation = past
+        elif callable(own := getattr(self.harness(agent), "own_conversation", None)):
             agent.conversation = own(await asyncio.to_thread(agents.person_id, self.host.state_dir))
         self.store.put(agent)
         await self.register(agent)
         self.changed()
         self.disclose.add(agent.name)
         logger.info(f"agent {agent.name} added ({kind})")
-        return 200, {**self.entry(agent), "vendors_line": agents.vendors_line(self.host.vendors(), agent.name),
-                     **({"needs": needs} if isinstance(needs, str) and needs else {})}
+        return 200, self.added(agent, needs)
+
+    def added(self, agent, needs: str) -> dict:
+        return {**self.entry(agent), "vendors_line": agents.vendors_line(self.host.vendors(), agent.name),
+                **({"needs": needs} if needs else {})}
+
+    async def take_secret(self, agent, secret: str) -> tuple[str, str]:
+        """Try the agent's credential, then save it: (why not, or ""; what its server still has to approve, or "")."""
+        try:
+            needs = await asyncio.wait_for(self.harness(agent).check(agent, secret), 30)
+        except agent_harness.AgentError as e:
+            return str(e), ""
+        except Exception as e:
+            return f"{agent_harness._offline_words(agent.name, e)}.", ""
+        if why := await asyncio.to_thread(agents.save_secret, agent, secret):
+            return f"the credential could not be saved ({why}).", ""
+        return "", needs if isinstance(needs, str) else ""
+
+    async def enter_again(self, agent, secret: str) -> tuple[int, dict | str]:
+        """A new token for an agent already here: only the saved credential changes. Its conversation, its profile, and
+        an OpenClaw agent's device key with the approval its gateway gave that, stay."""
+        why, needs = await self.take_secret(agent, secret)
+        if why:
+            return 409, f"Not changed: {why}"
+        if (session := self.session(agent)) is not None:
+            self.harness(agent).credential_changed(session)
+        logger.info(f"agent {agent.name}: its credential was entered again")
+        return 200, {**self.added(agent, needs), "token_replaced": True}
 
     async def remove(self, name: str) -> bool:
         agent = self.store.remove(name)
@@ -213,7 +238,8 @@ def install(app, host) -> Agents:
         if not agents.enabled():
             return off
         status, answer = await hub.add(await body_of(request))
-        if status == 200 and (agent := hub.store.get(str(answer.get("name") or ""))) is not None:
+        new = status == 200 and not answer.get("token_replaced")
+        if new and (agent := hub.store.get(str(answer.get("name") or ""))) is not None:
             host.added(request, hub.session(agent))  # named on a screen: the owner's name for it (handoffs.py)
         return answer if status == 200 else PlainTextResponse(answer, status_code=status)
 

@@ -90,6 +90,8 @@ def install():
     from pointe import keys
 
     agent_harness.DEVICE = lambda agent: None
+    agent_harness.DEVICE_TOKEN = lambda agent: None
+    agent_harness.KEEP_DEVICE_TOKEN = lambda agent, record: None
     keys.save = lambda item, secret, keychain=None: "this run saves nothing to a Keychain"
 
     from fastapi import Request

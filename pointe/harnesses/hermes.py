@@ -21,7 +21,7 @@ import time
 
 import aiohttp
 
-from .agent import AgentError, AgentHarness, Reply, dial_url, poll_again
+from .agent import AgentError, AgentHarness, Reply, client, dial_url, poll_again
 
 TERMINAL = {"completed", "failed", "cancelled", "interrupted", "unknown"}
 POLL_SECS = (1.0, 3.0, 10.0)  # under a minute, under ten, then: an agent's turn may take hours
@@ -43,7 +43,7 @@ class Hermes(AgentHarness):
 
     def http(self) -> aiohttp.ClientSession:
         if self._http is None or self._http.closed:
-            self._http = aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=30, sock_connect=5))
+            self._http = client(timeout=aiohttp.ClientTimeout(total=30, sock_connect=5))
         return self._http
 
     async def _call(self, method: str, agent, secret: str, path: str, body: dict | None = None,
