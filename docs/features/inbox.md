@@ -27,7 +27,7 @@ call, a Claude Code, Codex or OpenCode request waits in the inbox while one of y
 |---|---|
 | Needs you | Each thing that waits, oldest first, requests Pointe holds before anything else (one from an older Mac, with no item, last). Each card names its session, its agent when more than one kind runs, how long it has waited, and its state in words |
 | Working | Each session at work, as a word ("Working"), never a coloured dot. Idle and offline sessions are listed on one quiet line under it |
-| Done since | Each session Pointe heard finish a turn since you last looked: "Finished at 10:42", or "3 turns, last at 10:42". Names and times only. With no call up, most turn ends are not heard ([When your agents rarely ask](#when-your-agents-rarely-ask)) |
+| Done since | Each session Pointe heard finish a turn since you last looked: "Finished at 10:42", or "3 turns, last at 10:42". Names and times only. With or without a call ([which turns](#which-turns-are-listed)) |
 
 "Since you last looked" is per screen: on the page, the time you last left the tab (switched away or closed it), read
 again each time you come back; in the Mac menu, the time the menu last closed. A first look shows "Done in the last 12
@@ -102,8 +102,8 @@ is live ([Hold without a call](#hold-without-a-call)).
 | The same, asked by a subagent | Claude Code | Waiting at its terminal | Waiting at its terminal | Needs approval |
 | A question with choices, or a plan to accept | Claude Code | Waiting at its terminal | Needs approval | Needs approval |
 | A question with choices | Codex, OpenCode | No | No | No |
-| A turn that finished | All three | No | No | Done since |
-| A turn that ended on an error | All three | No | No | No |
+| A turn that finished | All three | Done since | Done since | Done since |
+| A turn that ended on an error | All three | In `failed` only | In `failed` only | In `failed` only |
 | A command auto mode refused | Claude Code | No | No | No |
 
 - "Waiting at its terminal" and "Needs approval" are under Needs you. A Claude Code prompt that goes back to its terminal
@@ -111,12 +111,37 @@ is live ([Hold without a call](#hold-without-a-call)).
   prompt is not listed.
 - A held question or plan has Approve, but Approve sends only "allow". Claude Code's hooks reference says these two need
   the answer itself as well: answer them in the terminal.
-- With no call, [watch a session](handoffs.md) to hear how its turn ends: Needs you then says "billing finished" or
-  "billing stopped with an error", for all three agents.
-- After a turn that ended on an API error, a Claude Code session stays under Working while no call is up.
+- A request that goes back to its terminal shows as "Waiting at its terminal" after about 20 to 40 seconds, by the
+  timers in the code: the 15 seconds above, and how often Pointe asks Claude Code. Not timed with a live agent.
+- `failed` is a list in `GET /voice/inbox`. No screen shows it yet. A session whose turn ended on an error is no longer
+  under Working. Closing a terminal in the middle of a turn is not an error, and nothing is listed for it.
+- [Watch a session](handoffs.md) to be told when its turn ends: Needs you then says "billing finished" or "billing
+  stopped with an error", for all three agents.
 - A plan in Codex or OpenCode is not covered by the tests.
 
 How each agent's events reach Pointe: [harnesses.md](../harnesses.md#what-reaches-the-inbox).
+
+### Which turns are listed
+
+Pointe follows the turn ends of every joined session, with or without a call, and lists each turn once. It reads no
+words for this, and asks no model. It looks about every 1.5 seconds.
+
+| The turn | Done since |
+|---|---|
+| Ended with the agent's answer | Yes |
+| Ended, and a command it started still runs in the background | Yes. A dev server runs until you stop it. A long build can still be running when its session shows as finished |
+| Ended, and an agent it started still runs in the background | When that agent has reported and the turn its report starts has ended. If no new turn comes for an hour (the agent died), the held turn is listed then, with that later time. An agent that works longer than an hour is listed early for the same reason |
+| Was interrupted, or its terminal was closed in the middle of it | No |
+| Is the one that ran `/pointe:voice` | No |
+
+Not listed:
+
+- A turn that ended while Pointe was not running, or in the first seconds after it started.
+- A turn of a Codex session started with a plain `codex`, which keeps its thread to itself.
+- With no call up: a turn of an agent from a framework ([harnesses.md](../harnesses.md)), or of Codex or OpenCode on
+  another machine. On a call these are listed.
+
+Codex does not tell Pointe about work left in the background, so its turn is listed when it ends.
 
 ## The answer names what it answers
 
@@ -302,7 +327,7 @@ Set them on the page or in the apps once those show them, or with `POST /voice/p
 | OpenCode: an edit | no: its prompt | The request names the file, not the change. Its prompt shows the change. On a call it takes a tap, never a spoken yes |
 | OpenCode: a shell command | no: its prompt | The request names only the parts OpenCode checks (`export`, `cd` and the like are left out), and not its folder. On a call Pointe reads the whole command and folder from the tool call that asked; without it the parts are shown as parts and the card says the whole command is only in OpenCode's prompt. A tap there still approves the whole command, so look at OpenCode's prompt first, or answer there. That read is not yet checked live, so with no call its prompt keeps it, and on a call it takes a tap, never a spoken yes |
 
-With no call, nothing else follows a Codex or OpenCode session, so Pointe runs a watcher for each joined one that only
+With no call, nothing else reads the requests of a Codex or OpenCode session, so Pointe runs a watcher for each joined one that only
 brings its permission requests (`watch_approvals` in `pointe/harnesses/codex.py` and `opencode.py`): no record, no
 report, nothing a model reads, no paid call. It runs while `approvals.hold` is `present` and `approvals` is not
 `terminal`, and stops when a call or a night shift follows the session; a request it already brought stays held. A
@@ -341,7 +366,7 @@ Limits:
 | Route | What |
 |---|---|
 | `POST /voice/presence` | `{surface: "page" \| "mac" \| "phone", foreground: true \| false, id}`. Returns `{live, hold, hold_for_phone}` |
-| `GET /voice/inbox?since=<epoch seconds>` | `since`, `done` (`[{session, machine, source, turns, first_at, last_at}]`), `epoch`, `seq`; and, for `pointe inbox`, `needs_you` (each with `n`, `kind`, `trust`, `item`, `action_digest`, `session`, `title`, `at`; a held one adds `request_id`, `request`, `note`, `can_approve`, `can_deny`, `why`; a reported one `words`, and an agent's question through `pointe mcp` also `question` and `notice`), `working` (`[{session}]`) and `presence` |
+| `GET /voice/inbox?since=<epoch seconds>` | `since`, `done` (`[{session, machine, source, turns, first_at, last_at}]`), `failed` (whose turn stopped on an error: `[{session, session_id, machine, turns, last_at}]`), `epoch`, `seq`; and, for `pointe inbox`, `needs_you` (each with `n`, `kind`, `trust`, `item`, `action_digest`, `session`, `title`, `at`; a held one adds `request_id`, `request`, `note`, `can_approve`, `can_deny`, `why`; a reported one `words`, and an agent's question through `pointe mcp` also `question` and `notice`), `working` (`[{session}]`) and `presence` |
 | `GET /voice/status` | gains `presence` `{live, hold, hold_for_phone}` |
 
 Answer a held item with `POST /voice/approve {session, request_id, decision, action_digest}`, as a tap does.
