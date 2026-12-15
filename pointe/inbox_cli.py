@@ -107,14 +107,16 @@ def render(view: dict) -> str:
     out += ["", COPY["working"]]
     out += [f"  {_clean(w['session'])}" for w in working] or [f"  {COPY['nothing_working']}"]
     out += ["", f"{COPY['done_since']} {_clock(view.get('since') or time.time())}"]
-    for d in view.get("done") or []:
+    failed = view.get("failed") or []
+    for d in [*failed, *(view.get("done") or [])]:
         name = _clean(d.get("session")) or "A session"
         if d.get("machine"):
             name += f" on {_clean(d['machine'])}"
-        when = (f"{COPY['finished_at']} {_clock(d['last_at'])}" if d.get("turns") == 1 else
+        when = (f"{COPY['stopped_at']} {_clock(d['last_at'])}" if d in failed else
+                f"{COPY['finished_at']} {_clock(d['last_at'])}" if d.get("turns") == 1 else
                 f"{d.get('turns')} {COPY['turns_last']} {_clock(d['last_at'])}")
         out.append(f"  {name}: {when}")
-    if not view.get("done"):
+    if not failed and not view.get("done"):
         out.append(f"  {COPY['nothing_done']}")
     return "\n".join(out)
 

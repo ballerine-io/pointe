@@ -9,12 +9,13 @@ import shutil
 import stat
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 import pytest
 
 sys.path[0:0] = [str(Path(__file__).resolve().parents[1])]
-from pointe import inbox_cli  # noqa: E402
+from pointe import inbox, inbox_cli  # noqa: E402
 
 HELD = {"n": 1, "kind": "permission", "trust": "held", "item": "i1", "action_digest": "a" * 64, "session": "billing",
         "title": "billing needs approval", "at": 1.0, "request_id": "r1", "request": "Bash\n{\"command\": \"rm -rf build\"}",
@@ -230,3 +231,17 @@ def test_approve_without_a_terminal_says_what_to_do_in_plain_words(monkeypatch, 
     assert "speed bump" not in err and "proof" not in err, err
     assert err.startswith("pointe approve needs a terminal. Type it in a terminal yourself, or approve on the page, "
                           "in the app, or in the agent's own prompt."), err
+
+
+def test_a_turn_that_stopped_on_an_error_is_printed_with_its_name_and_time():
+    at = time.mktime((2026, 1, 5, 10, 42, 0, 0, 0, -1))
+    row = {"session": "billing", "session_id": "b", "machine": "", "turns": 2, "last_at": at}
+    crafted = {**row, "session": "a\x1b[2J", "machine": "devbox"}
+    view = {"needs_you": [], "working": [], "since": at - 60, "done": [], "failed": [row, crafted]}
+    assert inbox_cli.render(view).split("\n")[-2:] == [
+        "  billing: Stopped on an error at 10:42", "  a\\x1b[2J on devbox: Stopped on an error at 10:42"]
+    done = {**row, "session": "shop", "turns": 1}
+    assert inbox_cli.render({**view, "failed": [row], "done": [done]}).split("\n")[-2:] == [
+        "  billing: Stopped on an error at 10:42", "  shop: Finished at 10:42"]
+    del view["failed"]  # a Pointe from before the list
+    assert inbox_cli.render(view).endswith(inbox.COPY["nothing_done"])
