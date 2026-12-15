@@ -350,7 +350,7 @@
     "טביעת קול"
    ],
    "how": "Voice lock learns your voice so other voices cannot approve or command. Enrol during a call, then pick a level: Off, Approvals, Commands or Everything.",
-   "about": "Only your voice counts, for approvals or for everything; checked on this Mac",
+   "about": "Off by default: only a voice that matches yours counts, for approvals or for everything. Checked on this Mac; a recording of you can pass it",
    "iphone": [
     "Settings (••• at the top) → Voice lock"
    ],

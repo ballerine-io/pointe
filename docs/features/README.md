@@ -9,7 +9,7 @@ from any voice denies a pending request, in every mode.
 
 | Feature | In one line |
 |---|---|
-| [Voice lock](voice-lock.md) | Only your voice counts, for approvals or for everything; checked on this Mac |
+| [Voice lock](voice-lock.md) | Off by default: only a voice that matches yours counts, for approvals or for everything. Checked on this Mac; a recording of you can pass it |
 | [Self-learning vocabulary](vocabulary.md) | Fix a misheard name once, and the next call hears it right |
 | [Drive & walk mode](drive-mode.md) | Short answers, nothing to look at, and only safe requests approved by voice |
 | [Push to talk](push-to-talk.md) | Nothing leaves the Mac unless you hold the key or the button |

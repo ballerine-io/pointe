@@ -534,7 +534,7 @@ def test_the_egress_table_in_the_doc_and_the_allowlist_agree():
 
 
 def test_the_page_and_the_site_load_nothing_from_outside_the_machine():
-    loads = re.compile(r"<(?:script|link|img|iframe|source|video|audio|object|embed)\b[^>]*\b(?:src|href)=[\"'](?:https?:)?//", re.I)
+    loads = re.compile(r"<(?!link rel=\"canonical\")(?:script|link|img|iframe|source|video|audio|object|embed)\b[^>]*\b(?:src|href)=[\"'](?:https?:)?//", re.I)
     css = re.compile(r"@import\b|url\(\s*[\"']?(?:https?:)?//", re.I)
     for path in files("pointe/ui*.html", "site/**/*.html", "site/**/*.css"):
         text = path.read_text()

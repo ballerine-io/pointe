@@ -79,8 +79,8 @@ With the default brain, a permission prompt is approved only when all of these h
   (unknown programs or flags, `$`, backticks, globs, braces, subshells, heredocs, several lines, wrappers such as `sudo`
   or `env`, `VAR=` other than a few harmless ones, more than 25 words, or a credential-like value such as a key, a
   token or `password=`: `readout.redact`) has no short form. Each way around this found so far is a test, listed in
-  [38 ways to trick a spoken yes](docs/security/bypasses.md). File tools are read as their path. The line ends in "Should it?",
-  with no consent word, so it cannot come back through the speakers as a yes.
+  [44 ways to trick a spoken yes](docs/security/bypasses.md). File tools are read as their path. The line ends in
+  "Should it?", with no consent word, so it cannot come back through the speakers as a yes.
 - Everything can be approved by voice, and a spoken yes approves what was read out (Pointe's rule since 0.8.4). For a
   command, that is its short form as described above, or the command word for word. For a file write or edit (Write,
   Edit, MultiEdit, NotebookEdit) only the verb and the file's path are read ("billing wants to edit conftest.py"), never

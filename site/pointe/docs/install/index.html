@@ -12,6 +12,10 @@
 <meta property="og:title" content="Install Pointe">
 <meta property="og:description" content="Pointe is a voice layer for your coding agents. On a Mac, install it the way any Mac app installs: download Pointe.dmg, drag Pointe to Applications, open…">
 <meta property="og:image" content="https://eng.ballerine.com/pointe/social.png">
+<meta property="og:image:width" content="1280">
+<meta property="og:image:height" content="640">
+<meta property="og:image:alt" content="Pointe: Stop typing to one agent. Talk to all of them. One voice over your Claude Code, Codex and OpenCode sessions.">
+<link rel="canonical" href="https://eng.ballerine.com/pointe/docs/install/">
 <meta property="og:url" content="https://eng.ballerine.com/pointe/docs/install/">
 <meta name="twitter:card" content="summary_large_image">
 <script>
@@ -29,7 +33,7 @@
 <a class="pg-skip" href="#main">Skip to content</a>
 <header class="pg-wrap dx-wrap pg-header">
   <a class="pg-wordmark" href="../../"><picture><source srcset="../../brand/lockup-small-on-dark.svg" media="(prefers-color-scheme: dark)"><img src="../../brand/lockup-small.svg" width="112" height="32" alt="Pointe"></picture></a>
-  <nav aria-label="Pages">
+  <nav class="pg-nav" aria-label="Pages">
     <a href="../../features/">Features</a>
     <a href="../" aria-current="true">Docs</a>
     <a href="../../benchmarks/">Benchmarks</a>
@@ -37,6 +41,16 @@
     <a href="../../contribute/">Contribute</a>
     <a class="pg-gh" href="https://github.com/ballerine-io/pointe">GitHub</a>
   </nav>
+  <details class="nav-menu" data-menu>
+    <summary>Menu</summary>
+    <nav aria-label="Pages">
+      <a href="../../features/">Features</a>
+      <a href="../" aria-current="true">Docs</a>
+      <a href="../../benchmarks/">Benchmarks</a>
+      <a href="../../roadmap/">Roadmap</a>
+      <a href="../../contribute/">Contribute</a>
+    </nav>
+  </details>
 </header>
 <div class="pg-wrap dx-wrap dx-grid">
 <nav class="dx-side" aria-label="Documentation">
@@ -170,8 +184,8 @@ OpenCode, follow under <a href="#other-ways">Other ways</a>. To work on Pointe i
 <li>Open it and drag Pointe to Applications.</li>
 <li>Open Pointe from Applications.</li>
 </ol>
-<p>The app sets up the rest, in one window with a progress bar, in about five minutes on a fast connection (not yet timed
-on a fresh Mac account):</p>
+<p>The app sets up the rest, in one window with a progress bar: four steps, and about 180 MB to download. How long that
+takes on a fresh Mac account has not been timed.</p>
 <ol>
 <li><strong>Pointe.</strong> Press Install Pointe. No Terminal and no password; what it does is below the list.</li>
 <li><strong>Your setup.</strong> One question: Start with Free start, or choose another setup from the menu.</li>
@@ -225,8 +239,8 @@ Claude Code and is the way in for Codex and OpenCode. Both can be on the same Ma
 <div class="dx-code"><pre><code>claude plugin marketplace add https://github.com/ballerine-io/pointe.git &amp;&amp; claude plugin install pointe@pointe</code></pre><button class="dx-copy" type="button" hidden>Copy</button></div>
 <p>Desktop app: <code>/plugin marketplace add https://github.com/ballerine-io/pointe.git</code>, then <code>/plugin install pointe@pointe</code>.</p>
 <p>This installs the repository's current <code>main</code>, not a release. <code>pointe version</code> says which build you have.</p>
-<p>Then open a new Claude Code session and run <code>/pointe:setup</code>: about 5 minutes; one free Google key is enough to try it
-(<a href="#try-it-for-free-or-cheap">what the free tier costs you</a>). The session
+<p>Then open a new Claude Code session and run <code>/pointe:setup</code>: four steps, and about 180 MB to download the first time;
+one free Google key is enough to try it (<a href="#try-it-for-free-or-cheap">what the free tier costs you</a>). The session
 says "Pointe is installed. Run /pointe:setup to finish." Claude checks your Mac and installs what is missing, asks one
 question ("Start with Free start?"; the other setups only if you ask), opens the vendor's key page and a Mac window for
 the key so it goes straight to your Keychain, checks the key with one tiny call, and starts your first call. Say
@@ -240,9 +254,11 @@ bash install.sh
 pointe setup</code></pre><button class="dx-copy" type="button" hidden>Copy</button></div>
 <p><code>install.sh</code> says what it will do and asks first (<a href="#the-standalone-install">The standalone install</a>). <code>pointe setup</code> is
 the same one-question flow as <code>/pointe:setup</code>, in the terminal: it checks your Mac, asks "Start with Free start?", opens
-the key page and the Mac window for the key, and starts your first call; the page opens, and you say hello. Then, if
-Codex is on the Mac, it sets Codex up for the voice. Pointe needs Codex to run through its shared app-server, so setup
-offers to add one alias to your shell's startup file; it asks first, and <code>pointe uninstall</code> removes it:</p>
+the key page and the Mac window for the key, and starts your first call; the page opens, and you say hello. It prints
+"Done" only when Pointe answered that hello. Otherwise it prints "Installed. First call not checked yet." with how to
+try again, and still ends with exit code 0; exit code 1 means a step did not finish. Then, if Codex is on the Mac, it
+sets Codex up for the voice. Pointe needs Codex to run through its shared app-server, so setup offers to add one alias
+to your shell's startup file; it asks first, and <code>pointe uninstall</code> removes it:</p>
 <ul>
 <li>
 <p>It starts Codex's shared app-server (<code>codex app-server daemon start</code>). Pointe joins a Codex session through it: a
@@ -659,5 +675,6 @@ then delete <code>~/.local/bin/uv</code>, <code>~/.local/bin/uvx</code> and <cod
     });
   }
 </script>
+<script src="../../page.js" defer></script>
 </body>
 </html>

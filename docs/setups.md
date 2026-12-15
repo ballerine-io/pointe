@@ -38,8 +38,8 @@ more cases, Sonnet answered faster. Pick by what matters to you:
 - **Best for confidential work where text may leave the Mac but your voice may not**: Voice stays on your Mac (`pointe setup voice-local`)
 - **Best for work where nothing may leave the Mac, on a 32 GB Mac**: Fully local (`pointe setup local`)
 
-With nothing chosen, `/pointe:setup` asks one question, "Start with Free start?": one key, about 5
-minutes, and this table only if you ask for the other setups.
+With nothing chosen, `/pointe:setup` asks one question, "Start with Free start?": one key, four
+steps, and this table only if you ask for the other setups.
 
 ## Choosing and switching
 

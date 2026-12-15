@@ -4,7 +4,8 @@ Pointe is a voice layer for your coding agents. You talk; it listens, reports wh
 your requests to the right one, and reads permission prompts out so you can answer them by voice. The sessions do the
 work and keep their context.
 
-This page takes you from nothing to your first call, in about 5 minutes. You need macOS, a coding agent (Claude Code
+This page takes you from nothing to your first call: install, four setup steps, and about 180 MB to download the
+first time. You need macOS, a coding agent (Claude Code
 2.1.224 or newer, Codex 0.160 or newer, or OpenCode v2), Google Chrome, headphones, and one model key (a free Google key
 is enough to start). Chrome is the browser Pointe is tested in, so setup asks for it; Safari is not checked.
 Everything Pointe installs, and how to remove it: [Install](install.md).
@@ -79,9 +80,11 @@ The page shows the conversation as it happens, what Pointe heard as you speak, a
 with its exact text and **Approve** and **Deny**. You can type instead of talking, and correct a line that was misheard.
 
 When a session asks for permission, Pointe reads the request out and waits. A plain "yes", said right after the
-read-out, approves it. "No" denies it. A request Pointe has no short form for (unknown programs, `sudo`, several lines)
-is read word for word, and a yes counts only after all of it. One that holds a credential-like value is never read out:
-it waits for a tap on the page, the iPhone app or the terminal. The exact rules: [How it works](how-it-works.md#rules-enforced-in-code).
+read-out, approves it. "No" denies it. (A new Claude Code session that Pointe starts for you skips permission prompts,
+so it keeps moving; [one setting makes it ask](features/new-session.md#permissions-for-new-sessions).) A request Pointe
+has no short form for (unknown programs, `sudo`, several lines) is read word for word, and a yes counts only after all
+of it. A command that holds a credential-like value is never read out: it waits for a tap on the page, the iPhone app
+or the terminal. The exact rules: [How it works](how-it-works.md#rules-enforced-in-code).
 
 To end the call, hang up on the page. To stop Pointe entirely, run `/pointe:stop` (or `pointe stop`).
 

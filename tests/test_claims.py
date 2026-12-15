@@ -21,6 +21,8 @@ from urllib.parse import unquote, urlsplit
 
 import pytest
 
+from test_orchestrator import d  # noqa: F401  (the daemon fixture)
+
 ROOT = Path(__file__).resolve().parents[1]
 FACTS = json.loads((ROOT / "tests" / "fixtures" / "facts.json").read_text())
 FACT = re.compile(r"<!-- fact: ((?:F\d+ ?)+)-->")
@@ -298,3 +300,128 @@ def test_the_bypass_page_counts_its_rows_and_each_names_a_test_that_exists():
     for number, path, function, family in rows:
         if family:
             assert re.search(rf"(?m)^\| {number} \|.*\| {trials[family]} \| `", page), f"row {number}: {trials[family]} trials"
+
+
+def _flat(path: Path) -> str:
+    """A page's words on one line: comments, tags and link targets out."""
+    text = re.sub(r"<!--.*?-->", " ", path.read_text(), flags=re.S)
+    text = re.sub(r"\]\([^)\s]+\)", "]", text)
+    return " ".join(re.sub(r"<[^>]+>", " ", text).split()) if path.suffix in (".md", ".html") else " ".join(text.split())
+
+
+PUBLIC = [*DOCS, *SITE, ROOT / "site" / "index.html", *(ROOT / "site" / "pointe" / "docs").rglob("*.html"),
+          ROOT / "pointe" / "product_help.json", ROOT / "pyproject.toml", ROOT / ".claude-plugin" / "plugin.json",
+          ROOT / ".claude-plugin" / "marketplace.json", ROOT / "bin" / "voice-first-run"]
+WAYS = re.compile(r"\b(\d+) ways to trick")
+
+
+def test_every_page_that_counts_the_ways_to_trick_a_yes_counts_the_list():
+    """The list grew to 44 while four pages still said 38."""
+    rows = len(re.findall(r"(?m)^\| \d+ \|", (ROOT / "docs/security/bypasses.md").read_text()))
+    said = {str(p.relative_to(ROOT)): WAYS.findall(_flat(p)) for p in PUBLIC if WAYS.search(_flat(p))}
+    assert {"README.md", "SECURITY.md", "docs/comparison.md", "site/pointe/index.html"} <= set(said), sorted(said)
+    wrong = {page: counts for page, counts in said.items() if set(counts) != {str(rows)}}
+    assert not wrong, f"the list has {rows}: {wrong}"
+
+
+# ---------- what is read aloud ----------
+
+# Words that promise more than Pointe does. A short form drops a flag or a folder ("pytest test_retry.py"), so a yes
+# does not wait for the exact command; nobody has timed a first call; the history before 0.13 is one commit.
+RETIRED = {
+    "reads the exact command": re.compile(r"\b(?:reads?|hears?|reading|says?|read)\b(?: \w+){0,3} (?:exact|full) command\b"
+                                          r"|\bcommand (?:is )?read (?:out )?in full\b", re.I),
+    "a timed first call": re.compile(r"\b(?:about|in|under) (?:5|five) minutes\b(?=[^.]{0,80}\b(?:key|setup|call|connection)\b)", re.I),
+    "a trailer search over the old history": re.compile(r"git log --grep"),
+    "a daemon that needs a key to start": re.compile(r"refuses? to start without", re.I),
+}
+
+
+@pytest.mark.parametrize("claim", RETIRED)
+def test_no_page_says_what_is_no_longer_true(claim):
+    found = [f"{p.relative_to(ROOT)}: {m.group(0)}" for p in PUBLIC for m in [RETIRED[claim].search(_flat(p))] if m]
+    assert not found, "\n".join(found)
+
+
+def test_the_retired_claims_are_the_old_words():
+    for claim, old in (("reads the exact command", "It reads you the exact command, then waits for your yes."),
+                       ("reads the exact command", "you hear the exact command"),
+                       ("a timed first call", "About 5 minutes, with one free Google key."),
+                       ("a trailer search over the old history", "git log --grep 'Co-Authored-By: Claude'"),
+                       ("a daemon that needs a key to start", "The daemon refuses to start without a model key")):
+        assert RETIRED[claim].search(old), old
+
+
+READ_OUT = re.compile(r"wants to (run: .+?|edit .+?|write .+?)\. Should it\?")
+# What each quoted read-out was asked to do: the request behind the words
+ASKED = {
+    "run: pytest test retry.py": ("Bash", {"command": "pytest -q tests/test_retry.py"}),
+    "run: git push --force-with-lease origin retry-fix": ("Bash", {"command": "git push --force-with-lease origin retry-fix"}),
+    "run: git push origin fix-flaky-test": ("Bash", {"command": "git push origin fix-flaky-test"}),
+    "run: npm test": ("Bash", {"command": "npm test"}),
+    "run: python3 unittest": ("Bash", {"command": "python3 -m unittest"}),
+}
+
+
+def test_a_read_out_quoted_on_a_page_is_what_pointe_says(d):
+    """The README's dialogue quoted a command Pointe shortens, as if it were read in full. A picture's words count too."""
+    from pointe import guards
+    quoted = {}
+    for page in [*DOCS, *SITE]:
+        alts = " ".join(re.findall(r'alt="([^"]*)"', page.read_text()))
+        for said in READ_OUT.findall(_flat(page) + " " + alts):
+            quoted.setdefault(said, str(page.relative_to(ROOT)))
+    assert "README.md" in quoted.values(), "the README's dialogue shows a read-out"
+    unknown = set(quoted) - set(ASKED)
+    assert not unknown, f"add the request behind it to ASKED: {[(q, quoted[q]) for q in unknown]}"
+    for said in quoted:
+        assert d._heard_request(guards.spoken_request(*ASKED[said], "/Users/x/billing")) == said, quoted[said]
+
+
+def test_the_read_out_claim_is_what_the_read_out_does():
+    """"In short for commands it knows, word for word for the rest", and a file edit by its path: the claim where it is
+    made, and the three cases from the code that makes the read-out."""
+    from pointe import guards
+    claim = "in short for commands it knows, word for word for the rest"
+    for page in ("README.md", "site/pointe/index.html"):
+        assert claim in _flat(ROOT / page), page
+    assert guards.spoken_request("Bash", {"command": "pytest -q tests/test_retry.py"}, "/Users/x/billing") == "run: pytest test_retry.py"
+    assert guards.spoken_request("Bash", {"command": "ls -la"}) == "run: ls"
+    unknown = "foo bar --baz && rm x"
+    assert guards.spoken_request("Bash", {"command": unknown}) == f"run, {guards.VERBATIM} {unknown}"
+    assert guards.spoken_request("Edit", {"file_path": "src/a.py", "old_string": "a", "new_string": "b"}) == "edit src/a.py"
+
+
+def test_what_a_secret_does_to_a_request_is_said_as_it_is():
+    """A command that holds one is never read out. A file write is, by its path, and this machine's own card shows the
+    request as it is: no page may say that secrets are masked there, or that any request with one takes a tap."""
+    from pointe import guards
+    key = "sk-live-abcdefghijklmnopqrst1234"
+    assert guards.spoken_request("Bash", {"command": f"curl -H 'Authorization: Bearer {key}' x.com"}) is None
+    assert guards.spoken_request("Write", {"file_path": ".env", "content": f"API_KEY={key}"}) == "write .env"
+    wrong = re.compile(r"masked on screen|secrets? masked|request, with anything that looks like a secret masked"
+                       r"|request that holds (?:one|a credential-like value)[^.]{0,30}(?:takes a tap|is never read)", re.I)
+    for page in [*DOCS, *SITE]:
+        assert not (m := wrong.search(_flat(page))), f"{page.relative_to(ROOT)}: {m and m.group(0)}"
+
+
+# ---------- beside the claim, its condition ----------
+
+def test_where_approvals_are_sold_the_default_that_skips_them_is_said():
+    """A Claude Code session Pointe starts skips permission prompts, so almost nothing in it asks: said on each page
+    that sells approving by voice, and true for as long as the default is."""
+    from pointe import prefs
+    assert prefs.SCHEMA["sessions.permissions"][0] == "skip"
+    for page in ("README.md", "site/pointe/index.html", "site/pointe/features/index.html", "docs/README.md",
+                 "docs/getting-started.md", "docs/how-it-works.md"):
+        assert re.search(r"skips? (?:its |those )?(?:permission )?prompts", _flat(ROOT / page)), page
+
+
+def test_the_echo_claim_names_the_ears_it_needs():
+    """Only Soniox ears have the echo guard (docs/models.md)."""
+    assert "Only Soniox ears have the echo guard" in _flat(ROOT / "docs" / "models.md")
+    claim = re.compile(r"own voice")
+    for page in ("README.md", "site/pointe/index.html", "docs/how-it-works.md"):
+        text = _flat(ROOT / page)
+        near = [text[max(0, m.start() - 200):m.end() + 260] for m in claim.finditer(text)]
+        assert near and any("Soniox" in n and "headphones" in n for n in near), page

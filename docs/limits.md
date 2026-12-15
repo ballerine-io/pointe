@@ -49,11 +49,13 @@ What does not work yet, and what was not measured. Each feature page lists its o
   pauses and ends of turn in meetings (AMI). Use the voice lock at Approvals, and treat whisper recognition as limited.
 - **Real hardware.** Drive mode has not been measured on car hands-free audio. Phone alerts depend on the app being alive
   (there is no push server). Conflict alarms have no live run with real OpenCode or Codex sessions.
-- **A request without a short form is read word for word.** Every request can be approved by voice, but a yes counts
-  only after the whole request was said (`pointe/guards.py`, `spoken_request`). Known programs in plain pipelines have
+- **A request without a short form is read word for word.** Most requests can be approved by voice, and a yes counts
+  only after the read-out has ended (`pointe/guards.py`, `spoken_request`). Known programs in plain pipelines have
   a short form (`pointe/readout.py`); anything else, a compound shell command or an MCP tool call, is read word for
-  word, which can take tens of seconds. A request that holds a credential-like value is never read out: it waits for a
-  tap on the page, the phone or the terminal.
+  word, which can take tens of seconds. A command or tool call that holds a credential-like value is never read out: it
+  waits for a tap on the page, the phone or the terminal. A file write or edit is approved by its path, whatever it
+  writes: look at its card first. A tap is also what approves a request whose card cannot show everything a yes grants: a Codex file
+  change, an OpenCode edit or shell command.
 - **"Yes for this session" approves a command again, not its effect.** The exact same request is approved again without
   asking until the session or the call ends; the same command can do something else the second time. Exact matches
   only, this Mac's own sessions only (another machine's session, or a person's, is asked each time). Turn it off in

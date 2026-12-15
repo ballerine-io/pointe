@@ -1,7 +1,8 @@
 # Voice lock
 
-Only your voice commands Pointe. Someone else in the room (a colleague, a TV) is heard by the microphone but does not
-count. Pointe already requires a bound yes for approvals; the voice lock adds "and it was you".
+With the voice lock on, only a voice that matches yours counts. It is off by default. Someone else in the room (a
+colleague, a TV) is heard by the microphone but does not count. It compares voices and is not a login: a recording of
+your voice can pass it. Pointe already requires a bound yes for approvals; the voice lock adds "and it was you".
 
 The rules live in `pointe/speaker.py`. The daemon asks it on each final utterance (`SonioxEars._owner_gate`) and on each yes
 (`on_user_utterance`).

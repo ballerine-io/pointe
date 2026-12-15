@@ -43,8 +43,8 @@ Built on [Pipecat](https://github.com/pipecat-ai/pipecat).
   sessions it reached count as asked: their open questions are answered, and a later report is read against it.
 - **One yes, one delivery:** nothing is sent unless you spoke since that session's last request, so reconnects never replay
   history and the model cannot chain tasks on its own.
-- **Echo:** the bot's own voice through the speakers is never taken as your words, and never answers a permission. See
-  [Echo](#echo). It needs Soniox as ears. Other ears have no such guard: use headphones.
+- **Echo:** with Soniox as ears, the bot's own voice through the speakers is not taken as your words and does not answer
+  a permission, apart from the cases listed in [Echo](#echo). Other ears have no such guard: use headphones.
 - **Who may connect:** localhost, with a secret on every route, and `Origin` checked against `Host`. After you pair, a
   separate TLS listener on 7443 also takes phones, your other machines and invited people.
 - **A quiet start:** a call says nothing when it opens unless something waits on you. A permission the active session
@@ -219,6 +219,10 @@ When a session in the voice needs permission, the daemon reads the command out, 
 `PermissionRequest` hook. A yes to a question the session asks in conversation is different: Claude Code sees those words as a message
 from another session, not as you typing, and can ask you to type before it sends a message, merges or deletes. Any process on the
 machine could write such a message, so do not add a rule that trusts it.
+
+A new Claude Code session that Pointe starts skips permission prompts by default, so it keeps moving and almost nothing in
+it asks; [one setting makes it ask](features/new-session.md#permissions-for-new-sessions). Sessions you join keep their own
+prompts.
 
 Mute: tap your AirPods, or click the mic button. A falling tone means muted, a rising one live.
 

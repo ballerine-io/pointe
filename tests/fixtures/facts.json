@@ -53,7 +53,7 @@
  },
  "F60": {
   "source": "docs/limits.md",
-  "says": "a yes counts only after the whole request was said"
+  "says": "a yes counts only after the read-out has ended"
  },
  "F61": {
   "source": "docs/install.md",
@@ -117,7 +117,7 @@
  },
  "F76": {
   "source": "CONTRIBUTING.md",
-  "says": "Each commit co-written with Claude Code carries a `Co-Authored-By: Claude` trailer"
+  "says": "Since then, a commit co-written with Claude Code carries a `Co-Authored-By: Claude` trailer"
  },
  "F77": {
   "source": "docs/security/reviews/README.md",
@@ -198,5 +198,17 @@
  "F96": {
   "source": "docs/install.md",
   "says": "human reviewers may read, annotate, and process your API input and output"
+ },
+ "F97": {
+  "source": "docs/limits.md",
+  "says": "Known programs in plain pipelines have a short form (`pointe/readout.py`); anything else, a compound shell command or an MCP tool call, is read word for word"
+ },
+ "F98": {
+  "source": "docs/features/new-session.md",
+  "says": "Claude Code still prompts for the few actions no mode approves by itself"
+ },
+ "F99": {
+  "source": "docs/getting-started.md",
+  "says": "every pending permission request with its exact text"
  }
 }

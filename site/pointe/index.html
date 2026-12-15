@@ -4,14 +4,18 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Pointe: one voice for all your coding agents</title>
-<meta name="description" content="One voice for all your coding agents. Talk out loud to your Claude Code, Codex and OpenCode sessions; on a call, Pointe reads you the exact command before a yes counts. No account, no server, no telemetry. MIT.">
+<meta name="description" content="One voice for all your coding agents. Talk out loud to your Claude Code, Codex and OpenCode sessions; on a call, Pointe reads a permission request aloud before a yes counts. No account, no server, no telemetry. MIT.">
 <meta name="referrer" content="no-referrer">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#FFFFFF" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0A0400" media="(prefers-color-scheme: dark)">
 <meta property="og:title" content="Pointe: one voice for all your coding agents">
-<meta property="og:description" content="Talk out loud to your Claude Code, Codex and OpenCode sessions. On a call, Pointe reads you the exact command before a yes counts. No account, no server, no telemetry. MIT.">
+<meta property="og:description" content="Talk out loud to your Claude Code, Codex and OpenCode sessions. On a call, Pointe reads a permission request aloud before a yes counts. No account, no server, no telemetry. MIT.">
 <meta property="og:image" content="https://eng.ballerine.com/pointe/social.png">
+<meta property="og:image:width" content="1280">
+<meta property="og:image:height" content="640">
+<meta property="og:image:alt" content="Pointe: Stop typing to one agent. Talk to all of them. One voice over your Claude Code, Codex and OpenCode sessions.">
+<link rel="canonical" href="https://eng.ballerine.com/pointe/">
 <meta property="og:url" content="https://eng.ballerine.com/pointe/">
 <meta property="og:type" content="website">
 <meta name="twitter:card" content="summary_large_image">
@@ -33,7 +37,7 @@
 <header class="page site-header">
   <a class="wordmark" href="./"><picture><source srcset="brand/lockup-small-on-dark.svg" media="(prefers-color-scheme: dark)"><img src="brand/lockup-small.svg" width="112" height="32" alt="Pointe"></picture></a>
   <span class="beta-tag" data-beta>Beta</span>
-  <nav aria-label="Sections">
+  <nav class="site-nav" aria-label="Sections">
     <a href="#with">Watch</a>
     <a href="#how">How it works</a>
     <a href="features/">Features</a>
@@ -46,8 +50,20 @@
     <a href="roadmap/">Roadmap</a>
     <a class="gh" href="https://github.com/ballerine-io/pointe">
       <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path fill="currentColor" d="M8 0a8 8 0 0 0-2.53 15.59c.4.07.55-.17.55-.38v-1.34c-2.23.48-2.7-1.07-2.7-1.07-.36-.93-.89-1.17-.89-1.17-.73-.5.05-.49.05-.49.8.06 1.23.83 1.23.83.72 1.23 1.88.87 2.33.67.07-.52.28-.87.5-1.07-1.77-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.6 7.6 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48v2.19c0 .21.15.46.55.38A8 8 0 0 0 8 0z"/></svg>
-      GitHub</a>
+      <span class="word">GitHub</span></a>
   </nav>
+  <details class="nav-menu" data-menu>
+    <summary>Menu</summary>
+    <nav aria-label="Sections">
+      <a href="#with">Watch</a>
+      <a href="#how">How it works</a>
+      <a href="features/">Features</a>
+      <a href="#install">Install</a>
+      <a href="docs/">Docs</a>
+      <a href="benchmarks/">Benchmarks</a>
+      <a href="roadmap/">Roadmap</a>
+    </nav>
+  </details>
 </header>
 
 <main id="main">
@@ -56,7 +72,8 @@
       <div class="hero-copy">
         <h1 id="h-hero" class="h-hero">One voice for all your <span class="accent">coding&nbsp;agents.</span></h1> <!-- fact: F50 -->
         <p class="lead">Talk out loud to your Claude Code, Codex and OpenCode sessions, and hear back what each one did.
-          They ask you in one place, and on a call Pointe reads you the exact command before a yes counts.</p> <!-- fact: F2 F83 F51 F60 -->
+          They ask you in one place. On a call, Pointe reads the request aloud before a yes counts: in short for commands
+          it knows, word for word for the rest. The exact command is on screen.</p> <!-- fact: F2 F83 F51 F60 F97 F99 -->
         <p class="small proof"><strong>No account, no server, no telemetry:</strong> run <code>pointe footprint</code> to
           check.</p> <!-- fact: F56 F79 F52 -->
         <!-- hero-cta:begin (tools/apps_status.py writes this from site/pointe/apps.json; edit it there) -->
@@ -132,6 +149,7 @@
         </picture>
         <video controls playsinline preload="none" disablepictureinpicture hidden><track kind="captions" srclang="en" label="English" src="film/desk.vtt"></video>
         <button type="button" class="film-play" hidden><i aria-hidden="true"></i><span>Play with sound · 1 min</span></button>
+        <p class="film-failed" role="status" hidden>The film did not play.</p>
         <noscript><a class="film-link" href="film/desk-wide-light.mp4">Play the film (1 min, 7 MB)</a></noscript>
       </figure>
       <p class="film-out"><b class="figure">One minute.</b><span class="body">Three sessions sent work in 9 seconds, one design decision made, one pull request explained. No tab opened.</span></p>
@@ -153,7 +171,7 @@
             <p class="kicker"><span class="when">09:20</span> Sessions by voice</p>
             <h3 class="h2">Start a session by voice.</h3>
             <p class="body">“Start a new Codex session in shop.” Pointe reads it back and starts it on your yes.</p>
-            <p class="small"><a href="https://github.com/ballerine-io/pointe/blob/main/docs/features/new-session.md">new-session.md</a></p>
+            <p class="small"><a href="docs/features/new-session/">Start a new session</a></p>
           </div>
           <figure class="beat-media">
             <div class="beat-frame">
@@ -164,7 +182,7 @@
             </div>
             <div class="beat-ui beat-ui--mac"><picture>
               <source srcset="day/ui-switch-dark.jpg" media="(prefers-color-scheme: dark)">
-              <img src="day/ui-switch-light.jpg" width="680" height="365" loading="lazy" alt="The call page. You: Start a new Codex session in shop. A card: Start this session? Start a Codex session in shop on studio, named shop-2? Say yes or tap. Cancel, Start.">
+              <img src="day/ui-switch-light.jpg" width="680" height="417" loading="lazy" alt="The call page. You: Start a new Codex session in shop. A card: Start this session? Start a Codex session in shop, named shop-2? Cancel, Start.">
             </picture></div>
           </figure>
         </li>
@@ -173,7 +191,7 @@
             <p class="kicker"><span class="when">10:40</span> Mac app</p>
             <h3 class="h2">Hold a key and talk.</h3>
             <p class="body">The call sits in the menu bar. Hold the shortcut in any app to talk; let go to send.</p>
-            <p class="small"><a href="#apps">Get the Mac app</a> · <a href="https://github.com/ballerine-io/pointe/blob/main/docs/mac-app.md">mac-app.md</a></p>
+            <p class="small"><a href="#apps">Get the Mac app</a> · <a href="docs/mac-app/">The Mac app</a></p>
           </div>
           <figure class="beat-media">
             <div class="beat-frame">
@@ -210,7 +228,7 @@
             <p class="kicker"><span class="when">14:00</span> Meeting mode</p>
             <h3 class="h2">In a meeting, it takes notes.</h3>
             <p class="body">It never speaks until you tap. Then it answers the room from the billing session: “Five attempts, with backoff.”</p>
-            <p class="small"><a href="https://github.com/ballerine-io/pointe/blob/main/docs/features/meeting-mode.md">meeting-mode.md</a></p>
+            <p class="small"><a href="docs/features/meeting-mode/">Meeting mode</a></p>
           </div>
           <figure class="beat-media">
             <div class="beat-frame">
@@ -244,7 +262,7 @@
             <p class="kicker"><span class="when">16:30</span> Drive mode</p>
             <h3 class="h2">Short answers on the road.</h3>
             <p class="body">Say “drive mode”: answers get short, and a yes approves only what is safe from the road.</p>
-            <p class="small"><a href="https://github.com/ballerine-io/pointe/blob/main/docs/features/drive-mode.md">drive-mode.md</a></p>
+            <p class="small"><a href="docs/features/drive-mode/">Drive mode</a></p>
           </div>
           <figure class="beat-media">
             <div class="beat-frame">
@@ -264,7 +282,7 @@
             <p class="kicker"><span class="when">22:40</span> Night shift</p>
             <h3 class="h2">The agents work overnight.</h3>
             <p class="body">“Tonight: billing fixes the retry tests; docs updates the changelog.” One tap, and Pointe keeps both moving, for 8 hours by default, up to 12. It approves nothing.</p>
-            <p class="small"><a href="https://github.com/ballerine-io/pointe/blob/main/docs/features/night-shift.md">night-shift.md</a></p>
+            <p class="small"><a href="docs/features/night-shift/">Night shift</a></p>
           </div>
           <figure class="beat-media">
             <div class="beat-frame">
@@ -290,7 +308,7 @@
             <p class="kicker"><span class="when">07:40</span> Morning briefing</p>
             <h3 class="h2">The briefing, the next morning.</h3>
             <p class="body">“Brief me on the night.” What was decided without you, what waits on you, and what is done.</p>
-            <p class="small"><a href="https://github.com/ballerine-io/pointe/blob/main/docs/features/briefings.md">briefings.md</a></p>
+            <p class="small"><a href="docs/features/briefings/">Audio briefings</a></p>
           </div>
           <figure class="beat-media">
             <div class="beat-frame">
@@ -301,7 +319,7 @@
             </div>
             <div class="beat-ui beat-ui--card"><picture>
               <source srcset="day/ui-morning-dark.jpg" media="(prefers-color-scheme: dark)">
-              <img src="day/ui-morning-light.jpg" width="680" height="773" loading="lazy" alt="The page the next morning. You: Approve billing's request. Pointe: Billing wants to run: pytest -q tests/test_retry.py. Say yes or no. You: Yes. A card: billing needs approval, pytest -q tests/test_retry.py, say yes or no, or tap, with Deny and Approve.">
+              <img src="day/ui-morning-light.jpg" width="680" height="759" loading="lazy" alt="The page the next morning. You: Approve billing's request. Pointe: billing wants to run: pytest test retry.py. Should it? You: Yes. A card: billing needs approval, pytest -q tests/test_retry.py, say yes or no, or tap, with Deny and Approve.">
             </picture></div>
           </figure>
         </li>
@@ -334,9 +352,9 @@
         <p class="body">Your voice runs on one Mac or Linux machine. Your other machines join it through a small node, in the
           same conversation: pair each with a one-time code from the terminal, the page, the Mac app or the iPhone app.
           Experimental: not yet tested on real networks.
-          <a href="https://github.com/ballerine-io/pointe/blob/main/docs/multi-machine.md">How machines pair</a>. Agents on
+          <a href="docs/multi-machine/">How machines pair</a>. Agents on
           OpenClaw, Hermes Agent, A2A or an OpenAI-compatible API join the call too:
-          <a href="https://github.com/ballerine-io/pointe/blob/main/docs/agents.md">agents.md</a>.</p>
+          <a href="https://github.com/ballerine-io/pointe/blob/main/docs/agents.md">other agents</a>.</p>
       </div>
 <!-- orchestra:begin (tools/orchestra_viz.py draws this; edit it there) -->
 <figure class="orch" data-orch data-phone="ask" aria-labelledby="orch-desc">
@@ -376,7 +394,7 @@
       </div>
       <p class="small note">Reach it from Chrome or the Mac app on the same machine (loopback only), or the iPhone app (paired
         by QR code, pinned TLS). Each role is a vendor you choose, under your key, or a local model.
-        <a href="https://github.com/ballerine-io/pointe/blob/main/docs/how-it-works.md">how-it-works.md</a></p>
+        <a href="docs/how-it-works/">How it works</a></p>
     </div>
   </section>
 
@@ -386,6 +404,9 @@
         <p class="kicker">Approvals</p>
         <h2 id="h-approvals" class="h1">What a spoken yes can approve, and what it cannot.</h2>
         <p class="lead">Spoken words can make a session act, so the rules are code with tests, not a prompt.</p>
+        <p class="body head-note">One default to know: a Claude Code session that Pointe starts for you skips permission prompts, so
+          it keeps moving. <a href="docs/features/new-session/#permissions-for-new-sessions">One setting makes it ask</a>.
+          Sessions you join keep their own prompts.</p>
       </div>
       <div class="scroll block">
         <table class="table table--stack">
@@ -398,16 +419,16 @@
                 <li>you said a plain yes and nothing else, begun after the read-out ended</li>
                 <li>within 120 seconds, on the active session</li>
               </ul></td><td class="verdict verdict--yes">Approves</td></tr>
-            <tr><td><b>You tap Approve</b> on the exact request, on the page, in the iPhone app (Face ID) or in the Mac app (Touch ID or your password). A request
-              that holds a credential-like value, or one that cannot be read out at all, is approved only this way.</td><td class="verdict verdict--yes">Approves</td></tr>
+            <tr><td><b>You tap Approve</b> on the exact request, on the page, in the iPhone app (Face ID) or in the Mac app (Touch ID or your password). A command
+              that holds a credential-like value, a Codex file change, and an OpenCode edit or shell command are approved only this way.</td><td class="verdict verdict--yes">Approves</td></tr>
             <tr><td><b>You answer in the terminal</b>, as always: your Claude Code deny rules still apply. Or <b>a
               notification's Approve</b>, only if you turned it on, and only for a request with a short read-out, not one read word
               for word.</td><td class="verdict verdict--yes">Approves</td></tr>
             <tr><td>"Okay, tell me more", "yes, and run the linter", silence, or a yes to any other question. An echo of
-              Pointe's own voice. Words typed in the call or as a correction. A voice match by itself. Any mode: drive,
+              Pointe's own voice (laptop speakers need Soniox ears for that; with others, use headphones). Words typed in the call or as a correction. A voice match by itself. Any mode: drive,
               whisper, meeting, briefing and challenge can only narrow what a word may do.</td><td class="verdict verdict--none">Nothing</td></tr>
-            <tr><td>The request holds a credential-like value: a key, a token or <code>password=</code>. Detection is by
-              pattern, so it can miss one.</td><td class="verdict verdict--none">Not read out, and masked on screen. On a call a shell command is first sent back to pass the secret by reference; else it waits for a tap</td></tr>
+            <tr><td>The command holds a credential-like value: a key, a token or <code>password=</code>. Detection is by
+              pattern, so it can miss one.</td><td class="verdict verdict--none">Not read out. On a call a shell command is first sent back to pass the secret by reference; else it waits for a tap</td></tr>
             <tr><td><b>Anyone says no</b>, in every mode.</td><td class="verdict verdict--no">Denies</td></tr>
             <tr><td>Another person in the room, a video or a podcast says yes right after a read-out. Voice is not
               authentication. The voice lock narrows a yes to your voice; it is off by default, and a recording of your
@@ -417,15 +438,15 @@
       </div>
       <div class="band-foot">
         <div>
-          <p class="figure figure--key">Read in full</p>
-          <p class="body">before a yes counts. Known programs have a short form; any other command is read word for word.</p>
+          <p class="figure figure--key">Read aloud</p>
+          <p class="body">before a yes counts: in short for commands it knows, a file edit by its path, any other command word for word.</p>
         </div>
         <div class="stack">
           <p class="body">Every closed way we know around these rules is a test:
-            <a href="docs/security/bypasses/">38 ways to trick a spoken yes</a>. The page always shows the exact
+            <a href="docs/security/bypasses/">44 ways to trick a spoken yes</a>. The page shows the exact
             request.</p>
           <p class="body">To keep every prompt in the terminal, set <code>"approvals": "terminal"</code>. Threat model:
-            <a href="https://github.com/ballerine-io/pointe/blob/main/SECURITY.md">SECURITY.md</a>.</p>
+            <a href="docs/security/">Security</a>.</p>
         </div>
       </div>
     </div>
@@ -455,11 +476,11 @@
         <div><p class="title"><code>pointe local voice</code>: no audio leaves</p>
           <p class="body">Whisper and Kokoro on the Mac. Your words still reach the text vendors.</p></div>
         <div><p class="title"><code>pointe local</code>: nothing leaves</p>
-          <p class="body">Whisper, Kokoro and Gemma on the Mac; no key is read. Needs Apple silicon and 32 GB. Less accurate: the local brain passed 76.9% of 78 test cases. <a href="https://github.com/ballerine-io/pointe/blob/main/docs/features/local.md">local.md</a></p></div>
+          <p class="body">Whisper, Kokoro and Gemma on the Mac; no key is read. Needs Apple silicon and 32 GB. Less accurate: the local brain passed 76.9% of 78 test cases. <a href="docs/features/local/">Fully local</a></p></div>
         <div><p class="title">Always on your computer</p>
           <p class="body">Your voiceprint, call journal, notes and briefings. Keys come from the Keychain, or on Linux the login keyring or a key file only you can read, and reach the daemon only.</p></div>
       </div>
-      <p class="small note"><a href="https://github.com/ballerine-io/pointe/blob/main/PRIVACY.md">PRIVACY.md</a>. This page has no analytics.</p>
+      <p class="small note"><a href="https://github.com/ballerine-io/pointe/blob/main/PRIVACY.md">The privacy policy</a>. This page has no analytics.</p>
     </div>
   </section>
 
@@ -539,21 +560,20 @@
         </div>
         <div class="split split--term tabpanel" role="tabpanel" id="install-claude" aria-labelledby="tab-claude">
           <ol class="steps">
-            <li><div><span class="title">Install the plugin</span>Two commands.</div></li>
-            <li><div><span class="title">Run <code>/pointe:setup</code></span>About 5 minutes, free with one Google key.
-              The key goes to your Keychain, never the chat.</div></li>
+            <li><div><span class="title">Install the plugin</span>One line in a terminal.</div></li>
+            <li><div><span class="title">Run <code>/pointe:setup</code></span>Four steps; the first run downloads about 180 MB.
+              One free Google key is enough. It goes to your Keychain, never the chat.</div></li>
             <li><div><span class="title">Run <code>/pointe:voice</code> in each session</span>Allow the microphone, press
               Connect, say hello.</div></li>
           </ol>
           <div>
-            <pre class="term" aria-label="Claude Code: the commands, in order"><code><span class="p">$ </span>claude plugin marketplace add https://github.com/ballerine-io/pointe.git
-<span class="p">$ </span>claude plugin install pointe@pointe
+            <div class="term-box" data-cmd><pre class="term" aria-label="Claude Code: the commands, in order"><code><span class="p">$ </span><span data-copy>claude plugin marketplace add https://github.com/ballerine-io/pointe.git &amp;&amp; claude plugin install pointe@pointe</span>
 
 <span class="c"># in a new Claude Code session</span>
 <span class="p">&gt; </span>/pointe:setup
 
 <span class="c"># in each session you want on the voice</span>
-<span class="p">&gt; </span>/pointe:voice</code></pre>
+<span class="p">&gt; </span>/pointe:voice</code></pre><button type="button" class="copy" aria-label="Copy the install line" hidden>Copy</button></div>
           </div>
         </div>
         <div class="split split--term tabpanel" role="tabpanel" id="install-codex" aria-labelledby="tab-codex">
@@ -564,14 +584,15 @@
             <li><div><span class="title">Join a Codex session</span><code>pointe join codex</code> in the project's folder.</div></li>
           </ol>
           <div>
-            <pre class="term" aria-label="Codex: the commands, in order"><code><span class="p">$ </span>curl -fsSLO https://eng.ballerine.com/pointe/install.sh
-<span class="p">$ </span>bash install.sh
+            <div class="term-box" data-cmd><pre class="term" aria-label="Codex: the commands, in order"><code><span class="p">$ </span><span data-copy>curl -fsSLO https://eng.ballerine.com/pointe/install.sh &amp;&amp; bash install.sh</span>
+
+<span class="c"># in a new terminal</span>
 <span class="p">$ </span>pointe setup
 
 <span class="c"># in a new terminal, in a project</span>
 <span class="p">$ </span>codex
 <span class="c"># in that folder, in another terminal</span>
-<span class="p">$ </span>pointe join codex</code></pre>
+<span class="p">$ </span>pointe join codex</code></pre><button type="button" class="copy" aria-label="Copy the install line" hidden>Copy</button></div>
           </div>
         </div>
         <div class="split split--term tabpanel" role="tabpanel" id="install-opencode" aria-labelledby="tab-opencode">
@@ -582,21 +603,22 @@
             <li><div><span class="title">Join an OpenCode session</span>Type <code>/voice</code> after a restart.</div></li>
           </ol>
           <div>
-            <pre class="term" aria-label="OpenCode: the commands, in order"><code><span class="p">$ </span>curl -fsSLO https://eng.ballerine.com/pointe/install.sh
-<span class="p">$ </span>bash install.sh
+            <div class="term-box" data-cmd><pre class="term" aria-label="OpenCode: the commands, in order"><code><span class="p">$ </span><span data-copy>curl -fsSLO https://eng.ballerine.com/pointe/install.sh &amp;&amp; bash install.sh</span>
+
+<span class="c"># in a new terminal</span>
 <span class="p">$ </span>pointe setup
 
 <span class="c"># in an OpenCode session, after a restart of OpenCode</span>
 <span class="p">&gt; </span>/voice
 <span class="c"># or, in the session's folder</span>
-<span class="p">$ </span>pointe join opencode</code></pre>
+<span class="p">$ </span>pointe join opencode</code></pre><button type="button" class="copy" aria-label="Copy the install line" hidden>Copy</button></div>
           </div>
         </div>
       </div>
       <p class="small"><a href="docs/install/#what-this-does-to-your-computer">What this does to your computer</a>. Remove it with
         <code>pointe uninstall</code>. To build the apps from source: <code>pointe apps mac</code>, <code>pointe apps ios</code>.</p>
       <p class="small note">Free to try with one Google AI Studio key: a small quota, and Google may review that tier's
-        traffic. Keys per setup: <a href="https://github.com/ballerine-io/pointe/blob/main/docs/setups.md">setups.md</a>.
+        traffic. Keys per setup: <a href="docs/setups/">Setups</a>.
         More options: <a href="docs/install/">Install</a>.</p>
     </div>
   </section>
@@ -620,13 +642,13 @@
           <tbody>
             <tr><th scope="row">It talks back</th><td>Yes</td><td>No. Dictation, transcribed on the phone</td><td>Yes, in a voice mode that is off by default</td><td>Yes, voice calls on cloud models</td><td>Yes, on Gemini Live</td></tr>
             <tr><th scope="row">What it covers</th><td>Claude Code, Codex and OpenCode sessions in one call. Running Claude Code and OpenCode sessions join as they are</td><td>Agents in its desktop and web app</td><td>Many agents, through its daemon</td><td>OpenCode</td><td>Antigravity's agent</td></tr>
-            <tr><th scope="row">Approving by voice</th><td>Rules in code with tests. Every request by voice, read in full first; one with a secret in it needs a tap</td><td>No</td><td>Not described in its voice docs</td><td>Yes: the voice model answers through a tool call</td><td>Yes; destructive actions need a click</td></tr>
+            <tr><th scope="row">Approving by voice</th><td>Rules in code with tests. Known commands are read in short, others word for word, then a yes counts; a command with a secret in it needs a tap</td><td>No</td><td>Not described in its voice docs</td><td>Yes: the voice model answers through a tool call</td><td>Yes; destructive actions need a click</td></tr>
             <tr><th scope="row">How the phone reaches it</th><td>The iPhone app, over a network you set up: Wi-Fi, Tailscale, Twingate, or a relay you run. No account</td><td>iOS and Android apps, over your network, Tailscale, or a relay with an account</td><td>iOS and Android apps, directly, over Tailscale, or an optional end-to-end encrypted relay</td><td>The iPhone app, through an end-to-end encrypted tunnel, no account</td><td>A Remote Control web app, without voice</td></tr>
             <tr><th scope="row">Where it is ahead of Pointe</th><td>n/a</td><td>An Android app, and a relay, so the phone needs no VPN</td><td>An Android app, more clients, and an optional relay</td><td>Built into OpenCode; the tunnel needs no VPN</td><td>Built into the IDE; nothing to install</td></tr>
           </tbody>
         </table>
       </div>
-      <p class="small note">Herdr and Orca reach the phone too; Codex voice, Claude Code <code>/voice</code> and Claude Duet are built into an agent. Dictation and Pointe work side by side. Every tool, with its sources and what we could not verify: <a href="docs/comparison/">the comparison</a>.</p>
+      <p class="small note">Happy reads permission requests aloud and approves by voice too; Happier's README says its voice assistant answers them. Both have Android and web apps and a hosted relay (read on 2026-12-15). Herdr and Orca reach the phone with dictation; Codex voice, Claude Code <code>/voice</code> and Claude Duet are built into an agent. Dictation and Pointe work side by side. Every tool, with its sources and what we could not verify: <a href="docs/comparison/">the comparison</a>.</p>
     </div>
   </section>
 
@@ -634,10 +656,10 @@
     <div class="page">
       <h2 id="h-limits" class="h2">What it does not do.</h2>
       <ul class="rows rows--cols block">
-        <li><b>Your network.</b> The phone reaches your computer only over a network you set up (Wi-Fi, Tailscale, Twingate, or a Cloudflare tunnel). Ballerine hosts no relay or server. You can run your own relay, which is experimental. <a href="https://github.com/ballerine-io/pointe/blob/main/docs/phone.md">phone.md</a></li>
-        <li><b>Outside a call.</b> A request of Claude Code in a terminal, a plain Codex command, or an OpenCode request that is not an edit or a shell command waits in Pointe for your yes while a screen of yours is live; the rest wait at their own prompt until you call. <a href="https://github.com/ballerine-io/pointe/blob/main/docs/features/inbox.md#hold-without-a-call">inbox.md</a></li>
-        <li><b>Mac or Linux.</b> Your voice runs on a Mac or a Linux machine; other machines join as nodes, with no audio. A Linux voice was tested in containers, not yet in a whole spoken call. No Windows, no Android app. <a href="https://github.com/ballerine-io/pointe/blob/main/docs/linux.md">linux.md</a></li>
-        <li><b>Beta apps.</b> The iPhone app is on the App Store, and both apps are beta. The App Store build can be older than the Mac's version. If the app says Update the Pointe app, use the <a href="https://testflight.apple.com/join/gkRJccpc">TestFlight</a> build. Without the apps, the page works, in a phone browser too. <a href="https://github.com/ballerine-io/pointe/blob/main/docs/phone.md#getting-the-app">phone.md</a></li>
+        <li><b>Your network.</b> The phone reaches your computer only over a network you set up (Wi-Fi, Tailscale, Twingate, or a Cloudflare tunnel). Ballerine hosts no relay or server. You can run your own relay, which is experimental. <a href="docs/phone/">Connect your phone</a></li>
+        <li><b>Outside a call.</b> A request of Claude Code in a terminal, a plain Codex command, or an OpenCode request that is not an edit or a shell command waits in Pointe for your yes while a screen of yours is live; the rest wait at their own prompt until you call. <a href="docs/features/inbox/#hold-without-a-call">Inbox</a></li>
+        <li><b>Mac or Linux.</b> Your voice runs on a Mac or a Linux machine; other machines join as nodes, with no audio. A Linux voice was tested in containers, not yet in a whole spoken call. No Windows, no Android app. <a href="docs/linux/">A Linux hub</a></li>
+        <li><b>Beta apps.</b> The iPhone app is on the App Store, and both apps are beta. The App Store build can be older than the Mac's version. If the app says Update the Pointe app, use the <a href="https://testflight.apple.com/join/gkRJccpc">TestFlight</a> build. Without the apps, the page works, in a phone browser too. <a href="docs/phone/#getting-the-app">Getting the app</a></li>
         <li><b>Synthetic evidence.</b> The benchmarks and voice-lock thresholds use synthetic voices.</li>
         <li><b>The voice lock is not authentication.</b> A recording of your voice can pass it.</li>
         <li><b>Echo.</b> On laptop speakers only Soniox ears have the echo guard; otherwise, use headphones.</li>
@@ -690,9 +712,9 @@
       <a href="features/">All features</a>
       <a href="docs/">Docs</a>
       <a href="https://github.com/ballerine-io/pointe">Source</a>
-      <a href="https://github.com/ballerine-io/pointe/blob/main/SECURITY.md">Security</a>
+      <a href="docs/security/">Security</a>
       <a href="https://github.com/ballerine-io/pointe/blob/main/PRIVACY.md">Privacy</a>
-      <a href="https://github.com/ballerine-io/pointe/blob/main/docs/benchmarks.md">Speech benchmarks</a>
+      <a href="docs/benchmarks/">Speech benchmarks</a>
       <a href="https://github.com/ballerine-io/pointe/blob/main/CHANGELOG.md">Changelog</a>
       <a href="roadmap/">Roadmap</a>
       <a href="contribute/">Contribute</a>
@@ -736,27 +758,24 @@
       });
     });
   }
-  for (const box of document.querySelectorAll('[data-cmd]')) {
-    const b = box.querySelector('button.copy');
-    if (!b || !navigator.clipboard) continue;
-    b.hidden = false;
-    b.setAttribute('aria-label', 'Copy the command');
-    b.addEventListener('click', async () => {
-      try { await navigator.clipboard.writeText(box.querySelector('code').textContent); b.textContent = 'Copied'; }
-      catch { b.textContent = 'Select and copy'; }
-      setTimeout(() => { b.textContent = 'Copy'; }, 1800);
-    });
-  }
   // The film: nothing loads until Play. One button picks the variant for this screen (up to 820 px, the tall one) and
   // theme, and plays it with sound. Its captions are burned in; the VTT track is for assistive technology.
   for (const film of document.querySelectorAll('[data-film]')) {
     const video = film.querySelector('video'), button = film.querySelector('.film-play'), poster = film.querySelector('picture');
+    const failed = film.querySelector('.film-failed'), label = button.querySelector('span');
+    // A film that cannot play gives the picture and its button back, with a line that says so; the button tries again.
+    const restore = () => {
+      if (video.hidden) return;
+      film.classList.remove('is-playing'); video.hidden = true; poster.hidden = false; button.hidden = false; failed.hidden = false;
+      label.textContent = 'Try again'; video.removeAttribute('src'); video.load(); button.focus();
+    };
+    video.addEventListener('error', () => { if (video.getAttribute('src')) restore(); });
     button.hidden = false;
     button.addEventListener('click', () => {
       const tall = matchMedia('(max-width: 820px)').matches, dark = matchMedia('(prefers-color-scheme: dark)').matches;
       if (!video.getAttribute('src')) video.src = `film/desk-${tall ? 'tall' : 'wide'}-${dark ? 'dark' : 'light'}.mp4`;
-      film.classList.add('is-playing'); video.hidden = false; poster.hidden = true; button.hidden = true;
-      video.play().catch(() => {});
+      film.classList.add('is-playing'); video.hidden = false; poster.hidden = true; button.hidden = true; failed.hidden = true;
+      video.play().catch(e => { if (e.name !== 'AbortError') restore(); });  // AbortError: paused before it started
     });
   }
   // The pains' short silent loops play while in view. With reduced motion or data saver the stills stay.
@@ -811,5 +830,6 @@
   for (const b of beats) { middle.observe(b.querySelector('.beat-copy')); seen.observe(b.querySelector('.beat-frame')); }
 </script>
 <script src="viz/viz.js" defer></script>
+<script src="page.js" defer></script>
 </body>
 </html>

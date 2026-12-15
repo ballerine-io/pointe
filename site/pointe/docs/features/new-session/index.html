@@ -12,6 +12,10 @@
 <meta property="og:title" content="Start a new session">
 <meta property="og:description" content="Pointe can start a coding agent for you, in a folder you already work in, instead of you opening a terminal first. The session joins the voice by itself.…">
 <meta property="og:image" content="https://eng.ballerine.com/pointe/social.png">
+<meta property="og:image:width" content="1280">
+<meta property="og:image:height" content="640">
+<meta property="og:image:alt" content="Pointe: Stop typing to one agent. Talk to all of them. One voice over your Claude Code, Codex and OpenCode sessions.">
+<link rel="canonical" href="https://eng.ballerine.com/pointe/docs/features/new-session/">
 <meta property="og:url" content="https://eng.ballerine.com/pointe/docs/features/new-session/">
 <meta name="twitter:card" content="summary_large_image">
 <script>
@@ -29,7 +33,7 @@
 <a class="pg-skip" href="#main">Skip to content</a>
 <header class="pg-wrap dx-wrap pg-header">
   <a class="pg-wordmark" href="../../../"><picture><source srcset="../../../brand/lockup-small-on-dark.svg" media="(prefers-color-scheme: dark)"><img src="../../../brand/lockup-small.svg" width="112" height="32" alt="Pointe"></picture></a>
-  <nav aria-label="Pages">
+  <nav class="pg-nav" aria-label="Pages">
     <a href="../../../features/">Features</a>
     <a href="../../" aria-current="true">Docs</a>
     <a href="../../../benchmarks/">Benchmarks</a>
@@ -37,6 +41,16 @@
     <a href="../../../contribute/">Contribute</a>
     <a class="pg-gh" href="https://github.com/ballerine-io/pointe">GitHub</a>
   </nav>
+  <details class="nav-menu" data-menu>
+    <summary>Menu</summary>
+    <nav aria-label="Pages">
+      <a href="../../../features/">Features</a>
+      <a href="../../" aria-current="true">Docs</a>
+      <a href="../../../benchmarks/">Benchmarks</a>
+      <a href="../../../roadmap/">Roadmap</a>
+      <a href="../../../contribute/">Contribute</a>
+    </nav>
+  </details>
 </header>
 <div class="pg-wrap dx-wrap dx-grid">
 <nav class="dx-side" aria-label="Documentation">
@@ -163,8 +177,8 @@ cannot start, the row says why for two minutes (the agent is not installed, its 
 gone).</p>
 <h2 id="permissions-for-new-sessions">Permissions for new sessions</h2>
 <p><strong>A new Claude Code session that Pointe starts skips permission prompts by default.</strong> It can edit files and run
-commands without asking you first, so there are no requests to approve, by voice or otherwise. This is the owner's
-choice for Pointe (<a href="../../security/#starting-a-session">SECURITY.md</a>). If you want to approve each action, choose Ask
+commands without asking you first, so there are no requests to approve, by voice or otherwise. This is Pointe's
+default (<a href="../../security/#starting-a-session">SECURITY.md</a>). If you want to approve each action, choose Ask
 before actions.</p>
 <div class="dx-table"><table>
 <thead>
@@ -350,5 +364,6 @@ not the active one; after a switch, "it" is the session you switched to again.</
     });
   }
 </script>
+<script src="../../../page.js" defer></script>
 </body>
 </html>

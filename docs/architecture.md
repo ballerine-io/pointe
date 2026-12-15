@@ -56,7 +56,7 @@ decision or next move. The brain speaks the report; a background session only sa
    and Codex send their requests to the adapter over their own interfaces.
 2. The daemon builds the read-out itself, from what will run. A known program in a plain pipeline is said in short;
    anything else is read word for word. A long shell command is first sent back to the session, at most twice in ten
-   minutes, to be redone as plain commands. A request that holds a credential-like value is never read out: it waits
+   minutes, to be redone as plain commands. A command that holds a credential-like value is never read out: it waits
    for a tap.
 3. The mouth says the read-out. A plain yes of yours, begun after it ended, within 120 seconds, on the active session,
    approves it; a no from any voice denies it. Or you tap **Approve** or **Deny** on the page or in an app (Face ID on

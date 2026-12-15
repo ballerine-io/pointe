@@ -12,6 +12,10 @@
 <meta property="og:title" content="Getting started">
 <meta property="og:description" content="Pointe is a voice layer for your coding agents. You talk; it listens, reports what each session did, sends your requests to the right one, and reads…">
 <meta property="og:image" content="https://eng.ballerine.com/pointe/social.png">
+<meta property="og:image:width" content="1280">
+<meta property="og:image:height" content="640">
+<meta property="og:image:alt" content="Pointe: Stop typing to one agent. Talk to all of them. One voice over your Claude Code, Codex and OpenCode sessions.">
+<link rel="canonical" href="https://eng.ballerine.com/pointe/docs/getting-started/">
 <meta property="og:url" content="https://eng.ballerine.com/pointe/docs/getting-started/">
 <meta name="twitter:card" content="summary_large_image">
 <script>
@@ -29,7 +33,7 @@
 <a class="pg-skip" href="#main">Skip to content</a>
 <header class="pg-wrap dx-wrap pg-header">
   <a class="pg-wordmark" href="../../"><picture><source srcset="../../brand/lockup-small-on-dark.svg" media="(prefers-color-scheme: dark)"><img src="../../brand/lockup-small.svg" width="112" height="32" alt="Pointe"></picture></a>
-  <nav aria-label="Pages">
+  <nav class="pg-nav" aria-label="Pages">
     <a href="../../features/">Features</a>
     <a href="../" aria-current="true">Docs</a>
     <a href="../../benchmarks/">Benchmarks</a>
@@ -37,6 +41,16 @@
     <a href="../../contribute/">Contribute</a>
     <a class="pg-gh" href="https://github.com/ballerine-io/pointe">GitHub</a>
   </nav>
+  <details class="nav-menu" data-menu>
+    <summary>Menu</summary>
+    <nav aria-label="Pages">
+      <a href="../../features/">Features</a>
+      <a href="../" aria-current="true">Docs</a>
+      <a href="../../benchmarks/">Benchmarks</a>
+      <a href="../../roadmap/">Roadmap</a>
+      <a href="../../contribute/">Contribute</a>
+    </nav>
+  </details>
 </header>
 <div class="pg-wrap dx-wrap dx-grid">
 <nav class="dx-side" aria-label="Documentation">
@@ -138,7 +152,8 @@
 <p>Pointe is a voice layer for your coding agents. You talk; it listens, reports what each session did, sends
 your requests to the right one, and reads permission prompts out so you can answer them by voice. The sessions do the
 work and keep their context.</p>
-<p>This page takes you from nothing to your first call, in about 5 minutes. You need macOS, a coding agent (Claude Code
+<p>This page takes you from nothing to your first call: install, four setup steps, and about 180 MB to download the
+first time. You need macOS, a coding agent (Claude Code
 2.1.224 or newer, Codex 0.160 or newer, or OpenCode v2), Google Chrome, headphones, and one model key (a free Google key
 is enough to start). Chrome is the browser Pointe is tested in, so setup asks for it; Safari is not checked.
 Everything Pointe installs, and how to remove it: <a href="../install/">Install</a>.</p>
@@ -194,9 +209,11 @@ Codex or OpenCode session joins with <code>pointe join codex</code> or <code>poi
 <p>The page shows the conversation as it happens, what Pointe heard as you speak, and every pending permission request
 with its exact text and <strong>Approve</strong> and <strong>Deny</strong>. You can type instead of talking, and correct a line that was misheard.</p>
 <p>When a session asks for permission, Pointe reads the request out and waits. A plain "yes", said right after the
-read-out, approves it. "No" denies it. A request Pointe has no short form for (unknown programs, <code>sudo</code>, several lines)
-is read word for word, and a yes counts only after all of it. One that holds a credential-like value is never read out:
-it waits for a tap on the page, the iPhone app or the terminal. The exact rules: <a href="../how-it-works/#rules-enforced-in-code">How it works</a>.</p>
+read-out, approves it. "No" denies it. (A new Claude Code session that Pointe starts for you skips permission prompts,
+so it keeps moving; <a href="../features/new-session/#permissions-for-new-sessions">one setting makes it ask</a>.) A request Pointe
+has no short form for (unknown programs, <code>sudo</code>, several lines) is read word for word, and a yes counts only after all
+of it. A command that holds a credential-like value is never read out: it waits for a tap on the page, the iPhone app
+or the terminal. The exact rules: <a href="../how-it-works/#rules-enforced-in-code">How it works</a>.</p>
 <p>To end the call, hang up on the page. To stop Pointe entirely, run <code>/pointe:stop</code> (or <code>pointe stop</code>).</p>
 <h2 id="4-joining-a-session">4. Joining a session</h2>
 <p>A session you <strong>join</strong> to the voice is a coding-agent session that Pointe can hear about and talk to. It keeps running
@@ -441,5 +458,6 @@ terminal for it to take effect. <code>pointe alias remove</code> takes it out; b
     });
   }
 </script>
+<script src="../../page.js" defer></script>
 </body>
 </html>

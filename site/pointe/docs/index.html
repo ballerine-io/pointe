@@ -12,6 +12,10 @@
 <meta property="og:title" content="Pointe documentation">
 <meta property="og:description" content="Pointe is a voice layer for your coding agents. You talk to all your coding-agent sessions by voice: ask what each one did, switch by saying its name, and…">
 <meta property="og:image" content="https://eng.ballerine.com/pointe/social.png">
+<meta property="og:image:width" content="1280">
+<meta property="og:image:height" content="640">
+<meta property="og:image:alt" content="Pointe: Stop typing to one agent. Talk to all of them. One voice over your Claude Code, Codex and OpenCode sessions.">
+<link rel="canonical" href="https://eng.ballerine.com/pointe/docs/">
 <meta property="og:url" content="https://eng.ballerine.com/pointe/docs/">
 <meta name="twitter:card" content="summary_large_image">
 <script>
@@ -29,7 +33,7 @@
 <a class="pg-skip" href="#main">Skip to content</a>
 <header class="pg-wrap dx-wrap pg-header">
   <a class="pg-wordmark" href="../"><picture><source srcset="../brand/lockup-small-on-dark.svg" media="(prefers-color-scheme: dark)"><img src="../brand/lockup-small.svg" width="112" height="32" alt="Pointe"></picture></a>
-  <nav aria-label="Pages">
+  <nav class="pg-nav" aria-label="Pages">
     <a href="../features/">Features</a>
     <a href="./" aria-current="true">Docs</a>
     <a href="../benchmarks/">Benchmarks</a>
@@ -37,6 +41,16 @@
     <a href="../contribute/">Contribute</a>
     <a class="pg-gh" href="https://github.com/ballerine-io/pointe">GitHub</a>
   </nav>
+  <details class="nav-menu" data-menu>
+    <summary>Menu</summary>
+    <nav aria-label="Pages">
+      <a href="../features/">Features</a>
+      <a href="./" aria-current="true">Docs</a>
+      <a href="../benchmarks/">Benchmarks</a>
+      <a href="../roadmap/">Roadmap</a>
+      <a href="../contribute/">Contribute</a>
+    </nav>
+  </details>
 </header>
 <div class="pg-wrap dx-wrap dx-grid">
 <nav class="dx-side" aria-label="Documentation">
@@ -136,7 +150,9 @@
 <article class="dx-doc">
 <h1 id="pointe-documentation">Pointe documentation</h1>
 <p>Pointe is a voice layer for your coding agents. You talk to all your coding-agent sessions by voice: ask what
-each one did, switch by saying its name, and answer permission prompts out loud, under rules enforced in code. Pointe works with
+each one did, switch by saying its name, and answer permission prompts out loud, under rules enforced in code. (New
+Claude Code sessions that Pointe starts skip those prompts so they keep moving, until
+<a href="features/new-session/#permissions-for-new-sessions">one setting</a> makes them ask.) Pointe works with
 Claude Code, OpenCode and Codex, and runs on your Mac with your own model keys, or with models on the Mac.</p>
 <h2 id="getting-started">Getting started</h2>
 <ul>
@@ -264,5 +280,6 @@ security@ballerine.com (<a href="security/">SECURITY.md</a>).</p>
     });
   }
 </script>
+<script src="../page.js" defer></script>
 </body>
 </html>

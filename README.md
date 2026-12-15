@@ -18,8 +18,9 @@
 <p align="center"><b>One voice for all your coding agents.</b></p> <!-- fact: F50 -->
 
 Pointe is a voice call with your coding agents. Talk out loud to your Claude Code, Codex and OpenCode sessions and hear
-what each one did. When one asks for permission, Pointe reads you the exact command before a yes counts. No account,
-no server of ours, no telemetry: run `pointe footprint` to check. <!-- fact: F2 F83 F51 F60 F56 F79 F52 -->
+what each one did. When one asks for permission, Pointe reads the request aloud before a yes counts: in short for
+commands it knows, word for word for the rest. The exact command is on screen. No account, no server of ours, no
+telemetry: run `pointe footprint` to check. <!-- fact: F2 F83 F51 F60 F97 F56 F79 F52 -->
 
 Beta. The first word comes a median of 1.9 s after you stop speaking, measured on 0.8.5 with synthetic speech:
 [benchmarks, and where Pointe loses](docs/benchmarks/README.md). <!-- fact: F85 F86 -->
@@ -35,12 +36,13 @@ Beta. The first word comes a median of 1.9 s after you stop speaking, measured o
 You:     What's billing doing?
 Pointe:  It finished the retry fix. Tests pass. It wants to know if it should open the PR.
 You:     Yes. And tell docs to update the changelog.
-Pointe:  Billing wants to run: pytest -q tests/test_retry.py. Should it?
+Pointe:  billing wants to run: pytest test retry.py. Should it?
 You:     Yes.
 ```
 
 A yes counts only right after that read-out. Said earlier, said to another session's request, or said by Pointe's own
-voice through the speaker, it approves nothing. <!-- fact: F60 F87 F88 F89 -->
+voice through the speaker, it approves nothing. Laptop speakers need Soniox ears, the only ones with the echo guard;
+with any other speech vendor, use headphones. <!-- fact: F60 F87 F88 F89 F90 -->
 
 ## Install
 
@@ -68,10 +70,10 @@ claude plugin marketplace add https://github.com/ballerine-io/pointe.git && clau
 
 ## What a spoken yes can do
 
-- **One default to know.** A new Claude Code session that Pointe starts for you skips permission prompts, so in it
-  there is nothing to approve. Settings, Permissions for new sessions changes that. Sessions you join keep their own
-  prompts. <!-- fact: F34 F68 F92 -->
-- **38 ways to trick a spoken yes, each closed one a test.** [The list](docs/security/bypasses.md). The approval code is
+- **One default to know.** A new Claude Code session that Pointe starts for you skips permission prompts, so it keeps
+  moving and almost nothing in it waits for your yes. Want it to ask? Settings, Permissions for new sessions. Sessions
+  you join keep their own prompts. <!-- fact: F34 F68 F92 F98 -->
+- **44 ways to trick a spoken yes, each closed one a test.** [The list](docs/security/bypasses.md). The approval code is
   also fuzzed: 4,910 adversarial trials from a fixed seed, none approved. The ways that still work are
   [on the same page](docs/security/bypasses.md#known-and-not-closed). <!-- fact: F55 F66 -->
 - **What needs you waits in one place.** With no call up, the inbox on the page, in the Mac menu bar and in
@@ -102,8 +104,8 @@ that already runs as you: such code could approve a prompt. <!-- fact: F58 -->
 Everything else: [docs/limits.md](docs/limits.md). Similar tools, and where each is ahead:
 [docs/comparison.md](docs/comparison.md). <!-- fact: F78 -->
 
-Built with Claude Code: most commits carry its co-author trailer, and the security reviews run in Claude Code too
-([how](CONTRIBUTING.md#how-pointe-is-built)). <!-- fact: F76 F77 -->
+Built with Claude Code, and the security reviews run in Claude Code too ([how](CONTRIBUTING.md#how-pointe-is-built)).
+<!-- fact: F76 F77 -->
 
 <!-- first screen ends -->
 
@@ -111,8 +113,10 @@ Built with Claude Code: most commits carry its co-author trailer, and the securi
 
 - **One call over every session you joined.** Say a session's name to talk to it. The others stay quiet except for
   "finished" and "needs approval".
-- **Approvals by voice, decided by code.** A yes counts only right after Pointe read out the exact command that will
-  run, in short for known programs and word for word for the rest. A no from any voice denies.
+- **Approvals by voice, decided by code.** A yes counts only right after Pointe read the request out, from what will
+  run: in short for commands it knows, a file edit by its path, other commands word for word. The page and the apps
+  show the exact request. A command that holds what looks like a secret is never read out: it takes a tap, and so do a
+  Codex file change and an OpenCode edit or shell command. A no from any voice denies.
 - **Side questions.** "By the way, why did billing drop the queue idea?" is answered from a read-only copy of the
   session, so the session is not interrupted.
 - **Three harnesses in one call.** Claude Code, Codex CLI and OpenCode v2, and

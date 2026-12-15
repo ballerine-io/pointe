@@ -1,7 +1,8 @@
 # Changelog
 
-One entry per version, newest first. Each line is the subject of that version's commit; the commits before it, back to
-the previous version, hold the detail. Versions are tagged (`git log v0.8.0..v0.8.1`). The version is the one in
+One entry per version, newest first. Each line is the subject of that version's commit. The commits on `main` start at
+0.13. Each version has a tag (`v0.8.1`), and the release notes are on the
+[releases page](https://github.com/ballerine-io/pointe/releases). The version is the one in
 `.claude-plugin/plugin.json`, which the page, the site and the apps show. How a version is made:
 [docs/releases.md](docs/releases.md).
 
@@ -10,6 +11,18 @@ breaks in [GitHub issues](https://github.com/ballerine-io/pointe/issues).
 
 ## 0.13 (beta)
 
+- **Unreleased** (beta): `pointe setup` says Done only when Pointe answered your hello
+
+  Setup ignored the result of its first-call check and printed "Done" either way. Now it says "Installed. First call not
+  checked yet." with how to try again when nobody was heard, when no page was opened, or when the only answer on record
+  is from an earlier call. The exit code is 0 in both cases; 1 means a step did not finish
+  ([docs/install.md](docs/install.md)).
+- **Unreleased** (beta): The site and the docs say what Pointe does, without the old claims
+
+  A request is read aloud in short for commands Pointe knows and word for word for the rest, not always as the exact
+  command. A Claude Code session that Pointe starts skips permission prompts by default, now said wherever approving by
+  voice is. Laptop speakers need Soniox ears. The list of tricks against a spoken yes has 44 entries. The comparison adds
+  Happy and Happier. On a phone the site has a menu, and each command has a Copy button.
 - **0.13.1** (2026-12-14, beta): Side chats between two sessions on one spoken yes, focus on a few sessions with their own history, a Sessions manager, session labels, and safer approvals.
 - **0.13.0** (2026-12-14, beta): Side chats between two sessions on one spoken yes, focus on a few sessions with their own history, a Sessions manager, session labels, and safer approvals.
 
