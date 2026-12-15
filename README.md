@@ -18,8 +18,8 @@
 **Know which agent needs you. Answer from anywhere.** <!-- fact: F51 F69 -->
 
 Pointe is one inbox and one voice for your Claude Code, Codex and OpenCode sessions. It shows which ones wait for your
-answer, on your Mac, your iPhone and the command line, and you approve or deny with a tap. The inbox needs no model key
-and no microphone. No account, no server of ours, no telemetry: run `pointe footprint` to check.
+answer, and which finished or failed, on your Mac, your iPhone and the command line. You approve or deny with a tap. The
+inbox needs no model key and no microphone. No account, no server of ours, no telemetry: run `pointe footprint` to check.
 <!-- fact: F2 F51 F57 F83 F99 F100 F56 F79 F52 -->
 
 <p align="center">

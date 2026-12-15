@@ -72,7 +72,7 @@
       <h1 id="h-hero" class="h-hero">Know which agent <span class="accent">needs&nbsp;you.</span> Answer from&nbsp;anywhere.</h1> <!-- fact: F51 F69 -->
       <div class="hero-copy">
         <p class="lead">One inbox for your Claude Code, Codex and OpenCode sessions. See which one waits for your answer,
-          and approve or deny with a tap. Add a voice to talk to them.</p> <!-- fact: F2 F51 F57 F83 F99 -->
+          and which finished or failed. Approve or deny with a tap. Add a voice to talk to them.</p> <!-- fact: F2 F51 F57 F83 F99 -->
         <!-- hero-cta:begin (tools/apps_status.py writes this from site/pointe/apps.json; edit it there) -->
         <p class="hero-cta"><a class="btn btn--primary" data-mac-only href="https://github.com/ballerine-io/pointe/releases/latest/download/Pointe.dmg">Download for Mac</a><a class="btn btn--primary" data-not-mac hidden href="#install">Get it on your Mac</a><a class="store" href="https://apps.apple.com/app/id6838678047"><img src="img/app-store-badge.svg" width="132" height="44" alt="Download on the App Store"></a></p>
         <p class="small hero-dl" data-mac-only>Pointe 0.13.1 · macOS 15+ · 7.0 MB</p>
@@ -115,7 +115,7 @@
             and Approve. A prompt that waits in its own terminal is listed as that: answer it there.</li>
           <li><b>Working.</b> Which Claude Code sessions are at work. Press Tell me when done, and Pointe
             <a href="docs/features/handoffs/">watches that session</a> for you.</li>
-          <li><b>Done since.</b> Which sessions finished a turn on a call since you last looked, and when.</li>
+          <li><b>Done since.</b> Which sessions finished a turn since you last looked, and which stopped on an error, with or without a call.</li>
         </ul>
         <div class="term-box" data-cmd><pre class="term" aria-label="pointe inbox, and what it prints"><code><span class="p">$ </span><span data-copy>pointe inbox</span>
 
@@ -312,6 +312,11 @@ Done since 09:40
           stop at every command. <a href="docs/features/new-session/#permissions-for-new-sessions">One setting makes it ask</a>.</p>
         <p class="body"><b>On a call</b>, Pointe reads a request aloud before a yes counts: in short for commands it knows,
           word for word for the rest. A command that holds a credential-like value is never read out: it takes a tap.</p>
+        <p class="body"><b>Claude Code now starts in auto mode</b>, so a session asks less often. The inbox is for what
+          still stops it: a question or a plan to accept (you answer these in its terminal), a request it still has to ask,
+          a turn that finished or failed, and a session left waiting at its terminal. When auto mode itself refuses a
+          command, the session carries on and Pointe does not report it.
+          <a href="docs/features/inbox/">What reaches the inbox</a></p>
       </div>
       <h3 class="h2 block">What a spoken yes can approve, and what it cannot.</h3>
       <div class="scroll block">
