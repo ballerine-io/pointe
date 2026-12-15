@@ -178,7 +178,7 @@ PERSISTED = ("id", "name", "named_by", "cwd", "pid", "transcript", "inbox_socket
              "permission_note", "permission_truncated", "permission_masked", "permission_unshown",
              "harness", "home", "harness_data", "machine", "tone", "owner", "quiet",
              "label", "spoken_label", "label_from",
-             "blocked_on")  # a request that waits, and what `load` makes of it: _asked_before
+             "blocked_on", "blocked_since", "nudged_at")  # a request that waits, and what `load` makes of it: _asked_before
 MAX_DEPARTED = 20
 # What is kept of a session that left, across a restart (the Sessions manager's Left the voice): never its inbox token.
 DEPARTED_KEPT = ("id", "name", "named_by", "cwd", "harness", "machine", "transcript", "left_at", "label",
@@ -1492,11 +1492,13 @@ def _asked_before(session: Session) -> None:
     """A session read back at a start. A request it waited on was held over a connection that ended with the last
     process, and can have been answered in its terminal since: it never comes back as one to answer here, only as one
     to check there. Cleared by the harness's own word, its record moving, or its next request. Another machine's keeps
-    its card: its node holds the request, says at its link whether it still does, and checks every answer."""
+    its card: its node holds the request, says at its link whether it still does, and checks every answer.
+    One already there from the restart before this keeps since when, and that the user was told (told_to_check)."""
+    asked, since, told = session.blocked_on == ASKED_BEFORE, session.blocked_since, session.nudged_at
+    session.blocked_on, session.blocked_since, session.nudged_at = "", None, 0.0
     if session.machine:
-        session.blocked_on = ""
         return
-    waited = bool(session.permission_id) or session.blocked_on == ASKED_BEFORE
+    waited = bool(session.permission_id) or asked
     for f in fields(Session):
         if f.name.startswith("permission_"):
             setattr(session, f.name, f.default)
@@ -1504,13 +1506,22 @@ def _asked_before(session: Session) -> None:
 
     # an agent framework has no terminal to check: its own timeout ends the request
     waited = waited and not getattr(harnesses.of(session), "framework", False)
-    session.blocked_on, session.blocked_since = (ASKED_BEFORE, time.time()) if waited else ("", None)
+    if waited:
+        session.blocked_on, session.blocked_since = ASKED_BEFORE, time.time()
+    if waited and asked and isinstance(since, (int, float)) and isinstance(told, (int, float)):
+        session.blocked_since, session.nudged_at = since, told
 
 
 def checked_there(session: Session) -> None:
     """Whether the request from before the restart still waits is known now."""
     if session.blocked_on == ASKED_BEFORE:
         session.blocked_on, session.blocked_since = "", None
+
+
+def told_to_check(session: Session) -> bool:
+    """The user was told once, out loud, to check its terminal. With no word from the harness the mark can stay for
+    good, and saying it again tells nothing new."""
+    return session.blocked_on == ASKED_BEFORE and not message_held(session) and session.nudged_at > (session.blocked_since or 0.0)
 
 
 # What a harness says a session waits for at a prompt in its terminal, in the words the voice and the screens use. Fixed
@@ -1815,7 +1826,7 @@ def pick_nudge(sessions: list[Session], now: float, last_user_speech: float, las
         return None
     stuck = []
     for s in sessions:
-        since = waiting_since(s)
+        since = waiting_since(s) if not told_to_check(s) else s.idle_since if s.needs else None
         if since is None or now - since < NUDGE_AFTER_SECS or s.dismissed_wait == since:
             continue
         if s.nudged_at > since and now - s.nudged_at < NUDGE_REPEAT_SECS:

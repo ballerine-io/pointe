@@ -31,7 +31,7 @@ breaks in [GitHub issues](https://github.com/ballerine-io/pointe/issues).
 
   If Pointe stopped while a request waited, the page and `pointe inbox` offered it again after the start, also when you
   had already answered it in the terminal. Now the session says "A request from before the restart, to check in its
-  terminal" until Claude Code says whether it still waits. Codex and OpenCode send what still waits again
+  terminal" until Claude Code says whether it still waits, or the session goes on. Codex and OpenCode send what still waits again
   ([docs/features/inbox.md](docs/features/inbox.md#hold-without-a-call)).
 - **Unreleased** (beta): Cancelling Face ID or Touch ID keeps the request, and says no answer was sent
 

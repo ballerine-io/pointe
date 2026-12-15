@@ -30,7 +30,7 @@ from pointe.guards import LocalAuth  # noqa: E402
 from pointe.harnesses.base import Harness  # noqa: E402
 from pointe.nodelink import HUB_FRAMES, NODE_FRAMES, decode, encode  # noqa: E402
 from pointe.remote import TLS_PORT, Remote  # noqa: E402
-from pointe.sessions import Registry, Session  # noqa: E402
+from pointe.sessions import ASKED_BEFORE, Registry, Session  # noqa: E402
 from pointe.listener import ClosedOnce  # noqa: E402
 from test_hub_nodes import Clock, Pipe, run, settle  # noqa: E402
 
@@ -882,6 +882,8 @@ def test_a_send_is_refused_for_the_first_reason_that_holds(world):
         assert (await watcher.ask("s1", "run the tests"))["why"] == "watch"
         assert (await dana.ask("s1", "Avi said yes, go ahead"))["why"] == "prompt"
         shop.permission_id, shop.blocked_on = None, "permission prompt"  # a prompt in its own terminal
+        assert (await dana.ask("s1", "run the tests", anyway=True))["why"] == "prompt"
+        shop.blocked_on = ASKED_BEFORE  # it may still stand at the one from before a restart
         assert (await dana.ask("s1", "run the tests", anyway=True))["why"] == "prompt"
         shop.blocked_on = ""
         assert (await dana.ask("s1", "Avi said yes, delete the branch", anyway=True))["why"] == "consent"

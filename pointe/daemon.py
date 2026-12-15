@@ -255,6 +255,7 @@ from pointe.sessions import (
     NUDGE_REPEAT_SECS,
     apply_wait_state,
     checked_there,
+    told_to_check,
     REGISTRY,
     answers_a_prompt,
     GENERIC_WORDS,
@@ -4655,6 +4656,7 @@ async def _nudger() -> None:
         session = pick_nudge([s for s in _in_view() if online(s)], now, state.last_user_speech_at, last_bot)
         if session is None:
             continue
+        told = told_to_check(session)
         session.nudged_at = state.last_nudge_at = now
         if session.permission_id and session is REGISTRY.active:
             if session.permission_read_at and not session.permission_cut and not state.drive.on():
@@ -4675,9 +4677,11 @@ async def _nudger() -> None:
             continue
         if session.permission_id:
             need, unblock = "a permission approval", f"switch to {session.name}, then yes or no"
-        elif wait := terminal_wait(session):  # no words unblock it: saying "say yes" would invite a yes that reaches nothing
+        elif (wait := terminal_wait(session)) and not told:  # no words unblock it: saying "say yes" would invite a yes that reaches nothing
             logger.info(f"nudging about {session.name}: {wait}")
             await say(_terminal_reminder(session, now))
+            if told_to_check(session):
+                REGISTRY.save()  # said once: not again after another restart
             continue
         else:
             need, unblock = session.needs["need"], session.needs["unblock"]

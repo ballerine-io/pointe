@@ -229,9 +229,12 @@ During a call nothing changes.
 **If Pointe stops while a request waits**, the request is at its agent's own prompt, where you can answer it meanwhile.
 So Pointe never offers it again after it starts: the card, and `pointe inbox`, take no answer for a request from before
 the restart, and an Approve still open on a screen is refused. Until Pointe knows better, the session says "A request
-from before the restart, to check in its terminal". Claude Code's own list of sessions settles it, within about 15
-seconds: it still waits ("A permission prompt in its terminal") or it is gone. Codex and OpenCode send what still waits
-again, as a new request. A request on another machine is that machine's to hold: its card comes back only while the
+from before the restart, to check in its terminal". Claude Code's own list of sessions (`claude agents --json`) settles
+it: it still waits ("A permission prompt in its terminal") or it is gone. Where Pointe cannot read that list (no `claude`
+on its path, a Claude Code without that command, no answer in time), the line stays until the session goes on, asks
+again, or is resumed in a new process: Pointe does not guess. On a call it reminds you of it once, and not again after
+another restart. While the line is there, a request from a person you invited is not sent to that session. Codex and
+OpenCode send what still waits again, as a new request. A request on another machine is that machine's to hold: its card comes back only while the
 machine still holds it.
 
 Only you are offered it: the people you invited to this machine see a request with no call of yours only as before

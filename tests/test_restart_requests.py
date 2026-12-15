@@ -24,7 +24,7 @@ from pointe.sessions import Registry, Session, pick_nudge  # noqa: E402
 from test_found_defects_node_link import _restored_remote  # noqa: E402
 from test_hold_without_call import LINE, add, client, h, page, until  # noqa: E402,F401  (h is a fixture)
 from test_hub_nodes import FakeNode, _request, entry as node_entry, paired, real, run, settle  # noqa: E402,F401
-from test_orchestrator import d  # noqa: E402,F401  (a fixture)
+from test_orchestrator import _nudges, _run_nudger, d, fake_conn  # noqa: E402,F401  (d is a fixture)
 from test_terminal_prompt import entry, later, probe, roster  # noqa: E402,F401  (roster is a fixture)
 
 ME = os.getpid()
@@ -224,6 +224,62 @@ def test_the_spoken_reminder_says_to_check_not_that_it_waits(h, tmp_path, monkey
     assert h._terminal_reminder(s, now) == (
         "[idle session] bluebell asked for approval before Pointe restarted, and Pointe cannot tell whether it still "
         "waits. In one short sentence, tell the user to check that session's terminal.")
+
+
+def test_the_reminder_is_said_once_also_after_another_restart(h, tmp_path, monkeypatch):
+    """With no word from Claude Code (no `claude` on the path, an old one, no answer in time) the mark can stay: the
+    reminder is not said every five minutes for it."""
+    monkeypatch.setattr(h, "NUDGE_CONNECT_GRACE_SECS", 0.0)
+    _waiting(h, tmp_path, ("s1", "bluebell", "touch stop.txt"))
+    h.REGISTRY.sessions["s1"].blocked_since = time.time() - 900
+
+    def reminders() -> int:
+        conn = h.state.conn = fake_conn()
+        h.state.last_nudge_at = h.state.last_user_speech_at = 0.0
+        s = h.REGISTRY.sessions["s1"]
+        if s.nudged_at:
+            s.nudged_at = time.time() - 2 * sessions_module.NUDGE_REPEAT_SECS  # the five minutes are over
+        asyncio.run(_run_nudger(h, monkeypatch, 0.3))
+        h.state.conn = None
+        return len(_nudges(conn))
+
+    assert [reminders(), reminders()] == [1, 0]
+    _start(h, tmp_path / "sessions.json")
+    s = h.REGISTRY.sessions["s1"]
+    assert s.blocked_on == sessions_module.ASKED_BEFORE and reminders() == 0
+    s.needs, s.idle_since = {"need": "a choice of database", "unblock": "use Postgres"}, time.time() - 900
+    assert pick_nudge([s], time.time(), 0.0, 0.0) is s, "what else it waits for is still brought up"
+
+
+def test_another_restart_keeps_since_when_so_the_alert_is_not_a_new_one(h, tmp_path, monkeypatch):
+    monkeypatch.setattr(sessions_module, "TERMINAL_NEWS_AFTER_SECS", 0.0)
+    _waiting(h, tmp_path, ("s1", "bluebell", "touch stop.txt"))
+    s = h.REGISTRY.sessions["s1"]
+    s.blocked_since = time.time() - 900
+
+    def alert() -> str:
+        items = []
+        h._attention_of(h.REGISTRY.sessions["s1"], items, False)
+        return items[0]["id"]
+
+    first = alert()
+    h.REGISTRY.save()
+    _start(h, tmp_path / "sessions.json")
+    assert alert() == first
+
+
+def test_a_record_written_while_pointe_was_down_does_not_clear_it(h, tmp_path, roster, monkeypatch):
+    """Claude Code writes entries that are no answer into the record of a session at a prompt, and what was written
+    before the first read is not told apart: only what comes after it counts."""
+    cc, _, says = roster
+    _waiting(h, tmp_path, ("s1", "bluebell", "touch stop.txt"))
+    says["entries"] = None
+    s = h.REGISTRY.sessions["s1"]
+    s.blocked_since = time.time() - 900  # from the restart before this one; the record is newer
+    monkeypatch.setattr(cc, "_record_read", {})  # a new process has read nothing
+    monkeypatch.setattr(cc, "_record_seen", {})
+    probe(cc, s)
+    assert s.blocked_on == sessions_module.ASKED_BEFORE
 
 
 # ---------- the session itself ----------

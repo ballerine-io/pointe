@@ -48,7 +48,7 @@ from pointe.hub_nodes import (INVITE_SECS, NO_SUCH_INVITE, PAIR_WRONG_PER_INVITE
                        _peer, _tell, _write_private, network, pairing_body, sign_out_mark)
 from pointe.node import _config, _os, card_mask, card_preview, frames_of, masked_lines, precise_mask, recheck  # noqa: E402
 from pointe.nodelink import GRANTS, HUB_FRAMES, decode, encode  # noqa: E402
-from pointe.sessions import Registry, Session, speakable, terminal_wait, wait_state  # noqa: E402
+from pointe.sessions import ASKED_BEFORE, Registry, Session, speakable, terminal_wait, wait_state  # noqa: E402
 from pointe.shipping import Tail, size as _size  # noqa: E402
 
 HOST_MIN_PROTOCOL = 2  # this link exists from protocol 2: an older voice has no /voice/host
@@ -59,7 +59,7 @@ STALE_SECS = 2 * nodelink.PING_SECS  # a link silent this long gives way to a ne
 MAX_VENDORS = 20
 MAX_SENT_CHARS = 4000  # of a send, as the other voices on the session get it
 # The prompts a session waits at for its owner's yes: no person's send goes in beside one.
-PROMPTS = ("permission prompt", "sandbox request")
+PROMPTS = ("permission prompt", "sandbox request", ASKED_BEFORE)
 NOT_OFFERED = "Adding a session on this machine is its owner's to do."
 # Prompts and starts for people (phase 3). The machine's owner sets these, for everybody at once.
 OWNER_FIRST_SECS = 20.0  # a prompt waits this long for its session's owner before the other people may answer it
