@@ -38,7 +38,7 @@ approvals, people and grants. So each configured agent is registered as a `Sessi
 
 | Harness (`label`) | Surface | Turn | Approvals | Stop |
 |---|---|---|---|---|
-| `openclaw` | Gateway WebSocket, protocol 4, operator client with the gateway token and a signed device identity (approved once by the gateway's owner when it is not on loopback) | `chat.send {sessionKey: agent:<id>:pointe-<name>}`, reply = the `chat` event with `state: final` | `exec.approval.requested` → `hold_permission` → `exec.approval.resolve` (`allow-once` / `deny`) | `chat.abort` |
+| `openclaw` | Gateway WebSocket, protocol 4, operator client with the gateway token and a signed device identity (approved once by the gateway's owner when it is not on loopback) | `chat.send {sessionKey: agent:<id>:pointe-<person>}` (an agent added before: `pointe-<name>`), reply = the `chat` event with `state: final` | `exec.approval.requested` → `hold_permission` → `exec.approval.resolve` (`allow-once` / `deny`) | `chat.abort` |
 | `hermes` | API server Runs API with the API key | `POST /v1/runs {input, session_id}`, then `GET /v1/runs/{id}` until terminal | `pending_controls` of kind approval → `hold_permission` → `POST /v1/runs/{id}/approval` (`once` / `deny`) | `POST /v1/runs/{id}/stop` |
 | `a2a` | A2A 1.0 JSON-RPC (`SendMessage` with `returnImmediately`, `GetTask`; `message/send`, `tasks/get` for pre-1.0 servers) | one task per turn, `contextId` = the conversation | none on the wire: the agent's own policy decides | `CancelTask` |
 | `openai` | OpenAI-compatible chat completions | the whole conversation in `messages`, a stable `user` | none on the wire | the request is cancelled |
@@ -61,9 +61,30 @@ command line or a response. An OpenClaw agent also has a device key, `pointe.age
 key, made on its first connect and never replaced while the Keychain may hold it): OpenClaw keeps a device-less
 backend's scopes only on direct loopback, so a gateway reached through a tunnel, Docker's published port or a network
 grants Pointe nothing until its owner approves that device (`openclaw devices approve <requestId>`). The state is then
-"blocked" ("connected, not allowed to send", with the command and the device id), not "online". Those names are the
-default state folder's (`~/.claude-voice`). A Pointe on another state folder (`CLAUDE_VOICE_STATE`: a second instance on
-the same Mac) uses `pointe.<id>.agent.<name>` and `….device`, `<id>` a hash of the folder's real path
+"blocked" ("connected, not allowed to send", with the command and the device id), not "online".
+
+Once approved, the gateway's hello-ok carries `auth.deviceToken`. It is kept as `pointe.agent.<name>.token`: JSON with
+the token, its role, scopes, the agent's address and the device id, saved only when new or different (the same token
+again keeps the record, as OpenClaw's protocol says). A connect from the same device to the same address then sends it
+alone, in `auth.token` and `auth.deviceToken`, as OpenClaw's reference client sends a stored one: no shared token and
+no `password` copy, and the device signature covers it. Sent in `auth.token` only, any refusal comes back as
+`AUTH_TOKEN_MISMATCH`, the shared token's code; `auth.deviceToken` gets `AUTH_DEVICE_TOKEN_MISMATCH`. The shared token
+stays saved. Failures (`openclaw.hello`, `Link`):
+
+| Gateway answer | Pointe does |
+|---|---|
+| `AUTH_DEVICE_TOKEN_MISMATCH` (rotated, revoked, device removed), or `AUTH_TOKEN_MISMATCH` / `PAIRING_REQUIRED` to a device token | Deletes the device token, keeps the device key, connects at once with the shared token: a new device token, or `PAIRING_REQUIRED` and the approval words. Never the same token twice |
+| `AUTH_TOKEN_MISMATCH` to the shared token (it was changed) | Stops reconnecting ("connect it again with a current one") until the agent is connected again. A paired device's token survives the change: OpenClaw issues a backend client's device token with no shared-auth issuer |
+| `AUTH_SCOPE_MISMATCH` | "<name>'s permissions for this Mac changed: ask for approval again", never "bad token"; keeps the device token and sends the shared token next, so the gateway has a request to approve |
+
+The conversation key of an agent added now ends in `pointe-<first 12 hex of the person id>`: `agents.person_id`, 32
+random hex digits made once and kept in `config.json` as `person` (not a secret: it names a conversation and opens
+nothing), so one person's devices can share a conversation and two people's do not. `agents.json` keeps that end as
+`conversation`; an agent added before has none and keeps `pointe-<its name>`, and with it its history. Conversations are
+separate by default, not private: the gateway grants read and send by scope, not by conversation.
+
+Those names are the default state folder's (`~/.claude-voice`). A Pointe on another state folder (`CLAUDE_VOICE_STATE`: a second instance on
+the same Mac) uses `pointe.<id>.agent.<name>`, `….device` and `….token`, `<id>` a hash of the folder's real path
 (`agents.item_prefix`), so its `pointe agent add mika` never overwrites, reads or deletes the default instance's mika.
 Existing items keep their names; nothing is migrated. With agents on, the daemon registers a session for each entry at start, when one is
 added and when the setting turns on; with it off, nothing is registered and the file is left alone.

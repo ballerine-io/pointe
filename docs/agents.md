@@ -60,6 +60,17 @@ An agent that still asks for a "written" yes can be told once. Add this line to 
    OpenClaw in Docker; `openclaw devices list` shows the request too). Until then the agent is "connected, not
    allowed to send", and asking it something gets "Not sent. <name> needs this Mac approved on its server." A
    gateway on this Mac's own `127.0.0.1` needs no approval.
+5. Once approved, the gateway gives this Mac a device token, kept in your Keychain as `pointe.agent.<name>.token`.
+   Later connects send only that token, not the gateway token. The gateway token stays saved: if the device token is
+   refused (rotated, revoked, or the device removed with `openclaw devices remove`), Pointe deletes it and connects
+   with the gateway token again, which gets a new device token or a new request to approve. A gateway token that was
+   changed stops the connection attempts until you connect the agent again with the current one; a device this Mac
+   already paired keeps working with its device token. "<name>'s permissions for this Mac changed" means the device
+   token no longer covers what Pointe asks for: approve this Mac's request on the server again.
+6. Each agent you add gets a conversation of its own on the gateway, named after you (a random id Pointe keeps in
+   `config.json`), not after the agent's name: two people who give an agent the same name no longer share one. An
+   agent added before keeps its conversation and its history. Conversations are separate by default, not private:
+   anyone with access to this agent can open any conversation.
 
 Approvals: OpenClaw runs commands without asking unless you tell it to (its default is `security: full`, `ask: off`).
 See "Approvals: a safe default" below.
@@ -126,8 +137,8 @@ behind https (OpenClaw and Hermes both build it from the request) changes only t
 ## Manage them
 
 - `pointe agents` lists them and whether each answers; "connected, not allowed to send" comes with what fixes it.
-- `pointe agent remove <name>` takes one out and deletes its saved credential (and an OpenClaw agent's device key:
-  adding it again asks its server for a new approval).
+- `pointe agent remove <name>` takes one out and deletes its saved credential (and an OpenClaw agent's device key and
+  device token: adding it again asks its server for a new approval).
 - An agent is yours alone: people you invite to this machine do not see it unless you share it (`pointe share <name> --shared`).
 
 ## Privacy
